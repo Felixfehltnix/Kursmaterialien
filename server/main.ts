@@ -4,6 +4,8 @@
 import { createServer, type ServerResponse } from 'node:http';
 import { loadConfig } from './config.js';
 import { Hub } from './hub.js';
+import { OpenAiCompatibleClient } from './llm/client.js';
+import { ThoughtQueue } from './llm/queue.js';
 import { Persistence } from './persistence.js';
 import { serveStatic } from './static.js';
 import { World } from './sim/world.js';
@@ -33,6 +35,24 @@ function loadOrCreate(): World {
 }
 
 const world = loadOrCreate();
+
+// Gedanken-Worker: ohne LLM (LLM_MODE=off) wird sofort die Ersatzantwort verwendet.
+const llmClient =
+  config.llm.mode === 'off'
+    ? null
+    : new OpenAiCompatibleClient({
+        url: config.llm.url,
+        apiKey: config.llm.apiKey,
+        model: config.llm.model,
+        llamaCpp: config.llm.mode === 'llamacpp',
+      });
+const thoughts = new ThoughtQueue(llmClient, (r) => world.submitThought(r), {
+  maxQueue: config.llm.maxQueue,
+  timeoutMs: config.llm.timeoutMs,
+  maxTokens: config.llm.maxTokens,
+  log: (m) => console.log(m),
+});
+console.log(llmClient ? `LLM aktiv (${config.llm.mode}, ${config.llm.url}).` : 'LLM abgeschaltet – regelbasierte Gedanken.');
 let lastTickMs = 0;
 let lastSaveMs = 0;
 
@@ -55,6 +75,7 @@ const server = createServer((req, res) => {
       saveMs: Math.round(lastSaveMs),
       rssMb: Math.round(mem.rss / 1e6),
       heapMb: Math.round(mem.heapUsed / 1e6),
+      llm: { mode: config.llm.mode, ...thoughts.getStats() },
     });
     return;
   }
@@ -77,10 +98,7 @@ const hub = new Hub(server, () => world, config.tickMs, config.maxClients);
 function tick(): void {
   const start = performance.now();
   const delta = world.step();
-  // Vorläufig: Gedanken sofort mit der regelbasierten Ersatzantwort beantworten.
-  for (const req of world.takeThoughtRequests()) {
-    world.submitThought({ requestId: req.id, ...req.fallback, source: 'fallback' });
-  }
+  for (const req of world.takeThoughtRequests()) thoughts.enqueue(req);
   hub.broadcast(delta);
   lastTickMs = performance.now() - start;
 }
@@ -107,6 +125,7 @@ function shutdown(reason: string, code = 0): void {
   console.log(`${reason} – speichere und fahre herunter …`);
   clearInterval(tickTimer);
   clearInterval(saveTimer);
+  thoughts.stop();
   save();
   persistence.close();
   hub.close();
