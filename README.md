@@ -12,8 +12,9 @@ die Welt selbst. Sie läuft auch weiter, wenn niemand zusieht.
   Arbeitsaufwand sowie Hunger und Müdigkeit. Bauwerke, Werkzeuge und Speisen sind nicht
   vorgegeben, sie entstehen als Ideen.
 - **LLM (optional):** Ein kleines lokales Modell über llama.cpp, z. B. Qwen2.5 0.5B Instruct Q4.
-  Es liefert die Ideen, die Absichten der Figuren, die Eigenschaften neuer Figuren und die
-  Entscheidung, ob jemand seine Liebe gesteht. Ohne LLM übernimmt eine zufalls- und regelbasierte
+  Es liefert die Ideen, die Absichten der Figuren (auch Teilen, Stehlen, Angreifen, Überfälle,
+  Frieden), ihre Reaktion auf Unrecht, die Eigenschaften neuer Figuren und die Entscheidung, ob
+  jemand seine Liebe gesteht. Ohne LLM übernimmt eine zufalls- und regelbasierte
   Ersatzlogik.
 - **Technik:** Node.js und TypeScript, Speicherung in SQLite, WebSockets, HTML5-Canvas mit
   prozeduraler Pixelgrafik, ohne Framework. Ausgelegt für **2 GB RAM und nur CPU**.
@@ -84,6 +85,7 @@ server/
     inventions.ts  Ideen, Erfindungsregister, Lernen durch Zusehen, Vergessen
     language.ts    Entstehende Sprache (Wortschatz, Lautvorlieben, Naming Game)
     society.ts     Projekte, Bauwerke, Siedlungen, Gespräche, Absichten, Liebe, Geburt, Tod, Verfall
+    conflict.ts    Groll, Parteinahme, Kampf, Diebstahl, Teilen, Reaktionen, Überfälle, Frieden
     map.ts         Karte, Rohstoffe, Nachwachsen, Kartenerzeugung per Seed
     pathfinding.ts A* auf dem Gitter
     rng.ts         Zufallsgenerator mit Seed (sfc32), Zustand speicherbar
@@ -112,7 +114,7 @@ deploy/            systemd-Dienste, Umgebungsvorlage, nginx-Beispiel
 - **Welt:** Eine Inselkarte von 128 × 128 Feldern mit Gras, Wald, Wasser, Fels und Sand. Holz,
   Steine, Fische und Beeren wachsen langsam nach, Fasern gibt es überall auf Gras.
 - **Figuren:** Sie haben Bedürfnisse (Hunger, Energie, Einsamkeit, Langeweile, Sinn), eine
-  Persönlichkeit (Neugier, Fleiß, Geselligkeit, Melancholie), Besitz, Beziehungen, Erinnerungen,
+  Persönlichkeit (Neugier, Fleiß, Geselligkeit, Melancholie, Reizbarkeit), Besitz, Beziehungen, Erinnerungen,
   Wissen und einen eigenen Wortschatz.
 - **Körperliche Fähigkeiten:** Gehen, sammeln, fischen (von Hand mit wenig Erfolg), Beeren
   pflücken, essen, schlafen, reden, nachdenken sowie Bekanntes bauen oder herstellen.
@@ -138,6 +140,20 @@ deploy/            systemd-Dienste, Umgebungsvorlage, nginx-Beispiel
   stärker und Konkurrenten verschwinden („Naming Game“). Kinder erben Laute und Wortschatz ihrer
   Eltern, getrennte Gruppen bilden Dialekte. Siedlungen heißen nach dem Wort ihrer Gründer für
   „Zuhause“.
+- **Freier Wille im Miteinander:** Das LLM wählt Absichten auch gegenüber anderen: Essen
+  teilen, jemandem etwas wegnehmen, angreifen, sich versöhnen, wegziehen und neu anfangen,
+  einen Überfall auf eine andere Siedlung anführen oder Frieden suchen. Wer Unrecht erleidet,
+  entscheidet selbst, ob er verzeiht, sich rächt, den Täter meidet oder Freunde holt.
+- **Konflikte entstehen, sie sind nicht vorgegeben:** Beziehungen reichen von −1 (Feindschaft)
+  bis +1 (Zuneigung). Groll entsteht durch Diebstahl, Angriffe, Eifersucht und weggeschnappte
+  Rohstoffe, und Zeugen ergreifen Partei. Reizbare Figuren grollen stärker und schlagen eher zu.
+  Siedlungen sind Gruppen mit eigener Farbe (Banner und Halstuch). Wer in einer fremden
+  Siedlung Feinde hat, zieht bei einem Überfall mit. Überfälle führen zu Vergeltung, daraus
+  entstehen Fehden und Kriege, bis jemand Frieden sucht.
+- **Physik des Kampfes:** Es zählen Kraft (Alter, Energie, Gesundheit) und Waffen. Schilde und
+  Palisaden schützen. Waffen, Schilde und Palisaden sind ebenfalls freie Erfindungen. Mutige
+  wehren sich, Ängstliche fliehen. Sanftmütige lassen von Besiegten ab, nur bittere
+  Feindschaft kämpft bis zum Tod. Tote hinterlassen Gräber.
 - **Lebenszyklus:** Zuneigung wächst durch gemeinsame Zeit, dann folgen Partnerschaft und Kinder.
   Die Eigenschaften der Kinder schlägt das LLM vor, sie bleiben aber nahe an denen der Eltern.
   Figuren altern und sterben, die Bevölkerung ist auf 60 begrenzt, und kleine Gemeinschaften

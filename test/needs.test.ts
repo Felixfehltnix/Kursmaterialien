@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Needs, Personality } from '../shared/types.js';
 import { healthDelta, updateNeeds, type NeedContext } from '../server/sim/needs.js';
 
-const neutral: Personality = { curiosity: 0.5, diligence: 0.5, sociability: 0.5, melancholy: 0.5 };
+const neutral: Personality = { curiosity: 0.5, diligence: 0.5, sociability: 0.5, melancholy: 0.5, temper: 0.5 };
 const needs: Needs = { hunger: 0.3, energy: 0.6, loneliness: 0.4, boredom: 0.4, meaning: 0.6 };
 const ctx = (over: Partial<NeedContext> = {}): NeedContext => ({
   action: 'wander',

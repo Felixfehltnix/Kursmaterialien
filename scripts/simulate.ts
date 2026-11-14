@@ -23,7 +23,7 @@ const ms = performance.now() - start;
 console.log('\n--- Statistik ---');
 console.log(
   `Tag ${world.day}: ${world.agents.size} Figuren, ${world.buildings.size} Bauwerke, ${world.settlements.size} Siedlungen, ` +
-    `${world.inventions.size} Erfindungen, Geburten ${world.stats.births}, Tote ${world.stats.deaths}`,
+    `${world.inventions.size} Erfindungen, Geburten ${world.stats.births}, Tote ${world.stats.deaths} (davon im Kampf ${world.stats.killed})`,
 );
 console.log(`${ticks} Ticks in ${ms.toFixed(0)} ms (${((ms / ticks) * 1000).toFixed(0)} µs/Tick)`);
 const actions: Record<string, number> = {};

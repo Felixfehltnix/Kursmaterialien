@@ -203,8 +203,30 @@ export class Renderer {
     const y1 = cam.y + vh / 2 / s + 2;
     const visible = (x: number, y: number): boolean => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 
+    // Gräber
+    const p = 1 / TILE;
+    for (const m of this.world.markers.values()) {
+      if (!visible(m.x, m.y)) continue;
+      ctx.fillStyle = '#6b5236';
+      ctx.fillRect(m.x + 1 * p, m.y + 5 * p, 6 * p, 2 * p);
+      ctx.fillStyle = '#9a958c';
+      ctx.fillRect(m.x + 3 * p, m.y + 1 * p, 2 * p, 5 * p);
+      ctx.fillRect(m.x + 2 * p, m.y + 2 * p, 4 * p, 1 * p);
+    }
+
     const buildings = [...this.world.buildings.values()].sort((a, b) => a.y - b.y);
     for (const b of buildings) if (visible(b.x, b.y)) this.drawBuilding(ctx, b, now);
+
+    // Banner der Gruppen in ihrer Farbe
+    for (const st of this.world.settlements.values()) {
+      if (!visible(st.x, st.y)) continue;
+      const wave = Math.sin(now / 300 + st.id) > 0 ? 1 : 0;
+      ctx.fillStyle = '#5a3d22';
+      ctx.fillRect(st.x + 3 * p, st.y - 6 * p, 1 * p, 13 * p);
+      ctx.fillStyle = `hsl(${st.hue} 65% 52%)`;
+      ctx.fillRect(st.x + 4 * p, st.y - 6 * p, 5 * p, 3 * p);
+      ctx.fillRect(st.x + 4 * p, st.y - 3 * p, (4 + wave) * p, 1 * p);
+    }
 
     const agents = [...this.world.agents.values()];
     const positions = new Map<number, [number, number]>();
@@ -363,7 +385,8 @@ export class Renderer {
   private drawAgent(ctx: CanvasRenderingContext2D, a: AgentState, x: number, y: number, now: number): void {
     const p = 1 / TILE;
     const small = a.child;
-    const body = `hsl(${a.hue} 55% 52%)`;
+    // Verletzte wirken blass
+    const body = a.hurt ? `hsl(${a.hue} 20% 55%)` : `hsl(${a.hue} 55% 52%)`;
     const dark = `hsl(${a.hue} 45% 32%)`;
     // Leichtes Wippen beim Laufen
     const moving = now - a.movedAt < 1000 && (a.px !== a.x || a.py !== a.y);
@@ -400,6 +423,9 @@ export class Renderer {
     px(0, 2, w, small ? 3 : 4, body); // Körper
     px(1, small ? 5 : 6, 1, 1, dark); // Beine
     px(w - 2, small ? 5 : 6, 1, 1, dark);
+    // Halstuch in der Farbe der eigenen Gruppe
+    if (a.groupHue !== null) px(0, 2, w, 1, `hsl(${a.groupHue} 65% 50%)`);
+    if (a.hurt) px(w - 1, 3, 1, 1, '#c0392b');
 
     // Kleine Symbole für Tätigkeiten
     if (a.thinking) {
@@ -412,6 +438,16 @@ export class Renderer {
       px(4, 1, 3, 1, '#9a9a9a');
     } else if (a.action === 'fish') {
       px(5, -1, 1, 5, '#8a6a43');
+    } else if (a.action === 'fight' || a.action === 'raid') {
+      // gekreuzte Stöcke
+      px(4, -3, 1, 1, '#d8d2c4');
+      px(5, -2, 1, 1, '#d8d2c4');
+      px(6, -1, 1, 1, '#d8d2c4');
+      px(6, -3, 1, 1, '#d8d2c4');
+      px(4, -1, 1, 1, '#d8d2c4');
+    } else if (a.action === 'flee') {
+      px(-2, 3, 1, 1, 'rgba(255,255,255,0.6)');
+      px(-3, 5, 1, 1, 'rgba(255,255,255,0.4)');
     }
   }
 

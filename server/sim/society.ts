@@ -17,9 +17,22 @@ import {
   constrainChildTraits,
   inheritPersonality,
   learn,
+  personalityHue,
   randomPersonality,
   rawFood,
 } from './agent.js';
+import {
+  ENEMY,
+  adjustRelation,
+  applyReaction,
+  chooseNewStart,
+  groupFeeling,
+  relation,
+  startRaid,
+  updateRaids,
+  worstToward,
+  wrong,
+} from './conflict.js';
 import {
   ADULT_AGE,
   DAY_TICKS,
@@ -87,6 +100,7 @@ export function homeOf(w: World, a: Agent): Building | undefined {
 /** Braucht die Figur ein eigenes Zuhause (keins, oder erwachsen und noch bei den Eltern)? */
 export function needsOwnHome(w: World, a: Agent): boolean {
   if (w.isChild(a)) return false;
+  if (a.pioneerSite) return true;
   const partner = a.partnerId !== null ? w.agents.get(a.partnerId) : undefined;
   const owns = (h: Building | undefined): boolean =>
     h !== undefined && (h.ownerId === a.id || (partner !== undefined && h.ownerId === partner.id));
@@ -125,6 +139,7 @@ export function accessibleStock(w: World, a: Agent): Settlement | null {
 
 /** Ankerpunkt für neue Bauwerke einer Figur. */
 export function buildAnchor(w: World, a: Agent): [number, number] {
+  if (a.pioneerSite) return a.pioneerSite;
   const s = settlementOf(w, a);
   if (s) return [s.x, s.y];
   const home = homeOf(w, a);
@@ -207,7 +222,7 @@ export function assignSettlement(w: World, b: Building, founder: Agent | null): 
   // Gibt es den Namen schon, wird er durch eine Silbe unterschieden
   const taken = (n: string): boolean => [...w.settlements.values()].some((o) => o.name.toLowerCase() === n.toLowerCase());
   for (let i = 0; i < 5 && taken(name); i++) name += makeWord(w.rng, founder?.phonology ?? randomPhonology(w.rng), 1);
-  const s = w.addSettlement(name.charAt(0).toUpperCase() + name.slice(1), cx, cy);
+  const s = w.addSettlement(name.charAt(0).toUpperCase() + name.slice(1), cx, cy, founder ? personalityHue(founder.personality) : w.rng.int(0, 359));
   for (const o of cluster) {
     o.settlementId = s.id;
     w.markBuildingDirty(o);
@@ -387,8 +402,12 @@ function completeBuilding(w: World, b: Building, inv: Invention, builder: Agent)
 
 function moveIn(w: World, a: Agent, home: Building): void {
   a.homeId = home.id;
+  a.pioneerSite = null;
   const partner = a.partnerId !== null ? w.agents.get(a.partnerId) : undefined;
-  if (partner) partner.homeId = home.id;
+  if (partner) {
+    partner.homeId = home.id;
+    partner.pioneerSite = null;
+  }
   for (const cid of a.children) {
     const c = w.agents.get(cid);
     if (c && w.isChild(c)) c.homeId = home.id;
@@ -492,7 +511,7 @@ export function considerLove(w: World, a: Agent, b: Agent): void {
   if (w.ageYears(a) < MIN_PARENT_AGE - 1 || w.ageYears(b) < MIN_PARENT_AGE - 1) return;
   if (areRelated(a, b)) return;
   if (a.pendingThought !== null || w.tick < a.loveCooldown) return;
-  if ((a.relations[b.id] ?? 0) < PARTNER_THRESHOLD || (b.relations[a.id] ?? 0) < PARTNER_THRESHOLD * 0.85) return;
+  if (relation(a, b.id) < PARTNER_THRESHOLD || (b.relations[a.id] ?? 0) < PARTNER_THRESHOLD * 0.85) return;
   const confess = a.personality.sociability + w.rng.next() * 0.6 > 0.55;
   w.requestThought(
     'love',
@@ -515,6 +534,12 @@ function formCouple(w: World, a: Agent, b: Agent): void {
   w.showBubble(b, '❤️');
   if (a.homeId === null && b.homeId !== null) a.homeId = b.homeId;
   else if (b.homeId === null && a.homeId !== null) b.homeId = a.homeId;
+  // Eifersucht: Wer selbst in einen der beiden verliebt war, grollt dem anderen
+  for (const o of w.agents.values()) {
+    if (o.id === a.id || o.id === b.id || o.partnerId !== null || w.isChild(o)) continue;
+    if (relation(o, a.id) > 0.6 && w.rng.chance(0.3 + o.personality.temper * 0.5)) wrong(w, o, b, 0.3, 'rivalry', false);
+    else if (relation(o, b.id) > 0.6 && w.rng.chance(0.3 + o.personality.temper * 0.5)) wrong(w, o, a, 0.3, 'rivalry', false);
+  }
   w.log(`❤️ ${a.name} und ${b.name}`);
 }
 
@@ -527,6 +552,9 @@ export interface IntentOption {
   action: ActionKind;
   material?: Material;
   inventionId?: number;
+  targetId?: number;
+  settlementId?: number;
+  special?: 'raid' | 'peace' | 'newstart' | 'reconcile';
   emoji: string;
 }
 
@@ -536,7 +564,7 @@ const GATHER_LABEL: Partial<Record<Material, string>> = {
   fiber: 'Fasern sammeln',
 };
 
-/** Was die Figur körperlich gerade tun könnte. */
+/** Was die Figur körperlich gerade tun könnte – auch gegenüber anderen. */
 export function intentOptions(w: World, a: Agent): IntentOption[] {
   const child = w.isChild(a);
   const opts: IntentOption[] = [];
@@ -552,7 +580,7 @@ export function intentOptions(w: World, a: Agent): IntentOption[] {
   opts.push({ label: 'ausruhen', action: 'idle', emoji: '🍃' });
   if (!child) opts.push({ label: 'nachdenken', action: 'think', emoji: '💭' });
   if (!child) {
-    for (const id of a.knows.slice(0, 6)) {
+    for (const id of a.knows.slice(0, 5)) {
       const inv = w.inventions.get(id);
       if (!inv) continue;
       const action: ActionKind = inv.kind === 'structure' ? 'build' : 'craft';
@@ -564,19 +592,78 @@ export function intentOptions(w: World, a: Agent): IntentOption[] {
       });
     }
   }
+
+  // Andere Figuren in der Nähe
+  const near = [...w.agents.values()]
+    .filter((o) => o.id !== a.id && Math.max(Math.abs(o.x - a.x), Math.abs(o.y - a.y)) <= 15)
+    .sort((x, y) => relation(a, x.id) - relation(a, y.id));
+  const food = rawFood(a.inventory);
+  const enemies = near.filter((o) => relation(a, o.id) < ENEMY).slice(0, 2);
+  for (const e of enemies) {
+    if (!child && a.health > 0.4) opts.push({ label: `${e.name} angreifen`, action: 'fight', targetId: e.id, emoji: `⚔️` });
+    opts.push({ label: `sich mit ${e.name} versöhnen`, action: 'talk', targetId: e.id, special: 'reconcile', emoji: '🕊️' });
+  }
+  const hungryFriend = near.filter((o) => o.needs.hunger > 0.5 && relation(a, o.id) > 0.1).pop();
+  if (hungryFriend && food >= 2) {
+    opts.push({ label: `Essen mit ${hungryFriend.name} teilen`, action: 'give', targetId: hungryFriend.id, emoji: '🎁' });
+  }
+  const richOne = near.find((o) => rawFood(o.inventory) >= 2);
+  if (!child && richOne && food === 0 && a.needs.hunger > 0.4) {
+    opts.push({ label: `${richOne.name} Essen wegnehmen`, action: 'steal', targetId: richOne.id, emoji: '🫳' });
+  }
+
+  // Andere Gruppen
+  const own = w.groupOf(a);
+  if (!child && own !== null) {
+    for (const s of w.settlements.values()) {
+      if (s.id === own) continue;
+      const feeling = groupFeeling(w, own, s.id);
+      const grudge = worstToward(w, a, s.id);
+      if ((feeling < -0.15 || grudge < ENEMY) && a.health > 0.5) {
+        opts.push({ label: `Überfall auf ${s.name} anführen`, action: 'raid', settlementId: s.id, special: 'raid', emoji: '🚩' });
+      }
+      if (feeling < -0.05 || grudge < ENEMY) {
+        opts.push({ label: `Frieden mit ${s.name} suchen`, action: 'give', settlementId: s.id, special: 'peace', emoji: '🕊️' });
+      }
+    }
+    opts.push({ label: 'fortziehen und neu anfangen', action: 'build', special: 'newstart', emoji: '🧳' });
+  }
   return opts;
 }
 
 export function requestIntent(w: World, a: Agent, fallbackAction: ActionKind): void {
   const opts = intentOptions(w, a);
-  const fallback =
-    opts.find((o) => o.action === fallbackAction && (o.inventionId === undefined || o.inventionId === a.project)) ??
-    opts.find((o) => o.action === fallbackAction) ??
+  let fallback =
+    opts.find((o) => o.action === fallbackAction && !o.special && (o.inventionId === undefined || o.inventionId === a.project)) ??
+    opts.find((o) => o.action === fallbackAction && !o.special) ??
     opts[0];
+  // Ersatzlogik für große Entscheidungen: Temperament und Lage geben den Ausschlag
+  const p = a.personality;
+  const raid = opts.find((o) => o.special === 'raid');
+  const peace = opts.find((o) => o.special === 'peace');
+  const own = w.groupOf(a);
+  // Streit in der eigenen Gruppe macht Wegziehen attraktiver
+  const strife = own !== null && [...w.agents.values()].some((o) => w.groupOf(o) === own && relation(a, o.id) < ENEMY);
+  if (raid && own !== null && Math.min(groupFeeling(w, own, raid.settlementId!), worstToward(w, a, raid.settlementId!) / 2) < -0.2 && w.rng.chance(p.temper * 0.4)) {
+    fallback = raid;
+  }
+  else if (peace && w.rng.chance(p.sociability * (1 - p.temper) * 0.4)) fallback = peace;
+  else if (own !== null && w.rng.chance((strife ? 0.03 : 0.004) * (0.5 + p.curiosity))) {
+    fallback = opts.find((o) => o.special === 'newstart') ?? fallback;
+  }
+
+  const tension = own !== null
+    ? [...w.settlements.values()]
+        .filter((s) => s.id !== own)
+        .map((s) => ({ s, f: groupFeeling(w, own, s.id) }))
+        .filter((x) => x.f < -0.1)
+        .map((x) => `Die eigene Gruppe ist wütend auf ${x.s.name}.`)
+        .join(' ')
+    : '';
   w.requestThought(
     'intent',
     a,
-    `${w.isNight ? 'Es ist Nacht.' : 'Es ist Tag.'} Was hat die Figur als Nächstes vor?`,
+    `${w.isNight ? 'Es ist Nacht.' : 'Es ist Tag.'} ${tension} Was hat die Figur als Nächstes vor?`.replace(/\s+/g, ' '),
     opts.map((o) => o.label),
     { choice: fallback.label, thought: fallback.emoji, idea: null, traits: null },
     { priority: 1 },
@@ -588,16 +675,29 @@ function applyIntent(w: World, a: Agent, choice: string | null, thought: string)
   const span = w.rng.int(Math.floor(DAY_TICKS * 0.6), Math.floor(DAY_TICKS * 1.2));
   a.nextIntentTick = w.tick + span;
   if (!opt) return;
+  a.thought = thought || opt.emoji;
+  w.showBubble(a, a.thought);
+  if (opt.special === 'raid' && opt.settlementId !== undefined) {
+    startRaid(w, a, opt.settlementId);
+    return;
+  }
+  if (opt.special === 'newstart') {
+    if (!chooseNewStart(w, a)) return;
+  }
   a.intent = {
     action: opt.action,
     material: opt.material,
     inventionId: opt.inventionId,
+    targetId: opt.targetId,
+    settlementId: opt.settlementId,
     emoji: opt.emoji,
     until: w.tick + span,
   };
+  if (opt.special === 'reconcile' && opt.targetId !== undefined) {
+    // Der Wille zur Versöhnung mildert schon den eigenen Groll
+    adjustRelation(a, opt.targetId, 0.15);
+  }
   if (opt.inventionId !== undefined) a.project = opt.inventionId;
-  a.thought = thought || opt.emoji;
-  w.showBubble(a, a.thought);
 }
 
 // ---------------------------------------------------------------------------
@@ -606,7 +706,7 @@ function applyIntent(w: World, a: Agent, choice: string | null, thought: string)
 
 export function requestTraits(w: World, a: Agent, parents: [Agent, Agent] | null): void {
   const fmt = (p: Personality): string =>
-    `Neugier ${p.curiosity.toFixed(1)}, Fleiß ${p.diligence.toFixed(1)}, Geselligkeit ${p.sociability.toFixed(1)}, Melancholie ${p.melancholy.toFixed(1)}`;
+    `Neugier ${p.curiosity.toFixed(1)}, Fleiß ${p.diligence.toFixed(1)}, Geselligkeit ${p.sociability.toFixed(1)}, Melancholie ${p.melancholy.toFixed(1)}, Reizbarkeit ${p.temper.toFixed(1)}`;
   const situation = parents
     ? `Ein Kind wird geboren. Eltern: (${fmt(parents[0].personality)}) und (${fmt(parents[1].personality)}). Welche Eigenschaften hat das Kind?`
     : 'Eine neue Figur kommt ohne Besitz und ohne Sprache in diese Welt. Welche Eigenschaften hat sie?';
@@ -642,6 +742,7 @@ export function spawnAgent(w: World, x: number, y: number, ageYears: number, par
 // ---------------------------------------------------------------------------
 
 export function perTickLife(w: World): void {
+  updateRaids(w);
   for (const a of [...w.agents.values()]) {
     if (a.health <= 0) die(w, a, a.needs.hunger > 0.9 ? 'verhungert' : 'erschöpft');
   }
@@ -662,8 +763,9 @@ export function dailyLife(w: World): void {
     for (const id of Object.keys(a.relations)) {
       const k = Number(id);
       if (k === a.partnerId) continue;
-      a.relations[k] *= 0.985;
-      if (a.relations[k] < 0.02) delete a.relations[k];
+      // Groll verblasst langsamer als Zuneigung
+      a.relations[k] *= a.relations[k] < 0 ? 0.992 : 0.985;
+      if (Math.abs(a.relations[k]) < 0.02) delete a.relations[k];
     }
     forgetUnused(w, a);
     pruneLexicon(a.lexicon, (c) => !c.startsWith('inv:') || w.inventions.has(Number(c.slice(4))));
@@ -685,6 +787,7 @@ export function dailyLife(w: World): void {
 
   decayBuildings(w);
   pruneInventions(w);
+  for (const m of [...w.markers.values()]) if (w.tick - m.tick > DAY_TICKS * 60) w.removeMarker(m);
 
   if (w.agents.size > 0 && w.agents.size < WANDERER_BELOW && w.rng.chance(0.08)) arriveWanderer(w);
 }
@@ -744,6 +847,8 @@ export function bearChild(w: World, a: Agent, b: Agent): Agent {
 
 export function die(w: World, a: Agent, cause: string): void {
   const age = Math.floor(w.ageYears(a));
+  w.addMarker('grave', a.x, a.y);
+  a.raidId = null;
   w.removeAgent(a);
   w.stats.deaths++;
   const partner = a.partnerId !== null ? w.agents.get(a.partnerId) : undefined;
@@ -880,11 +985,15 @@ export function applyThought(w: World, r: ThoughtResult): void {
               diligence: clamp01(t.diligence),
               sociability: clamp01(t.sociability),
               melancholy: clamp01(t.melancholy),
+              temper: clamp01(t.temper),
             };
       a.thought = thought;
       w.showBubble(a, thought);
       return;
     }
+    case 'reaction':
+      applyReaction(w, a, choice, thought, Number(req.data.offenderId));
+      return;
     case 'love': {
       a.thought = thought;
       const b = w.agents.get(Number(req.data.otherId));
@@ -913,6 +1022,7 @@ export function personaOf(w: World, a: Agent): ThoughtPersona {
     level(p.diligence, 'fleißig'),
     level(p.sociability, 'gesellig'),
     level(p.melancholy, 'melancholisch'),
+    level(p.temper, 'reizbar'),
   ]
     .filter(Boolean)
     .join(', ');
@@ -926,10 +1036,24 @@ export function personaOf(w: World, a: Agent): ThoughtPersona {
   ]
     .filter(Boolean)
     .join(', ');
+  const named = Object.entries(a.relations)
+    .map(([id, v]) => ({ name: w.nameOf(Number(id)), v }))
+    .sort((x, y) => Math.abs(y.v) - Math.abs(x.v))
+    .slice(0, 4);
+  const friends = named.filter((x) => x.v > 0.4).map((x) => x.name);
+  const foes = named.filter((x) => x.v < ENEMY).map((x) => x.name);
+  const social = [
+    friends.length ? `Mag ${friends.join(', ')}.` : '',
+    foes.length ? `Ist wütend auf ${foes.join(', ')}.` : '',
+    a.partnerId !== null ? `Lebt mit ${w.nameOf(a.partnerId)}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return {
     ageYears: Math.floor(w.ageYears(a)),
     traits: traits || 'ausgeglichen',
     needs: needs || 'zufrieden',
+    social,
     memories: a.memory.slice(-4).map((m) => m.t),
   };
 }

@@ -3,11 +3,11 @@ import type { Personality } from '../shared/types.js';
 import { inheritPersonality, personalityHue } from '../server/sim/agent.js';
 import { Rng } from '../server/sim/rng.js';
 
-const keys: (keyof Personality)[] = ['curiosity', 'diligence', 'sociability', 'melancholy'];
+const keys: (keyof Personality)[] = ['curiosity', 'diligence', 'sociability', 'melancholy', 'temper'];
 
 describe('inheritPersonality', () => {
-  const mum: Personality = { curiosity: 0.9, diligence: 0.2, sociability: 0.8, melancholy: 0.1 };
-  const dad: Personality = { curiosity: 0.7, diligence: 0.4, sociability: 0.6, melancholy: 0.3 };
+  const mum: Personality = { curiosity: 0.9, diligence: 0.2, sociability: 0.8, melancholy: 0.1, temper: 0.2 };
+  const dad: Personality = { curiosity: 0.7, diligence: 0.4, sociability: 0.6, melancholy: 0.3, temper: 0.6 };
 
   it('liegt ohne Mutation zwischen den Eltern', () => {
     const rng = new Rng(3);
@@ -35,7 +35,7 @@ describe('inheritPersonality', () => {
 
   it('ähnelt im Mittel dem Durchschnitt der Eltern', () => {
     const rng = new Rng(5);
-    const sum = { curiosity: 0, diligence: 0, sociability: 0, melancholy: 0 };
+    const sum = { curiosity: 0, diligence: 0, sociability: 0, melancholy: 0, temper: 0 };
     const n = 2000;
     for (let i = 0; i < n; i++) {
       const c = inheritPersonality(rng, mum, dad);

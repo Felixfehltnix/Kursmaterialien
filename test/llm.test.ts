@@ -12,7 +12,7 @@ function req(over: Partial<ThoughtRequest> = {}): ThoughtRequest {
     kind: 'intent',
     agentId: 1,
     priority: 1,
-    persona: { ageYears: 30, traits: 'neugierig', needs: 'hungrig', memories: ['Baute einen Unterstand.'] },
+    persona: { ageYears: 30, traits: 'neugierig', needs: 'hungrig', social: 'Mag Ka.', memories: ['Baute einen Unterstand.'] },
     situation: 'Es ist Tag. Was hat die Figur als Nächstes vor?',
     choices: ['Holz sammeln', 'fischen', 'erkunden', 'nachdenken', 'mit anderen zusammen sein'],
     fallback: { choice: 'fischen', thought: '🐟', idea: null, traits: null },
@@ -66,6 +66,15 @@ describe('parseAnswer – Absichten', () => {
   });
 });
 
+describe('parseAnswer – Reaktionen', () => {
+  it('liest eine Reaktion auf Unrecht', () => {
+    const r = req({ kind: 'reaction', choices: ['verzeihen', 'rächen', 'meiden', 'Freunde holen'], fallback: { choice: 'meiden', thought: '🙈', idea: null, traits: null } });
+    expect(parseAnswer('{"wahl": "Rache", "gedanke": "😤"}', r)).toBeNull();
+    expect(parseAnswer('{"wahl": "rächen", "gedanke": "😤⚔️"}', r)?.choice).toBe('rächen');
+    expect(parseAnswer('{"wahl": "freunde"}', r)?.choice).toBe('Freunde holen');
+  });
+});
+
 describe('parseAnswer – Ideen', () => {
   const ideaReq = (): ThoughtRequest =>
     req({ kind: 'idea', choices: [], fallback: { choice: null, thought: '💡', idea: null, traits: null } });
@@ -87,6 +96,11 @@ describe('parseAnswer – Ideen', () => {
     expect(a?.idea?.emoji).toBe('🪓');
   });
 
+  it('erkennt Waffen und Verteidigung (auch "Schutzwall" nicht als Unterschlupf)', () => {
+    expect(parseAnswer('{"art": "werkzeug", "zweck": "Waffe", "materialien": {"holz": 1, "stein": 1}}', ideaReq())?.idea?.purpose).toBe('weapon');
+    expect(parseAnswer('{"art": "bauwerk", "zweck": "Schutzwall", "materialien": {"holz": 12}}', ideaReq())?.idea?.purpose).toBe('defense');
+  });
+
   it('verwirft unbekannte Materialien und begrenzt Mengen', () => {
     const a = parseAnswer('{"art": "bauwerk", "zweck": "schutz", "materialien": {"gold": 5, "holz": 999}}', ideaReq());
     expect(a?.idea?.materials).toEqual({ wood: 20 });
@@ -104,7 +118,9 @@ describe('parseAnswer – Eigenschaften', () => {
 
   it('liest Zahlen und skaliert 0–10 auf 0–1', () => {
     const a = parseAnswer('{"neugier": 0.8, "fleiss": 7, "geselligkeit": "0,4", "melancholie": 0.1}', traitReq());
-    expect(a?.traits).toEqual({ curiosity: 0.8, diligence: 0.7, sociability: 0.4, melancholy: 0.1 });
+    expect(a?.traits).toEqual({ curiosity: 0.8, diligence: 0.7, sociability: 0.4, melancholy: 0.1, temper: 0.4 });
+    const b = parseAnswer('{"neugier": 0.8, "fleiß": 0.2, "geselligkeit": 0.4, "melancholie": 0.1, "reizbarkeit": 0.9}', traitReq());
+    expect(b?.traits?.temper).toBe(0.9);
   });
 
   it('gibt null zurück, wenn etwas fehlt', () => {

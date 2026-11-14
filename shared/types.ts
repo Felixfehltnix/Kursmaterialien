@@ -35,7 +35,9 @@ export type Purpose =
   | 'carrying'
   | 'community'
   | 'beauty'
-  | 'food';
+  | 'food'
+  | 'weapon'
+  | 'defense';
 
 export const PURPOSES: readonly Purpose[] = [
   'shelter',
@@ -47,6 +49,8 @@ export const PURPOSES: readonly Purpose[] = [
   'community',
   'beauty',
   'food',
+  'weapon',
+  'defense',
 ];
 
 export const PURPOSE_EMOJI: Record<Purpose, string> = {
@@ -59,6 +63,8 @@ export const PURPOSE_EMOJI: Record<Purpose, string> = {
   community: '⭕',
   beauty: '🗿',
   food: '🍲',
+  weapon: '🗡️',
+  defense: '🛡️',
 };
 
 export type MaterialMap = Partial<Record<Material, number>>;
@@ -85,7 +91,12 @@ export type ActionKind =
   | 'idle'
   | 'think'
   | 'build'
-  | 'craft';
+  | 'craft'
+  | 'fight'
+  | 'flee'
+  | 'steal'
+  | 'give'
+  | 'raid';
 
 export const ACTION_EMOJI: Record<ActionKind, string> = {
   wander: '🚶',
@@ -100,6 +111,11 @@ export const ACTION_EMOJI: Record<ActionKind, string> = {
   think: '💭',
   build: '🔨',
   craft: '🛠️',
+  fight: '⚔️',
+  flee: '💨',
+  steal: '🫳',
+  give: '🎁',
+  raid: '🚩',
 };
 
 export interface Personality {
@@ -107,6 +123,7 @@ export interface Personality {
   diligence: number; // Fleiß
   sociability: number; // Geselligkeit
   melancholy: number; // Melancholie
+  temper: number; // Reizbarkeit
 }
 
 export interface Needs {
@@ -136,11 +153,16 @@ export interface AgentLite {
   say: string | null;
   /** Gedankenblase (Emojis) */
   bubble: string | null;
+  /** Farbton der eigenen Gruppe (Siedlung) oder null */
+  groupHue: number | null;
+  /** Verletzt (geringe Gesundheit) */
+  hurt: boolean;
 }
 
 export interface RelationView {
   id: number;
   name: string;
+  /** -1 (Feindschaft) bis 1 (Zuneigung) */
   affection: number;
 }
 
@@ -190,6 +212,16 @@ export interface SettlementView {
   name: string;
   x: number;
   y: number;
+  /** Farbe der Gruppe */
+  hue: number;
+}
+
+/** Spuren in der Welt, die keine Erfindung sind (z. B. Gräber) */
+export interface MarkerView {
+  id: number;
+  kind: 'grave';
+  x: number;
+  y: number;
 }
 
 export interface ClockView {
@@ -218,6 +250,7 @@ export interface SnapshotMessage {
   buildings: BuildingView[];
   settlements: SettlementView[];
   inventions: InventionView[];
+  markers: MarkerView[];
 }
 
 export interface DeltaMessage {
@@ -231,6 +264,8 @@ export interface DeltaMessage {
   removedSettlements?: number[];
   inventions?: InventionView[];
   removedInventions?: number[];
+  markers?: MarkerView[];
+  removedMarkers?: number[];
   /** Flache Liste [index, wert, index, wert, …] geänderter Rohstofffelder */
   resources?: number[];
 }

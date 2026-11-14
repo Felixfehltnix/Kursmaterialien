@@ -141,8 +141,8 @@ describe('Lebenszyklus', () => {
   it('LLM-Eigenschaften eines Kindes bleiben nahe an den Eltern', () => {
     const w = World.create({ seed: 9 });
     const [a, b] = [...w.agents.values()];
-    a.personality = { curiosity: 0.2, diligence: 0.2, sociability: 0.2, melancholy: 0.2 };
-    b.personality = { curiosity: 0.3, diligence: 0.3, sociability: 0.3, melancholy: 0.3 };
+    a.personality = { curiosity: 0.2, diligence: 0.2, sociability: 0.2, melancholy: 0.2, temper: 0.2 };
+    b.personality = { curiosity: 0.3, diligence: 0.3, sociability: 0.3, melancholy: 0.3, temper: 0.3 };
     w.takeThoughtRequests();
     const child = bearChild(w, a, b);
     const req = w.takeThoughtRequests().find((r) => r.kind === 'traits')!;
@@ -151,7 +151,7 @@ describe('Lebenszyklus', () => {
       choice: null,
       thought: '👶',
       idea: null,
-      traits: { curiosity: 1, diligence: 1, sociability: 1, melancholy: 1 },
+      traits: { curiosity: 1, diligence: 1, sociability: 1, melancholy: 1, temper: 1 },
       source: 'llm',
     });
     w.step();
@@ -184,6 +184,7 @@ describe('Lebenszyklus', () => {
       diligence: 1 - a.personality.diligence,
       sociability: 1 - a.personality.sociability,
       melancholy: 1 - a.personality.melancholy,
+      temper: 1 - a.personality.temper,
     };
     expect(same).toBeGreaterThan(compatibility(a, b));
   });

@@ -7,6 +7,7 @@ import type {
   ClockView,
   DeltaMessage,
   InventionView,
+  MarkerView,
   SettlementView,
   SnapshotMessage,
 } from '../shared/types.js';
@@ -32,6 +33,7 @@ export class ClientWorld {
   buildings = new Map<number, BuildingView>();
   settlements = new Map<number, SettlementView>();
   inventions = new Map<number, InventionView>();
+  markers = new Map<number, MarkerView>();
   selected: number | null = null;
   detail: AgentDetail | null = null;
   /** Zeitpunkt des letzten Ticks, für die Interpolation der Tageszeit */
@@ -51,6 +53,7 @@ export class ClientWorld {
     this.buildings = new Map(s.buildings.map((b) => [b.id, b]));
     this.settlements = new Map(s.settlements.map((x) => [x.id, x]));
     this.inventions = new Map(s.inventions.map((i) => [i.id, i]));
+    this.markers = new Map(s.markers.map((m) => [m.id, m]));
     this.lastTickAt = now;
   }
 
@@ -84,6 +87,8 @@ export class ClientWorld {
     if (d.removedSettlements) for (const id of d.removedSettlements) this.settlements.delete(id);
     if (d.inventions) for (const i of d.inventions) this.inventions.set(i.id, i);
     if (d.removedInventions) for (const id of d.removedInventions) this.inventions.delete(id);
+    if (d.markers) for (const m of d.markers) this.markers.set(m.id, m);
+    if (d.removedMarkers) for (const id of d.removedMarkers) this.markers.delete(id);
     const changed: number[] = [];
     if (d.resources) {
       for (let i = 0; i < d.resources.length; i += 2) {

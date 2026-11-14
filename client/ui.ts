@@ -99,6 +99,7 @@ export class Ui {
     html += bar('🔨', 'Fleiß', d.personality.diligence, 'trait');
     html += bar('🗣️', 'Geselligkeit', d.personality.sociability, 'trait');
     html += bar('🌧️', 'Melancholie', d.personality.melancholy, 'trait');
+    html += bar('😤', 'Reizbarkeit', d.personality.temper, 'trait');
     html += '</div>';
 
     const things = MATERIALS.filter((m) => d.inventory[m] > 0).map(
@@ -132,7 +133,8 @@ export class Ui {
     for (const r of d.relations) {
       if (r.id === d.partnerId || d.parents.includes(r.id) || d.childrenIds.includes(r.id)) continue;
       if (!this.world.agents.has(r.id)) continue;
-      people.push(`🤝 ${link(r.id, r.name)} ${'·'.repeat(Math.max(1, Math.round(r.affection * 5)))}`);
+      const strength = Math.max(1, Math.round(Math.abs(r.affection) * 5));
+      people.push(r.affection < 0 ? `💢 ${link(r.id, r.name)} ${'·'.repeat(strength)}` : `🤝 ${link(r.id, r.name)} ${'·'.repeat(strength)}`);
     }
     if (people.length) html += `<div class="section" title="Menschen">👥</div><div class="row">${people.map((p) => `<span class="chip">${p}</span>`).join('')}</div>`;
 

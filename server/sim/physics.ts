@@ -36,8 +36,8 @@ export const MATERIAL_PROPS: Record<Material, MaterialProps> = {
 
 /** Welche Zwecke für welche Art körperlich überhaupt Sinn ergeben. */
 const ALLOWED: Record<InventionKind, readonly Purpose[]> = {
-  structure: ['shelter', 'warmth', 'storage', 'fishing', 'community', 'beauty', 'food'],
-  tool: ['gathering', 'fishing', 'carrying', 'shelter', 'beauty', 'warmth'],
+  structure: ['shelter', 'warmth', 'storage', 'fishing', 'community', 'beauty', 'food', 'defense'],
+  tool: ['gathering', 'fishing', 'carrying', 'shelter', 'beauty', 'warmth', 'weapon', 'defense'],
   food: ['food'],
 };
 
@@ -147,6 +147,11 @@ export function evaluateIdea(spec: IdeaSpec): Evaluation {
         if ((m.berries ?? 0) < 2) reason = 'keine Saat';
         else strength = clamp01((m.berries ?? 0) / 6 + binding * 0.03);
         break;
+      case 'defense':
+        // Palisade oder Mauer: viel Stabiles
+        if (sturdy < 6) reason = 'hält niemanden auf';
+        else strength = clamp01(sturdy / 20 + binding * 0.02);
+        break;
       default:
         reason = 'unbekannt';
     }
@@ -187,6 +192,16 @@ export function evaluateIdea(spec: IdeaSpec): Evaluation {
         // Fackel
         if (burnable < 1 || binding < 0.5) reason = 'hält keine Flamme';
         else strength = 0.4;
+        break;
+      case 'weapon':
+        // Spitze oder Schneide, dazu ein Griff
+        if (sharp < 1 || (m.wood ?? 0) + binding < 1) reason = 'stumpf oder ohne Griff';
+        else strength = clamp01(0.3 + Math.min(sharp, 3) * 0.15 + Math.min(m.wood ?? 0, 2) * 0.08);
+        break;
+      case 'defense':
+        // Schild oder Rüstung: stabil und gebunden, aber tragbar
+        if (sturdy < 1.5 || binding < 1) reason = 'schützt nicht';
+        else strength = clamp01((sturdy + binding * 0.5) / 6);
         break;
       default:
         reason = 'unbekannt';

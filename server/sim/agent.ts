@@ -32,6 +32,10 @@ export interface Intent {
   action: ActionKind;
   material?: Material;
   inventionId?: number;
+  /** Ziel-Figur (teilen, wegnehmen, angreifen, versöhnen) */
+  targetId?: number;
+  /** Ziel-Siedlung (Überfall, Frieden) */
+  settlementId?: number;
   /** Anzeige, z. B. "🎣" */
   emoji: string;
   until: number;
@@ -55,7 +59,7 @@ export interface Agent {
   inventory: Inventory;
   /** Werkzeuge und zubereitetes Essen: Erfindungs-ID -> Anzahl */
   items: Record<number, number>;
-  /** Zuneigung zu anderen Figuren, 0–1 */
+  /** Haltung zu anderen Figuren: -1 (Feindschaft) bis 1 (Zuneigung) */
   relations: Record<number, number>;
   partnerId: number | null;
   parents: number[];
@@ -88,6 +92,14 @@ export interface Agent {
   sayUntil: number;
   bubble: string | null;
   bubbleUntil: number;
+  /** Ort, an dem die Figur neu anfangen will (selbst gewählt) */
+  pioneerSite: [number, number] | null;
+  /** Figuren, die sie meidet */
+  avoid: number[];
+  /** Frühester Tick für die nächste Reaktion auf ein Unrecht */
+  reactionCooldown: number;
+  /** Teilnahme an einem Überfall */
+  raidId: number | null;
 }
 
 export function emptyInventory(): Inventory {
@@ -104,6 +116,7 @@ export function randomPersonality(rng: Rng): Personality {
     diligence: rng.next(),
     sociability: rng.next(),
     melancholy: rng.next() * 0.8,
+    temper: rng.next() * 0.9,
   };
 }
 
@@ -123,6 +136,7 @@ export function inheritPersonality(rng: Rng, a: Personality, b: Personality, mut
     diligence: mix(a.diligence, b.diligence),
     sociability: mix(a.sociability, b.sociability),
     melancholy: mix(a.melancholy, b.melancholy),
+    temper: mix(a.temper, b.temper),
   };
 }
 
@@ -138,12 +152,13 @@ export function constrainChildTraits(proposed: Personality, a: Personality, b: P
     diligence: fit(proposed.diligence, a.diligence, b.diligence),
     sociability: fit(proposed.sociability, a.sociability, b.sociability),
     melancholy: fit(proposed.melancholy, a.melancholy, b.melancholy),
+    temper: fit(proposed.temper, a.temper, b.temper),
   };
 }
 
 /** Farbton aus der Persönlichkeit, damit ähnliche Figuren ähnlich aussehen. */
 export function personalityHue(p: Personality): number {
-  return Math.round((p.curiosity * 140 + p.sociability * 120 + p.diligence * 60 + p.melancholy * 40) % 360);
+  return Math.round((p.curiosity * 140 + p.sociability * 120 + p.diligence * 60 + p.melancholy * 40 + p.temper * 30) % 360);
 }
 
 export function addMemory(agent: Agent, e: string, t: string): void {

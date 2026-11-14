@@ -20,6 +20,12 @@ export interface Perception {
   canCraft: boolean;
   /** Tragegrenze für das gebrauchte Material erreicht */
   carryFull: boolean;
+  /** Stärkster Groll gegen jemanden in der Nähe (0 = keiner, 1 = Todfeind) */
+  enemyHate: number;
+  /** Ein hungriger Freund in der Nähe (zum Teilen) */
+  hungryFriendNearby: boolean;
+  /** Jemand in der Nähe hat Essen (zum Wegnehmen) */
+  stealTargetNearby: boolean;
   /** Absicht (vom LLM) */
   intent: ActionKind | null;
   lastAction: ActionKind;
@@ -31,7 +37,7 @@ export interface ScoredAction {
   score: number;
 }
 
-const CHILD_ACTIONS: ReadonlySet<ActionKind> = new Set(['wander', 'explore', 'forage', 'fish', 'eat', 'sleep', 'talk', 'idle']);
+const CHILD_ACTIONS: ReadonlySet<ActionKind> = new Set(['wander', 'explore', 'forage', 'fish', 'eat', 'sleep', 'talk', 'idle', 'flee', 'give']);
 /** Reflexe: Absichten überstimmen sie nicht. */
 const INTENT_BONUS = 0.6;
 
@@ -53,6 +59,11 @@ export function scoreActions(n: Needs, p: Personality, per: Perception): ScoredA
     think: 0,
     build: 0,
     craft: 0,
+    fight: 0,
+    flee: 0,
+    steal: 0,
+    give: 0,
+    raid: 0,
   };
   const awake = per.isNight ? 0.5 : 1;
   const fit = Math.min(1, n.energy * 1.5) * (1 - n.hunger * 0.6);
@@ -86,6 +97,13 @@ export function scoreActions(n: Needs, p: Personality, per: Perception): ScoredA
   s.wander = (0.08 + n.boredom * 0.12) * awake;
   if (per.talkPartnerNearby) s.talk = (n.loneliness * (0.4 + p.sociability) * 1.2 + p.sociability * 0.1) * awake;
   s.idle = 0.04 + p.melancholy * 0.22 + (1 - n.energy) * 0.15;
+
+  // Soziales: Groll kann in Gewalt umschlagen, Hunger in Diebstahl, Zuneigung in Teilen
+  if (per.enemyHate > 0.55) s.fight = p.temper * (per.enemyHate - 0.45) * 1.6 * fit * awake;
+  if (per.stealTargetNearby && per.food === 0 && n.hunger > 0.6) {
+    s.steal = (n.hunger - 0.5) * (0.4 + p.temper * 0.5) * (1 - p.diligence * 0.4) * 1.4 * awake;
+  }
+  if (per.hungryFriendNearby && per.food >= 3) s.give = p.sociability * 0.45 * awake;
 
   // Absicht: kräftiger Schub, solange sie machbar ist
   if (per.intent && !(per.child && !CHILD_ACTIONS.has(per.intent))) {

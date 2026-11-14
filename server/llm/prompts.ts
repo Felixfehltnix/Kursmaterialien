@@ -14,6 +14,7 @@ export function buildMessages(req: ThoughtRequest): ChatMessage[] {
   if (req.persona && req.kind !== 'traits') {
     const p = req.persona;
     lines.push(`Figur: ${p.ageYears} Jahre, ${p.traits}. Befinden: ${p.needs}.`);
+    if (p.social) lines.push(`Beziehungen: ${p.social}`);
     if (p.memories.length) lines.push(`Erinnerungen: ${p.memories.join(' ')}`);
   }
   lines.push(`Lage: ${req.situation}`);
@@ -21,6 +22,7 @@ export function buildMessages(req: ThoughtRequest): ChatMessage[] {
   switch (req.kind) {
     case 'intent':
     case 'love':
+    case 'reaction':
       lines.push(`Möglichkeiten: ${req.choices.map((c) => `"${c}"`).join(', ')}.`);
       lines.push('Wähle genau eine davon. Der Gedanke besteht nur aus 1 bis 4 Emojis.');
       lines.push(`Antwortformat: {"wahl": "${req.choices[0]}", "gedanke": "🤔"}`);
@@ -31,14 +33,16 @@ export function buildMessages(req: ThoughtRequest): ChatMessage[] {
       );
       lines.push('Materialien: holz, stein, faser, fisch, beeren (Anzahl jeweils 1 bis 20).');
       lines.push('Art: bauwerk, werkzeug oder essen.');
-      lines.push('Zweck: schutz, wärme, lager, fischen, sammeln, tragen, gemeinschaft, schönheit oder nahrung.');
+      lines.push('Zweck: schutz, wärme, lager, fischen, sammeln, tragen, gemeinschaft, schönheit, nahrung, waffe oder verteidigung.');
       lines.push(
         'Antwortformat: {"emoji": "⛺", "art": "bauwerk", "zweck": "schutz", "materialien": {"holz": 6, "faser": 3}, "gedanke": "💡⛺"}',
       );
       break;
     case 'traits':
-      lines.push('Gib vier Eigenschaften als Zahlen zwischen 0 und 1 an. Der Gedanke besteht nur aus Emojis.');
-      lines.push('Antwortformat: {"neugier": 0.5, "fleiß": 0.5, "geselligkeit": 0.5, "melancholie": 0.3, "gedanke": "👶"}');
+      lines.push('Gib fünf Eigenschaften als Zahlen zwischen 0 und 1 an. Der Gedanke besteht nur aus Emojis.');
+      lines.push(
+        'Antwortformat: {"neugier": 0.5, "fleiß": 0.5, "geselligkeit": 0.5, "melancholie": 0.3, "reizbarkeit": 0.4, "gedanke": "👶"}',
+      );
       break;
   }
 

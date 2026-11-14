@@ -3,7 +3,7 @@ import type { ActionKind, Needs, Personality } from '../shared/types.js';
 import { Rng } from '../server/sim/rng.js';
 import { type Perception, rankActions, scoreActions } from '../server/sim/utility.js';
 
-const neutral: Personality = { curiosity: 0.5, diligence: 0.5, sociability: 0.5, melancholy: 0.3 };
+const neutral: Personality = { curiosity: 0.5, diligence: 0.5, sociability: 0.5, melancholy: 0.3, temper: 0.5 };
 const calm: Needs = { hunger: 0.2, energy: 0.8, loneliness: 0.2, boredom: 0.2, meaning: 0.7 };
 const per = (over: Partial<Perception> = {}): Perception => ({
   child: false,
@@ -16,6 +16,9 @@ const per = (over: Partial<Perception> = {}): Perception => ({
   canBuild: false,
   canCraft: false,
   carryFull: false,
+  enemyHate: 0,
+  hungryFriendNearby: false,
+  stealTargetNearby: false,
   intent: null,
   lastAction: 'idle',
   sameActionCount: 0,
@@ -104,6 +107,33 @@ describe('scoreActions', () => {
     const fresh = score('gather', calm, neutral, per({ ...pc, lastAction: 'gather', sameActionCount: 1 }));
     const tired = score('gather', calm, neutral, per({ ...pc, lastAction: 'gather', sameActionCount: 9 }));
     expect(tired).toBeLessThan(fresh);
+  });
+});
+
+describe('soziales Verhalten', () => {
+  it('Groll kann bei Reizbaren in Gewalt umschlagen, Sanfte bleiben ruhig', () => {
+    const angry = { ...neutral, temper: 1 };
+    const calmOne = { ...neutral, temper: 0 };
+    expect(score('fight', calm, angry, per({ enemyHate: 0.9 }))).toBeGreaterThan(0);
+    expect(score('fight', calm, calmOne, per({ enemyHate: 0.9 }))).toBe(0);
+    expect(score('fight', calm, angry, per({ enemyHate: 0.3 }))).toBe(0);
+  });
+
+  it('Hunger ohne Essen kann zu Diebstahl führen', () => {
+    expect(score('steal', { ...calm, hunger: 0.9 }, neutral, per({ stealTargetNearby: true }))).toBeGreaterThan(0);
+    expect(score('steal', { ...calm, hunger: 0.9 }, neutral, per({ stealTargetNearby: true, food: 2 }))).toBe(0);
+  });
+
+  it('Gesellige teilen mit hungrigen Freunden', () => {
+    expect(score('give', calm, { ...neutral, sociability: 0.9 }, per({ hungryFriendNearby: true, food: 4 }))).toBeGreaterThan(0);
+  });
+
+  it('Kinder kämpfen und stehlen nicht', () => {
+    const kinds = scoreActions({ ...calm, hunger: 0.9 }, { ...neutral, temper: 1 }, per({ child: true, enemyHate: 1, stealTargetNearby: true })).map(
+      (a) => a.kind,
+    );
+    expect(kinds).not.toContain('fight');
+    expect(kinds).not.toContain('steal');
   });
 });
 

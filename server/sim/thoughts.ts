@@ -10,13 +10,16 @@ import type { IdeaSpec } from './physics.js';
  * idea   – eine spontane Idee, etwas Neues zu erschaffen (frei)
  * traits – Eigenschaften einer neuen Figur (Geburt oder Ankunft)
  * love   – Gefühle gestehen oder abwarten
+ * reaction – Antwort auf erlittenes Unrecht (verzeihen, rächen, meiden, Freunde holen)
  */
-export type ThoughtKind = 'intent' | 'idea' | 'traits' | 'love';
+export type ThoughtKind = 'intent' | 'idea' | 'traits' | 'love' | 'reaction';
 
 export interface ThoughtPersona {
   ageYears: number;
   traits: string;
   needs: string;
+  /** Freunde und Feinde, in einem Satz */
+  social: string;
   memories: string[];
 }
 

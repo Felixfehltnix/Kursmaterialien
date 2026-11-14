@@ -60,6 +60,20 @@ describe('evaluateIdea – die Physik entscheidet', () => {
   });
 });
 
+describe('Waffen und Verteidigung', () => {
+  it('ein Speer braucht Spitze und Griff', () => {
+    expect(evaluateIdea(idea({ kind: 'tool', purpose: 'weapon', materials: { wood: 2 } })).strength).toBe(0);
+    expect(evaluateIdea(idea({ kind: 'tool', purpose: 'weapon', materials: { wood: 1, stone: 1 } })).strength).toBeGreaterThan(0);
+  });
+
+  it('ein Schild muss stabil und gebunden sein, eine Palisade braucht viel Stabiles', () => {
+    expect(evaluateIdea(idea({ kind: 'tool', purpose: 'defense', materials: { wood: 2, fiber: 2 } })).strength).toBeGreaterThan(0);
+    expect(evaluateIdea(idea({ kind: 'tool', purpose: 'defense', materials: { berries: 3 } })).strength).toBe(0);
+    expect(evaluateIdea(idea({ purpose: 'defense', materials: { wood: 4 } })).strength).toBe(0);
+    expect(evaluateIdea(idea({ purpose: 'defense', materials: { wood: 12, stone: 4 } })).strength).toBeGreaterThan(0);
+  });
+});
+
 describe('normalizeMaterials', () => {
   it('rundet, begrenzt und verwirft Unsinn', () => {
     expect(normalizeMaterials({ wood: 2.6, stone: -1, fiber: 99, fish: NaN })).toEqual({ wood: 3, fiber: 30 });

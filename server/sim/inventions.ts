@@ -44,6 +44,8 @@ const PURPOSE_DE: Record<Purpose, string> = {
   community: 'Gemeinschaft',
   beauty: 'Schönheit',
   food: 'Nahrung',
+  weapon: 'Kampf',
+  defense: 'Verteidigung',
 };
 const MATERIAL_DE: Record<Material, string> = { wood: 'Holz', stone: 'Stein', fiber: 'Faser', fish: 'Fisch', berries: 'Beeren' };
 
@@ -168,7 +170,16 @@ const KINDS_FOR: Record<Purpose, InventionKind[]> = {
   community: ['structure'],
   beauty: ['structure', 'tool'],
   food: ['food', 'structure'],
+  weapon: ['tool'],
+  defense: ['structure', 'tool'],
 };
+
+/** Wie bedroht fühlt sich die Figur? 0–1 (aus negativen Beziehungen) */
+export function fear(a: Agent): number {
+  let worst = 0;
+  for (const v of Object.values(a.relations)) if (v < worst) worst = v;
+  return Math.min(1, -worst);
+}
 
 /** Welcher Zweck liegt der Figur gerade nahe? (für Zufallsideen) */
 export function pressingPurpose(w: World, a: Agent): Purpose {
@@ -183,6 +194,9 @@ export function pressingPurpose(w: World, a: Agent): Purpose {
     ['community', n.loneliness * 0.6],
     ['beauty', (1 - n.meaning) * 0.6],
     ['storage', 0.15],
+    // Wer Feinde hat, denkt an Waffen und Schutz
+    ['weapon', fear(a) * (0.4 + a.personality.temper * 0.6)],
+    ['defense', fear(a) * (1 - a.personality.temper * 0.5)],
   ];
   let total = 0;
   for (const [, s] of options) total += s;

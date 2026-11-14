@@ -6,6 +6,7 @@ import type {
   DeltaMessage,
   Inventory,
   InventionView,
+  MarkerView,
   SettlementView,
   SnapshotMessage,
 } from '../../shared/types.js';
@@ -40,6 +41,27 @@ export interface Settlement {
   foundedDay: number;
   /** Gemeinsamer Vorrat (nur mit Lager nutzbar) */
   stock: Inventory;
+  /** Farbe der Gruppe (von der Gründerfigur) */
+  hue: number;
+}
+
+/** Ein gemeinsamer Überfall einer Gruppe auf eine andere Siedlung */
+export interface Raid {
+  id: number;
+  leaderId: number;
+  fromSettlement: number | null;
+  targetSettlement: number;
+  members: number[];
+  startTick: number;
+  endTick: number;
+}
+
+export interface Marker {
+  id: number;
+  kind: 'grave';
+  x: number;
+  y: number;
+  tick: number;
 }
 
 export interface WorldOptions {
@@ -52,6 +74,7 @@ export interface WorldOptions {
 export interface WorldStats {
   births: number;
   deaths: number;
+  killed: number;
 }
 
 const DAWN = 0.22;
@@ -62,7 +85,7 @@ const START_OFFSET = Math.floor(DAY_TICKS * 0.3);
 const SAY_TICKS = 4;
 const BUBBLE_TICKS = 6;
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface SavedWorld {
   version: number;
@@ -77,6 +100,8 @@ export interface SavedWorld {
   buildings: Building[];
   settlements: Settlement[];
   inventions: Invention[];
+  raids: Raid[];
+  markers: Marker[];
   stats: WorldStats;
   deceased: Record<number, string>;
   nextIds: World['nextIds'];
@@ -94,11 +119,13 @@ export class World {
   readonly buildings = new Map<number, Building>();
   readonly settlements = new Map<number, Settlement>();
   readonly inventions = new Map<number, Invention>();
+  readonly raids = new Map<number, Raid>();
+  readonly markers = new Map<number, Marker>();
   /** Feldindex -> Gebäude-ID */
   readonly buildingAt = new Map<number, number>();
-  stats: WorldStats = { births: 0, deaths: 0 };
+  stats: WorldStats = { births: 0, deaths: 0, killed: 0 };
   deceased: Record<number, string> = {};
-  nextIds = { agent: 1, building: 1, settlement: 1, invention: 1, thought: 1 };
+  nextIds = { agent: 1, building: 1, settlement: 1, invention: 1, thought: 1, raid: 1, marker: 1 };
   emptySince: number | null = null;
 
   /** Interne Ereignisse – nur für Server-Logs und das Simulationsskript, nicht für Zuschauer */
@@ -119,6 +146,8 @@ export class World {
   private removedSettlements: number[] = [];
   private dirtyInventions = new Set<number>();
   private removedInventions: number[] = [];
+  private dirtyMarkers = new Set<number>();
+  private removedMarkers: number[] = [];
 
   private constructor(seed: number, map: GameMap, rng: Rng) {
     this.seed = seed;
@@ -146,6 +175,8 @@ export class World {
     }
     for (const s of save.settlements) w.settlements.set(s.id, s);
     for (const i of save.inventions) w.inventions.set(i.id, i);
+    for (const r of save.raids) w.raids.set(r.id, r);
+    for (const m of save.markers) w.markers.set(m.id, m);
     w.stats = save.stats;
     w.deceased = save.deceased;
     w.nextIds = save.nextIds;
@@ -173,6 +204,8 @@ export class World {
       buildings: [...this.buildings.values()].map((b) => ({ ...b })),
       settlements: [...this.settlements.values()].map((s) => structuredClone(s)),
       inventions: [...this.inventions.values()].map((i) => structuredClone(i)),
+      raids: [...this.raids.values()].map((r) => structuredClone(r)),
+      markers: [...this.markers.values()].map((m) => ({ ...m })),
       stats: { ...this.stats },
       deceased: { ...this.deceased },
       nextIds: { ...this.nextIds },
@@ -307,6 +340,10 @@ export class World {
       sayUntil: 0,
       bubble: null,
       bubbleUntil: 0,
+      pioneerSite: null,
+      avoid: [],
+      reactionCooldown: 0,
+      raidId: null,
     };
     this.agents.set(a.id, a);
     return a;
@@ -392,8 +429,8 @@ export class World {
     this.dirtyBuildings.add(b.id);
   }
 
-  addSettlement(name: string, x: number, y: number): Settlement {
-    const s: Settlement = { id: this.nextIds.settlement++, name, x, y, foundedDay: this.day, stock: emptyInventory() };
+  addSettlement(name: string, x: number, y: number, hue = 30): Settlement {
+    const s: Settlement = { id: this.nextIds.settlement++, name, x, y, foundedDay: this.day, stock: emptyInventory(), hue };
     this.settlements.set(s.id, s);
     this.dirtySettlements.add(s.id);
     return s;
@@ -409,6 +446,25 @@ export class World {
         this.dirtyBuildings.add(b.id);
       }
     }
+  }
+
+  addMarker(kind: Marker['kind'], x: number, y: number): Marker {
+    const m: Marker = { id: this.nextIds.marker++, kind, x, y, tick: this.tick };
+    this.markers.set(m.id, m);
+    this.dirtyMarkers.add(m.id);
+    return m;
+  }
+
+  removeMarker(m: Marker): void {
+    this.markers.delete(m.id);
+    this.dirtyMarkers.delete(m.id);
+    this.removedMarkers.push(m.id);
+  }
+
+  /** Gruppe (Siedlung) einer Figur über ihr Zuhause */
+  groupOf(a: Agent): number | null {
+    const home = a.homeId !== null ? this.buildings.get(a.homeId) : undefined;
+    return home?.settlementId ?? null;
   }
 
   addInvention(inv: Invention): void {
@@ -474,7 +530,14 @@ export class World {
       thinking: a.pendingThought !== null,
       say: a.sayUntil >= this.tick ? a.say : null,
       bubble: a.bubbleUntil >= this.tick ? a.bubble : null,
+      groupHue: this.groupHue(a),
+      hurt: a.health < 0.4,
     };
+  }
+
+  private groupHue(a: Agent): number | null {
+    const g = this.groupOf(a);
+    return g !== null ? (this.settlements.get(g)?.hue ?? null) : null;
   }
 
   detail(id: number): AgentDetail | null {
@@ -502,6 +565,7 @@ export class World {
         diligence: r2(a.personality.diligence),
         sociability: r2(a.personality.sociability),
         melancholy: r2(a.personality.melancholy),
+        temper: r2(a.personality.temper),
       },
       needs: {
         hunger: r2(a.needs.hunger),
@@ -540,7 +604,11 @@ export class World {
   }
 
   settlementView(s: Settlement): SettlementView {
-    return { id: s.id, name: s.name, x: s.x, y: s.y };
+    return { id: s.id, name: s.name, x: s.x, y: s.y, hue: s.hue };
+  }
+
+  markerView(m: Marker): MarkerView {
+    return { id: m.id, kind: m.kind, x: m.x, y: m.y };
   }
 
   snapshot(tickMs: number): SnapshotMessage {
@@ -558,6 +626,7 @@ export class World {
       buildings: [...this.buildings.values()].map((b) => this.buildingView(b)),
       settlements: [...this.settlements.values()].map((s) => this.settlementView(s)),
       inventions: [...this.inventions.values()].map((i) => inventionView(i)),
+      markers: [...this.markers.values()].map((m) => this.markerView(m)),
     };
   }
 
@@ -573,6 +642,8 @@ export class World {
     this.removedSettlements = [];
     this.dirtyInventions.clear();
     this.removedInventions = [];
+    this.dirtyMarkers.clear();
+    this.removedMarkers = [];
     this.map.dirtyResources.clear();
   }
 
@@ -630,6 +701,18 @@ export class World {
     if (this.removedSettlements.length) {
       delta.removedSettlements = this.removedSettlements;
       this.removedSettlements = [];
+    }
+    if (this.dirtyMarkers.size) {
+      delta.markers = [];
+      for (const id of this.dirtyMarkers) {
+        const m = this.markers.get(id);
+        if (m) delta.markers.push(this.markerView(m));
+      }
+      this.dirtyMarkers.clear();
+    }
+    if (this.removedMarkers.length) {
+      delta.removedMarkers = this.removedMarkers;
+      this.removedMarkers = [];
     }
     if (this.map.dirtyResources.size) {
       const res: number[] = [];

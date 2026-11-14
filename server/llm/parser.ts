@@ -108,6 +108,8 @@ const KIND_WORDS: [RegExp, InventionKind][] = [
   [/^(essen|speise|nahrung|food|gericht|mahlzeit)/, 'food'],
 ];
 const PURPOSE_WORDS: [RegExp, Purpose][] = [
+  [/^(verteidigung|schutzwall|wall|mauer|palisade|zaun|schild|rüstung|abwehr|defense)/, 'defense'],
+  [/^(waffe|kampf|speer|keule|jagd|weapon|krieg)/, 'weapon'],
   [/^(schutz|unterschlupf|shelter|kleidung|dach)/, 'shelter'],
   [/^(wärme|waerme|feuer|warmth|heat)/, 'warmth'],
   [/^(lager|vorrat|storage|aufbewahr)/, 'storage'],
@@ -159,13 +161,14 @@ function num(v: unknown): number | null {
   return Math.max(0, Math.min(1, scaled));
 }
 
-export function parseTraits(obj: Record<string, unknown>): Personality | null {
+export function parseTraits(obj: Record<string, unknown>, fallbackTemper = 0.4): Personality | null {
   const curiosity = num(obj.neugier ?? obj.curiosity);
   const diligence = num(obj['fleiß'] ?? obj.fleiss ?? obj.diligence);
   const sociability = num(obj.geselligkeit ?? obj.sociability);
   const melancholy = num(obj.melancholie ?? obj.melancholy);
+  const temper = num(obj.reizbarkeit ?? obj.temper ?? obj.jähzorn ?? obj.aggression);
   if (curiosity === null || diligence === null || sociability === null || melancholy === null) return null;
-  return { curiosity, diligence, sociability, melancholy };
+  return { curiosity, diligence, sociability, melancholy, temper: temper ?? fallbackTemper };
 }
 
 /**
@@ -181,7 +184,8 @@ export function parseAnswer(raw: string, req: ThoughtRequest): ThoughtAnswer | n
 
   switch (req.kind) {
     case 'intent':
-    case 'love': {
+    case 'love':
+    case 'reaction': {
       const choice = matchChoice(pickString(obj, CHOICE_KEYS), req.choices);
       if (!choice) return null;
       return { choice, thought, idea: null, traits: null };
@@ -192,7 +196,7 @@ export function parseAnswer(raw: string, req: ThoughtRequest): ThoughtAnswer | n
       return { choice: null, thought: onlyEmojis(pickString(obj, ['gedanke', 'gedanken', 'thought'])) ?? `💡${idea.emoji}`, idea, traits: null };
     }
     case 'traits': {
-      const traits = parseTraits(obj);
+      const traits = parseTraits(obj, req.fallback.traits?.temper ?? 0.4);
       if (!traits) return null;
       return { choice: null, thought, idea: null, traits };
     }
