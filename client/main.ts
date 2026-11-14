@@ -87,7 +87,7 @@ function connect(): void {
         const changed = world.applyDelta(msg);
         if (changed.length) renderer.updateTiles(changed);
         if (msg.chronicle) ui.appendChronicle(msg.chronicle);
-        if (msg.settlements || msg.buildings) ui.updateSettlements();
+        if (msg.settlements || msg.buildings || msg.removedSettlements) ui.updateSettlements();
         if (world.selected !== null && !world.agents.has(world.selected)) {
           // Ausgewählte Figur ist gestorben – Details bleiben bis zur nächsten Auswahl stehen.
           follow = false;

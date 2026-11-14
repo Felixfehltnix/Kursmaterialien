@@ -84,6 +84,7 @@ export class ClientWorld {
     if (d.buildings) for (const b of d.buildings) this.buildings.set(b.id, b);
     if (d.removedBuildings) for (const id of d.removedBuildings) this.buildings.delete(id);
     if (d.settlements) for (const s of d.settlements) this.settlements.set(s.id, s);
+    if (d.removedSettlements) for (const id of d.removedSettlements) this.settlements.delete(id);
     if (d.chronicle) {
       this.chronicle.push(...d.chronicle);
       if (this.chronicle.length > 200) this.chronicle.splice(0, this.chronicle.length - 200);

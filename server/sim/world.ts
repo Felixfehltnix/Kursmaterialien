@@ -39,6 +39,8 @@ export interface Building {
   ownerId: number | null;
   settlementId: number | null;
   name: string | null;
+  /** Tage ohne Nutzung; verlassene Bauwerke verfallen irgendwann */
+  abandonedDays: number;
 }
 
 export interface Settlement {
@@ -118,6 +120,7 @@ export class World {
   private removedAgents: number[] = [];
   private dirtyBuildings = new Set<number>();
   private removedBuildings: number[] = [];
+  private removedSettlements: number[] = [];
   private dirtySettlements = new Set<number>();
   private newChronicle: ChronicleEntry[] = [];
   private lastStats = '';
@@ -148,6 +151,7 @@ export class World {
       w.agents.set(a.id, a);
     }
     for (const b of save.buildings) {
+      b.abandonedDays ??= 0;
       w.buildings.set(b.id, b);
       w.buildingAt.set(map.idx(b.x, b.y), b.id);
     }
@@ -379,11 +383,42 @@ export class World {
   // ---------------- Gebäude ----------------
 
   addBuilding(kind: BuildingKind, x: number, y: number, ownerId: number | null): Building {
-    const b: Building = { id: this.nextIds.building++, kind, x, y, progress: 0, ownerId, settlementId: null, name: null };
+    const b: Building = {
+      id: this.nextIds.building++,
+      kind,
+      x,
+      y,
+      progress: 0,
+      ownerId,
+      settlementId: null,
+      name: null,
+      abandonedDays: 0,
+    };
     this.buildings.set(b.id, b);
     this.buildingAt.set(this.map.idx(x, y), b.id);
     this.dirtyBuildings.add(b.id);
     return b;
+  }
+
+  removeBuilding(b: Building): void {
+    this.buildings.delete(b.id);
+    this.buildingAt.delete(this.map.idx(b.x, b.y));
+    this.dirtyBuildings.delete(b.id);
+    this.removedBuildings.push(b.id);
+    for (const a of this.agents.values()) if (a.homeId === b.id) a.homeId = null;
+  }
+
+  removeSettlement(s: Settlement): void {
+    this.settlements.delete(s.id);
+    this.dirtySettlements.delete(s.id);
+    this.removedSettlements.push(s.id);
+    for (const b of this.buildings.values()) {
+      if (b.settlementId === s.id) {
+        b.settlementId = null;
+        this.dirtyBuildings.add(b.id);
+      }
+    }
+    this.stats.settlements = this.settlements.size;
   }
 
   markBuildingDirty(b: Building): void {
@@ -563,6 +598,7 @@ export class World {
     this.removedAgents = [];
     this.dirtyBuildings.clear();
     this.removedBuildings = [];
+    this.removedSettlements = [];
     this.dirtySettlements.clear();
     this.newChronicle = [];
     this.map.dirtyResources.clear();
@@ -598,6 +634,10 @@ export class World {
     if (this.removedBuildings.length) {
       delta.removedBuildings = this.removedBuildings;
       this.removedBuildings = [];
+    }
+    if (this.removedSettlements.length) {
+      delta.removedSettlements = this.removedSettlements;
+      this.removedSettlements = [];
     }
     if (this.dirtySettlements.size) {
       delta.settlements = [];

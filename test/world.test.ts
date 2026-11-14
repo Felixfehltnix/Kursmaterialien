@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bearChild, canHaveChild, compatibility } from '../server/sim/society.js';
+import { bearChild, canHaveChild, compatibility, decayBuildings } from '../server/sim/society.js';
 import { sanitizeName } from '../server/sim/names.js';
 import { World } from '../server/sim/world.js';
 import { YEAR_TICKS } from '../server/sim/config.js';
@@ -132,5 +132,34 @@ describe('sanitizeName', () => {
     expect(sanitizeName('')).toBeNull();
     expect(sanitizeName(42)).toBeNull();
     expect(sanitizeName('x'.repeat(40))).toBeNull();
+  });
+});
+
+describe('Verfall', () => {
+  it('lässt verlassene Hütten verfallen und gibt leere Siedlungen auf', () => {
+    const w = World.create({ seed: 13 });
+    const hut = w.addBuilding('hut', 10, 10, null);
+    hut.progress = 1;
+    const fire = w.addBuilding('campfire', 12, 10, null);
+    fire.progress = 1;
+    const s = w.addSettlement('Testdorf', 11, 10);
+    hut.settlementId = s.id;
+    fire.settlementId = s.id;
+    // Direkt aufrufen statt laufen lassen – sonst ziehen womöglich Siedler ein.
+    for (let day = 0; day < 40; day++) decayBuildings(w);
+    expect(w.buildings.has(hut.id)).toBe(false);
+    expect(w.buildings.has(fire.id)).toBe(false);
+    expect(w.settlements.has(s.id)).toBe(false);
+    expect(w.chronicle.some((e) => e.text.includes('Testdorf ist verlassen'))).toBe(true);
+  });
+
+  it('erhält bewohnte Hütten', () => {
+    const w = World.create({ seed: 14 });
+    const a = [...w.agents.values()][0];
+    const hut = w.addBuilding('hut', a.x, a.y, a.id);
+    hut.progress = 1;
+    a.homeId = hut.id;
+    run(w, 240 * 20);
+    if (w.agents.has(a.id)) expect(w.buildings.has(hut.id)).toBe(true);
   });
 });

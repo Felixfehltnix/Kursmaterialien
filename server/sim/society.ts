@@ -547,11 +547,68 @@ export function dailyLife(w: World): void {
     tryHaveChild(w, a, b);
   }
 
+  decayBuildings(w);
+
   // Wanderer stoßen gelegentlich zu kleinen Gemeinschaften dazu.
   if (w.agents.size > 0 && w.agents.size < WANDERER_BELOW && w.rng.chance(0.08)) arriveWanderer(w);
 }
 
 const WANDERER_BELOW = 14;
+
+/** Nach so vielen Tagen ohne Nutzung verfällt ein Bauwerk. */
+export const DECAY_DAYS: Record<BuildingKind, number> = {
+  campfire: 8,
+  hut: 15,
+  storage: 30,
+  dock: 30,
+  statue: 120,
+};
+/** Unfertige Baustellen ohne Bauherrn verfallen schneller. */
+const SITE_DECAY_DAYS = 6;
+
+/**
+ * Verlassene Bauwerke verfallen, leere Siedlungen werden aufgegeben.
+ * Das hält die Zahl der Bauwerke im Dauerbetrieb begrenzt.
+ */
+export function decayBuildings(w: World): void {
+  const homes = new Set<number>();
+  const inhabited = new Set<number>();
+  for (const a of w.agents.values()) {
+    if (a.homeId === null) continue;
+    homes.add(a.homeId);
+    const s = w.buildings.get(a.homeId)?.settlementId;
+    if (s != null) inhabited.add(s);
+  }
+  for (const b of [...w.buildings.values()]) {
+    let used: boolean;
+    if (b.progress < 1) {
+      used = b.ownerId !== null && w.agents.has(b.ownerId);
+    } else if (b.kind === 'hut') {
+      used = homes.has(b.id);
+    } else if (b.settlementId !== null) {
+      used = inhabited.has(b.settlementId);
+    } else {
+      // Freistehend: genutzt, solange jemand in der Nähe wohnt.
+      used = [...w.agents.values()].some((a) => {
+        const h = a.homeId !== null ? w.buildings.get(a.homeId) : undefined;
+        return h !== undefined && dist(h.x, h.y, b.x, b.y) <= 12;
+      });
+    }
+    if (used) {
+      b.abandonedDays = 0;
+      continue;
+    }
+    b.abandonedDays++;
+    const limit = b.progress < 1 ? SITE_DECAY_DAYS : DECAY_DAYS[b.kind];
+    if (b.abandonedDays > limit) w.removeBuilding(b);
+  }
+  for (const s of [...w.settlements.values()]) {
+    if (![...w.buildings.values()].some((b) => b.settlementId === s.id)) {
+      w.removeSettlement(s);
+      w.addChronicle('settlement', `${s.name} ist verlassen und verfallen.`);
+    }
+  }
+}
 
 function arriveWanderer(w: World): void {
   // Startpunkt am Rand des besiedelten Gebiets

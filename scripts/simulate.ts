@@ -37,4 +37,7 @@ console.log(actions);
 for (const a of [...world.agents.values()].slice(0, 5)) {
   console.log(a.name, Math.floor(world.ageYears(a)), JSON.stringify(a.needs, (_k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)), a.inventory);
 }
-console.log('Speicher (MB):', Math.round(process.memoryUsage().heapUsed / 1e6));
+(globalThis as { gc?: () => void }).gc?.();
+const mem = process.memoryUsage();
+console.log(`Speicher: Heap ${Math.round(mem.heapUsed / 1e6)} MB, RSS ${Math.round(mem.rss / 1e6)} MB`);
+console.log(`Spielstand: ${Math.round(JSON.stringify(world.toSave()).length / 1024)} KB`);

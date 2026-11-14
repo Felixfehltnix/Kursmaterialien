@@ -1,0 +1,29 @@
+[Unit]
+Description=Welt-Simulation (Node.js)
+After=network.target llama-server.service
+
+[Service]
+Type=simple
+User=welt
+Group=welt
+WorkingDirectory=/opt/welt-simulation
+EnvironmentFile=/etc/welt-simulation.env
+ExecStart=/usr/bin/node --max-old-space-size=256 dist/server/main.js
+Restart=always
+RestartSec=5
+# SIGTERM löst das Speichern aus; genug Zeit dafür lassen.
+KillSignal=SIGTERM
+TimeoutStopSec=20
+# Obergrenze, falls etwas ausufert (normal: ~80–120 MB)
+MemoryMax=400M
+Nice=5
+
+# Härtung
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/welt-simulation/data
+
+[Install]
+WantedBy=multi-user.target

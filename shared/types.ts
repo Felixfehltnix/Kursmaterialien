@@ -200,6 +200,7 @@ export interface DeltaMessage {
   removedAgents?: number[];
   buildings?: BuildingView[];
   removedBuildings?: number[];
+  removedSettlements?: number[];
   settlements?: SettlementView[];
   /** Flache Liste [index, wert, index, wert, …] geänderter Rohstofffelder */
   resources?: number[];

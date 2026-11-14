@@ -1,0 +1,29 @@
+[Unit]
+Description=llama.cpp-Server für die Gedanken der Figuren
+After=network.target
+
+[Service]
+Type=simple
+User=welt
+Group=welt
+# -c 1024: kleiner Kontext reicht für die kurzen Prompts und spart RAM
+# -t 2:    zwei CPU-Threads, die Simulation braucht kaum CPU
+# -np 1:   eine Anfrage gleichzeitig (der Gedanken-Worker schickt ohnehin nur eine)
+ExecStart=/opt/llama.cpp/build/bin/llama-server \
+  -m /opt/models/qwen2.5-0.5b-instruct-q4_k_m.gguf \
+  --host 127.0.0.1 --port 8080 \
+  -c 1024 -t 2 -np 1
+Restart=always
+RestartSec=10
+MemoryMax=900M
+# Niedrigere Priorität als die Simulation
+Nice=10
+CPUWeight=50
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

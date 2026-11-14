@@ -105,9 +105,17 @@ export class GameMap {
           p = 0.05;
           break;
         case Terrain.Grass:
-          // Nur vorhandene Sträucher tragen neue Beeren; selten entsteht ein neuer Strauch.
+          // Sträucher tragen neue Beeren, volle Sträucher verdorren manchmal,
+          // selten wächst ein neuer. Gleichgewicht bei wenigen Prozent der Grasfläche.
+          if (r >= 4) {
+            if (rng.chance(0.03)) {
+              this.resources[i] = 0;
+              this.dirtyResources.add(i);
+            }
+            continue;
+          }
           max = r > 0 ? 4 : 1;
-          p = r > 0 ? 0.3 : 0.004;
+          p = r > 0 ? 0.3 : 0.0015;
           break;
         default:
           break;
