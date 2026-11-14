@@ -215,6 +215,11 @@ button[aria-pressed='true'] {
   flex: 1;
 }
 
+.older {
+  margin-top: 8px;
+  align-self: center;
+}
+
 .chronicle li {
   padding: 5px 0 5px 22px;
   border-bottom: 1px solid var(--line);

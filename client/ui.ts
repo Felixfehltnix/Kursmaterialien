@@ -38,6 +38,8 @@ export class Ui {
   private readonly agentBody = $('agent-body');
   private readonly followBtn = $<HTMLButtonElement>('follow-btn');
   private lastChronicleId = 0;
+  private oldestChronicleId = Number.MAX_SAFE_INTEGER;
+  private readonly olderBtn = $<HTMLButtonElement>('older-btn');
   private lastSettlementsKey = '';
 
   constructor(
@@ -53,6 +55,7 @@ export class Ui {
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-agent]');
       if (t) handlers.select(Number(t.dataset.agent));
     });
+    this.olderBtn.addEventListener('click', () => void this.loadOlder());
     this.settlementsEl.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-x]');
       if (t) handlers.focus(Number(t.dataset.x), Number(t.dataset.y));
@@ -77,7 +80,32 @@ export class Ui {
   resetChronicle(entries: ChronicleEntry[]): void {
     this.chronicleEl.textContent = '';
     this.lastChronicleId = 0;
+    this.oldestChronicleId = entries.length ? entries[0].id : Number.MAX_SAFE_INTEGER;
+    this.olderBtn.hidden = entries.length === 0 || entries[0].id <= 1;
     this.appendChronicle(entries, false);
+  }
+
+  /** Lädt ältere Einträge aus dem Archiv des Servers nach. */
+  private async loadOlder(): Promise<void> {
+    this.olderBtn.disabled = true;
+    try {
+      const res = await fetch(`/api/chronicle?before=${this.oldestChronicleId}&limit=50`);
+      const older = (await res.json()) as ChronicleEntry[];
+      for (const e of older) {
+        const li = document.createElement('li');
+        li.className = e.kind;
+        li.dataset.id = String(e.id);
+        li.innerHTML = `<span class="day">Tag ${e.day}</span>${esc(e.text)}`;
+        this.chronicleEl.append(li);
+        this.oldestChronicleId = Math.min(this.oldestChronicleId, e.id);
+      }
+      if (older.length < 50) this.olderBtn.hidden = true;
+      this.trimChronicle(600);
+    } catch {
+      // Nächster Versuch beim nächsten Klick
+    } finally {
+      this.olderBtn.disabled = false;
+    }
   }
 
   appendChronicle(entries: ChronicleEntry[], animate = true): void {
@@ -86,10 +114,20 @@ export class Ui {
       this.lastChronicleId = e.id;
       const li = document.createElement('li');
       li.className = e.kind + (animate ? ' fresh' : '');
+      li.dataset.id = String(e.id);
       li.innerHTML = `<span class="day">Tag ${e.day}</span>${esc(e.text)}`;
       this.chronicleEl.prepend(li);
     }
-    while (this.chronicleEl.children.length > 200) this.chronicleEl.lastElementChild?.remove();
+    this.trimChronicle();
+  }
+
+  /** Begrenzt die Länge der Liste; das Nachladen setzt am ältesten sichtbaren Eintrag an. */
+  private trimChronicle(max = 300): void {
+    if (this.chronicleEl.children.length <= max) return;
+    while (this.chronicleEl.children.length > max) this.chronicleEl.lastElementChild?.remove();
+    const last = this.chronicleEl.lastElementChild as HTMLElement | null;
+    if (last?.dataset.id) this.oldestChronicleId = Number(last.dataset.id);
+    this.olderBtn.hidden = false;
   }
 
   updateSettlements(): void {
