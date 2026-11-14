@@ -16,7 +16,7 @@ export const OLD_AGE = 55;
 export const MAX_AGE = 85;
 
 export const MAX_POPULATION = 60;
-export const INITIAL_SETTLERS = 8;
+export const INITIAL_SETTLERS = 2;
 export const MEMORY_SIZE = 8;
 
 /** Maximaler Rohstoffwert pro Feld. */

@@ -2,7 +2,7 @@
 // Die Simulation erzeugt jede Anfrage samt regelbasierter Ersatzantwort;
 // der Server reicht sie an das LLM weiter oder beantwortet sie sofort mit der Ersatzantwort.
 
-import type { Personality } from '../../shared/types.js';
+import type { Personality, WishTopic } from '../../shared/types.js';
 import type { IdeaSpec } from './physics.js';
 
 /**
@@ -11,8 +11,9 @@ import type { IdeaSpec } from './physics.js';
  * traits – Eigenschaften einer neuen Figur (Geburt oder Ankunft)
  * love   – Gefühle gestehen oder abwarten
  * reaction – Antwort auf erlittenes Unrecht (verzeihen, rächen, meiden, Freunde holen)
+ * wish   – ein Gebet: Wunsch an die Schöpfer der Welt
  */
-export type ThoughtKind = 'intent' | 'idea' | 'traits' | 'love' | 'reaction';
+export type ThoughtKind = 'intent' | 'idea' | 'traits' | 'love' | 'reaction' | 'wish';
 
 export interface ThoughtPersona {
   ageYears: number;
@@ -46,6 +47,16 @@ export interface ThoughtAnswer {
   thought: string;
   idea: IdeaSpec | null;
   traits: Personality | null;
+  /** Bei Gebeten: der Wunsch (sonst nicht gesetzt) */
+  wish?: WishSpec | null;
+  /** Bei neuen Figuren: Glaube 0–1 (optional) */
+  faith?: number | null;
+}
+
+export interface WishSpec {
+  emojis: string;
+  text: string;
+  topic: WishTopic;
 }
 
 export interface ThoughtResult extends ThoughtAnswer {

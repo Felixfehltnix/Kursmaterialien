@@ -26,6 +26,9 @@ export interface Perception {
   hungryFriendNearby: boolean;
   /** Jemand in der Nähe hat Essen (zum Wegnehmen) */
   stealTargetNearby: boolean;
+  /** Glaube 0–1 und wie schwer es die Figur gerade hat 0–1 */
+  faith: number;
+  hardship: number;
   /** Absicht (vom LLM) */
   intent: ActionKind | null;
   lastAction: ActionKind;
@@ -37,7 +40,21 @@ export interface ScoredAction {
   score: number;
 }
 
-const CHILD_ACTIONS: ReadonlySet<ActionKind> = new Set(['wander', 'explore', 'forage', 'fish', 'eat', 'sleep', 'talk', 'idle', 'flee', 'give']);
+const CHILD_ACTIONS: ReadonlySet<ActionKind> = new Set([
+  'wander',
+  'explore',
+  'forage',
+  'fish',
+  'eat',
+  'sleep',
+  'talk',
+  'idle',
+  'flee',
+  'give',
+  'pray',
+]);
+/** Wer weniger glaubt, betet nicht. */
+const BELIEVER = 0.3;
 /** Reflexe: Absichten überstimmen sie nicht. */
 const INTENT_BONUS = 0.6;
 
@@ -64,6 +81,7 @@ export function scoreActions(n: Needs, p: Personality, per: Perception): ScoredA
     steal: 0,
     give: 0,
     raid: 0,
+    pray: 0,
   };
   const awake = per.isNight ? 0.5 : 1;
   const fit = Math.min(1, n.energy * 1.5) * (1 - n.hunger * 0.6);
@@ -104,6 +122,9 @@ export function scoreActions(n: Needs, p: Personality, per: Perception): ScoredA
     s.steal = (n.hunger - 0.5) * (0.4 + p.temper * 0.5) * (1 - p.diligence * 0.4) * 1.4 * awake;
   }
   if (per.hungryFriendNearby && per.food >= 3) s.give = p.sociability * 0.45 * awake;
+
+  // Beten: nur wer glaubt, und vor allem in schweren Zeiten oder am Abend
+  if (per.faith >= BELIEVER) s.pray = per.faith * (0.05 + per.hardship * 0.45) * (per.isNight ? 0.6 : 1);
 
   // Absicht: kräftiger Schub, solange sie machbar ist
   if (per.intent && !(per.child && !CHILD_ACTIONS.has(per.intent))) {

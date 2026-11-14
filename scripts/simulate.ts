@@ -25,6 +25,8 @@ console.log(
   `Tag ${world.day}: ${world.agents.size} Figuren, ${world.buildings.size} Bauwerke, ${world.settlements.size} Siedlungen, ` +
     `${world.inventions.size} Erfindungen, Geburten ${world.stats.births}, Tote ${world.stats.deaths} (davon im Kampf ${world.stats.killed})`,
 );
+const faiths = [...world.agents.values()].map((a) => a.faith);
+console.log(`Glaube: ${faiths.filter((f) => f >= 0.3).length} von ${faiths.length} glauben, ${world.wishes.length} verschiedene Wünsche`);
 console.log(`${ticks} Ticks in ${ms.toFixed(0)} ms (${((ms / ticks) * 1000).toFixed(0)} µs/Tick)`);
 const actions: Record<string, number> = {};
 for (const a of world.agents.values()) {

@@ -19,7 +19,7 @@ import { registerIdea } from '../server/sim/inventions.js';
 import { World } from '../server/sim/world.js';
 
 function setup(seed = 50): { w: World; a: Agent; b: Agent; c: Agent } {
-  const w = World.create({ seed });
+  const w = World.create({ seed, settlers: 8 });
   w.takeThoughtRequests();
   const [a, b, c] = [...w.agents.values()];
   // Nebeneinander stellen
@@ -131,7 +131,7 @@ describe('Diebstahl und Teilen', () => {
 
 describe('Gruppen, Überfälle und Frieden', () => {
   it('Groll zwischen Gruppen führt zu Überfällen, die irgendwann enden', () => {
-    const w = World.create({ seed: 60 });
+    const w = World.create({ seed: 60, settlers: 8 });
     w.takeThoughtRequests();
     const all = [...w.agents.values()];
     const ours = all.slice(0, 4);
@@ -157,7 +157,7 @@ describe('Gruppen, Überfälle und Frieden', () => {
   });
 
   it('allein zieht niemand in einen Überfall', () => {
-    const w = World.create({ seed: 61 });
+    const w = World.create({ seed: 61, settlers: 8 });
     w.takeThoughtRequests();
     const [a, b] = [...w.agents.values()];
     settle(w, [a], a.x, a.y, 'Ba');
@@ -167,7 +167,7 @@ describe('Gruppen, Überfälle und Frieden', () => {
   });
 
   it('Frieden mildert den Groll beider Gruppen', () => {
-    const w = World.create({ seed: 62 });
+    const w = World.create({ seed: 62, settlers: 8 });
     w.takeThoughtRequests();
     const all = [...w.agents.values()];
     const ours = all.slice(0, 2);

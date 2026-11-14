@@ -1,6 +1,7 @@
 # Welt-Simulation
 
-Eine Website, auf der dauerhaft eine kleine Welt läuft. Die Figuren beginnen mit **nichts:**
+Eine Website, auf der dauerhaft eine kleine Welt läuft. Sie beginnt mit nur **zwei** Wesen,
+und die beginnen mit **nichts:**
 ohne Besitz, ohne Wissen und ohne Sprache. Alles Weitere entsteht von selbst. Sie
 verständigen sich zuerst mit Emojis und erfinden mit der Zeit eigene Wörter. Sie haben Ideen,
 probieren sie aus und geben weiter, was funktioniert. Sie verlieben sich, bekommen Kinder und
@@ -72,7 +73,7 @@ sowie Statistiken des Gedanken-Workers.
 
 ```
 server/
-  main.ts          Start, Tick-Schleife, Speichern, Herunterfahren, /health
+  main.ts          Start, Tick-Schleife, Speichern, Herunterfahren, /health, /api/wishes
   hub.ts           WebSocket: Snapshot beim Verbinden, Deltas nach jedem Tick, Figurendetails
   persistence.ts   SQLite (Weltzustand als JSON-Dokument)
   static.ts        Auslieferung der Client-Dateien
@@ -86,6 +87,7 @@ server/
     language.ts    Entstehende Sprache (Wortschatz, Lautvorlieben, Naming Game)
     society.ts     Projekte, Bauwerke, Siedlungen, Gespräche, Absichten, Liebe, Geburt, Tod, Verfall
     conflict.ts    Groll, Parteinahme, Kampf, Diebstahl, Teilen, Reaktionen, Überfälle, Frieden
+    faith.ts       Glaube, Gebete, Wünsche an die Schöpfer
     map.ts         Karte, Rohstoffe, Nachwachsen, Kartenerzeugung per Seed
     pathfinding.ts A* auf dem Gitter
     rng.ts         Zufallsgenerator mit Seed (sfc32), Zustand speicherbar
@@ -154,6 +156,15 @@ deploy/            systemd-Dienste, Umgebungsvorlage, nginx-Beispiel
   Palisaden schützen. Waffen, Schilde und Palisaden sind ebenfalls freie Erfindungen. Mutige
   wehren sich, Ängstliche fliehen. Sanftmütige lassen von Besiegten ab, nur bittere
   Feindschaft kämpft bis zum Tod. Tote hinterlassen Gräber.
+- **Glaube und Wünsche:** Jedes Wesen glaubt mehr oder weniger an „die Schöpfer“. Manche glauben
+  gar nicht. Glaube wird vererbt (manche Kinder lehnen sich dagegen auf), färbt in Gesprächen
+  ab, und wer in Not betet, ohne dass sich etwas bessert, beginnt zu zweifeln. Gläubige beten
+  🙏, am liebsten an einer Statue oder einem Treffpunkt. Das tröstet sie. Beim Beten äußern
+  sie Wünsche: Das LLM formuliert sie als Emojis plus kurze deutsche Umsetzungsidee, ohne LLM
+  gibt es Vorlagen passend zur Lage. In der Welt sieht man nur die Gebetsblase. Gesammelt
+  werden die Wünsche auf **`/wuensche.html`** (Daten unter `/api/wishes`), gleiche Wünsche
+  werden gezählt, und man kann nach Thema filtern. So entsteht eine Ideenliste für die
+  Weiterentwicklung.
 - **Lebenszyklus:** Zuneigung wächst durch gemeinsame Zeit, dann folgen Partnerschaft und Kinder.
   Die Eigenschaften der Kinder schlägt das LLM vor, sie bleiben aber nahe an denen der Eltern.
   Figuren altern und sterben, die Bevölkerung ist auf 60 begrenzt, und kleine Gemeinschaften

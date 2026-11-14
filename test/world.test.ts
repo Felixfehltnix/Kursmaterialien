@@ -13,9 +13,9 @@ function run(world: World, ticks: number): void {
 }
 
 describe('World', () => {
-  it('startet mit Figuren ohne Besitz, ohne Wissen und ohne Wörter', () => {
+  it('startet mit nur zwei Figuren ohne Besitz, ohne Wissen und ohne Wörter', () => {
     const w = World.create({ seed: 1 });
-    expect(w.agents.size).toBe(8);
+    expect(w.agents.size).toBe(2);
     for (const a of w.agents.values()) {
       expect(Object.values(a.inventory).every((v) => v === 0)).toBe(true);
       expect(a.knows).toEqual([]);
@@ -29,7 +29,7 @@ describe('World', () => {
   it('fragt für jede neue Figur ihre Eigenschaften beim Gedanken-Worker an', () => {
     const w = World.create({ seed: 2 });
     const reqs = w.takeThoughtRequests();
-    expect(reqs.filter((r) => r.kind === 'traits')).toHaveLength(8);
+    expect(reqs.filter((r) => r.kind === 'traits')).toHaveLength(2);
   });
 
   it('ist mit gleichem Seed deterministisch', () => {
@@ -76,7 +76,7 @@ describe('World', () => {
     const w = World.create({ seed: 4 });
     const snap = w.snapshot(1000);
     expect(snap.width).toBe(128);
-    expect(snap.agents).toHaveLength(8);
+    expect(snap.agents).toHaveLength(2);
     const d = w.detail(snap.agents[0].id)!;
     expect(d.name).toBe(snap.agents[0].name);
     expect(d.ageYears).toBeGreaterThanOrEqual(18);
@@ -175,7 +175,7 @@ describe('Lebenszyklus', () => {
   });
 
   it('ähnliche Persönlichkeiten passen besser zusammen', () => {
-    const w = World.create({ seed: 13 });
+    const w = World.create({ seed: 13, settlers: 4 });
     const [a, b] = [...w.agents.values()];
     b.personality = { ...a.personality };
     const same = compatibility(a, b);

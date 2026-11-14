@@ -18,6 +18,7 @@ import {
   strike,
   wrong,
 } from './conflict.js';
+import { finishPrayer, hardship } from './faith.js';
 import { failInvention, inventionOf, observe, proveInvention, requestIdea, structureNear, toolStrength } from './inventions.js';
 import { NEIGHBORS4 } from './map.js';
 import { healthDelta, updateNeeds } from './needs.js';
@@ -173,6 +174,8 @@ export function perceive(w: World, a: Agent): Perception {
     enemyHate: child ? 0 : nearestEnemy(w, a, 8).hate,
     hungryFriendNearby: findHungryFriend(w, a) !== null,
     stealTargetNearby: findStealTarget(w, a) !== null,
+    faith: a.faith,
+    hardship: hardship(a),
     intent: a.intent?.action ?? null,
     lastAction: a.lastAction,
     sameActionCount: a.sameActionCount,
@@ -342,6 +345,22 @@ export function planTask(w: World, a: Agent, kind: ActionKind): Task | null {
         }
       }
       return null;
+    }
+    case 'pray': {
+      if (a.faith < 0.3) return null;
+      // Am liebsten an einem besonderen Ort (Statue, Treffpunkt)
+      const shrine = [...w.buildings.values()]
+        .filter((b) => b.progress >= 1 && dist(a.x, a.y, b.x, b.y) <= 10)
+        .find((b) => {
+          const p = w.inventions.get(b.inventionId)?.purpose;
+          return p === 'beauty' || p === 'community';
+        });
+      const t = shrine ? makeTask(w, a, 'pray', shrine.x, shrine.y, 12) : null;
+      if (t) {
+        t.buildingId = shrine!.id;
+        return t;
+      }
+      return makeTask(w, a, 'pray', a.x, a.y, 12);
     }
     case 'build':
       return planBuild(w, a);
@@ -707,6 +726,10 @@ function completeTask(w: World, a: Agent, t: Task): void {
       break;
     case 'craft':
       craft(w, a, t);
+      break;
+    case 'pray':
+      finishPrayer(w, a, t.buildingId !== undefined);
+      if (a.intent?.action === 'pray') a.intent = null;
       break;
     case 'steal': {
       const o = t.targetId !== undefined ? w.agents.get(t.targetId) : undefined;

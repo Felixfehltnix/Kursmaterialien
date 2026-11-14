@@ -100,6 +100,7 @@ export class Ui {
     html += bar('🗣️', 'Geselligkeit', d.personality.sociability, 'trait');
     html += bar('🌧️', 'Melancholie', d.personality.melancholy, 'trait');
     html += bar('😤', 'Reizbarkeit', d.personality.temper, 'trait');
+    html += bar('🙏', 'Glaube', d.faith, 'trait');
     html += '</div>';
 
     const things = MATERIALS.filter((m) => d.inventory[m] > 0).map(

@@ -1,9 +1,9 @@
 // Robuster Parser für die (oft unsauberen) Antworten kleiner Modelle.
 
-import type { InventionKind, Material, MaterialMap, Personality, Purpose } from '../../shared/types.js';
-import { PURPOSE_EMOJI } from '../../shared/types.js';
+import type { InventionKind, Material, MaterialMap, Personality, Purpose, WishTopic } from '../../shared/types.js';
+import { PURPOSE_EMOJI, WISH_TOPICS } from '../../shared/types.js';
 import type { IdeaSpec } from '../sim/physics.js';
-import type { ThoughtAnswer, ThoughtRequest } from '../sim/thoughts.js';
+import type { ThoughtAnswer, ThoughtRequest, WishSpec } from '../sim/thoughts.js';
 
 const CHOICE_KEYS = ['wahl', 'entscheidung', 'absicht', 'decision', 'choice', 'antwort'];
 const THOUGHT_KEYS = ['gedanke', 'gedanken', 'thought', 'emoji', 'emojis'];
@@ -171,6 +171,22 @@ export function parseTraits(obj: Record<string, unknown>, fallbackTemper = 0.4):
   return { curiosity, diligence, sociability, melancholy, temper: temper ?? fallbackTemper };
 }
 
+/** Liest einen Wunsch an die Schöpfer. */
+export function parseWish(obj: Record<string, unknown>, fallbackEmojis: string): WishSpec | null {
+  const raw = obj.wunsch ?? obj.wish ?? obj.idee ?? obj.text;
+  if (typeof raw !== 'string') return null;
+  const text = raw.replace(/\s+/g, ' ').replace(/^["„“'\s]+|["“”'\s]+$/g, '').trim();
+  if (text.length < 4) return null;
+  const rawTopic = obj.thema ?? obj.topic;
+  const topicRaw = typeof rawTopic === 'string' ? rawTopic.toLowerCase().trim() : '';
+  const topic: WishTopic =
+    WISH_TOPICS.find((t) => topicRaw.startsWith(t.slice(0, 4))) ??
+    (topicRaw.startsWith('faehig') ? 'fähigkeit' : topicRaw.startsWith('schoen') ? 'schönheit' : 'sonstiges');
+  const rawEmoji = obj.emojis ?? obj.emoji;
+  const emojis = onlyEmojis(typeof rawEmoji === 'string' ? rawEmoji : null, 3) ?? fallbackEmojis;
+  return { text: text.slice(0, 160), emojis, topic };
+}
+
 /**
  * Wandelt eine Modellantwort in eine Antwort für die Simulation um.
  * Gibt null zurück, wenn sie unbrauchbar ist (dann greift die Ersatzantwort).
@@ -198,7 +214,12 @@ export function parseAnswer(raw: string, req: ThoughtRequest): ThoughtAnswer | n
     case 'traits': {
       const traits = parseTraits(obj, req.fallback.traits?.temper ?? 0.4);
       if (!traits) return null;
-      return { choice: null, thought, idea: null, traits };
+      return { choice: null, thought, idea: null, traits, faith: num(obj.glaube ?? obj.faith) };
+    }
+    case 'wish': {
+      const wish = parseWish(obj, req.fallback.wish?.emojis ?? '✨');
+      if (!wish) return null;
+      return { choice: null, thought: `🙏${wish.emojis}`, idea: null, traits: null, wish };
     }
   }
 }

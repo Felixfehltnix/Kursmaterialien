@@ -6,6 +6,7 @@ const watch = process.argv.includes('--watch');
 mkdirSync('dist/public', { recursive: true });
 cpSync('client/index.html', 'dist/public/index.html');
 cpSync('client/style.css', 'dist/public/style.css');
+cpSync('client/wuensche.html', 'dist/public/wuensche.html');
 
 await build({
   entryPoints: ['client/main.ts'],

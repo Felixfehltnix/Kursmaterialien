@@ -445,6 +445,10 @@ export class Renderer {
       px(6, -1, 1, 1, '#d8d2c4');
       px(6, -3, 1, 1, '#d8d2c4');
       px(4, -1, 1, 1, '#d8d2c4');
+    } else if (a.action === 'pray') {
+      // erhobene Hände
+      px(-1, 0, 1, 2, '#f2c9a0');
+      px(w, 0, 1, 2, '#f2c9a0');
     } else if (a.action === 'flee') {
       px(-2, 3, 1, 1, 'rgba(255,255,255,0.6)');
       px(-3, 5, 1, 1, 'rgba(255,255,255,0.4)');

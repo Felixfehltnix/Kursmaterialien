@@ -14,6 +14,7 @@ import { decodeBytes, encodeBytes } from '../../shared/types.js';
 import { Agent, emptyInventory, freshNeeds, personalityHue } from './agent.js';
 import { agentTick } from './ai.js';
 import { ADULT_AGE, DAY_TICKS, INITIAL_SETTLERS, MAP_SIZE, YEAR_DAYS, YEAR_TICKS } from './config.js';
+import type { Wish } from './faith.js';
 import { type Invention, inventionView } from './inventions.js';
 import { BASE_CONCEPTS, bestWord, conceptEmoji, type Lexicon, type Phonology } from './language.js';
 import { GameMap, generateMap } from './map.js';
@@ -85,7 +86,7 @@ const START_OFFSET = Math.floor(DAY_TICKS * 0.3);
 const SAY_TICKS = 4;
 const BUBBLE_TICKS = 6;
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export interface SavedWorld {
   version: number;
@@ -102,6 +103,7 @@ export interface SavedWorld {
   inventions: Invention[];
   raids: Raid[];
   markers: Marker[];
+  wishes: Wish[];
   stats: WorldStats;
   deceased: Record<number, string>;
   nextIds: World['nextIds'];
@@ -121,11 +123,13 @@ export class World {
   readonly inventions = new Map<number, Invention>();
   readonly raids = new Map<number, Raid>();
   readonly markers = new Map<number, Marker>();
+  /** Wünsche an die Schöpfer (gesammelt, nicht Teil der Zuschaueransicht) */
+  wishes: Wish[] = [];
   /** Feldindex -> Gebäude-ID */
   readonly buildingAt = new Map<number, number>();
   stats: WorldStats = { births: 0, deaths: 0, killed: 0 };
   deceased: Record<number, string> = {};
-  nextIds = { agent: 1, building: 1, settlement: 1, invention: 1, thought: 1, raid: 1, marker: 1 };
+  nextIds = { agent: 1, building: 1, settlement: 1, invention: 1, thought: 1, raid: 1, marker: 1, wish: 1 };
   emptySince: number | null = null;
 
   /** Interne Ereignisse – nur für Server-Logs und das Simulationsskript, nicht für Zuschauer */
@@ -177,6 +181,7 @@ export class World {
     for (const i of save.inventions) w.inventions.set(i.id, i);
     for (const r of save.raids) w.raids.set(r.id, r);
     for (const m of save.markers) w.markers.set(m.id, m);
+    w.wishes = save.wishes;
     w.stats = save.stats;
     w.deceased = save.deceased;
     w.nextIds = save.nextIds;
@@ -206,6 +211,7 @@ export class World {
       inventions: [...this.inventions.values()].map((i) => structuredClone(i)),
       raids: [...this.raids.values()].map((r) => structuredClone(r)),
       markers: [...this.markers.values()].map((m) => ({ ...m })),
+      wishes: this.wishes.map((x) => ({ ...x, by: [...x.by] })),
       stats: { ...this.stats },
       deceased: { ...this.deceased },
       nextIds: { ...this.nextIds },
@@ -264,7 +270,7 @@ export class World {
     if (this.agents.size === 0) {
       if (this.emptySince === null) this.emptySince = this.tick;
       else if (this.tick - this.emptySince >= DAY_TICKS / 2) {
-        this.spawnSettlers(this.rng.int(4, 6));
+        this.spawnSettlers(INITIAL_SETTLERS);
         this.emptySince = null;
       }
     }
@@ -344,6 +350,8 @@ export class World {
       avoid: [],
       reactionCooldown: 0,
       raidId: null,
+      faith: 0.5,
+      wishCooldown: this.tick + DAY_TICKS,
     };
     this.agents.set(a.id, a);
     return a;
@@ -586,6 +594,7 @@ export class World {
       knows: [...a.knows],
       project: a.project,
       words,
+      faith: r2(a.faith),
       generation: a.generation,
       settlementName: settlement?.name ?? null,
     };

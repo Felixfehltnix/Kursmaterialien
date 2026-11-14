@@ -8,6 +8,7 @@ import { OpenAiCompatibleClient } from './llm/client.js';
 import { ThoughtQueue } from './llm/queue.js';
 import { Persistence } from './persistence.js';
 import { serveStatic } from './static.js';
+import { BELIEVER, wishViews } from './sim/faith.js';
 import { World } from './sim/world.js';
 
 const config = loadConfig();
@@ -81,6 +82,14 @@ const server = createServer((req, res) => {
       heapMb: Math.round(mem.heapUsed / 1e6),
       llm: { mode: config.llm.mode, ...thoughts.getStats() },
     });
+    return;
+  }
+  if (url.pathname === '/api/wishes') {
+    const agents = [...world.agents.values()];
+    const believers = agents.filter((a) => a.faith >= BELIEVER).length;
+    const topics: Record<string, number> = {};
+    for (const w of world.wishes) topics[w.topic] = (topics[w.topic] ?? 0) + w.count;
+    json(res, 200, { day: world.day, population: agents.length, believers, topics, wishes: wishViews(world, 150) });
     return;
   }
   serveStatic(config.publicDir, req, res);

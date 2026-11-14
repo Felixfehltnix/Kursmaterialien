@@ -38,10 +38,15 @@ export function buildMessages(req: ThoughtRequest): ChatMessage[] {
         'Antwortformat: {"emoji": "⛺", "art": "bauwerk", "zweck": "schutz", "materialien": {"holz": 6, "faser": 3}, "gedanke": "💡⛺"}',
       );
       break;
+    case 'wish':
+      lines.push('Der Wunsch: ein kurzer deutscher Satz als Idee für die Schöpfer, dazu 1 bis 3 Emojis und ein Thema.');
+      lines.push('Themen: nahrung, tiere, wetter, material, fähigkeit, gemeinschaft, frieden, schönheit, sinn, sonstiges.');
+      lines.push('Antwortformat: {"wunsch": "Tiere, die man jagen kann", "emojis": "🦌", "thema": "tiere"}');
+      break;
     case 'traits':
-      lines.push('Gib fünf Eigenschaften als Zahlen zwischen 0 und 1 an. Der Gedanke besteht nur aus Emojis.');
+      lines.push('Gib fünf Eigenschaften und den Glauben an höhere Mächte als Zahlen zwischen 0 und 1 an. Der Gedanke besteht nur aus Emojis.');
       lines.push(
-        'Antwortformat: {"neugier": 0.5, "fleiß": 0.5, "geselligkeit": 0.5, "melancholie": 0.3, "reizbarkeit": 0.4, "gedanke": "👶"}',
+        'Antwortformat: {"neugier": 0.5, "fleiß": 0.5, "geselligkeit": 0.5, "melancholie": 0.3, "reizbarkeit": 0.4, "glaube": 0.6, "gedanke": "👶"}',
       );
       break;
   }

@@ -70,6 +70,7 @@ import {
   randomPhonology,
   speak,
 } from './language.js';
+import { BELIEVER, inheritFaith, randomFaith, recordWish, shareBelief } from './faith.js';
 import type { ThoughtPersona, ThoughtResult } from './thoughts.js';
 import type { Building, Settlement, World } from './world.js';
 
@@ -468,6 +469,8 @@ export function converse(w: World, a: Agent, o: Agent): void {
   const emojiOf = (c: string): string => conceptEmoji(c, (id) => w.inventions.get(id)?.emoji);
   const res = speak(w.rng, a, o, concepts, emojiOf);
   w.showSay(a, res.text);
+  // Glaube ist nur ab und zu Thema
+  if (w.rng.chance(0.06)) shareBelief(a, o);
   // Wissen weitergeben: Zeigen klappt ein bisschen, gemeinsame Wörter helfen sehr.
   for (const c of concepts) {
     if (!c.startsWith('inv:')) continue;
@@ -579,6 +582,7 @@ export function intentOptions(w: World, a: Agent): IntentOption[] {
   opts.push({ label: 'mit anderen zusammen sein', action: 'talk', emoji: '💬' });
   opts.push({ label: 'ausruhen', action: 'idle', emoji: '🍃' });
   if (!child) opts.push({ label: 'nachdenken', action: 'think', emoji: '💭' });
+  if (a.faith >= BELIEVER) opts.push({ label: 'beten', action: 'pray', emoji: '🙏' });
   if (!child) {
     for (const id of a.knows.slice(0, 5)) {
       const inv = w.inventions.get(id);
@@ -733,6 +737,7 @@ export function spawnAgent(w: World, x: number, y: number, ageYears: number, par
     phonology: phon,
     lexicon: parents ? inheritLexicon(parents[0].lexicon, parents[1].lexicon) : {},
   });
+  a.faith = parents ? inheritFaith(w, parents[0].faith, parents[1].faith) : randomFaith(w);
   requestTraits(w, a, parents);
   return a;
 }
@@ -987,6 +992,7 @@ export function applyThought(w: World, r: ThoughtResult): void {
               melancholy: clamp01(t.melancholy),
               temper: clamp01(t.temper),
             };
+      if (typeof r.faith === 'number') a.faith = clamp01(r.faith);
       a.thought = thought;
       w.showBubble(a, thought);
       return;
@@ -994,6 +1000,11 @@ export function applyThought(w: World, r: ThoughtResult): void {
     case 'reaction':
       applyReaction(w, a, choice, thought, Number(req.data.offenderId));
       return;
+    case 'wish': {
+      const wish = r.wish ?? req.fallback.wish;
+      if (wish) recordWish(w, a, wish);
+      return;
+    }
     case 'love': {
       a.thought = thought;
       const b = w.agents.get(Number(req.data.otherId));
@@ -1046,6 +1057,7 @@ export function personaOf(w: World, a: Agent): ThoughtPersona {
     friends.length ? `Mag ${friends.join(', ')}.` : '',
     foes.length ? `Ist wütend auf ${foes.join(', ')}.` : '',
     a.partnerId !== null ? `Lebt mit ${w.nameOf(a.partnerId)}.` : '',
+    a.faith >= 0.7 ? 'Glaubt fest an die Schöpfer der Welt.' : a.faith < BELIEVER ? 'Glaubt nicht an höhere Mächte.' : '',
   ]
     .filter(Boolean)
     .join(' ');

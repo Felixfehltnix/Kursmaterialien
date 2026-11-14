@@ -96,7 +96,8 @@ export type ActionKind =
   | 'flee'
   | 'steal'
   | 'give'
-  | 'raid';
+  | 'raid'
+  | 'pray';
 
 export const ACTION_EMOJI: Record<ActionKind, string> = {
   wander: '🚶',
@@ -116,6 +117,7 @@ export const ACTION_EMOJI: Record<ActionKind, string> = {
   steal: '🫳',
   give: '🎁',
   raid: '🚩',
+  pray: '🙏',
 };
 
 export interface Personality {
@@ -191,6 +193,8 @@ export interface AgentDetail extends AgentLite {
   knows: number[];
   project: number | null;
   words: WordView[];
+  /** Glaube an die Schöpfer, 0 (Zweifel) bis 1 (fromm) */
+  faith: number;
   generation: number;
   settlementName: string | null;
 }
@@ -230,6 +234,48 @@ export interface ClockView {
   year: number;
   /** 0–1, Anteil des Tages (0 = Mitternacht, 0.5 = Mittag) */
   timeOfDay: number;
+}
+
+// ---------- Wünsche an die Schöpfer ----------
+
+export type WishTopic =
+  | 'nahrung'
+  | 'tiere'
+  | 'wetter'
+  | 'material'
+  | 'fähigkeit'
+  | 'gemeinschaft'
+  | 'frieden'
+  | 'schönheit'
+  | 'sinn'
+  | 'sonstiges';
+
+export const WISH_TOPICS: readonly WishTopic[] = [
+  'nahrung',
+  'tiere',
+  'wetter',
+  'material',
+  'fähigkeit',
+  'gemeinschaft',
+  'frieden',
+  'schönheit',
+  'sinn',
+  'sonstiges',
+];
+
+export interface WishView {
+  id: number;
+  /** Was die Figur "betet" – nur Emojis */
+  emojis: string;
+  /** Deutung als Umsetzungsidee für die Schöpfer */
+  text: string;
+  topic: WishTopic;
+  /** Wie oft dieser Wunsch geäußert wurde */
+  count: number;
+  firstDay: number;
+  lastDay: number;
+  /** Namen der Betenden (zuletzt zuerst, höchstens 5) */
+  by: string[];
 }
 
 // ---------- Nachrichten Server -> Client ----------

@@ -19,6 +19,8 @@ const per = (over: Partial<Perception> = {}): Perception => ({
   enemyHate: 0,
   hungryFriendNearby: false,
   stealTargetNearby: false,
+  faith: 0,
+  hardship: 0,
   intent: null,
   lastAction: 'idle',
   sameActionCount: 0,
@@ -134,6 +136,16 @@ describe('soziales Verhalten', () => {
     );
     expect(kinds).not.toContain('fight');
     expect(kinds).not.toContain('steal');
+  });
+});
+
+describe('Beten', () => {
+  it('nur Gläubige beten, vor allem in schweren Zeiten', () => {
+    expect(score('pray', calm, neutral, per({ faith: 0.1, hardship: 0.9 }))).toBe(0);
+    const hard = score('pray', calm, neutral, per({ faith: 0.9, hardship: 0.9 }));
+    const easy = score('pray', calm, neutral, per({ faith: 0.9, hardship: 0.1 }));
+    expect(hard).toBeGreaterThan(easy);
+    expect(easy).toBeGreaterThan(0);
   });
 });
 

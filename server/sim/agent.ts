@@ -100,6 +100,10 @@ export interface Agent {
   reactionCooldown: number;
   /** Teilnahme an einem Überfall */
   raidId: number | null;
+  /** Glaube an die Schöpfer: 0 = Zweifel, 1 = fromm */
+  faith: number;
+  /** Frühester Tick für das nächste Gebet mit Wunsch */
+  wishCooldown: number;
 }
 
 export function emptyInventory(): Inventory {
