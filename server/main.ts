@@ -35,6 +35,8 @@ function loadOrCreate(): World {
 }
 
 const world = loadOrCreate();
+// Ereignisse nur ins Server-Log (Zuschauer sehen keine Chronik)
+if (process.env.LOG_EVENTS !== '0') world.onEvent = (line) => console.log(line);
 
 // Gedanken-Worker: ohne LLM (LLM_MODE=off) wird sofort die Ersatzantwort verwendet.
 const llmClient =
@@ -70,6 +72,8 @@ const server = createServer((req, res) => {
       tick: world.tick,
       day: world.day,
       population: world.agents.size,
+      inventions: world.inventions.size,
+      buildings: world.buildings.size,
       clients: hub.clientCount,
       tickMs: Math.round(lastTickMs * 100) / 100,
       saveMs: Math.round(lastSaveMs),
@@ -78,17 +82,6 @@ const server = createServer((req, res) => {
       llm: { mode: config.llm.mode, ...thoughts.getStats() },
     });
     return;
-  }
-  if (url.pathname === '/api/chronicle') {
-    const before = Number(url.searchParams.get('before') ?? Number.MAX_SAFE_INTEGER);
-    const limit = Number(url.searchParams.get('limit') ?? 50);
-    if (!Number.isFinite(before) || !Number.isFinite(limit)) return json(res, 400, { error: 'ungültige Parameter' });
-    const max = Math.min(100, Math.max(1, Math.floor(limit)));
-    // Erst aus dem Speicher (neueste), dann aus dem Archiv auffüllen.
-    const recent = world.chronicle.filter((e) => e.id < before).reverse().slice(0, max);
-    const bound = recent.length ? recent[recent.length - 1].id : before;
-    const older = recent.length < max ? persistence.chronicleBefore(bound, max - recent.length) : [];
-    return json(res, 200, [...recent, ...older]);
   }
   serveStatic(config.publicDir, req, res);
 });

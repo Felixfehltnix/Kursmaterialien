@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage, LlmClient } from '../server/llm/client.js';
-import { cleanThought, extractJsonObject, matchChoice, parseAnswer } from '../server/llm/parser.js';
+import { extractJsonObject, matchChoice, onlyEmojis, parseAnswer } from '../server/llm/parser.js';
 import { buildMessages } from '../server/llm/prompts.js';
 import { ThoughtQueue } from '../server/llm/queue.js';
 import type { ThoughtRequest, ThoughtResult } from '../server/sim/thoughts.js';
@@ -9,73 +9,106 @@ let nextId = 1;
 function req(over: Partial<ThoughtRequest> = {}): ThoughtRequest {
   return {
     id: nextId++,
-    kind: 'crisis',
+    kind: 'intent',
     agentId: 1,
     priority: 1,
-    persona: { name: 'Mira', ageYears: 30, traits: 'neugierig', needs: 'ohne Sinn', memories: ['Baute eine Hütte.'] },
-    situation: 'Mira steckt in einer Lebenskrise.',
-    choices: ['aufbrechen', 'bauen', 'zurückziehen', 'gesellschaft suchen'],
-    wantsName: false,
-    fallback: { choice: 'bauen', thought: 'Ersatzgedanke.', name: null },
+    persona: { ageYears: 30, traits: 'neugierig', needs: 'hungrig', memories: ['Baute einen Unterstand.'] },
+    situation: 'Es ist Tag. Was hat die Figur als Nächstes vor?',
+    choices: ['Holz sammeln', 'fischen', 'erkunden', 'nachdenken', 'mit anderen zusammen sein'],
+    fallback: { choice: 'fischen', thought: '🐟', idea: null, traits: null },
     data: {},
     ...over,
   };
 }
 
-describe('parseAnswer', () => {
+describe('parseAnswer – Absichten', () => {
   it('liest sauberes JSON', () => {
-    const a = parseAnswer('{"entscheidung": "aufbrechen", "gedanke": "Ich gehe."}', req());
-    expect(a).toEqual({ choice: 'aufbrechen', thought: 'Ich gehe.', name: null });
+    expect(parseAnswer('{"wahl": "erkunden", "gedanke": "🧭✨"}', req())).toEqual({
+      choice: 'erkunden',
+      thought: '🧭✨',
+      idea: null,
+      traits: null,
+    });
   });
 
   it('verträgt Text und Codeblöcke um das JSON herum', () => {
-    const raw = 'Klar! Hier ist meine Antwort:\n```json\n{"entscheidung": "bauen", "gedanke": "Ich baue."}\n```';
-    expect(parseAnswer(raw, req())?.choice).toBe('bauen');
+    const raw = 'Klar!\n```json\n{"wahl": "nachdenken", "gedanke": "💭"}\n```';
+    expect(parseAnswer(raw, req())?.choice).toBe('nachdenken');
   });
 
-  it('repariert einfache Anführungszeichen und Kommas am Ende', () => {
-    expect(parseAnswer("{'entscheidung': 'bauen', 'gedanke': 'Ja.',}", req())?.choice).toBe('bauen');
+  it('repariert einfache Anführungszeichen, Kommas am Ende und Schlüssel ohne Anführungszeichen', () => {
+    expect(parseAnswer("{'wahl': 'fischen', 'gedanke': '🐟',}", req())?.choice).toBe('fischen');
+    expect(parseAnswer('{wahl: "erkunden", gedanke: "🧭"}', req())?.choice).toBe('erkunden');
   });
 
-  it('repariert Schlüssel ohne Anführungszeichen', () => {
-    expect(parseAnswer('{entscheidung: "bauen", gedanke: "Gut."}', req())?.choice).toBe('bauen');
+  it('ordnet ungefähre Antworten einer Option zu', () => {
+    expect(parseAnswer('{"Wahl": "Holz"}', req())?.choice).toBe('Holz sammeln');
+    expect(parseAnswer('{"entscheidung": "zusammen sein"}', req())?.choice).toBe('mit anderen zusammen sein');
   });
 
-  it('versteht englische Schlüssel und Groß-/Kleinschreibung', () => {
-    expect(parseAnswer('{"Decision": "Bauen", "Thought": "Okay."}', req())?.choice).toBe('bauen');
+  it('lehnt unbekannte Optionen ab', () => {
+    expect(parseAnswer('{"wahl": "fliegen"}', req())).toBeNull();
   });
 
-  it('ordnet ungefähre Entscheidungen einer Option zu', () => {
-    expect(parseAnswer('{"entscheidung": "Gesellschaft", "gedanke": "Hallo."}', req())?.choice).toBe('gesellschaft suchen');
-  });
-
-  it('lehnt unbekannte Entscheidungen ab', () => {
-    expect(parseAnswer('{"entscheidung": "fliegen", "gedanke": "Hui."}', req())).toBeNull();
-  });
-
-  it('nimmt die Ersatz-Begründung, wenn nur die Entscheidung kommt', () => {
-    expect(parseAnswer('{"entscheidung": "bauen"}', req())?.thought).toBe('Ersatzgedanke.');
+  it('Gedanken bestehen nur aus Emojis – Wörter werden entfernt', () => {
+    expect(parseAnswer('{"wahl": "fischen", "gedanke": "Ich habe Hunger 🐟 😋"}', req())?.thought).toBe('🐟😋');
+    // Ohne Emojis: Ersatzgedanke
+    expect(parseAnswer('{"wahl": "fischen", "gedanke": "Hunger"}', req())?.thought).toBe('🐟');
   });
 
   it('kommt mit abgeschnittenen Antworten zurecht', () => {
-    expect(parseAnswer('{"entscheidung": "bauen", "gedanke": "Ich will etwas Bleib', req())?.choice).toBe('bauen');
-  });
-
-  it('liest Namen und säubert sie', () => {
-    const r = req({ kind: 'nameChild', choices: [], wantsName: true, fallback: { choice: null, name: 'Ina', thought: 'x' } });
-    expect(parseAnswer('{"name": "lumi!", "gedanke": "Willkommen."}', r)).toEqual({ choice: null, name: 'Lumi', thought: 'Willkommen.' });
-    expect(parseAnswer('{"name": ""}', r)).toBeNull();
-  });
-
-  it('nimmt beim Tagebuch notfalls den Rohtext', () => {
-    const r = req({ kind: 'diary', choices: [] });
-    expect(parseAnswer('Heute war ein schöner Tag am Meer.', r)?.thought).toBe('Heute war ein schöner Tag am Meer.');
-    expect(parseAnswer('{"gedanke": "Ruhig."}', r)?.thought).toBe('Ruhig.');
+    expect(parseAnswer('{"wahl": "erkunden", "gedanke": "🧭', req())?.choice).toBe('erkunden');
   });
 
   it('gibt bei Müll null zurück', () => {
     expect(parseAnswer('', req())).toBeNull();
     expect(parseAnswer('}{', req())).toBeNull();
+  });
+});
+
+describe('parseAnswer – Ideen', () => {
+  const ideaReq = (): ThoughtRequest =>
+    req({ kind: 'idea', choices: [], fallback: { choice: null, thought: '💡', idea: null, traits: null } });
+
+  it('liest eine frei erfundene Idee', () => {
+    const a = parseAnswer(
+      '{"emoji": "🛶", "art": "bauwerk", "zweck": "fischen", "materialien": {"holz": 8, "faser": 3}, "gedanke": "💡🛶"}',
+      ideaReq(),
+    );
+    expect(a?.idea).toEqual({ emoji: '🛶', kind: 'structure', purpose: 'fishing', materials: { wood: 8, fiber: 3 } });
+    expect(a?.thought).toBe('💡🛶');
+  });
+
+  it('versteht Synonyme und Listen von Materialien', () => {
+    const a = parseAnswer('{"art": "Werkzeug", "zweck": "Ernte", "materialien": ["Stock", "Kiesel"]}', ideaReq());
+    expect(a?.idea?.kind).toBe('tool');
+    expect(a?.idea?.purpose).toBe('gathering');
+    expect(a?.idea?.materials).toEqual({ wood: 3, stone: 3 });
+    expect(a?.idea?.emoji).toBe('🪓');
+  });
+
+  it('verwirft unbekannte Materialien und begrenzt Mengen', () => {
+    const a = parseAnswer('{"art": "bauwerk", "zweck": "schutz", "materialien": {"gold": 5, "holz": 999}}', ideaReq());
+    expect(a?.idea?.materials).toEqual({ wood: 20 });
+  });
+
+  it('gibt null zurück, wenn Art, Zweck oder Material fehlen', () => {
+    expect(parseAnswer('{"art": "bauwerk", "materialien": {"holz": 3}}', ideaReq())).toBeNull();
+    expect(parseAnswer('{"art": "bauwerk", "zweck": "schutz", "materialien": {"gold": 3}}', ideaReq())).toBeNull();
+  });
+});
+
+describe('parseAnswer – Eigenschaften', () => {
+  const traitReq = (): ThoughtRequest =>
+    req({ kind: 'traits', choices: [], fallback: { choice: null, thought: '👶', idea: null, traits: null } });
+
+  it('liest Zahlen und skaliert 0–10 auf 0–1', () => {
+    const a = parseAnswer('{"neugier": 0.8, "fleiss": 7, "geselligkeit": "0,4", "melancholie": 0.1}', traitReq());
+    expect(a?.traits).toEqual({ curiosity: 0.8, diligence: 0.7, sociability: 0.4, melancholy: 0.1 });
+  });
+
+  it('gibt null zurück, wenn etwas fehlt', () => {
+    expect(parseAnswer('{"neugier": 0.8}', traitReq())).toBeNull();
   });
 });
 
@@ -89,21 +122,25 @@ describe('Parser-Hilfen', () => {
     expect(matchChoice(null, ['a'])).toBeNull();
   });
 
-  it('cleanThought kürzt lange Gedanken', () => {
-    const long = 'Ich denke nach. '.repeat(30);
-    const t = cleanThought(long)!;
-    expect(t.length).toBeLessThanOrEqual(182);
-    expect(cleanThought('„Hallo Welt“')).toBe('Hallo Welt');
+  it('onlyEmojis behält zusammengesetzte Emojis', () => {
+    expect(onlyEmojis('a 👨‍👩‍👧 b ❤️ c')).toBe('👨‍👩‍👧❤️');
+    expect(onlyEmojis('nur Text')).toBeNull();
   });
 });
 
 describe('buildMessages', () => {
   it('enthält Persona, Lage und die festen Optionen', () => {
     const [sys, user] = buildMessages(req());
-    expect(sys.role).toBe('system');
-    expect(user.content).toContain('Mira');
-    expect(user.content).toContain('"gesellschaft suchen"');
-    expect(user.content).toContain('entscheidung');
+    expect(sys.content).toContain('Emojis');
+    expect(user.content).toContain('neugierig');
+    expect(user.content).toContain('"erkunden"');
+  });
+
+  it('beschreibt bei Ideen Materialien, Arten und Zwecke', () => {
+    const [, user] = buildMessages(req({ kind: 'idea', choices: [] }));
+    expect(user.content).toContain('holz');
+    expect(user.content).toContain('werkzeug');
+    expect(user.content).toContain('schutz');
   });
 });
 
@@ -142,7 +179,7 @@ describe('ThoughtQueue', () => {
   it('schickt immer nur eine Anfrage gleichzeitig', async () => {
     const client = new FakeClient(async () => {
       await tick(3);
-      return '{"entscheidung": "aufbrechen", "gedanke": "Los."}';
+      return '{"wahl": "erkunden", "gedanke": "🧭"}';
     });
     const results: ThoughtResult[] = [];
     const q = new ThoughtQueue(client, (r) => results.push(r), { ...opts, maxQueue: 10 });
@@ -150,7 +187,7 @@ describe('ThoughtQueue', () => {
     await q.drain();
     expect(client.maxActive).toBe(1);
     expect(results).toHaveLength(4);
-    expect(results.every((r) => r.source === 'llm' && r.choice === 'aufbrechen')).toBe(true);
+    expect(results.every((r) => r.source === 'llm' && r.choice === 'erkunden')).toBe(true);
   });
 
   it('arbeitet wichtige Anfragen zuerst ab', async () => {
@@ -158,13 +195,13 @@ describe('ThoughtQueue', () => {
     const gate = new Promise<void>((r) => (release = r));
     const client = new FakeClient(async () => {
       await gate;
-      return '{"gedanke": "Alles gut."}';
+      return '{"wahl": "fischen", "gedanke": "🐟"}';
     });
     const order: number[] = [];
     const q = new ThoughtQueue(client, (r) => order.push(r.requestId), { ...opts, maxQueue: 10 });
-    const first = req({ kind: 'diary', choices: [] });
-    const low = req({ kind: 'diary', choices: [], priority: 0 });
-    const high = req({ kind: 'diary', choices: [], priority: 5 });
+    const first = req();
+    const low = req({ priority: 0 });
+    const high = req({ priority: 5 });
     q.enqueue(first); // läuft sofort
     q.enqueue(low);
     q.enqueue(high);
@@ -178,20 +215,20 @@ describe('ThoughtQueue', () => {
     const gate = new Promise<void>((r) => (release = r));
     const client = new FakeClient(async () => {
       await gate;
-      return '{"gedanke": "Alles gut."}';
+      return '{"wahl": "fischen", "gedanke": "🐟"}';
     });
     const results: ThoughtResult[] = [];
     const q = new ThoughtQueue(client, (r) => results.push(r), { ...opts, maxQueue: 2 });
-    const first = req({ kind: 'diary', choices: [], priority: 1 });
+    const first = req({ priority: 1 });
     q.enqueue(first); // in Bearbeitung
-    const a = req({ kind: 'diary', choices: [], priority: 1 });
-    const b = req({ kind: 'diary', choices: [], priority: 2 });
-    const c = req({ kind: 'diary', choices: [], priority: 3 });
+    const a = req({ priority: 1 });
+    const b = req({ priority: 2 });
+    const c = req({ priority: 3 });
     q.enqueue(a);
     q.enqueue(b);
     q.enqueue(c); // verdrängt a
     expect(results.find((r) => r.requestId === a.id)?.source).toBe('fallback');
-    const d = req({ kind: 'diary', choices: [], priority: 0 });
+    const d = req({ priority: 0 });
     q.enqueue(d); // zu unwichtig -> sofort Ersatz
     expect(results.find((r) => r.requestId === d.id)?.source).toBe('fallback');
     release();

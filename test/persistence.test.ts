@@ -19,7 +19,7 @@ describe('Persistence', () => {
   it('speichert und lädt eine Welt verlustfrei', () => {
     const p = new Persistence(':memory:');
     const w = World.create({ seed: 21 });
-    run(w, 1200);
+    run(w, 1500);
     p.save(w);
     const loaded = World.fromSave(p.load()!);
     expect(loaded.tick).toBe(w.tick);
@@ -28,19 +28,13 @@ describe('Persistence', () => {
     p.close();
   });
 
-  it('überschreibt den Zustand und archiviert die Chronik fortlaufend', () => {
+  it('überschreibt den Zustand beim erneuten Speichern', () => {
     const p = new Persistence(':memory:');
     const w = World.create({ seed: 22 });
     p.save(w);
-    run(w, 3000);
-    w.addChronicle('misc', 'Testeintrag');
+    run(w, 300);
     p.save(w);
-    p.save(w); // doppelt speichern legt keine Duplikate an
     expect(p.load()!.tick).toBe(w.tick);
-    const archived = p.chronicleBefore(Number.MAX_SAFE_INTEGER, 200);
-    expect(archived[0].text).toBe('Testeintrag');
-    expect(new Set(archived.map((e) => e.id)).size).toBe(archived.length);
-    expect(archived.length).toBe(w.chronicle.length);
     p.close();
   });
 

@@ -1,44 +1,33 @@
 import type {
   AgentDetail,
   AgentLite,
-  BuildingKind,
   BuildingView,
-  ChronicleEntry,
-  ChronicleKind,
   ClockView,
   DeltaMessage,
   Inventory,
+  InventionView,
   SettlementView,
   SnapshotMessage,
-  WorldStats,
 } from '../../shared/types.js';
 import { decodeBytes, encodeBytes } from '../../shared/types.js';
-import { Agent, addMemory, emptyInventory, freshNeeds, personalityHue, randomPersonality } from './agent.js';
+import { Agent, emptyInventory, freshNeeds, personalityHue } from './agent.js';
 import { agentTick } from './ai.js';
-import {
-  ADULT_AGE,
-  CHRONICLE_KEEP,
-  DAY_TICKS,
-  INITIAL_SETTLERS,
-  MAP_SIZE,
-  YEAR_DAYS,
-  YEAR_TICKS,
-} from './config.js';
+import { ADULT_AGE, DAY_TICKS, INITIAL_SETTLERS, MAP_SIZE, YEAR_DAYS, YEAR_TICKS } from './config.js';
+import { type Invention, inventionView } from './inventions.js';
+import { BASE_CONCEPTS, bestWord, conceptEmoji, type Lexicon, type Phonology } from './language.js';
 import { GameMap, generateMap } from './map.js';
-import { generateName } from './names.js';
 import { Rng, RngState } from './rng.js';
-import { applyThought, dailyLife, personaOf, perTickLife } from './society.js';
+import { applyThought, dailyLife, personaOf, perTickLife, spawnAgent } from './society.js';
 import type { ThoughtAnswer, ThoughtKind, ThoughtRequest, ThoughtResult } from './thoughts.js';
 
 export interface Building {
   id: number;
-  kind: BuildingKind;
+  inventionId: number;
   x: number;
   y: number;
   progress: number;
   ownerId: number | null;
   settlementId: number | null;
-  name: string | null;
   /** Tage ohne Nutzung; verlassene Bauwerke verfallen irgendwann */
   abandonedDays: number;
 }
@@ -51,8 +40,6 @@ export interface Settlement {
   foundedDay: number;
   /** Gemeinsamer Vorrat (nur mit Lager nutzbar) */
   stock: Inventory;
-  /** Wurde die Gründung schon in der Chronik verkündet? */
-  announced: boolean;
 }
 
 export interface WorldOptions {
@@ -62,13 +49,20 @@ export interface WorldOptions {
   settlers?: number;
 }
 
-/** Ab diesem Anteil des Tages ist Nacht (vorher bzw. danach). */
+export interface WorldStats {
+  births: number;
+  deaths: number;
+}
+
 const DAWN = 0.22;
 const DUSK = 0.86;
 /** Die Welt beginnt am Morgen. */
 const START_OFFSET = Math.floor(DAY_TICKS * 0.3);
+/** So lange bleiben Sprech- und Gedankenblasen sichtbar (Ticks) */
+const SAY_TICKS = 4;
+const BUBBLE_TICKS = 6;
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export interface SavedWorld {
   version: number;
@@ -82,7 +76,7 @@ export interface SavedWorld {
   agents: Agent[];
   buildings: Building[];
   settlements: Settlement[];
-  chronicle: ChronicleEntry[];
+  inventions: Invention[];
   stats: WorldStats;
   deceased: Record<number, string>;
   nextIds: World['nextIds'];
@@ -99,20 +93,21 @@ export class World {
   readonly agents = new Map<number, Agent>();
   readonly buildings = new Map<number, Building>();
   readonly settlements = new Map<number, Settlement>();
+  readonly inventions = new Map<number, Invention>();
   /** Feldindex -> Gebäude-ID */
   readonly buildingAt = new Map<number, number>();
-  chronicle: ChronicleEntry[] = [];
-  stats: WorldStats = { population: 0, births: 0, deaths: 0, buildings: 0, settlements: 0 };
-  /** Namen verstorbener Figuren, damit Beziehungen lesbar bleiben */
+  stats: WorldStats = { births: 0, deaths: 0 };
   deceased: Record<number, string> = {};
-  nextIds = { agent: 1, building: 1, settlement: 1, chronicle: 1, thought: 1 };
+  nextIds = { agent: 1, building: 1, settlement: 1, invention: 1, thought: 1 };
   emptySince: number | null = null;
 
-  /** Offene Anfragen an den Gedanken-Worker */
+  /** Interne Ereignisse – nur für Server-Logs und das Simulationsskript, nicht für Zuschauer */
+  readonly events: string[] = [];
+  /** Optionaler Empfänger für Ereignisse (z. B. console.log) */
+  onEvent: ((text: string) => void) | null = null;
+
   readonly pendingThoughts = new Map<number, ThoughtRequest>();
-  /** Neue Anfragen, die der Server abholt */
   private outbox: ThoughtRequest[] = [];
-  /** Antworten, die im nächsten Tick angewendet werden */
   private inbox: ThoughtResult[] = [];
 
   // --- Änderungsverfolgung für Deltas ---
@@ -120,10 +115,10 @@ export class World {
   private removedAgents: number[] = [];
   private dirtyBuildings = new Set<number>();
   private removedBuildings: number[] = [];
-  private removedSettlements: number[] = [];
   private dirtySettlements = new Set<number>();
-  private newChronicle: ChronicleEntry[] = [];
-  private lastStats = '';
+  private removedSettlements: number[] = [];
+  private dirtyInventions = new Set<number>();
+  private removedInventions: number[] = [];
 
   private constructor(seed: number, map: GameMap, rng: Rng) {
     this.seed = seed;
@@ -132,11 +127,9 @@ export class World {
   }
 
   static create(opts: WorldOptions): World {
-    const width = opts.width ?? MAP_SIZE;
-    const height = opts.height ?? MAP_SIZE;
-    const map = generateMap(opts.seed, width, height);
+    const map = generateMap(opts.seed, opts.width ?? MAP_SIZE, opts.height ?? MAP_SIZE);
     const world = new World(opts.seed, map, new Rng(opts.seed));
-    world.spawnSettlers(opts.settlers ?? INITIAL_SETTLERS, true);
+    world.spawnSettlers(opts.settlers ?? INITIAL_SETTLERS);
     world.resetTracking();
     return world;
   }
@@ -146,17 +139,13 @@ export class World {
     const map = new GameMap(save.width, save.height, decodeBytes(save.terrain), decodeBytes(save.resources));
     const w = new World(save.seed, map, new Rng(save.rng));
     w.tick = save.tick;
-    for (const a of save.agents) {
-      a.pioneerSite ??= null;
-      w.agents.set(a.id, a);
-    }
+    for (const a of save.agents) w.agents.set(a.id, a);
     for (const b of save.buildings) {
-      b.abandonedDays ??= 0;
       w.buildings.set(b.id, b);
       w.buildingAt.set(map.idx(b.x, b.y), b.id);
     }
     for (const s of save.settlements) w.settlements.set(s.id, s);
-    w.chronicle = save.chronicle;
+    for (const i of save.inventions) w.inventions.set(i.id, i);
     w.stats = save.stats;
     w.deceased = save.deceased;
     w.nextIds = save.nextIds;
@@ -180,15 +169,14 @@ export class World {
       height: this.map.height,
       terrain: encodeBytes(this.map.terrain),
       resources: encodeBytes(this.map.resources),
-      // Kopien, damit späteres Weiterlaufen den Spielstand nicht verändert
       agents: [...this.agents.values()].map((a) => structuredClone(a)),
       buildings: [...this.buildings.values()].map((b) => ({ ...b })),
       settlements: [...this.settlements.values()].map((s) => structuredClone(s)),
-      chronicle: [...this.chronicle],
+      inventions: [...this.inventions.values()].map((i) => structuredClone(i)),
       stats: { ...this.stats },
       deceased: { ...this.deceased },
       nextIds: { ...this.nextIds },
-      pendingThoughts: [...this.pendingThoughts.values()],
+      pendingThoughts: [...this.pendingThoughts.values()].map((r) => structuredClone(r)),
       emptySince: this.emptySince,
     };
   }
@@ -209,12 +197,7 @@ export class World {
   }
 
   clock(): ClockView {
-    return {
-      tick: this.tick,
-      day: this.day,
-      year: Math.floor((this.day - 1) / YEAR_DAYS) + 1,
-      timeOfDay: this.timeOfDay,
-    };
+    return { tick: this.tick, day: this.day, year: Math.floor((this.day - 1) / YEAR_DAYS) + 1, timeOfDay: this.timeOfDay };
   }
 
   ageYears(a: Agent): number {
@@ -227,35 +210,28 @@ export class World {
 
   // ---------------- Hauptschleife ----------------
 
-  /** Berechnet einen Tick und gibt die Änderungen als Delta zurück. */
   step(): DeltaMessage {
     this.tick++;
 
-    // 1. Antworten des Gedanken-Workers anwenden
     if (this.inbox.length > 0) {
       const results = this.inbox;
       this.inbox = [];
       for (const r of results) applyThought(this, r);
     }
 
-    // 2. Figuren handeln lassen
     for (const a of [...this.agents.values()]) {
-      if (!this.agents.has(a.id)) continue;
-      agentTick(this, a);
+      if (this.agents.has(a.id)) agentTick(this, a);
     }
     perTickLife(this);
 
-    // 3. Tageswechsel
     if ((this.tick + START_OFFSET) % DAY_TICKS === 0) dailyLife(this);
 
-    // 4. Natur
     this.map.regrow(this.rng, 64);
 
-    // 5. Leere Welt neu besiedeln
     if (this.agents.size === 0) {
       if (this.emptySince === null) this.emptySince = this.tick;
       else if (this.tick - this.emptySince >= DAY_TICKS / 2) {
-        this.spawnSettlers(this.rng.int(4, 6), false);
+        this.spawnSettlers(this.rng.int(4, 6));
         this.emptySince = null;
       }
     }
@@ -265,9 +241,8 @@ export class World {
 
   // ---------------- Figuren ----------------
 
-  spawnSettlers(count: number, initial: boolean): void {
+  spawnSettlers(count: number): void {
     const spot = this.findSpawnSpot();
-    const names: string[] = [];
     for (let i = 0; i < count; i++) {
       let x = spot[0];
       let y = spot[1];
@@ -280,26 +255,9 @@ export class World {
           break;
         }
       }
-      const age = this.rng.int(18, 30);
-      const a = this.createAgent({
-        name: generateName(this.rng),
-        x,
-        y,
-        birthTick: this.tick - age * YEAR_TICKS - this.rng.int(0, YEAR_TICKS - 1),
-        personality: randomPersonality(this.rng),
-        parents: [],
-        generation: 1,
-      });
-      addMemory(a, 'Kam mit nichts als Hoffnung in diese Gegend.');
-      names.push(a.name);
+      spawnAgent(this, x, y, this.rng.int(18, 30) + this.rng.next(), null);
     }
-    const list = names.slice(0, -1).join(', ') + ' und ' + names[names.length - 1];
-    this.addChronicle(
-      'arrival',
-      initial
-        ? `Die ersten Menschen erreichen das Land: ${list}. Sie besitzen nichts.`
-        : `Nach einer Zeit der Stille kommen neue Siedler an: ${list}.`,
-    );
+    this.log(`👣 ${count} Menschen kommen ohne Besitz und ohne Sprache an`);
   }
 
   createAgent(init: {
@@ -310,6 +268,8 @@ export class World {
     personality: Agent['personality'];
     parents: number[];
     generation: number;
+    phonology: Phonology;
+    lexicon: Lexicon;
   }): Agent {
     const a: Agent = {
       id: this.nextIds.agent++,
@@ -321,35 +281,40 @@ export class World {
       personality: init.personality,
       needs: freshNeeds(),
       inventory: emptyInventory(),
+      items: {},
       relations: {},
       partnerId: null,
       parents: init.parents,
       children: [],
       memory: [],
-      goal: '',
       thought: '',
       task: null,
+      intent: null,
+      nextIntentTick: this.tick + this.rng.int(5, 60),
       homeId: null,
       generation: init.generation,
-      lastChildTick: -Infinity,
+      lastChildTick: -1e9,
       pendingThought: null,
-      crisisCooldown: this.tick + DAY_TICKS * 2,
       loveCooldown: 0,
       lastAction: 'idle',
       sameActionCount: 0,
-      pioneerSite: null,
+      lastMaterial: null,
+      knows: [],
+      project: null,
+      lexicon: init.lexicon,
+      phonology: init.phonology,
+      say: null,
+      sayUntil: 0,
+      bubble: null,
+      bubbleUntil: 0,
     };
-    // -Infinity ist nicht JSON-fähig
-    a.lastChildTick = -1e9;
     this.agents.set(a.id, a);
-    this.stats.population = this.agents.size;
     return a;
   }
 
   removeAgent(a: Agent): void {
     this.agents.delete(a.id);
     this.deceased[a.id] = a.name;
-    // Liste der Verstorbenen begrenzen
     const ids = Object.keys(this.deceased);
     if (ids.length > 400) delete this.deceased[Number(ids[0])];
     this.removedAgents.push(a.id);
@@ -358,11 +323,27 @@ export class World {
       delete other.relations[a.id];
       if (other.task?.targetId === a.id) other.task = null;
     }
-    this.stats.population = this.agents.size;
   }
 
   nameOf(id: number): string {
-    return this.agents.get(id)?.name ?? this.deceased[id] ?? 'Unbekannt';
+    return this.agents.get(id)?.name ?? this.deceased[id] ?? '?';
+  }
+
+  showSay(a: Agent, text: string): void {
+    a.say = text;
+    a.sayUntil = this.tick + SAY_TICKS;
+  }
+
+  showBubble(a: Agent, text: string): void {
+    a.bubble = text;
+    a.bubbleUntil = this.tick + BUBBLE_TICKS;
+  }
+
+  log(text: string): void {
+    const line = `Tag ${this.day}: ${text}`;
+    this.events.push(line);
+    if (this.events.length > 100) this.events.splice(0, this.events.length - 100);
+    this.onEvent?.(line);
   }
 
   private findSpawnSpot(): [number, number] {
@@ -380,18 +361,17 @@ export class World {
     return [Math.floor(width / 2), Math.floor(height / 2)];
   }
 
-  // ---------------- Gebäude ----------------
+  // ---------------- Bauwerke, Siedlungen, Erfindungen ----------------
 
-  addBuilding(kind: BuildingKind, x: number, y: number, ownerId: number | null): Building {
+  addBuilding(inventionId: number, x: number, y: number, ownerId: number | null): Building {
     const b: Building = {
       id: this.nextIds.building++,
-      kind,
+      inventionId,
       x,
       y,
       progress: 0,
       ownerId,
       settlementId: null,
-      name: null,
       abandonedDays: 0,
     };
     this.buildings.set(b.id, b);
@@ -402,10 +382,21 @@ export class World {
 
   removeBuilding(b: Building): void {
     this.buildings.delete(b.id);
-    this.buildingAt.delete(this.map.idx(b.x, b.y));
+    if (this.buildingAt.get(this.map.idx(b.x, b.y)) === b.id) this.buildingAt.delete(this.map.idx(b.x, b.y));
     this.dirtyBuildings.delete(b.id);
     this.removedBuildings.push(b.id);
     for (const a of this.agents.values()) if (a.homeId === b.id) a.homeId = null;
+  }
+
+  markBuildingDirty(b: Building): void {
+    this.dirtyBuildings.add(b.id);
+  }
+
+  addSettlement(name: string, x: number, y: number): Settlement {
+    const s: Settlement = { id: this.nextIds.settlement++, name, x, y, foundedDay: this.day, stock: emptyInventory() };
+    this.settlements.set(s.id, s);
+    this.dirtySettlements.add(s.id);
+    return s;
   }
 
   removeSettlement(s: Settlement): void {
@@ -418,41 +409,17 @@ export class World {
         this.dirtyBuildings.add(b.id);
       }
     }
-    this.stats.settlements = this.settlements.size;
   }
 
-  markBuildingDirty(b: Building): void {
-    this.dirtyBuildings.add(b.id);
+  addInvention(inv: Invention): void {
+    this.inventions.set(inv.id, inv);
+    this.dirtyInventions.add(inv.id);
   }
 
-  addSettlement(name: string, x: number, y: number): Settlement {
-    const s: Settlement = {
-      id: this.nextIds.settlement++,
-      name,
-      x,
-      y,
-      foundedDay: this.day,
-      stock: emptyInventory(),
-      announced: false,
-    };
-    this.settlements.set(s.id, s);
-    this.dirtySettlements.add(s.id);
-    this.stats.settlements = this.settlements.size;
-    return s;
-  }
-
-  markSettlementDirty(s: Settlement): void {
-    this.dirtySettlements.add(s.id);
-  }
-
-  // ---------------- Chronik ----------------
-
-  addChronicle(kind: ChronicleKind, text: string): ChronicleEntry {
-    const e: ChronicleEntry = { id: this.nextIds.chronicle++, tick: this.tick, day: this.day, kind, text };
-    this.chronicle.push(e);
-    if (this.chronicle.length > CHRONICLE_KEEP) this.chronicle.splice(0, this.chronicle.length - CHRONICLE_KEEP);
-    this.newChronicle.push(e);
-    return e;
+  removeInvention(inv: Invention): void {
+    this.inventions.delete(inv.id);
+    this.dirtyInventions.delete(inv.id);
+    this.removedInventions.push(inv.id);
   }
 
   // ---------------- Gedanken-Worker ----------------
@@ -463,7 +430,7 @@ export class World {
     situation: string,
     choices: string[],
     fallback: ThoughtAnswer,
-    opts: { wantsName?: boolean; priority?: number; data?: Record<string, number | string> } = {},
+    opts: { priority?: number; data?: Record<string, number | string> } = {},
   ): ThoughtRequest {
     const req: ThoughtRequest = {
       id: this.nextIds.thought++,
@@ -473,7 +440,6 @@ export class World {
       persona: agent ? personaOf(this, agent) : null,
       situation,
       choices,
-      wantsName: opts.wantsName ?? false,
       fallback,
       data: opts.data ?? {},
     };
@@ -483,14 +449,12 @@ export class World {
     return req;
   }
 
-  /** Holt neue Anfragen ab (für den Server). */
   takeThoughtRequests(): ThoughtRequest[] {
     const out = this.outbox;
     this.outbox = [];
     return out;
   }
 
-  /** Nimmt eine Antwort entgegen; sie wird im nächsten Tick angewendet. */
   submitThought(result: ThoughtResult): void {
     this.inbox.push(result);
   }
@@ -508,6 +472,8 @@ export class World {
       hue: personalityHue(a.personality),
       partnerId: a.partnerId,
       thinking: a.pendingThought !== null,
+      say: a.sayUntil >= this.tick ? a.say : null,
+      bubble: a.bubbleUntil >= this.tick ? a.bubble : null,
     };
   }
 
@@ -521,6 +487,12 @@ export class World {
       .map(([oid, aff]) => ({ id: Number(oid), name: this.nameOf(Number(oid)), affection: r2(aff) }))
       .sort((x, y) => y.affection - x.affection)
       .slice(0, 8);
+    const emojiOf = (c: string): string => conceptEmoji(c, (iid) => this.inventions.get(iid)?.emoji);
+    const words = Object.keys(a.lexicon)
+      .filter((c) => c.startsWith('inv:') || BASE_CONCEPTS.some((b) => b.id === c))
+      .map((c) => ({ emoji: emojiOf(c), word: bestWord(a.lexicon, c) ?? '' }))
+      .filter((x) => x.word)
+      .slice(0, 16);
     return {
       ...this.lite(a),
       ageYears: Math.floor(this.ageYears(a)),
@@ -539,36 +511,36 @@ export class World {
         meaning: r2(a.needs.meaning),
       },
       inventory: { ...a.inventory },
-      goal: a.goal,
+      items: Object.entries(a.items).map(([iid, count]) => ({ inventionId: Number(iid), count })),
       thought: a.thought,
-      memory: [...a.memory],
+      intent: a.intent?.emoji ?? null,
+      memory: a.memory.map((m) => m.e),
       relations,
       parents: a.parents,
       parentNames: a.parents.map((p) => this.nameOf(p)),
       childrenIds: a.children,
-      homeId: a.homeId,
-      settlementName: settlement?.name ?? null,
+      knows: [...a.knows],
+      project: a.project,
+      words,
       generation: a.generation,
+      settlementName: settlement?.name ?? null,
     };
   }
 
   buildingView(b: Building): BuildingView {
     return {
       id: b.id,
-      kind: b.kind,
+      inventionId: b.inventionId,
       x: b.x,
       y: b.y,
       progress: Math.round(b.progress * 100) / 100,
       ownerId: b.ownerId,
       settlementId: b.settlementId,
-      name: b.name,
     };
   }
 
   settlementView(s: Settlement): SettlementView {
-    let count = 0;
-    for (const b of this.buildings.values()) if (b.settlementId === s.id) count++;
-    return { id: s.id, name: s.name, x: s.x, y: s.y, foundedDay: s.foundedDay, buildingCount: count };
+    return { id: s.id, name: s.name, x: s.x, y: s.y };
   }
 
   snapshot(tickMs: number): SnapshotMessage {
@@ -585,8 +557,7 @@ export class World {
       agents: [...this.agents.values()].map((a) => this.lite(a)),
       buildings: [...this.buildings.values()].map((b) => this.buildingView(b)),
       settlements: [...this.settlements.values()].map((s) => this.settlementView(s)),
-      chronicle: this.chronicle.slice(-60),
-      stats: { ...this.stats },
+      inventions: [...this.inventions.values()].map((i) => inventionView(i)),
     };
   }
 
@@ -598,11 +569,11 @@ export class World {
     this.removedAgents = [];
     this.dirtyBuildings.clear();
     this.removedBuildings = [];
-    this.removedSettlements = [];
     this.dirtySettlements.clear();
-    this.newChronicle = [];
+    this.removedSettlements = [];
+    this.dirtyInventions.clear();
+    this.removedInventions = [];
     this.map.dirtyResources.clear();
-    this.lastStats = JSON.stringify(this.stats);
   }
 
   private collectDelta(): DeltaMessage {
@@ -622,7 +593,20 @@ export class World {
       delta.removedAgents = this.removedAgents;
       this.removedAgents = [];
     }
-
+    // Erfindungen vor Bauwerken, damit der Client sie zuordnen kann
+    if (this.dirtyInventions.size) {
+      const list: InventionView[] = [];
+      for (const id of this.dirtyInventions) {
+        const inv = this.inventions.get(id);
+        if (inv) list.push(inventionView(inv));
+      }
+      delta.inventions = list;
+      this.dirtyInventions.clear();
+    }
+    if (this.removedInventions.length) {
+      delta.removedInventions = this.removedInventions;
+      this.removedInventions = [];
+    }
     if (this.dirtyBuildings.size) {
       delta.buildings = [];
       for (const id of this.dirtyBuildings) {
@@ -635,10 +619,6 @@ export class World {
       delta.removedBuildings = this.removedBuildings;
       this.removedBuildings = [];
     }
-    if (this.removedSettlements.length) {
-      delta.removedSettlements = this.removedSettlements;
-      this.removedSettlements = [];
-    }
     if (this.dirtySettlements.size) {
       delta.settlements = [];
       for (const id of this.dirtySettlements) {
@@ -647,27 +627,15 @@ export class World {
       }
       this.dirtySettlements.clear();
     }
-
+    if (this.removedSettlements.length) {
+      delta.removedSettlements = this.removedSettlements;
+      this.removedSettlements = [];
+    }
     if (this.map.dirtyResources.size) {
       const res: number[] = [];
       for (const i of this.map.dirtyResources) res.push(i, this.map.resources[i]);
       delta.resources = res;
       this.map.dirtyResources.clear();
-    }
-
-    if (this.newChronicle.length) {
-      delta.chronicle = this.newChronicle;
-      this.newChronicle = [];
-    }
-
-    let completed = 0;
-    for (const b of this.buildings.values()) if (b.progress >= 1) completed++;
-    this.stats.buildings = completed;
-    this.stats.population = this.agents.size;
-    const statsKey = JSON.stringify(this.stats);
-    if (statsKey !== this.lastStats) {
-      this.lastStats = statsKey;
-      delta.stats = { ...this.stats };
     }
     return delta;
   }

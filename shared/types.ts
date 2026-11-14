@@ -10,43 +10,96 @@ export const Terrain = {
 } as const;
 export type Terrain = (typeof Terrain)[keyof typeof Terrain];
 
-export const TERRAIN_NAMES = ['Gras', 'Wald', 'Wasser', 'Fels', 'Sand'] as const;
+// ---------- Materialien und Erfindungen ----------
+
+export type Material = 'wood' | 'stone' | 'fiber' | 'fish' | 'berries';
+export const MATERIALS: readonly Material[] = ['wood', 'stone', 'fiber', 'fish', 'berries'];
+export const MATERIAL_EMOJI: Record<Material, string> = {
+  wood: '🪵',
+  stone: '🪨',
+  fiber: '🌾',
+  fish: '🐟',
+  berries: '🫐',
+};
+
+/** Bauwerk (steht in der Welt), Werkzeug (wird getragen), Essen (wird verzehrt) */
+export type InventionKind = 'structure' | 'tool' | 'food';
+
+/** Wozu eine Erfindung gedacht ist. Ob sie dafür taugt, entscheidet die Physik. */
+export type Purpose =
+  | 'shelter'
+  | 'warmth'
+  | 'storage'
+  | 'fishing'
+  | 'gathering'
+  | 'carrying'
+  | 'community'
+  | 'beauty'
+  | 'food';
+
+export const PURPOSES: readonly Purpose[] = [
+  'shelter',
+  'warmth',
+  'storage',
+  'fishing',
+  'gathering',
+  'carrying',
+  'community',
+  'beauty',
+  'food',
+];
+
+export const PURPOSE_EMOJI: Record<Purpose, string> = {
+  shelter: '⛺',
+  warmth: '🔥',
+  storage: '📦',
+  fishing: '🎣',
+  gathering: '🪓',
+  carrying: '🧺',
+  community: '⭕',
+  beauty: '🗿',
+  food: '🍲',
+};
+
+export type MaterialMap = Partial<Record<Material, number>>;
+
+export interface InventionView {
+  id: number;
+  emoji: string;
+  kind: InventionKind;
+  purpose: Purpose;
+  materials: MaterialMap;
+}
+
+// ---------- Figuren ----------
 
 export type ActionKind =
   | 'wander'
   | 'explore'
-  | 'gatherWood'
-  | 'gatherStone'
+  | 'gather'
   | 'fish'
   | 'forage'
   | 'eat'
   | 'sleep'
   | 'talk'
   | 'idle'
-  | 'build';
+  | 'think'
+  | 'build'
+  | 'craft';
 
-export const ACTION_LABELS: Record<ActionKind, string> = {
-  wander: 'wandert umher',
-  explore: 'erkundet',
-  gatherWood: 'sammelt Holz',
-  gatherStone: 'sammelt Steine',
-  fish: 'fischt',
-  forage: 'pflückt Beeren',
-  eat: 'isst',
-  sleep: 'schläft',
-  talk: 'redet',
-  idle: 'tut nichts',
-  build: 'baut',
-};
-
-export type BuildingKind = 'campfire' | 'hut' | 'storage' | 'dock' | 'statue';
-
-export const BUILDING_LABELS: Record<BuildingKind, string> = {
-  campfire: 'Feuerstelle',
-  hut: 'Hütte',
-  storage: 'Lager',
-  dock: 'Steg',
-  statue: 'Statue',
+export const ACTION_EMOJI: Record<ActionKind, string> = {
+  wander: '🚶',
+  explore: '🧭',
+  gather: '🤲',
+  fish: '🎣',
+  forage: '🫐',
+  eat: '😋',
+  sleep: '😴',
+  talk: '💬',
+  idle: '🍃',
+  think: '💭',
+  build: '🔨',
+  craft: '🛠️',
 };
 
 export interface Personality {
@@ -61,15 +114,10 @@ export interface Needs {
   energy: number; // 1 = ausgeruht, 0 = erschöpft
   loneliness: number; // 0 = verbunden, 1 = sehr einsam
   boredom: number; // 0 = beschäftigt, 1 = sehr gelangweilt
-  meaning: number; // Sinn: 1 = erfüllt, 0 = Lebenskrise
+  meaning: number; // Sinn: 1 = erfüllt, 0 = leer
 }
 
-export interface Inventory {
-  wood: number;
-  stone: number;
-  fish: number;
-  berries: number;
-}
+export type Inventory = Record<Material, number>;
 
 /** Kompakte Ansicht einer Figur, wird bei Änderungen in jedem Tick gesendet. */
 export interface AgentLite {
@@ -82,8 +130,12 @@ export interface AgentLite {
   /** Farbton 0–360 für die Darstellung, aus der Persönlichkeit abgeleitet. */
   hue: number;
   partnerId: number | null;
-  /** true, solange die Figur auf eine Antwort des Gedanken-Workers wartet. */
+  /** Wartet auf eine Antwort des Gedanken-Workers */
   thinking: boolean;
+  /** Was die Figur gerade sagt (Emojis und eigene Wörter) */
+  say: string | null;
+  /** Gedankenblase (Emojis) */
+  bubble: string | null;
 }
 
 export interface RelationView {
@@ -92,73 +144,52 @@ export interface RelationView {
   affection: number;
 }
 
-/** Ausführliche Ansicht für die Seitenleiste – nur für die ausgewählte Figur. */
+export interface WordView {
+  emoji: string;
+  word: string;
+}
+
+/** Ausführliche Ansicht – nur für die ausgewählte Figur. */
 export interface AgentDetail extends AgentLite {
   ageYears: number;
   health: number;
   personality: Personality;
   needs: Needs;
   inventory: Inventory;
-  goal: string;
+  /** Getragene Werkzeuge und Essen (Erfindungs-ID -> Anzahl) */
+  items: { inventionId: number; count: number }[];
   thought: string;
+  intent: string | null;
   memory: string[];
   relations: RelationView[];
   parents: number[];
-  /** Namen der Eltern (auch verstorbener) */
   parentNames: string[];
   childrenIds: number[];
-  homeId: number | null;
-  settlementName: string | null;
+  /** Bekannte Erfindungen */
+  knows: number[];
+  project: number | null;
+  words: WordView[];
   generation: number;
+  settlementName: string | null;
 }
 
 export interface BuildingView {
   id: number;
-  kind: BuildingKind;
+  inventionId: number;
   x: number;
   y: number;
   /** 0–1, 1 = fertig gebaut */
   progress: number;
   ownerId: number | null;
   settlementId: number | null;
-  name: string | null;
 }
 
 export interface SettlementView {
   id: number;
+  /** Ein Wort aus der Sprache der Gründer */
   name: string;
   x: number;
   y: number;
-  foundedDay: number;
-  buildingCount: number;
-}
-
-export type ChronicleKind =
-  | 'birth'
-  | 'death'
-  | 'love'
-  | 'building'
-  | 'settlement'
-  | 'statue'
-  | 'crisis'
-  | 'arrival'
-  | 'diary'
-  | 'misc';
-
-export interface ChronicleEntry {
-  id: number;
-  tick: number;
-  day: number;
-  kind: ChronicleKind;
-  text: string;
-}
-
-export interface WorldStats {
-  population: number;
-  births: number;
-  deaths: number;
-  buildings: number;
-  settlements: number;
 }
 
 export interface ClockView {
@@ -177,7 +208,6 @@ export interface SnapshotMessage {
   height: number;
   seed: number;
   tickMs: number;
-  /** Ticks pro Spieltag */
   dayTicks: number;
   /** Base64-kodiertes Uint8Array, ein Byte pro Feld (Terrain). */
   terrain: string;
@@ -187,25 +217,22 @@ export interface SnapshotMessage {
   agents: AgentLite[];
   buildings: BuildingView[];
   settlements: SettlementView[];
-  chronicle: ChronicleEntry[];
-  stats: WorldStats;
+  inventions: InventionView[];
 }
 
 export interface DeltaMessage {
   type: 'delta';
   clock: ClockView;
-  /** Neue oder geänderte Figuren */
   agents?: AgentLite[];
-  /** Entfernte Figuren (gestorben) */
   removedAgents?: number[];
   buildings?: BuildingView[];
   removedBuildings?: number[];
-  removedSettlements?: number[];
   settlements?: SettlementView[];
+  removedSettlements?: number[];
+  inventions?: InventionView[];
+  removedInventions?: number[];
   /** Flache Liste [index, wert, index, wert, …] geänderter Rohstofffelder */
   resources?: number[];
-  chronicle?: ChronicleEntry[];
-  stats?: WorldStats;
 }
 
 export interface AgentDetailMessage {

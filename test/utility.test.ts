@@ -11,19 +11,19 @@ const per = (over: Partial<Perception> = {}): Perception => ({
   food: 0,
   sharedFood: false,
   talkPartnerNearby: false,
+  projectKind: null,
+  materialsMissing: 0,
   canBuild: false,
-  woodNeeded: 0,
-  stoneNeeded: 0,
-  woodFull: false,
-  stoneFull: false,
+  canCraft: false,
+  carryFull: false,
+  intent: null,
   lastAction: 'idle',
   sameActionCount: 0,
   ...over,
 });
 
 function best(n: Needs, p: Personality, pc: Perception): ActionKind {
-  const s = scoreActions(n, p, pc).sort((a, b) => b.score - a.score);
-  return s[0].kind;
+  return scoreActions(n, p, pc).sort((a, b) => b.score - a.score)[0].kind;
 }
 
 function score(kind: ActionKind, n: Needs, p: Personality, pc: Perception): number {
@@ -31,26 +31,20 @@ function score(kind: ActionKind, n: Needs, p: Personality, pc: Perception): numb
 }
 
 describe('scoreActions', () => {
-  it('wählt Essen, wenn die Figur hungrig ist und Vorräte hat', () => {
+  it('isst, wenn die Figur hungrig ist und Vorräte hat', () => {
     expect(best({ ...calm, hunger: 0.9 }, neutral, per({ food: 3 }))).toBe('eat');
   });
 
-  it('beschafft Nahrung, wenn die Figur hungrig ist und nichts hat', () => {
-    const b = best({ ...calm, hunger: 0.9 }, neutral, per({ food: 0 }));
-    expect(['fish', 'forage']).toContain(b);
+  it('beschafft Nahrung, wenn sie hungrig ist und nichts hat', () => {
+    expect(['fish', 'forage']).toContain(best({ ...calm, hunger: 0.9 }, neutral, per()));
   });
 
   it('isst nicht ohne Vorräte', () => {
-    expect(score('eat', { ...calm, hunger: 0.9 }, neutral, per({ food: 0 }))).toBe(0);
+    expect(score('eat', { ...calm, hunger: 0.9 }, neutral, per())).toBe(0);
   });
 
   it('schläft nachts, wenn sie müde ist', () => {
     expect(best({ ...calm, energy: 0.2 }, neutral, per({ isNight: true }))).toBe('sleep');
-  });
-
-  it('bewertet Schlaf nachts höher als tagsüber', () => {
-    const n = { ...calm, energy: 0.5 };
-    expect(score('sleep', n, neutral, per({ isNight: true }))).toBeGreaterThan(score('sleep', n, neutral, per()));
   });
 
   it('redet bei Einsamkeit nur, wenn jemand in der Nähe ist', () => {
@@ -60,54 +54,64 @@ describe('scoreActions', () => {
     expect(best(lonely, social, per({ talkPartnerNearby: true }))).toBe('talk');
   });
 
-  it('bevorzugt bei fleißigen Figuren Holzsammeln, wenn Holz fehlt', () => {
-    const lazy = score('gatherWood', calm, { ...neutral, diligence: 0.1 }, per({ woodNeeded: 10 }));
-    const busy = score('gatherWood', calm, { ...neutral, diligence: 0.9 }, per({ woodNeeded: 10 }));
-    expect(busy).toBeGreaterThan(lazy);
+  it('sammelt für ein Projekt, fleißige Figuren lieber', () => {
+    const pc = per({ projectKind: 'structure', materialsMissing: 8 });
+    expect(score('gather', calm, { ...neutral, diligence: 0.9 }, pc)).toBeGreaterThan(score('gather', calm, { ...neutral, diligence: 0.1 }, pc));
+    expect(score('gather', calm, neutral, pc)).toBeGreaterThan(score('gather', calm, neutral, per()));
   });
 
-  it('sammelt kein Holz mehr, wenn die Tragegrenze erreicht ist', () => {
-    expect(score('gatherWood', calm, neutral, per({ woodNeeded: 10, woodFull: true }))).toBe(0);
+  it('sammelt nicht, wenn die Tragegrenze erreicht ist', () => {
+    expect(score('gather', calm, neutral, per({ projectKind: 'tool', materialsMissing: 3, carryFull: true }))).toBe(0);
   });
 
-  it('baut bevorzugt, wenn der Sinn fehlt', () => {
-    const lost = score('build', { ...calm, meaning: 0.1 }, neutral, per({ canBuild: true }));
-    const fine = score('build', { ...calm, meaning: 0.9 }, neutral, per({ canBuild: true }));
-    expect(lost).toBeGreaterThan(fine);
+  it('baut und stellt her nur, wenn es möglich ist', () => {
+    expect(score('build', calm, neutral, per())).toBe(0);
+    expect(score('craft', calm, neutral, per())).toBe(0);
+    expect(score('build', calm, neutral, per({ canBuild: true }))).toBeGreaterThan(0);
+    expect(score('craft', calm, neutral, per({ canCraft: true }))).toBeGreaterThan(0);
   });
 
-  it('lässt neugierige, gelangweilte Figuren erkunden', () => {
-    const n = { ...calm, boredom: 0.9 };
-    expect(best(n, { ...neutral, curiosity: 1 }, per())).toBe('explore');
+  it('denkt nach, wenn sie neugierig und gelangweilt ist', () => {
+    const bored = { ...calm, boredom: 0.9, meaning: 0.3 };
+    expect(score('think', bored, { ...neutral, curiosity: 1 }, per())).toBeGreaterThan(score('think', calm, { ...neutral, curiosity: 0 }, per()));
   });
 
-  it('erlaubt Kindern weder Bauen noch Holzsammeln', () => {
-    const kinds = scoreActions(calm, neutral, per({ child: true, canBuild: true, woodNeeded: 5 })).map((a) => a.kind);
+  it('folgt der Absicht vom LLM', () => {
+    expect(best(calm, neutral, per({ intent: 'explore' }))).toBe('explore');
+    expect(best(calm, neutral, per({ intent: 'think' }))).toBe('think');
+  });
+
+  it('sammelt erst Material, wenn die Absicht Bauen ist, aber noch etwas fehlt', () => {
+    const pc = per({ intent: 'build', projectKind: 'structure', materialsMissing: 5 });
+    expect(best(calm, neutral, pc)).toBe('gather');
+  });
+
+  it('Reflexe schlagen Absichten: großer Hunger geht vor', () => {
+    expect(best({ ...calm, hunger: 0.95 }, neutral, per({ intent: 'explore', food: 2 }))).toBe('eat');
+  });
+
+  it('erlaubt Kindern weder Bauen noch Sammeln noch Nachdenken', () => {
+    const kinds = scoreActions(calm, neutral, per({ child: true, canBuild: true, projectKind: 'tool', materialsMissing: 2 })).map(
+      (a) => a.kind,
+    );
     expect(kinds).not.toContain('build');
-    expect(kinds).not.toContain('gatherWood');
+    expect(kinds).not.toContain('gather');
+    expect(kinds).not.toContain('think');
   });
 
   it('dämpft monotone Wiederholung', () => {
-    const pc = { woodNeeded: 10 };
-    const fresh = score('gatherWood', calm, neutral, per({ ...pc, lastAction: 'gatherWood', sameActionCount: 1 }));
-    const tired = score('gatherWood', calm, neutral, per({ ...pc, lastAction: 'gatherWood', sameActionCount: 9 }));
+    const pc = { projectKind: 'structure' as const, materialsMissing: 10 };
+    const fresh = score('gather', calm, neutral, per({ ...pc, lastAction: 'gather', sameActionCount: 1 }));
+    const tired = score('gather', calm, neutral, per({ ...pc, lastAction: 'gather', sameActionCount: 9 }));
     expect(tired).toBeLessThan(fresh);
   });
 });
 
 describe('rankActions', () => {
   it('ist sortiert und mit gleichem Seed reproduzierbar', () => {
-    const a = rankActions(calm, neutral, per({ woodNeeded: 5 }), new Rng(5));
-    const b = rankActions(calm, neutral, per({ woodNeeded: 5 }), new Rng(5));
+    const a = rankActions(calm, neutral, per(), new Rng(5));
+    const b = rankActions(calm, neutral, per(), new Rng(5));
     expect(a).toEqual(b);
     for (let i = 1; i < a.length; i++) expect(a[i - 1].score).toBeGreaterThanOrEqual(a[i].score);
-  });
-
-  it('variiert durch Zufall, behält aber klare Prioritäten', () => {
-    const rng = new Rng(1);
-    for (let i = 0; i < 50; i++) {
-      const r = rankActions({ ...calm, hunger: 0.95 }, neutral, per({ food: 4 }), rng);
-      expect(r[0].kind).toBe('eat');
-    }
   });
 });

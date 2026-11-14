@@ -1,41 +1,51 @@
-// Lässt die Welt ohne Server schnell laufen und gibt Chronik und Statistik aus.
-// Aufruf: npx tsx scripts/simulate.ts [ticks] [seed]
+// Lässt die Welt ohne Server schnell laufen und gibt interne Ereignisse und Statistik aus.
+// Aufruf: npx tsx scripts/simulate.ts [ticks] [seed] [--quiet]
 import { World } from '../server/sim/world.js';
-import { ACTION_LABELS } from '../shared/types.js';
+import { describeInvention } from '../server/sim/inventions.js';
+import { ACTION_EMOJI } from '../shared/types.js';
 
 const ticks = Number(process.argv[2] ?? 20000);
 const seed = Number(process.argv[3] ?? 42);
+const quiet = process.argv.includes('--quiet');
 const world = World.create({ seed });
+if (!quiet) world.onEvent = (line) => console.log(line);
 const start = performance.now();
-let chronicleSeen = 0;
 
 for (let i = 0; i < ticks; i++) {
   world.step();
-  // Gedanken sofort mit Ersatzantwort beantworten (wie bei abgeschaltetem LLM).
+  // Gedanken sofort mit der Ersatzantwort beantworten (wie bei abgeschaltetem LLM).
   for (const req of world.takeThoughtRequests()) {
     world.submitThought({ requestId: req.id, ...req.fallback, source: 'fallback' });
-  }
-  if (world.chronicle.length > 0) {
-    const last = world.chronicle[world.chronicle.length - 1];
-    if (last.id > chronicleSeen) {
-      for (const e of world.chronicle.filter((c) => c.id > chronicleSeen)) console.log(`Tag ${e.day}: ${e.text}`);
-      chronicleSeen = last.id;
-    }
   }
 }
 
 const ms = performance.now() - start;
 console.log('\n--- Statistik ---');
-console.log(world.stats, `Tag ${world.day}`);
+console.log(
+  `Tag ${world.day}: ${world.agents.size} Figuren, ${world.buildings.size} Bauwerke, ${world.settlements.size} Siedlungen, ` +
+    `${world.inventions.size} Erfindungen, Geburten ${world.stats.births}, Tote ${world.stats.deaths}`,
+);
 console.log(`${ticks} Ticks in ${ms.toFixed(0)} ms (${((ms / ticks) * 1000).toFixed(0)} µs/Tick)`);
 const actions: Record<string, number> = {};
 for (const a of world.agents.values()) {
-  const k = ACTION_LABELS[a.task?.kind ?? 'idle'];
+  const k = ACTION_EMOJI[a.task?.kind ?? 'idle'];
   actions[k] = (actions[k] ?? 0) + 1;
 }
-console.log(actions);
-for (const a of [...world.agents.values()].slice(0, 5)) {
-  console.log(a.name, Math.floor(world.ageYears(a)), JSON.stringify(a.needs, (_k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)), a.inventory);
+console.log('Tätigkeiten:', actions);
+console.log('Bewährte Erfindungen:');
+const counts = new Map<number, number>();
+for (const a of world.agents.values()) for (const k of a.knows) counts.set(k, (counts.get(k) ?? 0) + 1);
+for (const inv of world.inventions.values()) {
+  if (inv.proven) console.log(`  ${inv.emoji} ${describeInvention(inv)} (Stärke ${inv.strength.toFixed(2)}, ${counts.get(inv.id) ?? 0} kennen es)`);
+}
+console.log('Siedlungen:', [...world.settlements.values()].map((s) => s.name).join(', ') || '–');
+const sample = [...world.agents.values()].slice(0, 3);
+for (const a of sample) {
+  const words = Object.entries(a.lexicon)
+    .map(([c, l]) => `${c}=${l.sort((x, y) => y.s - x.s)[0]?.w}`)
+    .slice(0, 10)
+    .join(' ');
+  console.log(`${a.name} (${Math.floor(world.ageYears(a))} J.): ${words}`);
 }
 (globalThis as { gc?: () => void }).gc?.();
 const mem = process.memoryUsage();

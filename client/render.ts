@@ -225,7 +225,8 @@ export class Renderer {
       // Feuer leuchten nachts
       ctx.globalCompositeOperation = 'lighter';
       for (const b of buildings) {
-        if (b.kind !== 'campfire' || b.progress < 1 || !visible(b.x, b.y)) continue;
+        if (b.progress < 1 || !visible(b.x, b.y)) continue;
+        if (this.world.inventions.get(b.inventionId)?.purpose !== 'warmth') continue;
         const cx = ox + (b.x + 0.5) * s;
         const cy = oy + (b.y + 0.5) * s;
         const rad = s * (3 + Math.sin(now / 180 + b.id) * 0.25);
@@ -253,8 +254,27 @@ export class Renderer {
       ctx.fillStyle = '#f3e3c3';
       ctx.fillText(st.name, sx, sy);
     }
+    if (s >= 20) {
+      ctx.font = `${Math.round(s * 0.6)}px system-ui, sans-serif`;
+      for (const b of buildings) {
+        if (b.progress < 1 || !visible(b.x, b.y)) continue;
+        const inv = this.world.inventions.get(b.inventionId);
+        if (inv) ctx.fillText(inv.emoji, ox + (b.x + 0.5) * s, oy + (b.y - 0.1) * s);
+      }
+    }
+    if (s >= 6) {
+      for (const a of agents) {
+        const text = a.say ?? a.bubble;
+        if (!text) continue;
+        const [x, y] = positions.get(a.id)!;
+        if (!visible(x, y)) continue;
+        drawBubble(ctx, text, ox + (x + 0.5) * s, oy + (y - (s >= 14 ? 1.6 : 0.4)) * s - 4, a.say === null);
+      }
+    }
     if (s >= 14) {
       ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
       for (const a of agents) {
         const [x, y] = positions.get(a.id)!;
         if (!visible(x, y)) continue;
@@ -270,6 +290,7 @@ export class Renderer {
   }
 
   private drawBuilding(ctx: CanvasRenderingContext2D, b: BuildingView, now: number): void {
+    const inv = this.world.inventions.get(b.inventionId);
     const x = b.x;
     const y = b.y;
     const p = 1 / TILE; // ein "Pixel" der Pixelgrafik
@@ -277,54 +298,65 @@ export class Renderer {
       ctx.fillStyle = color;
       ctx.fillRect(x + dx * p, y + dy * p, w * p, h * p);
     };
+    const [main, dark] = materialColors(inv?.materials ?? {});
 
     if (b.progress < 1) {
-      // Baustelle: Gerüst und Fortschrittsbalken
-      px(1, 2, 6, 1, '#8a6a43');
-      px(1, 2, 1, 5, '#8a6a43');
-      px(6, 2, 1, 5, '#8a6a43');
-      px(1, 6, 6, 1, '#8a6a43');
+      px(1, 2, 6, 1, main);
+      px(1, 2, 1, 5, main);
+      px(6, 2, 1, 5, main);
+      px(1, 6, 6, 1, main);
       px(0, -2, 8, 1, 'rgba(0,0,0,0.5)');
       px(0, -2, Math.max(1, Math.round(8 * b.progress)), 1, '#e0a458');
       return;
     }
 
-    switch (b.kind) {
-      case 'campfire': {
-        px(1, 5, 6, 2, '#5b4636');
+    switch (inv?.purpose) {
+      case 'shelter':
+        px(1, 4, 6, 4, main);
+        px(0, 3, 8, 1, dark);
+        px(1, 2, 6, 1, dark);
+        px(2, 1, 4, 1, dark);
+        px(3, 0, 2, 1, dark);
+        px(3, 6, 2, 2, '#2a1d12');
+        break;
+      case 'warmth': {
+        px(1, 6, 6, 2, dark);
         const flicker = Math.sin(now / 120 + b.id) > 0 ? 1 : 0;
-        px(3, 2 + flicker, 2, 3 - flicker, '#f2a43a');
-        px(2, 4, 4, 1, '#e8632c');
-        px(3, 3, 1, 1, '#ffe08a');
+        px(3, 2 + flicker, 2, 4 - flicker, '#f2a43a');
+        px(2, 5, 4, 1, '#e8632c');
+        px(3, 4, 1, 1, '#ffe08a');
         break;
       }
-      case 'hut':
-        px(1, 4, 6, 4, '#a5774a');
-        px(0, 3, 8, 1, '#7a4a2a');
-        px(1, 2, 6, 1, '#8c5530');
-        px(2, 1, 4, 1, '#8c5530');
-        px(3, 0, 2, 1, '#9c6238');
-        px(3, 6, 2, 2, '#4a2f1b');
-        break;
       case 'storage':
-        px(0, 3, 8, 5, '#8f6d45');
-        px(0, 2, 8, 1, '#6b4f30');
-        px(1, 4, 2, 2, '#c49a5a');
-        px(5, 4, 2, 2, '#c49a5a');
-        px(3, 5, 2, 3, '#4a3520');
+        px(0, 3, 8, 5, main);
+        px(0, 2, 8, 1, dark);
+        px(1, 4, 2, 2, dark);
+        px(5, 4, 2, 2, dark);
         break;
-      case 'dock':
-        px(0, 3, 8, 2, '#9b7448');
-        px(1, 5, 1, 3, '#6b4c2c');
-        px(6, 5, 1, 3, '#6b4c2c');
+      case 'fishing':
+        px(0, 3, 8, 2, main);
+        px(1, 5, 1, 3, dark);
+        px(6, 5, 1, 3, dark);
         break;
-      case 'statue':
-        px(2, 6, 4, 2, '#77746e');
-        px(3, 2, 2, 4, '#c9c4b8');
-        px(3, 0, 2, 2, '#ddd8cc');
-        px(2, 3, 1, 2, '#b8b3a8');
-        px(5, 3, 1, 2, '#b8b3a8');
+      case 'community':
+        for (const [dx, dy] of [[1, 1], [3, 0], [5, 1], [6, 3], [6, 5], [4, 6], [2, 6], [0, 4]]) px(dx, dy, 2, 2, main);
         break;
+      case 'beauty':
+        px(2, 6, 4, 2, dark);
+        px(3, 2, 2, 4, main);
+        px(3, 0, 2, 2, main);
+        px(2, 3, 1, 2, dark);
+        px(5, 3, 1, 2, dark);
+        break;
+      case 'food':
+        px(0, 1, 8, 7, '#5b4330');
+        for (let r = 0; r < 3; r++) px(1, 2 + r * 2, 6, 1, '#4f8a3c');
+        px(2, 2, 1, 1, '#c4364a');
+        px(5, 4, 1, 1, '#c4364a');
+        px(3, 6, 1, 1, '#c4364a');
+        break;
+      default:
+        px(2, 2, 4, 4, main);
     }
   }
 
@@ -375,7 +407,7 @@ export class Renderer {
       for (let i = 0; i <= dots; i++) px(-1 + i * 2, -3, 1, 1, '#ffffff');
     } else if (a.action === 'talk') {
       px(4, -3, 3, 2, a.partnerId !== null ? '#e36f8a' : '#ffffff');
-    } else if (a.action === 'build') {
+    } else if (a.action === 'build' || a.action === 'craft') {
       px(5, 1, 1, 3, '#8a6a43');
       px(4, 1, 3, 1, '#9a9a9a');
     } else if (a.action === 'fish') {
@@ -387,6 +419,59 @@ export class Renderer {
     this.camera.x = x + 0.5;
     this.camera.y = y + 0.5;
   }
+}
+
+const MATERIAL_COLORS: Record<string, [string, string]> = {
+  wood: ['#a5774a', '#6f4a2a'],
+  stone: ['#a39e95', '#6d6862'],
+  fiber: ['#cdb86a', '#8d7a3a'],
+  berries: ['#8a3f73', '#5a2449'],
+  fish: ['#8fb0c8', '#5d7d94'],
+};
+
+/** Farben nach dem Hauptmaterial eines Bauwerks */
+function materialColors(m: Partial<Record<string, number>>): [string, string] {
+  let best = 'wood';
+  let most = 0;
+  for (const [k, v] of Object.entries(m)) {
+    if ((v ?? 0) > most) {
+      best = k;
+      most = v ?? 0;
+    }
+  }
+  return MATERIAL_COLORS[best] ?? MATERIAL_COLORS.wood;
+}
+
+/** Sprechblase (weiß) oder Gedankenblase (hell, mit Pünktchen) */
+function drawBubble(ctx: CanvasRenderingContext2D, text: string, cx: number, bottom: number, thought: boolean): void {
+  ctx.font = '13px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const w = Math.min(220, ctx.measureText(text).width + 12);
+  const h = 20;
+  const x = cx - w / 2;
+  const y = bottom - h;
+  ctx.fillStyle = thought ? 'rgba(235,240,255,0.92)' : 'rgba(255,255,255,0.95)';
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 8);
+  ctx.fill();
+  ctx.stroke();
+  if (thought) {
+    ctx.beginPath();
+    ctx.arc(cx - 3, bottom + 3, 2.5, 0, Math.PI * 2);
+    ctx.arc(cx - 6, bottom + 8, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, bottom);
+    ctx.lineTo(cx, bottom + 5);
+    ctx.lineTo(cx + 4, bottom);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#1b1b1b';
+  ctx.fillText(text, cx, y + h / 2 + 1, w - 6);
 }
 
 /** Dunkelheit 0–0.6 abhängig von der Tageszeit (0 = Mitternacht) */

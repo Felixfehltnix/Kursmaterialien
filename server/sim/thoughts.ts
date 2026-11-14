@@ -1,11 +1,19 @@
-// Datenmodell für Anfragen an den Gedanken-Worker.
-// Die Simulation erzeugt Anfragen samt regelbasierter Ersatzantwort;
-// der Server reicht sie an das LLM weiter (oder beantwortet sie sofort mit der Ersatzantwort).
+// Datenmodell für Anfragen an den Gedanken-Worker (LLM).
+// Die Simulation erzeugt jede Anfrage samt regelbasierter Ersatzantwort;
+// der Server reicht sie an das LLM weiter oder beantwortet sie sofort mit der Ersatzantwort.
 
-export type ThoughtKind = 'love' | 'crisis' | 'statue' | 'nameChild' | 'nameSettlement' | 'diary';
+import type { Personality } from '../../shared/types.js';
+import type { IdeaSpec } from './physics.js';
+
+/**
+ * intent – was die Figur als Nächstes vorhat (Auswahl aus machbaren Optionen)
+ * idea   – eine spontane Idee, etwas Neues zu erschaffen (frei)
+ * traits – Eigenschaften einer neuen Figur (Geburt oder Ankunft)
+ * love   – Gefühle gestehen oder abwarten
+ */
+export type ThoughtKind = 'intent' | 'idea' | 'traits' | 'love';
 
 export interface ThoughtPersona {
-  name: string;
   ageYears: number;
   traits: string;
   needs: string;
@@ -19,12 +27,10 @@ export interface ThoughtRequest {
   /** Höher = wichtiger */
   priority: number;
   persona: ThoughtPersona | null;
-  /** Beschreibung der Lage in einem oder zwei Sätzen */
+  /** Beschreibung der Lage (für das LLM, auf Deutsch) */
   situation: string;
-  /** Feste Liste möglicher Entscheidungen (leer, wenn nur ein Name/Gedanke gefragt ist) */
+  /** Feste Liste möglicher Entscheidungen (intent, love) */
   choices: string[];
-  /** Wird ein Name erwartet? */
-  wantsName: boolean;
   /** Regelbasierte Ersatzantwort */
   fallback: ThoughtAnswer;
   /** Zusätzliche Daten, die die Simulation beim Anwenden braucht */
@@ -33,8 +39,10 @@ export interface ThoughtRequest {
 
 export interface ThoughtAnswer {
   choice: string | null;
+  /** Gedanke als Emoji-Folge */
   thought: string;
-  name: string | null;
+  idea: IdeaSpec | null;
+  traits: Personality | null;
 }
 
 export interface ThoughtResult extends ThoughtAnswer {

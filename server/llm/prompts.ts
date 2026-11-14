@@ -1,38 +1,45 @@
 // Kurze, feste Prompts – kleine Modelle brauchen klare Vorgaben und Beispiele.
+// Die Figuren haben keine Sprache: Gedanken werden ausschließlich als Emojis erbeten.
 
 import type { ThoughtRequest } from '../sim/thoughts.js';
 import type { ChatMessage } from './client.js';
 
 const SYSTEM =
-  'Du bist die innere Stimme einer Figur in einer kleinen, friedlichen Welt. ' +
-  'Antworte immer auf Deutsch und ausschließlich mit einem einzigen JSON-Objekt, ohne weiteren Text. ' +
-  'Gedanken sind ein kurzer Satz in Ich-Form, höchstens 20 Wörter.';
+  'Du bist das Innenleben einer Figur in einer Welt, in der es noch keine Sprache gibt. ' +
+  'Die Figur denkt nur in Emojis. Antworte ausschließlich mit einem einzigen JSON-Objekt, ohne weiteren Text.';
 
 export function buildMessages(req: ThoughtRequest): ChatMessage[] {
   const lines: string[] = [];
-  if (req.persona) {
+  // Bei neuen Figuren sollen die (vorläufig gewürfelten) Eigenschaften das Modell nicht beeinflussen
+  if (req.persona && req.kind !== 'traits') {
     const p = req.persona;
-    lines.push(`Figur: ${p.name}, ${p.ageYears} Jahre, ${p.traits}. Befinden: ${p.needs}.`);
+    lines.push(`Figur: ${p.ageYears} Jahre, ${p.traits}. Befinden: ${p.needs}.`);
     if (p.memories.length) lines.push(`Erinnerungen: ${p.memories.join(' ')}`);
   }
   lines.push(`Lage: ${req.situation}`);
 
-  if (req.choices.length > 0) {
-    lines.push(`Mögliche Entscheidungen: ${req.choices.map((c) => `"${c}"`).join(', ')}.`);
-    lines.push('Wähle genau eine davon.');
-    lines.push(`Antwortformat: {"entscheidung": "${req.choices[0]}", "gedanke": "…"}`);
-  } else if (req.wantsName) {
-    const hint =
-      req.kind === 'nameSettlement'
-        ? 'Der Name soll wie ein kleines Dorf klingen, ein Wort.'
-        : req.kind === 'nameChild'
-          ? 'Ein kurzer, schöner Vorname, ein Wort.'
-          : 'Wem oder was ist die Statue gewidmet? Nenne es in wenigen Wörtern.';
-    lines.push(hint);
-    lines.push('Antwortformat: {"name": "…", "gedanke": "…"}');
-  } else {
-    lines.push('Schreibe einen kurzen Tagebucheintrag.');
-    lines.push('Antwortformat: {"gedanke": "…"}');
+  switch (req.kind) {
+    case 'intent':
+    case 'love':
+      lines.push(`Möglichkeiten: ${req.choices.map((c) => `"${c}"`).join(', ')}.`);
+      lines.push('Wähle genau eine davon. Der Gedanke besteht nur aus 1 bis 4 Emojis.');
+      lines.push(`Antwortformat: {"wahl": "${req.choices[0]}", "gedanke": "🤔"}`);
+      break;
+    case 'idea':
+      lines.push(
+        'Die Figur hat plötzlich eine Idee, etwas Neues zu erschaffen. Erfinde frei etwas Nützliches oder Schönes.',
+      );
+      lines.push('Materialien: holz, stein, faser, fisch, beeren (Anzahl jeweils 1 bis 20).');
+      lines.push('Art: bauwerk, werkzeug oder essen.');
+      lines.push('Zweck: schutz, wärme, lager, fischen, sammeln, tragen, gemeinschaft, schönheit oder nahrung.');
+      lines.push(
+        'Antwortformat: {"emoji": "⛺", "art": "bauwerk", "zweck": "schutz", "materialien": {"holz": 6, "faser": 3}, "gedanke": "💡⛺"}',
+      );
+      break;
+    case 'traits':
+      lines.push('Gib vier Eigenschaften als Zahlen zwischen 0 und 1 an. Der Gedanke besteht nur aus Emojis.');
+      lines.push('Antwortformat: {"neugier": 0.5, "fleiß": 0.5, "geselligkeit": 0.5, "melancholie": 0.3, "gedanke": "👶"}');
+      break;
   }
 
   return [

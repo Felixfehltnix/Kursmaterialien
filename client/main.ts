@@ -12,18 +12,17 @@ let follow = false;
 let socket: WebSocket | null = null;
 let hasSnapshot = false;
 
-const ui = new Ui(world, {
-  select,
-  focus: (x, y) => {
-    follow = false;
-    ui.setFollow(false);
-    renderer.centerOn(x, y);
+const ui = new Ui(
+  world,
+  {
+    select,
+    toggleFollow: () => {
+      follow = !follow;
+      return follow;
+    },
   },
-  toggleFollow: () => {
-    follow = !follow;
-    return follow;
-  },
-});
+  () => requestAnimationFrame(() => renderer.resize()),
+);
 
 function send(msg: ClientMessage): void {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
@@ -47,11 +46,11 @@ function connect(): void {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${proto}//${location.host}/ws`);
   socket = ws;
-  ui.setStatus('connecting', 'Verbinde …');
+  ui.setStatus('connecting', '…');
 
   ws.onopen = () => {
     retry = 0;
-    ui.setStatus('online', 'Verbunden');
+    ui.setStatus('online', '');
     if (world.selected !== null) send({ type: 'select', id: world.selected });
   };
 
@@ -67,8 +66,6 @@ function connect(): void {
         const first = !hasSnapshot;
         world.applySnapshot(msg);
         renderer.rebuildTerrain();
-        ui.resetChronicle(world.chronicle);
-        ui.updateSettlements();
         if (first) {
           hasSnapshot = true;
           // Auf die Figuren zentrieren
@@ -86,8 +83,6 @@ function connect(): void {
         if (!hasSnapshot) return;
         const changed = world.applyDelta(msg);
         if (changed.length) renderer.updateTiles(changed);
-        if (msg.chronicle) ui.appendChronicle(msg.chronicle);
-        if (msg.settlements || msg.buildings || msg.removedSettlements) ui.updateSettlements();
         if (world.selected !== null && !world.agents.has(world.selected)) {
           // Ausgewählte Figur ist gestorben – Details bleiben bis zur nächsten Auswahl stehen.
           follow = false;
@@ -106,7 +101,7 @@ function connect(): void {
 
   ws.onclose = () => {
     socket = null;
-    ui.setStatus('offline', 'Verbindung getrennt – neuer Versuch …');
+    ui.setStatus('offline', '⚡✖');
     const delay = Math.min(15000, 1000 * 2 ** retry++);
     setTimeout(connect, delay);
   };
@@ -230,7 +225,7 @@ function frame(now: number): void {
   renderer.draw(now);
   if (now - lastHud > 250) {
     lastHud = now;
-    ui.updateHud(world.clock, world.stats, world.smoothTimeOfDay(now));
+    ui.updateSky(world.smoothTimeOfDay(now));
   }
   requestAnimationFrame(frame);
 }

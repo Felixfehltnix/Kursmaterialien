@@ -1,16 +1,22 @@
 # Welt-Simulation
 
-Eine Website, auf der dauerhaft eine kleine Welt läuft. Die Figuren starten mit nichts
-und entwickeln sich von selbst weiter. Sie sammeln Holz, fischen, erkunden, faulenzen,
-verlieben sich, bekommen Kinder und bauen irgendwann Siedlungen und Statuen.
-Besucher schauen nur zu. Die Welt läuft auch weiter, wenn niemand zusieht.
+Eine Website, auf der dauerhaft eine kleine Welt läuft. Die Figuren beginnen mit **nichts:**
+ohne Besitz, ohne Wissen und ohne Sprache. Alles Weitere entsteht von selbst. Sie
+verständigen sich zuerst mit Emojis und erfinden mit der Zeit eigene Wörter. Sie haben Ideen,
+probieren sie aus und geben weiter, was funktioniert. Sie verlieben sich, bekommen Kinder und
+gründen Siedlungen. Besucher schauen nur zu. Es gibt keine Chronik und keine Erklärtexte, nur
+die Welt selbst. Sie läuft auch weiter, wenn niemand zusieht.
 
-- **Server:** Node.js und TypeScript, eine Tick-Schleife, Speicherung in SQLite, WebSockets
-- **Client:** statische Seite mit HTML5-Canvas und prozedural gezeichneter Pixelgrafik, ohne Framework
-- **LLM (optional):** llama.cpp mit einem kleinen Modell (z. B. Qwen2.5 0.5B Instruct, Q4). Es formuliert
-  Gedanken und trifft seltene, große Entscheidungen. Ohne LLM greift eine regelbasierte Ersatzlogik.
-
-Die Anwendung ist für einen kleinen Server mit **2 GB RAM und nur CPU** ausgelegt.
+- **Regeln = Physik:** Die Regeln legen nur fest, was körperlich möglich ist. Dazu gehören die
+  Eigenschaften der Materialien (Stabilität, Brennbarkeit, Bindekraft, Nährwert …), Tragegrenzen,
+  Arbeitsaufwand sowie Hunger und Müdigkeit. Bauwerke, Werkzeuge und Speisen sind nicht
+  vorgegeben, sie entstehen als Ideen.
+- **LLM (optional):** Ein kleines lokales Modell über llama.cpp, z. B. Qwen2.5 0.5B Instruct Q4.
+  Es liefert die Ideen, die Absichten der Figuren, die Eigenschaften neuer Figuren und die
+  Entscheidung, ob jemand seine Liebe gesteht. Ohne LLM übernimmt eine zufalls- und regelbasierte
+  Ersatzlogik.
+- **Technik:** Node.js und TypeScript, Speicherung in SQLite, WebSockets, HTML5-Canvas mit
+  prozeduraler Pixelgrafik, ohne Framework. Ausgelegt für **2 GB RAM und nur CPU**.
 
 ## Schnellstart
 
@@ -33,7 +39,7 @@ Weitere Skripte:
 | `npm test` | Unit-Tests (Vitest) |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript-Prüfung für Server, Client und Tests |
-| `npx tsx scripts/simulate.ts 50000 42` | Welt ohne Server im Schnelllauf simulieren (Ticks, Seed) und Chronik ausgeben |
+| `npx tsx scripts/simulate.ts 50000 42` | Welt ohne Server im Schnelllauf simulieren (Ticks, Seed): Ereignisse, Erfindungen, Wörter |
 
 ## Konfiguration
 
@@ -49,6 +55,7 @@ Alle Einstellungen laufen über Umgebungsvariablen. Eine Vorlage liegt unter
 | `SEED` | zufällig | Seed für eine neue Welt (gilt nur, solange noch kein Spielstand existiert) |
 | `WORLD_RESET` | – | `1` verwirft den Spielstand und erzeugt eine neue Welt |
 | `MAX_CLIENTS` | `200` | Höchstzahl gleichzeitiger Zuschauer |
+| `LOG_EVENTS` | `1` | `0` schaltet das Ereignis-Log (Ideen, Bauten, Geburten …) im Server-Log ab |
 | `LLM_MODE` | `off` | `off`, `llamacpp` oder `openai` |
 | `LLM_URL` | `http://127.0.0.1:8080` | Basis-URL der OpenAI-kompatiblen Schnittstelle |
 | `LLM_MODEL` | `qwen2.5-0.5b-instruct` | Modellname, der mitgeschickt wird |
@@ -64,16 +71,19 @@ sowie Statistiken des Gedanken-Workers.
 
 ```
 server/
-  main.ts          Start, Tick-Schleife, Speichern, Herunterfahren, /health, /api/chronicle
+  main.ts          Start, Tick-Schleife, Speichern, Herunterfahren, /health
   hub.ts           WebSocket: Snapshot beim Verbinden, Deltas nach jedem Tick, Figurendetails
-  persistence.ts   SQLite (Weltzustand als JSON-Dokument, vollständiges Chronik-Archiv)
+  persistence.ts   SQLite (Weltzustand als JSON-Dokument)
   static.ts        Auslieferung der Client-Dateien
   sim/             Simulation, ohne Netzwerk und ohne Darstellung, vollständig testbar
     world.ts       Weltzustand, Tick-Ablauf, Deltas, Speichern/Laden
-    ai.ts          Wahrnehmung, Entscheidung (Utility-AI), Ausführung der Aufgaben
-    utility.ts     Bewertung der Aktionen aus Bedürfnissen und Persönlichkeit
+    ai.ts          Wahrnehmung, Entscheidung (Utility-AI + Absicht), körperliche Ausführung
+    utility.ts     Bewertung der Aktionen aus Bedürfnissen, Persönlichkeit und Absicht
     needs.ts       Veränderung der Bedürfnisse pro Tick
-    society.ts     Bauwerke, Siedlungen, Beziehungen, Geburt, Tod, Krisen, Verfall
+    physics.ts     Materialeigenschaften: Was funktioniert, und wie gut?
+    inventions.ts  Ideen, Erfindungsregister, Lernen durch Zusehen, Vergessen
+    language.ts    Entstehende Sprache (Wortschatz, Lautvorlieben, Naming Game)
+    society.ts     Projekte, Bauwerke, Siedlungen, Gespräche, Absichten, Liebe, Geburt, Tod, Verfall
     map.ts         Karte, Rohstoffe, Nachwachsen, Kartenerzeugung per Seed
     pathfinding.ts A* auf dem Gitter
     rng.ts         Zufallsgenerator mit Seed (sfc32), Zustand speicherbar
@@ -90,42 +100,53 @@ deploy/            systemd-Dienste, Umgebungsvorlage, nginx-Beispiel
   einem Eingangskorb und werden erst im nächsten Tick angewendet.
 - Sämtlicher Zufall läuft über einen Generator mit Seed. Bei gleichem Seed läuft die Welt
   identisch ab, auch nach Speichern und Laden. Die Tests prüfen das.
-- Nach jedem Tick gehen nur Änderungen an die Browser: geänderte Figuren, Bauwerke, Siedlungen,
-  Rohstofffelder und neue Chronik-Einträge. Details wie Bedürfnisse, Beziehungen und
-  Erinnerungen bekommt nur, wer gerade eine Figur ausgewählt hat.
+- Nach jedem Tick gehen nur Änderungen an die Browser: geänderte Figuren (inklusive Sprech- und
+  Gedankenblasen), Bauwerke, Siedlungen, Erfindungen und Rohstofffelder. Details wie
+  Bedürfnisse, Wissen, Wörter und Erinnerungen bekommt nur, wer gerade eine Figur ausgewählt
+  hat.
 
 ## Simulationsmodell
 
 - **Zeit:** Ein Tick entspricht einer Spielminute. Ein Tag hat 240 Ticks (4 Minuten Echtzeit),
-  ein Jahr hat 6 Tage (24 Minuten). Ein Leben dauert damit etwa einen Tag Echtzeit. Nachts wird
-  es dunkel, die Figuren schlafen und die Feuerstellen leuchten.
-- **Welt:** Eine Inselkarte von 128 × 128 Feldern mit Gras, Wald, Wasser, Fels und Sand. Bäume,
-  Fische, Steine und Beerensträucher wachsen langsam nach.
+  ein Jahr hat 6 Tage (24 Minuten). Nachts wird es dunkel und kühl.
+- **Welt:** Eine Inselkarte von 128 × 128 Feldern mit Gras, Wald, Wasser, Fels und Sand. Holz,
+  Steine, Fische und Beeren wachsen langsam nach, Fasern gibt es überall auf Gras.
 - **Figuren:** Sie haben Bedürfnisse (Hunger, Energie, Einsamkeit, Langeweile, Sinn), eine
-  Persönlichkeit (Neugier, Fleiß, Geselligkeit, Melancholie), ein Inventar, Beziehungen und ein
-  kurzes Gedächtnis.
-- **Alltag (Utility-AI):** Jede Aktion bekommt eine Bewertung, etwas Zufall kommt dazu. Die Figur
-  plant die beste machbare Aktion und führt sie aus. Zur Auswahl stehen: wandern, erkunden, Holz
-  und Steine sammeln, fischen, Beeren pflücken, essen, schlafen, reden, nichts tun und bauen.
-  Monotonie macht eine Tätigkeit mit der Zeit unattraktiver.
-- **Fortschritt:** Zuerst entsteht eine Feuerstelle, dann eine Hütte, dann ein Lager (gemeinsamer
-  Vorrat) und ein Steg (besserer Fang). Ab 3 Bauwerken nah beieinander entsteht eine Siedlung mit
-  Namen. Wächst sie und besteht lange genug, folgt eine Statue. Ist eine Siedlung groß geworden,
-  ziehen neugierige junge Paare als Pioniere los und gründen anderswo einen neuen Ort.
-- **Beziehungen:** Gemeinsame Zeit erhöht die Zuneigung, am Feuer stärker. Ab einem Schwellwert
-  folgt ein Liebesgeständnis und eine Partnerschaft. Paare mit Zuhause bekommen Kinder. Die
-  Kinder erben eine Mischung der Persönlichkeiten ihrer Eltern mit leichter Mutation.
-- **Lebenszyklus:** Figuren altern und sterben, die Bevölkerung ist auf 60 Figuren begrenzt.
-  Kleine Gemeinschaften bekommen gelegentlich Zuwachs durch Wanderer. Eine leere Welt wird neu
-  besiedelt.
-- **Verfall:** Verlassene Bauwerke verfallen, leere Siedlungen werden aufgegeben. Deshalb bleibt
-  die Zahl der Bauwerke auch im Dauerbetrieb begrenzt (in Langzeitläufen etwa 50).
-- **LLM-Momente:** Verlieben, Lebenskrise, Statuen-Widmung, Namen für Kinder und Siedlungen sowie
-  gelegentliche Tagebucheinträge. Für jede Anfrage berechnet die Simulation vorab eine
-  regelbasierte Ersatzantwort. Während die Figur auf eine Antwort wartet, geht ihr Alltag weiter.
+  Persönlichkeit (Neugier, Fleiß, Geselligkeit, Melancholie), Besitz, Beziehungen, Erinnerungen,
+  Wissen und einen eigenen Wortschatz.
+- **Körperliche Fähigkeiten:** Gehen, sammeln, fischen (von Hand mit wenig Erfolg), Beeren
+  pflücken, essen, schlafen, reden, nachdenken sowie Bekanntes bauen oder herstellen.
+- **Reflexe (Regeln):** Hunger führt zum Essen, Erschöpfung zum Schlafen. Diese Reflexe gehen
+  jeder Absicht vor, damit niemand verhungert, während er auf eine Antwort des LLM wartet.
+- **Absichten (LLM):** Etwa einmal pro Spieltag wählt jede Figur aus dem, was sie körperlich
+  gerade tun könnte, ihr nächstes Vorhaben aus. Die Absicht gibt der Utility-AI einen starken
+  Schub. Ohne LLM gilt die beste Bewertung.
+- **Ideen (LLM, frei):** Beim Nachdenken oder spontan hat eine Figur eine Idee: ein Emoji, eine Art
+  (Bauwerk, Werkzeug, Essen), einen Zweck und Materialien. Erst die Physik entscheidet, ob und wie
+  gut das funktioniert. Ein Unterstand aus Beeren stürzt ein 💥, ein Werkzeug ohne Schneide
+  taugt nichts ❌. Die Figur merkt das erst beim Ausprobieren.
+- **Wirkungen der Physik:** Ein Unterstand bietet besseren Schlaf und ein Zuhause, dort kommen
+  Kinder eher zur Welt. Wärme hilft gegen kalte Nächte und fördert Nähe, gekochtes Essen macht
+  satter. Dazu kommen Lager (gemeinsamer Vorrat), Stege (bessere Fänge), Werkzeuge (mehr Ertrag,
+  bessere Fänge, mehr Tragkraft, Kleidung), Treffpunkte (mehr Zuneigung), Schönes (mehr Sinn)
+  und Beete (Beeren).
+- **Wissen:** Wer zusieht, wie etwas gebaut wird, lernt es vielleicht. Wer darüber „redet“, gibt
+  es weiter, und gemeinsame Wörter helfen dabei sehr. Ungenutztes gerät in Vergessenheit, mehr
+  als 12 Erfindungen merkt sich niemand.
+- **Sprache:** Am Anfang zeigen die Figuren nur Emojis. Wer kein Wort für etwas hat, erfindet
+  manchmal eines aus den eigenen Lauten. Der Zuhörer übernimmt es, erfolgreiche Wörter werden
+  stärker und Konkurrenten verschwinden („Naming Game“). Kinder erben Laute und Wortschatz ihrer
+  Eltern, getrennte Gruppen bilden Dialekte. Siedlungen heißen nach dem Wort ihrer Gründer für
+  „Zuhause“.
+- **Lebenszyklus:** Zuneigung wächst durch gemeinsame Zeit, dann folgen Partnerschaft und Kinder.
+  Die Eigenschaften der Kinder schlägt das LLM vor, sie bleiben aber nahe an denen der Eltern.
+  Figuren altern und sterben, die Bevölkerung ist auf 60 begrenzt, und kleine Gemeinschaften
+  bekommen Zuwachs durch Wanderer.
+- **Verfall:** Verlassene Bauwerke verfallen, leere Siedlungen werden aufgegeben. Erfindungen, die
+  niemand mehr kennt, verschwinden.
 
-Die Stellschrauben stehen in `server/sim/config.ts` (Kartengröße, Tageslänge, Alter,
-Bevölkerungsgrenze) und `server/sim/society.ts` (Baukosten, Verfall).
+Die Stellschrauben stehen in `server/sim/config.ts`, `server/sim/physics.ts`
+(Materialeigenschaften) und `server/sim/society.ts`.
 
 ## Ressourcen
 
@@ -133,7 +154,7 @@ Gemessen auf einem gewöhnlichen x86-Server:
 
 | | Wert |
 | --- | --- |
-| Rechenzeit pro Tick (45–60 Figuren) | ca. 0,1–0,3 ms, mit Versand an 20 Zuschauer unter 1 ms |
+| Rechenzeit pro Tick (45–60 Figuren) | ca. 0,3 ms, mit Versand an Zuschauer etwa 1 ms |
 | Node-Prozess (RSS) | ca. 75 MB, Obergrenze per systemd 400 MB |
 | Datenrate pro Zuschauer | ca. 2–4 KB/s (Snapshot beim Verbinden ca. 60 KB) |
 | Lebende Simulationsdaten (Heap nach GC) | unter 15 MB |
@@ -195,6 +216,8 @@ Beim Stoppen speichert der Server die Welt, sie läuft danach dort weiter, wo si
 
 **Sicherung:** Es genügt, `data/world.db` zu kopieren. Im laufenden Betrieb geht das am besten
 mit `sqlite3 data/world.db ".backup backup.db"`.
+
+**Nach einem Update** mit geändertem Spielstand-Format startet automatisch eine neue Welt.
 
 **Neue Welt:** einmal mit `WORLD_RESET=1` starten oder bei gestopptem Dienst `data/world.db`
 löschen.

@@ -5,10 +5,11 @@ export interface NeedContext {
   /** Arbeitet die Figur gerade am Ziel (statt zu laufen)? */
   working: boolean;
   child: boolean;
-  /** Schläft in einer Hütte */
-  inHut: boolean;
-  /** In der Nähe einer Feuerstelle */
-  nearFire: boolean;
+  isNight: boolean;
+  /** Schutz beim Schlafen (Stärke des Unterschlupfs, 0 = unter freiem Himmel) */
+  shelter: number;
+  /** Wärme in der Nähe oder am Körper (Feuer, Kleidung), 0–1 */
+  warmth: number;
   /** Wiederholt dieselbe Tätigkeit schon länger */
   monotony: number;
 }
@@ -37,16 +38,18 @@ export function updateNeeds(needs: Needs, p: Personality, ctx: NeedContext): Nee
   n.hunger += RATES.hunger * (ctx.child ? 0.8 : 1) * (sleeping ? 0.5 : 1);
 
   if (sleeping) {
-    n.energy += ctx.inHut ? RATES.energySleepHut : RATES.energySleep;
+    n.energy += RATES.energySleep + (RATES.energySleepHut - RATES.energySleep) * ctx.shelter;
   } else {
-    n.energy -= RATES.energyAwake * (ctx.action === 'idle' ? 0.3 : 1);
+    // Nachts kostet Wachsein mehr Kraft – außer man hat es warm.
+    const cold = ctx.isNight ? 1.3 - ctx.warmth * 0.3 : 1;
+    n.energy -= RATES.energyAwake * (ctx.action === 'idle' ? 0.3 : 1) * cold;
   }
 
   // Einsamkeit wächst bei geselligen Figuren schneller.
   if (ctx.action === 'talk' && ctx.working) {
-    n.loneliness -= ctx.nearFire ? 0.012 : 0.008;
+    n.loneliness -= 0.008 + ctx.warmth * 0.004;
   } else if (!sleeping) {
-    n.loneliness += RATES.loneliness * (0.4 + p.sociability) * (ctx.nearFire ? 0.6 : 1);
+    n.loneliness += RATES.loneliness * (0.4 + p.sociability) * (1 - ctx.warmth * 0.4);
   }
 
   // Langeweile wächst bei Neugierigen schneller, Monotonie verstärkt sie.
@@ -55,7 +58,8 @@ export function updateNeeds(needs: Needs, p: Personality, ctx: NeedContext): Nee
     if (ctx.working) {
       if (ctx.action === 'explore') boredomDelta = -0.03;
       else if (ctx.action === 'talk') boredomDelta = -0.004;
-      else if (ctx.action === 'build') boredomDelta = -0.003;
+      else if (ctx.action === 'build' || ctx.action === 'craft') boredomDelta = -0.003;
+      else if (ctx.action === 'think') boredomDelta = -0.006;
       else if (ctx.action === 'idle') boredomDelta *= 1.5 - p.melancholy;
     }
     n.boredom += boredomDelta;
@@ -64,7 +68,8 @@ export function updateNeeds(needs: Needs, p: Personality, ctx: NeedContext): Nee
   // Sinn schwindet langsam, bei melancholischen Figuren schneller.
   n.meaning -= RATES.meaning * (0.5 + p.melancholy);
   if (ctx.working) {
-    if (ctx.action === 'build') n.meaning += 0.0015;
+    if (ctx.action === 'build' || ctx.action === 'craft') n.meaning += 0.0015;
+    else if (ctx.action === 'think') n.meaning += 0.001;
     else if (ctx.action === 'talk') n.meaning += 0.0006;
     else if (ctx.action === 'explore') n.meaning += 0.0015;
     else if (ctx.action === 'idle') n.meaning += 0.0004 * p.melancholy;

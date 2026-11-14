@@ -8,8 +8,9 @@ const ctx = (over: Partial<NeedContext> = {}): NeedContext => ({
   action: 'wander',
   working: false,
   child: false,
-  inHut: false,
-  nearFire: false,
+  isNight: false,
+  shelter: 0,
+  warmth: 0,
   monotony: 0,
   ...over,
 });
@@ -29,14 +30,14 @@ describe('updateNeeds', () => {
 
   it('stellt im Schlaf Energie wieder her, in der Hütte schneller', () => {
     const outside = updateNeeds(needs, neutral, ctx({ action: 'sleep', working: true }));
-    const hut = updateNeeds(needs, neutral, ctx({ action: 'sleep', working: true, inHut: true }));
+    const hut = updateNeeds(needs, neutral, ctx({ action: 'sleep', working: true, shelter: 1 }));
     expect(outside.energy).toBeGreaterThan(needs.energy);
     expect(hut.energy).toBeGreaterThan(outside.energy);
   });
 
   it('senkt Einsamkeit beim Reden, am Feuer stärker', () => {
     const talk = updateNeeds(needs, neutral, ctx({ action: 'talk', working: true }));
-    const fire = updateNeeds(needs, neutral, ctx({ action: 'talk', working: true, nearFire: true }));
+    const fire = updateNeeds(needs, neutral, ctx({ action: 'talk', working: true, warmth: 1 }));
     expect(talk.loneliness).toBeLessThan(needs.loneliness);
     expect(fire.loneliness).toBeLessThan(talk.loneliness);
   });
@@ -61,6 +62,14 @@ describe('updateNeeds', () => {
     expect(sad.meaning).toBeLessThan(calm.meaning);
     const build = updateNeeds(needs, neutral, ctx({ action: 'build', working: true }));
     expect(build.meaning).toBeGreaterThan(needs.meaning);
+  });
+
+  it('kostet nachts mehr Kraft, Wärme hilft', () => {
+    const day = updateNeeds(needs, neutral, ctx());
+    const cold = updateNeeds(needs, neutral, ctx({ isNight: true }));
+    const warm = updateNeeds(needs, neutral, ctx({ isNight: true, warmth: 1 }));
+    expect(cold.energy).toBeLessThan(day.energy);
+    expect(warm.energy).toBeGreaterThan(cold.energy);
   });
 
   it('verstärkt Langeweile bei Monotonie', () => {

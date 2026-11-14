@@ -1,24 +1,31 @@
-// Alltag der Figuren: Wahrnehmung, Entscheidung (Utility-AI) und Ausführung von Aufgaben.
+// Alltag der Figuren: Wahrnehmung, Entscheidung (Utility-AI mit Absichten vom LLM)
+// und körperliche Ausführung der Aufgaben.
 
-import { type ActionKind, BUILDING_LABELS, type BuildingKind, Terrain } from '../../shared/types.js';
-import { Agent, Task, addMemory, foodCount } from './agent.js';
+import { type ActionKind, type Material, MATERIALS, Terrain } from '../../shared/types.js';
+import { Agent, Task, addMemory, rawFood } from './agent.js';
+import { failInvention, inventionOf, observe, proveInvention, requestIdea, structureNear, toolStrength } from './inventions.js';
 import { NEIGHBORS4 } from './map.js';
 import { healthDelta, updateNeeds } from './needs.js';
 import { findPath } from './pathfinding.js';
+import { foodValue } from './physics.js';
 import {
-  BUILDING_COST,
-  CARRY,
   accessibleStock,
   canAfford,
+  carryLimit,
   considerLove,
+  converse,
   depositSurplus,
-  desiredBuilding,
   findBuildSite,
   growAffection,
+  homeOf,
+  isShelter,
   joinNearbySettlement,
+  maybeSpontaneousIdea,
   missingFor,
   payCost,
+  requestIntent,
   unfinishedSite,
+  updateProject,
   workOnBuilding,
 } from './society.js';
 import { type Perception, rankActions } from './utility.js';
@@ -31,34 +38,41 @@ const dist = (ax: number, ay: number, bx: number, by: number): number => Math.ma
 
 /** Ein Tick im Leben einer Figur. */
 export function agentTick(w: World, a: Agent): void {
-  // Bedürfnisse und Gesundheit
   const task = a.task;
   const working = task !== null && task.path !== null && task.path.length === 0 && !task.waiting && atTarget(a, task);
-  const home = a.homeId !== null ? w.buildings.get(a.homeId) : undefined;
+  const home = homeOf(w, a);
+  const atHome = home !== undefined && a.x === home.x && a.y === home.y && isShelter(w, home);
+  const homeStrength = atHome ? (w.inventions.get(home.inventionId)?.strength ?? 0) : 0;
+  const warmth = Math.max(
+    structureNear(w, a.x, a.y, 'warmth', 3),
+    toolStrength(w, a, 'shelter') * 0.8,
+    toolStrength(w, a, 'warmth') * 0.5,
+    homeStrength * 0.5,
+  );
   a.needs = updateNeeds(a.needs, a.personality, {
     action: task?.kind ?? 'idle',
-    working: working || (task?.kind === 'idle') || (task?.waiting ?? false),
+    working: working || task?.kind === 'idle' || (task?.waiting ?? false),
     child: w.isChild(a),
-    inHut: home !== undefined && home.progress >= 1 && a.x === home.x && a.y === home.y,
-    nearFire: nearFire(w, a),
+    isNight: w.isNight,
+    shelter: homeStrength,
+    warmth,
     monotony: Math.min(1, Math.max(0, a.sameActionCount - 3) * 0.1),
   });
-  a.health = Math.max(0, Math.min(1, a.health + healthDelta(a.needs)));
+  // Schönes in der Nähe oder am Körper stiftet ein wenig Sinn
+  const beauty = Math.max(structureNear(w, a.x, a.y, 'beauty', 6), toolStrength(w, a, 'beauty'));
+  if (beauty > 0) a.needs.meaning = Math.min(1, a.needs.meaning + beauty * 0.0003);
+  a.health = Math.max(0, Math.min(1, a.health + healthDelta(a.needs) + (warmth > 0 && w.isNight ? 0.0002 : 0)));
 
-  if (a.task && shouldInterrupt(w, a, a.task)) endTask(w, a, false);
+  if (a.intent && w.tick > a.intent.until) a.intent = null;
+
+  if (a.task && shouldInterrupt(w, a, a.task)) endTask(a, false);
   if (!a.task) decide(w, a);
   if (a.task) runTask(w, a, a.task);
+  maybeSpontaneousIdea(w, a);
 }
 
 function atTarget(a: Agent, t: Task): boolean {
   return a.x === t.tx && a.y === t.ty;
-}
-
-function nearFire(w: World, a: Agent): boolean {
-  for (const b of w.buildings.values()) {
-    if (b.kind === 'campfire' && b.progress >= 1 && dist(a.x, a.y, b.x, b.y) <= 3) return true;
-  }
-  return false;
 }
 
 function shouldInterrupt(w: World, a: Agent, t: Task): boolean {
@@ -71,34 +85,67 @@ function shouldInterrupt(w: World, a: Agent, t: Task): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Entscheidung
+// Wahrnehmung und Entscheidung
 // ---------------------------------------------------------------------------
+
+function foodItems(w: World, a: Agent): number {
+  let n = 0;
+  for (const [id, c] of Object.entries(a.items)) if (w.inventions.get(Number(id))?.kind === 'food') n += c;
+  return n;
+}
+
+/** Am dringendsten gebrauchtes Material für das Projekt. */
+function neededMaterial(w: World, a: Agent): Material | null {
+  const inv = inventionOf(w, a.project);
+  if (!inv) return null;
+  const missing = missingFor(w, a, inv);
+  let best: Material | null = null;
+  let most = 0;
+  for (const m of MATERIALS) {
+    const v = missing[m] ?? 0;
+    if (v > most && a.inventory[m] < carryLimit(w, a, m)) {
+      best = m;
+      most = v;
+    }
+  }
+  return best;
+}
 
 export function perceive(w: World, a: Agent): Perception {
   const child = w.isChild(a);
+  if (!child) updateProject(w, a);
   const stock = accessibleStock(w, a);
-  const want = child ? null : desiredBuilding(w, a);
-  const missing = want ? missingFor(w, a, want) : { wood: 0, stone: 0 };
+  const inv = inventionOf(w, a.project);
+  const missing = inv ? missingFor(w, a, inv) : {};
+  const missingUnits = Object.values(missing).reduce((s, v) => s + (v ?? 0), 0);
+  const affordable = inv !== undefined && missingUnits === 0;
   const site = child ? null : unfinishedSite(w, a);
+  const need = neededMaterial(w, a);
   return {
     child,
     isNight: w.isNight,
-    food: foodCount(a.inventory),
+    food: rawFood(a.inventory) + foodItems(w, a),
     sharedFood: stock !== null && stock.stock.fish + stock.stock.berries > 0,
     talkPartnerNearby: findTalkPartner(w, a) !== null,
-    canBuild: site !== null || (want !== null && canAfford(w, a, want)),
-    woodNeeded: missing.wood,
-    stoneNeeded: missing.stone,
-    woodFull: a.inventory.wood >= CARRY.wood,
-    stoneFull: a.inventory.stone >= CARRY.stone,
+    projectKind: inv?.kind ?? null,
+    materialsMissing: missingUnits,
+    canBuild: site !== null || (inv?.kind === 'structure' && affordable),
+    canCraft: (inv?.kind === 'tool' || inv?.kind === 'food') && affordable,
+    carryFull: inv !== undefined && missingUnits > 0 && need === null,
+    intent: a.intent?.action ?? null,
     lastAction: a.lastAction,
     sameActionCount: a.sameActionCount,
   };
 }
 
 function decide(w: World, a: Agent): void {
-  const ranked = rankActions(a.needs, a.personality, perceive(w, a), w.rng);
-  // Die besten Optionen nacheinander versuchen, bis sich eine planen lässt.
+  const per = perceive(w, a);
+  const ranked = rankActions(a.needs, a.personality, per, w.rng);
+  // Neue Absicht beim LLM erfragen (die Figur macht derweil weiter)
+  if (w.tick >= a.nextIntentTick && a.pendingThought === null && !w.isNight) {
+    a.nextIntentTick = w.tick + 60;
+    requestIntent(w, a, ranked[0]?.kind ?? 'idle');
+  }
   for (let i = 0; i < Math.min(4, ranked.length); i++) {
     const task = planTask(w, a, ranked[i].kind);
     if (task) {
@@ -109,37 +156,28 @@ function decide(w: World, a: Agent): void {
   a.task = planTask(w, a, 'idle');
 }
 
-function makeTask(w: World, a: Agent, kind: ActionKind, tx: number, ty: number, workTicks: number, goal: string): Task | null {
+function makeTask(w: World, a: Agent, kind: ActionKind, tx: number, ty: number, workTicks: number): Task | null {
   let path: [number, number][] | null;
   if (tx === a.x && ty === a.y) path = [];
   else {
     path = findPath(w.map, a.x, a.y, tx, ty);
     if (!path) return null;
   }
-  a.goal = goal;
-  return {
-    kind,
-    tx,
-    ty,
-    path,
-    workTicks,
-    worked: 0,
-    deadline: w.tick + path.length * 3 + workTicks + 40,
-  };
+  return { kind, tx, ty, path, workTicks, worked: 0, deadline: w.tick + path.length * 3 + workTicks + 40 };
 }
 
-/** Plant eine konkrete Aufgabe für eine Aktion. Gibt null zurück, wenn das nicht möglich ist. */
+/** Plant eine konkrete Aufgabe für eine Aktion. Gibt null zurück, wenn das gerade nicht geht. */
 export function planTask(w: World, a: Agent, kind: ActionKind): Task | null {
   switch (kind) {
     case 'eat': {
-      if (foodCount(a.inventory) > 0) return makeTask(w, a, 'eat', a.x, a.y, 3, 'etwas essen');
+      if (rawFood(a.inventory) + foodItems(w, a) > 0) return makeTask(w, a, 'eat', a.x, a.y, 3);
       const s = accessibleStock(w, a);
-      if (s && s.stock.fish + s.stock.berries > 0) return makeTask(w, a, 'eat', a.x, a.y, 3, 'aus dem Lager essen');
+      if (s && s.stock.fish + s.stock.berries > 0) return makeTask(w, a, 'eat', a.x, a.y, 3);
       return null;
     }
     case 'fish': {
       for (const [x, y] of nearestTiles(w, a.x, a.y, 30, 3, (x, y) => fishingSpot(w, x, y) !== null)) {
-        const t = makeTask(w, a, 'fish', x, y, 10, 'fischen gehen');
+        const t = makeTask(w, a, 'fish', x, y, 10);
         if (t) {
           const spot = fishingSpot(w, x, y)!;
           t.wx = spot[0];
@@ -150,44 +188,41 @@ export function planTask(w: World, a: Agent, kind: ActionKind): Task | null {
       return null;
     }
     case 'forage':
-      return firstReachable(w, a, 'forage', 25, 5, 'Beeren pflücken', (x, y) => w.map.terrainAt(x, y) === Terrain.Grass && w.map.resourceAt(x, y) > 0);
-    case 'gatherWood': {
-      const want = desiredBuilding(w, a);
-      const goal = want ? `Holz sammeln für ${artikel(want)}` : 'Holz sammeln';
-      return firstReachable(w, a, 'gatherWood', 30, 7, goal, (x, y) => w.map.terrainAt(x, y) === Terrain.Forest && w.map.resourceAt(x, y) > 0);
-    }
-    case 'gatherStone': {
-      const want = desiredBuilding(w, a);
-      const goal = want ? `Steine sammeln für ${artikel(want)}` : 'Steine sammeln';
-      return firstReachable(w, a, 'gatherStone', 35, 9, goal, (x, y) => w.map.terrainAt(x, y) === Terrain.Rock && w.map.resourceAt(x, y) > 0);
+      return firstReachable(w, a, 'forage', 25, 5, (x, y) => w.map.resourceAt(x, y) > 0 && isBerrySpot(w, x, y));
+    case 'gather': {
+      const want = a.intent?.action === 'gather' && a.intent.material ? a.intent.material : neededMaterial(w, a);
+      if (want === 'fish') return planTask(w, a, 'fish');
+      if (want === 'berries') return planTask(w, a, 'forage');
+      const material: Material = want ?? w.rng.pick(['wood', 'stone', 'fiber'] as Material[]);
+      if (a.inventory[material] >= carryLimit(w, a, material)) return null;
+      const t = planGather(w, a, material);
+      return t;
     }
     case 'sleep': {
-      const home = a.homeId !== null ? w.buildings.get(a.homeId) : undefined;
-      if (home && home.progress >= 1 && dist(a.x, a.y, home.x, home.y) <= 40) {
-        const t = makeTask(w, a, 'sleep', home.x, home.y, 400, 'nach Hause, schlafen');
+      const home = homeOf(w, a);
+      if (home && isShelter(w, home) && dist(a.x, a.y, home.x, home.y) <= 40) {
+        const t = makeTask(w, a, 'sleep', home.x, home.y, 400);
         if (t) return t;
       }
-      return makeTask(w, a, 'sleep', a.x, a.y, 400, 'unter freiem Himmel schlafen');
+      return makeTask(w, a, 'sleep', a.x, a.y, 400);
     }
     case 'talk': {
       const other = findTalkPartner(w, a);
       if (!other) return null;
-      const t = makeTask(w, a, 'talk', other.x, other.y, 10, `mit ${other.name} reden`);
+      const t = makeTask(w, a, 'talk', other.x, other.y, 12);
       if (!t) return null;
       t.targetId = other.id;
-      // Der andere wartet auf uns.
       other.task = {
         kind: 'talk',
         tx: other.x,
         ty: other.y,
         path: [],
-        workTicks: 10,
+        workTicks: 12,
         worked: 0,
         deadline: w.tick + (t.path?.length ?? 0) * 2 + 25,
         targetId: a.id,
         waiting: true,
       };
-      other.goal = `wartet auf ${a.name}`;
       return t;
     }
     case 'explore': {
@@ -197,7 +232,7 @@ export function planTask(w: World, a: Agent, kind: ActionKind): Task | null {
         const x = Math.round(a.x + Math.cos(angle) * r);
         const y = Math.round(a.y + Math.sin(angle) * r);
         if (!w.map.passable(x, y)) continue;
-        const t = makeTask(w, a, 'explore', x, y, 4, 'die Gegend erkunden');
+        const t = makeTask(w, a, 'explore', x, y, 4);
         if (t) return t;
       }
       return null;
@@ -207,45 +242,72 @@ export function planTask(w: World, a: Agent, kind: ActionKind): Task | null {
         const x = a.x + w.rng.int(-6, 6);
         const y = a.y + w.rng.int(-6, 6);
         if (!w.map.passable(x, y)) continue;
-        const t = makeTask(w, a, 'wander', x, y, 2, 'umherschlendern');
+        const t = makeTask(w, a, 'wander', x, y, 2);
         if (t) return t;
       }
       return null;
     }
     case 'idle':
-      return makeTask(w, a, 'idle', a.x, a.y, w.rng.int(8, 25), 'ausruhen und nachdenken');
+      return makeTask(w, a, 'idle', a.x, a.y, w.rng.int(8, 25));
+    case 'think':
+      if (a.pendingThought !== null) return null;
+      return makeTask(w, a, 'think', a.x, a.y, 15);
     case 'build':
       return planBuild(w, a);
+    case 'craft': {
+      const inv = inventionOf(w, a.project);
+      if (!inv || inv.kind === 'structure' || !canAfford(w, a, inv)) return null;
+      const t = makeTask(w, a, 'craft', a.x, a.y, inv.workTicks);
+      if (t) t.inventionId = inv.id;
+      return t;
+    }
   }
+}
+
+function planGather(w: World, a: Agent, m: Material): Task | null {
+  const pred =
+    m === 'wood'
+      ? (x: number, y: number) => w.map.terrainAt(x, y) === Terrain.Forest && w.map.resourceAt(x, y) > 0
+      : m === 'stone'
+        ? (x: number, y: number) => w.map.terrainAt(x, y) === Terrain.Rock && w.map.resourceAt(x, y) > 0
+        : (x: number, y: number) => w.map.terrainAt(x, y) === Terrain.Grass || w.map.terrainAt(x, y) === Terrain.Sand;
+  const work = m === 'stone' ? 9 : m === 'wood' ? 7 : 5;
+  const t = firstReachable(w, a, 'gather', 35, work, pred);
+  if (t) t.material = m;
+  return t;
 }
 
 function planBuild(w: World, a: Agent): Task | null {
   const site = unfinishedSite(w, a);
   if (site) {
-    const t = makeTask(w, a, 'build', site.x, site.y, 9999, `an ${artikel(site.kind)} bauen`);
+    const t = makeTask(w, a, 'build', site.x, site.y, 9999);
     if (t) {
       t.buildingId = site.id;
+      t.deadline = w.tick + (t.path?.length ?? 0) * 3 + 600;
       return t;
     }
   }
-  const want = desiredBuilding(w, a);
-  if (!want || !canAfford(w, a, want)) return null;
-  const spot = findBuildSite(w, a, want);
+  const inv = inventionOf(w, a.project);
+  if (!inv || inv.kind !== 'structure' || !canAfford(w, a, inv)) return null;
+  const spot = findBuildSite(w, a, inv);
   if (!spot) return null;
-  const t = makeTask(w, a, 'build', spot[0], spot[1], 9999, `${artikel(want)} bauen`);
+  const t = makeTask(w, a, 'build', spot[0], spot[1], 9999);
   if (!t) return null;
-  payCost(w, a, want);
-  const b = w.addBuilding(want, spot[0], spot[1], a.id);
+  payCost(w, a, inv);
+  const b = w.addBuilding(inv.id, spot[0], spot[1], a.id);
   joinNearbySettlement(w, b);
   t.buildingId = b.id;
-  t.buildKind = want;
-  t.deadline = w.tick + (t.path?.length ?? 0) * 3 + BUILDING_COST[want].ticks * 2 + 40;
+  t.inventionId = inv.id;
+  t.deadline = w.tick + (t.path?.length ?? 0) * 3 + inv.workTicks * 2 + 40;
   return t;
 }
 
-function artikel(kind: BuildingKind): string {
-  const label = BUILDING_LABELS[kind];
-  return kind === 'hut' || kind === 'campfire' || kind === 'statue' ? `eine ${label}` : `einen ${label}`;
+function isBerrySpot(w: World, x: number, y: number): boolean {
+  if (w.map.terrainAt(x, y) === Terrain.Grass) return true;
+  // Beete
+  const bid = w.buildingAt.get(w.map.idx(x, y));
+  if (bid === undefined) return false;
+  return w.inventions.get(w.buildings.get(bid)?.inventionId ?? -1)?.purpose === 'food';
 }
 
 function firstReachable(
@@ -254,11 +316,10 @@ function firstReachable(
   kind: ActionKind,
   radius: number,
   workTicks: number,
-  goal: string,
   pred: (x: number, y: number) => boolean,
 ): Task | null {
   for (const [x, y] of nearestTiles(w, a.x, a.y, radius, 3, pred)) {
-    const t = makeTask(w, a, kind, x, y, workTicks, goal);
+    const t = makeTask(w, a, kind, x, y, workTicks);
     if (t) return t;
   }
   return null;
@@ -287,7 +348,6 @@ function nearestTiles(
   return found;
 }
 
-/** Wasserfeld mit Fischen neben einem begehbaren Feld, oder null. */
 function fishingSpot(w: World, x: number, y: number): [number, number] | null {
   if (!w.map.passable(x, y)) return null;
   for (const [dx, dy] of NEIGHBORS4) {
@@ -304,7 +364,9 @@ function findTalkPartner(w: World, a: Agent): Agent | null {
   for (const o of w.agents.values()) {
     if (o.id === a.id) continue;
     if (dist(a.x, a.y, o.x, o.y) > TALK_RADIUS) continue;
-    const busy = o.task !== null && (o.task.kind === 'sleep' || o.task.kind === 'talk' || o.task.kind === 'build' || FOOD_KINDS.has(o.task.kind));
+    const busy =
+      o.task !== null &&
+      (o.task.kind === 'sleep' || o.task.kind === 'talk' || o.task.kind === 'build' || o.task.kind === 'craft' || FOOD_KINDS.has(o.task.kind));
     if (busy) continue;
     const score = (a.relations[o.id] ?? 0) + (o.id === a.partnerId ? 0.5 : 0) + 1 / (1 + dist(a.x, a.y, o.x, o.y));
     if (score > bestScore) {
@@ -320,12 +382,12 @@ function findTalkPartner(w: World, a: Agent): Agent | null {
 // ---------------------------------------------------------------------------
 
 function runTask(w: World, a: Agent, t: Task): void {
-  if (t.waiting) return; // Gesprächspartner ist unterwegs zu uns
+  if (t.waiting) return;
 
   if (t.path === null) {
     t.path = atTarget(a, t) ? [] : findPath(w.map, a.x, a.y, t.tx, t.ty);
     if (t.path === null) {
-      endTask(w, a, false);
+      endTask(a, false);
       return;
     }
   }
@@ -339,7 +401,6 @@ function runTask(w: World, a: Agent, t: Task): void {
     a.x = nx;
     a.y = ny;
     if (t.path.length > 0) return;
-    // Angekommen: beim Reden den wartenden Partner aktivieren.
     if (t.kind === 'talk') startConversation(w, a, t);
     return;
   }
@@ -362,36 +423,35 @@ function conversationActive(w: World, a: Agent, t: Task): boolean {
 function startConversation(w: World, a: Agent, t: Task): void {
   const o = t.targetId !== undefined ? w.agents.get(t.targetId) : undefined;
   if (!o || o.task?.kind !== 'talk' || o.task.targetId !== a.id || dist(a.x, a.y, o.x, o.y) > 2) {
-    endTask(w, a, false);
+    endTask(a, false);
     return;
   }
   o.task.waiting = false;
   o.task.workTicks = t.workTicks;
   o.task.deadline = w.tick + t.workTicks + 5;
-  o.goal = `mit ${a.name} reden`;
 }
 
-/** Wirkung einer Tätigkeit pro Arbeitstick. */
 function workTick(w: World, a: Agent, t: Task): void {
   switch (t.kind) {
     case 'talk': {
       const o = t.targetId !== undefined ? w.agents.get(t.targetId) : undefined;
       if (!o || dist(a.x, a.y, o.x, o.y) > 2) {
-        endTask(w, a, false);
+        endTask(a, false);
         return;
       }
-      growAffection(w, a, o, nearFire(w, a));
+      growAffection(w, a, o);
+      // Abwechselnd "sprechen": der Initiator in geraden, der andere in ungeraden Ticks
+      const offset = t.waiting === undefined ? 1 : 2;
+      if (t.worked % 4 === offset) converse(w, a, o);
       return;
     }
-    case 'sleep': {
-      // Aufwachen, wenn ausgeruht (nachts länger schlafen).
+    case 'sleep':
       if (a.needs.energy >= 0.995 || (a.needs.energy >= 0.92 && !w.isNight)) completeTask(w, a, t);
       return;
-    }
     case 'build': {
       const b = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
       if (!b) {
-        endTask(w, a, false);
+        endTask(a, false);
         return;
       }
       if (workOnBuilding(w, a, b)) completeTask(w, a, t);
@@ -402,89 +462,122 @@ function workTick(w: World, a: Agent, t: Task): void {
   }
 }
 
-/** Wirkung beim Abschluss einer Tätigkeit. */
 function completeTask(w: World, a: Agent, t: Task): void {
   const inv = a.inventory;
   switch (t.kind) {
-    case 'gatherWood': {
-      inv.wood += w.map.take(t.tx, t.ty, yieldOf(w, a));
+    case 'gather': {
+      const m = t.material ?? 'wood';
+      const extra = (w.rng.chance(toolStrength(w, a, 'gathering')) ? 1 : 0) + (w.rng.chance(a.personality.diligence * 0.3) ? 1 : 0);
+      const amount = 1 + extra;
+      // Fasern wachsen überall nach, Holz und Stein sind begrenzt
+      const got = m === 'fiber' ? amount : w.map.take(t.tx, t.ty, amount);
+      inv[m] = Math.min(carryLimit(w, a, m), inv[m] + got);
+      a.lastMaterial = m;
       depositSurplus(w, a);
       break;
     }
-    case 'gatherStone': {
-      inv.stone += w.map.take(t.tx, t.ty, yieldOf(w, a));
-      depositSurplus(w, a);
+    case 'forage':
+      inv.berries = Math.min(carryLimit(w, a, 'berries'), inv.berries + w.map.take(t.tx, t.ty, 2));
+      a.lastMaterial = 'berries';
       break;
-    }
-    case 'forage': {
-      inv.berries += w.map.take(t.tx, t.ty, 2);
-      break;
-    }
     case 'fish': {
       if (t.wx !== undefined && t.wy !== undefined) {
-        const dock = [...w.buildings.values()].some((b) => b.kind === 'dock' && b.progress >= 1 && dist(a.x, a.y, b.x, b.y) <= 4);
-        const p = 0.45 + a.personality.diligence * 0.2 + (dock ? 0.3 : 0);
+        const tool = toolStrength(w, a, 'fishing');
+        const pier = structureNear(w, a.x, a.y, 'fishing', 4);
+        const p = 0.25 + tool * 0.45 + pier * 0.3 + a.personality.diligence * 0.1;
         let caught = 0;
-        for (let i = 0; i < (dock ? 2 : 1); i++) if (w.rng.chance(p)) caught += w.map.take(t.wx, t.wy, 1);
-        inv.fish += caught;
-        if (caught > 0 && inv.fish >= 3 && w.rng.chance(0.15)) addMemory(a, 'Hatte einen guten Fang am Wasser.');
+        for (let i = 0; i < (pier > 0 ? 2 : 1); i++) if (w.rng.chance(p)) caught += w.map.take(t.wx, t.wy, 1);
+        inv.fish = Math.min(carryLimit(w, a, 'fish'), inv.fish + caught);
+        a.lastMaterial = 'fish';
+        if (caught > 0) w.showBubble(a, '🐟');
       }
-      if (inv.fish + inv.berries > CARRY.food) depositSurplus(w, a);
+      if (rawFood(inv) > 6) depositSurplus(w, a);
       break;
     }
     case 'eat':
       eat(w, a);
       break;
-    case 'explore': {
+    case 'explore':
       a.needs.meaning = Math.min(1, a.needs.meaning + 0.03);
-      if (w.rng.chance(0.2)) addMemory(a, `Erkundete die Gegend um (${a.x}, ${a.y}).`);
+      if (w.rng.chance(0.2)) addMemory(a, '🧭', `Erkundete die Gegend um (${a.x}, ${a.y}).`);
       break;
-    }
+    case 'think':
+      if (a.pendingThought === null) {
+        w.showBubble(a, '💭');
+        requestIdea(w, a);
+      }
+      break;
+    case 'craft':
+      craft(w, a, t);
+      break;
     case 'talk': {
       const o = t.targetId !== undefined ? w.agents.get(t.targetId) : undefined;
       if (o) {
-        if (w.rng.chance(0.25)) addMemory(a, `Hat lange mit ${o.name} geredet.`);
-        // Nur der Initiator (der gelaufen ist) prüft auf Liebe.
+        if (w.rng.chance(0.25)) addMemory(a, `💬 ${o.name}`, `Verbrachte Zeit mit ${o.name}.`);
         if (t.waiting === undefined) considerLove(w, a, o);
       }
-      break;
-    }
-    case 'build': {
-      const b = t.buildingId !== undefined ? w.buildings.get(t.buildingId) : undefined;
-      if (b && b.progress >= 1) a.goal = '';
       break;
     }
     default:
       break;
   }
-  endTask(w, a, true);
+  endTask(a, true);
 }
 
-/** Sammelertrag: 1, fleißige Figuren schaffen manchmal 2. */
-function yieldOf(w: World, a: Agent): number {
-  return w.rng.chance(a.personality.diligence * 0.5) ? 2 : 1;
+function craft(w: World, a: Agent, t: Task): void {
+  const inv = inventionOf(w, t.inventionId);
+  if (!inv || !canAfford(w, a, inv)) return;
+  payCost(w, a, inv);
+  if (inv.strength <= 0) {
+    failInvention(w, a, inv);
+    return;
+  }
+  if (inv.kind === 'food') {
+    // Mit Feuer in der Nähe wird gekocht: nahrhafter
+    const cooked = structureNear(w, a.x, a.y, 'warmth', 3) > 0;
+    a.items[inv.id] = (a.items[inv.id] ?? 0) + (cooked ? 2 : 1);
+  } else {
+    a.items[inv.id] = 1;
+    if (a.project === inv.id) a.project = null;
+  }
+  proveInvention(w, a, inv);
+  observe(w, a, inv, 4, 0.25);
+  a.needs.meaning = Math.min(1, a.needs.meaning + 0.1);
+  addMemory(a, `${inv.emoji}✅`, `Stellte ${inv.emoji} her.`);
 }
 
 function eat(w: World, a: Agent): void {
-  const inv = a.inventory;
-  const stock = foodCount(inv) === 0 ? accessibleStock(w, a)?.stock : undefined;
-  const src = stock ?? inv;
+  // Zubereitetes Essen zuerst (nahrhafter)
+  for (const [id, c] of Object.entries(a.items)) {
+    if (a.needs.hunger <= 0.15) break;
+    const inv = w.inventions.get(Number(id));
+    if (!inv || inv.kind !== 'food' || c <= 0) continue;
+    let left = c;
+    while (left > 0 && a.needs.hunger > 0.15) {
+      left--;
+      a.needs.hunger = Math.max(0, a.needs.hunger - foodValue(inv.strength, false));
+    }
+    if (left > 0) a.items[inv.id] = left;
+    else delete a.items[inv.id];
+  }
+  const own = a.inventory;
+  const src = rawFood(own) === 0 ? (accessibleStock(w, a)?.stock ?? own) : own;
   while (a.needs.hunger > 0.15 && src.fish + src.berries > 0) {
     if (src.fish > 0) {
       src.fish--;
-      a.needs.hunger = Math.max(0, a.needs.hunger - 0.45);
+      a.needs.hunger = Math.max(0, a.needs.hunger - 0.4);
     } else {
       src.berries--;
       a.needs.hunger = Math.max(0, a.needs.hunger - 0.22);
     }
   }
-  // Kinder in der Nähe bekommen etwas ab.
+  // Kinder in der Nähe bekommen etwas ab
   for (const cid of a.children) {
     const c = w.agents.get(cid);
     if (!c || !w.isChild(c) || dist(a.x, a.y, c.x, c.y) > 3 || c.needs.hunger < 0.4) continue;
     if (src.fish > 0) {
       src.fish--;
-      c.needs.hunger = Math.max(0, c.needs.hunger - 0.45);
+      c.needs.hunger = Math.max(0, c.needs.hunger - 0.4);
     } else if (src.berries > 0) {
       src.berries--;
       c.needs.hunger = Math.max(0, c.needs.hunger - 0.22);
@@ -492,7 +585,7 @@ function eat(w: World, a: Agent): void {
   }
 }
 
-function endTask(_w: World, a: Agent, completed: boolean): void {
+function endTask(a: Agent, completed: boolean): void {
   const t = a.task;
   if (!t) return;
   if (completed) {

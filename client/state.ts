@@ -4,12 +4,11 @@ import type {
   AgentDetail,
   AgentLite,
   BuildingView,
-  ChronicleEntry,
   ClockView,
   DeltaMessage,
+  InventionView,
   SettlementView,
   SnapshotMessage,
-  WorldStats,
 } from '../shared/types.js';
 import { decodeBytes } from '../shared/types.js';
 
@@ -32,8 +31,7 @@ export class ClientWorld {
   agents = new Map<number, AgentState>();
   buildings = new Map<number, BuildingView>();
   settlements = new Map<number, SettlementView>();
-  chronicle: ChronicleEntry[] = [];
-  stats: WorldStats = { population: 0, births: 0, deaths: 0, buildings: 0, settlements: 0 };
+  inventions = new Map<number, InventionView>();
   selected: number | null = null;
   detail: AgentDetail | null = null;
   /** Zeitpunkt des letzten Ticks, für die Interpolation der Tageszeit */
@@ -52,8 +50,7 @@ export class ClientWorld {
     for (const a of s.agents) this.agents.set(a.id, { ...a, px: a.x, py: a.y, movedAt: now });
     this.buildings = new Map(s.buildings.map((b) => [b.id, b]));
     this.settlements = new Map(s.settlements.map((x) => [x.id, x]));
-    this.chronicle = s.chronicle;
-    this.stats = s.stats;
+    this.inventions = new Map(s.inventions.map((i) => [i.id, i]));
     this.lastTickAt = now;
   }
 
@@ -85,11 +82,8 @@ export class ClientWorld {
     if (d.removedBuildings) for (const id of d.removedBuildings) this.buildings.delete(id);
     if (d.settlements) for (const s of d.settlements) this.settlements.set(s.id, s);
     if (d.removedSettlements) for (const id of d.removedSettlements) this.settlements.delete(id);
-    if (d.chronicle) {
-      this.chronicle.push(...d.chronicle);
-      if (this.chronicle.length > 200) this.chronicle.splice(0, this.chronicle.length - 200);
-    }
-    if (d.stats) this.stats = d.stats;
+    if (d.inventions) for (const i of d.inventions) this.inventions.set(i.id, i);
+    if (d.removedInventions) for (const id of d.removedInventions) this.inventions.delete(id);
     const changed: number[] = [];
     if (d.resources) {
       for (let i = 0; i < d.resources.length; i += 2) {
