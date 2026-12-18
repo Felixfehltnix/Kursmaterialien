@@ -1,11 +1,14 @@
 // Figuren in der Welt: 2D-Sprites, die immer zur Kamera zeigen, auf der 3D-Karte.
 
 import * as THREE from 'three';
-import type { EntityState, WalkState } from '../../shared/src/index.js';
-import { FRAME_H, FRAME_W, POSE_FRAMES, type Pose, type SpriteSheet, type View, dummySheet, noviceSheet } from './sprites.js';
+import type { EntityState, Look, WalkState } from '../../shared/src/index.js';
+import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, figureSprite, frameAt, viewForAngle } from './figure/compose.js';
+import { FRAME_H, FRAME_W, POSE_FRAMES, type Pose, type SpriteSheet, type View, dummySheet } from './sprites.js';
 import type { World } from './world.js';
 
-const SPRITE_HEIGHT = 1.75; // Welteinheiten
+const SPRITE_HEIGHT = 1.75; // Welteinheiten (Puppen)
+/** Spielfiguren: die Person ist etwa 82 von 100 Pixeln hoch und soll gut 1,75 Einheiten messen. */
+const FIGURE_SCALE = 1.75 / 82;
 const sheetCache = new Map<string, THREE.Texture>();
 
 function sheetTexture(key: string, make: () => SpriteSheet): { tex: THREE.Texture; sheet: SpriteSheet } {
@@ -43,7 +46,14 @@ export class EntityView {
   readonly sprite: THREE.Sprite;
   private readonly shadow: THREE.Mesh;
   private readonly tex: THREE.Texture;
-  private readonly sheet: SpriteSheet;
+  private readonly sheet: SpriteSheet | null;
+  /** Spielfiguren zeichnen ihr aktuelles Bild in eine eigene kleine Leinwand. */
+  private readonly figCanvas: HTMLCanvasElement | null = null;
+  private figKey = '';
+  /** Blickrichtung in der Welt (x, z); beim Schlag genau zum Ziel */
+  private face = new THREE.Vector2(0, 1);
+  private attackSpeed = 1;
+  private lastAttackAt = -1e9;
   /** Aktuelle Position (Zellkoordinaten, fließend) */
   pos = new THREE.Vector2();
   private walk: WalkState | null = null;
@@ -62,14 +72,32 @@ export class EntityView {
   ) {
     this.id = state.id;
     this.state = state;
-    const made = state.kind === 'dummy' ? sheetTexture('dummy', dummySheet) : sheetTexture(`novice-${state.hue}`, () => noviceSheet(state.hue));
-    this.tex = made.tex;
-    this.sheet = made.sheet;
-    this.tex.repeat.set(1 / this.sheet.cols, 1 / this.sheet.rows);
+    if (state.look) {
+      this.figCanvas = document.createElement('canvas');
+      this.figCanvas.width = SW;
+      this.figCanvas.height = SH;
+      const tex = new THREE.CanvasTexture(this.figCanvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      this.tex = tex;
+      this.sheet = null;
+    } else {
+      const made = sheetTexture('dummy', dummySheet);
+      this.tex = made.tex;
+      this.sheet = made.sheet;
+      this.tex.repeat.set(1 / made.sheet.cols, 1 / made.sheet.rows);
+    }
     const mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, alphaTest: 0.5 });
     this.sprite = new THREE.Sprite(mat);
-    this.sprite.center.set(0.5, 0.04);
-    this.sprite.scale.set((SPRITE_HEIGHT * FRAME_W) / FRAME_H, SPRITE_HEIGHT, 1);
+    if (this.figCanvas) {
+      this.sprite.center.set(OX / SW, 1 - OY / SH);
+      this.sprite.scale.set(SW * FIGURE_SCALE, SH * FIGURE_SCALE, 1);
+    } else {
+      this.sprite.center.set(0.5, 0.04);
+      this.sprite.scale.set((SPRITE_HEIGHT * FRAME_W) / FRAME_H, SPRITE_HEIGHT, 1);
+    }
     this.sprite.userData.entityId = state.id;
     scene.add(this.sprite);
 
@@ -91,6 +119,7 @@ export class EntityView {
 
     this.pos.set(state.x + 0.5, state.y + 0.5);
     this.dir = state.dir;
+    this.face.set(...DIR_VEC[state.dir] ?? DIR_VEC[0]).normalize();
     this.walk = state.walk;
     if (state.sitting) this.setPose('sit', 0);
     if (state.dead) this.setPose('dead', 0);
@@ -113,9 +142,34 @@ export class EntityView {
     if (this.pos.distanceTo(new THREE.Vector2(x + 0.5, y + 0.5)) > 1.5) this.pos.set(x + 0.5, y + 0.5);
   }
 
-  attack(dir: number, now: number): void {
+  /** Schlag: Die Figur bleibt stehen und dreht sich genau zum Ziel. */
+  attack(dir: number, now: number, targetPos?: THREE.Vector2): void {
     this.dir = dir;
+    if (targetPos && targetPos.distanceTo(this.pos) > 0.05) this.face.copy(targetPos).sub(this.pos).normalize();
+    else this.face.set(...DIR_VEC[dir]).normalize();
+    // Kommen Schläge schneller als die Animation dauert, wird sie entsprechend gestrafft
+    const total = this.attackTotalMs();
+    const interval = now - this.lastAttackAt;
+    this.attackSpeed = interval < total * 1.05 ? Math.max(0.45, interval / (total * 1.05)) : 1;
+    this.lastAttackAt = now;
     this.setPose('attack', now);
+  }
+
+  private attackTotalMs(): number {
+    const w = this.state.look?.weapon ?? 'none';
+    return STYLES[STYLE_OF[w]].ms.reduce((a, b) => a + b, 0);
+  }
+
+  /** Millisekunden vom Beginn des Schlags bis zum Trefferbild. */
+  impactDelay(): number {
+    if (!this.state.look) return 140;
+    const ms = STYLES[STYLE_OF[this.state.look.weapon]].ms;
+    return (ms[0] + ms[1] + ms[2]) * this.attackSpeed;
+  }
+
+  setLook(look: Look): void {
+    this.state.look = look;
+    this.figKey = '';
   }
 
   hurt(now: number): void {
@@ -164,6 +218,61 @@ export class EntityView {
       this.pos.lerp(new THREE.Vector2(this.state.x + 0.5, this.state.y + 0.5), 0.2);
     }
 
+    if (this.figCanvas && this.state.look) {
+      this.drawFigure(now, moving, cameraYaw);
+    } else this.drawSheet(now, moving, cameraYaw);
+
+    const h = this.world.heightAt(this.pos.x, this.pos.y);
+    this.sprite.position.set(this.pos.x, h, this.pos.y);
+    this.shadow.position.set(this.pos.x, h + 0.02, this.pos.y);
+  }
+
+  private drawFigure(now: number, moving: boolean, cameraYaw: number): void {
+    const look = this.state.look!;
+    if (moving) {
+      const [dx, dz] = DIR_VEC[this.dir] ?? DIR_VEC[0];
+      this.face.set(dx, dz).normalize();
+    }
+    let anim: Anim = 'idle';
+    let t = now;
+    const elapsed = now - this.poseStart;
+    if (this.pose === 'attack') {
+      const scaled = elapsed / this.attackSpeed;
+      if (scaled >= this.attackTotalMs()) this.pose = 'idle';
+      else {
+        anim = 'attack';
+        t = scaled;
+      }
+    }
+    if (anim !== 'attack') {
+      if (moving) anim = 'walk';
+      else if (this.pose === 'sit') anim = 'sit';
+    }
+    const f = frameAt(anim, t, look.weapon);
+    // Blickrichtung in Kamerakoordinaten: 0 = zur Kamera, +π/2 = nach rechts im Bild
+    const fx = this.face.x, fz = this.face.y;
+    const cx = fx * Math.cos(cameraYaw) - fz * Math.sin(cameraYaw);
+    const cz = fx * Math.sin(cameraYaw) + fz * Math.cos(cameraYaw);
+    const { view, mirror } = viewForAngle(Math.atan2(cx, cz));
+    const key = `${anim}|${f}|${view}|${mirror}`;
+    if (key === this.figKey) return;
+    this.figKey = key;
+    const g = this.figCanvas!.getContext('2d')!;
+    g.clearRect(0, 0, SW, SH);
+    g.save();
+    if (mirror) {
+      g.translate(SW, 0);
+      g.scale(-1, 1);
+      // Spiegeln um den Fußpunkt, nicht um die Bildmitte
+      g.translate(SW - 2 * OX, 0);
+    }
+    g.drawImage(figureSprite(look, anim, f, view), 0, 0);
+    g.restore();
+    this.tex.needsUpdate = true;
+  }
+
+  private drawSheet(now: number, moving: boolean, cameraYaw: number): void {
+    const sheet = this.sheet!;
     // Pose bestimmen
     let pose = this.pose;
     const elapsed = now - this.poseStart;
@@ -175,20 +284,19 @@ export class EntityView {
 
     // Ansicht relativ zur Kamera wählen
     const { view, mirror } = viewFor(this.dir, cameraYaw);
-    const { col, row } = this.sheet.cell(view, pose, Math.min(frame, POSE_FRAMES[pose] - 1));
-    const rx = 1 / this.sheet.cols;
+    const { col, row } = sheet.cell(view, pose, Math.min(frame, POSE_FRAMES[pose] - 1));
+    const rx = 1 / sheet.cols;
     this.tex.repeat.x = mirror ? -rx : rx;
     this.tex.offset.x = mirror ? (col + 1) * rx : col * rx;
-    this.tex.offset.y = 1 - (row + 1) / this.sheet.rows;
-
-    const h = this.world.heightAt(this.pos.x, this.pos.y);
-    this.sprite.position.set(this.pos.x, h, this.pos.y);
-    this.shadow.position.set(this.pos.x, h + 0.02, this.pos.y);
+    this.tex.offset.y = 1 - (row + 1) / sheet.rows;
   }
 
-  /** Bildschirmposition für Namen, Balken und Schadenszahlen. */
-  headPosition(): THREE.Vector3 {
-    return this.sprite.position.clone().add(new THREE.Vector3(0, SPRITE_HEIGHT * 0.92, 0));
+  /**
+   * Punkt über dem Kopf für Namen und Schadenszahlen. Sprites stehen zur Kamera gedreht,
+   * daher wird entlang der Bild-Senkrechten der Kamera gemessen.
+   */
+  headPosition(cameraUp: THREE.Vector3): THREE.Vector3 {
+    return this.sprite.position.clone().addScaledVector(cameraUp, this.figCanvas ? 1.84 : SPRITE_HEIGHT * 0.92);
   }
 
   footPosition(): THREE.Vector3 {

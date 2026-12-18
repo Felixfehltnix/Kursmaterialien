@@ -6,6 +6,7 @@ import {
   type Derived,
   type EntityKind,
   type EntityState,
+  type Look,
   type MapData,
   type SelfState,
   type ServerMessage,
@@ -21,6 +22,8 @@ import {
   findPath,
   generateForestClearing,
   physicalAttack,
+  sanitizeLook,
+  sanitizeName,
   statCost,
 } from '../../shared/src/index.js';
 
@@ -69,7 +72,7 @@ interface Entity {
   maxHp: number;
   sitting: boolean;
   dead: boolean;
-  hue: number;
+  look: Look | null;
   walk: Walk | null;
   player?: PlayerData;
   dummy?: DummyData;
@@ -105,7 +108,7 @@ export class Game {
         dir: 0,
         hp: DUMMY_HP,
         maxHp: DUMMY_HP,
-        hue: 40,
+        look: null,
         dummy: { lastHitAt: 0, reviveAt: 0, def: 3, flee: 5 },
       });
     }
@@ -127,7 +130,7 @@ export class Game {
 
   // ------------------------------------------------------------ Verbindungen
 
-  join(conn: Connection): number {
+  join(conn: Connection, opts: { name?: unknown; look?: unknown } = {}): number {
     const stats: Stats = { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 };
     const player: PlayerData = {
       conn,
@@ -148,13 +151,13 @@ export class Game {
     const spawn = this.map.playerSpawn;
     const e = this.add({
       kind: 'player',
-      name: `Novice ${this.nextId}`,
+      name: sanitizeName(opts.name) ?? `Novice ${this.nextId}`,
       x: spawn.x,
       y: spawn.y,
       dir: 4,
       hp: player.derived.maxHp,
       maxHp: player.derived.maxHp,
-      hue: Math.floor(this.rand() * 360),
+      look: sanitizeLook(opts.look),
       player,
     });
     conn.send({
@@ -219,6 +222,14 @@ export class Game {
       case 'stat': {
         if (!STAT_KEYS.includes(msg.stat)) return;
         this.raiseStat(e, msg.stat);
+        return;
+      }
+      case 'look': {
+        // Probeausrüstung, solange es noch kein Inventar gibt: Waffe, Schild und Kopfschmuck frei
+        // wählbar. Geschlecht, Körperbau, Frisur und Haarfarbe bleiben wie bei der Erstellung.
+        const next = sanitizeLook({ ...msg.look, sex: e.look?.sex, build: e.look?.build, hair: e.look?.hair, hue: e.look?.hue });
+        e.look = next;
+        this.broadcast({ t: 'look', id: e.id, look: { ...next } });
         return;
       }
     }
@@ -407,7 +418,7 @@ export class Game {
       maxHp: e.maxHp,
       sitting: e.sitting,
       dead: e.dead,
-      hue: e.hue,
+      look: e.look ? { ...e.look } : null,
       walk: e.walk
         ? { from: e.walk.from, path: e.walk.path, msPerCell: e.walk.msPerCell, startedAt: e.walk.startedAt }
         : null,

@@ -10,13 +10,17 @@ export class Net {
   constructor(
     private readonly onMessage: (msg: ServerMessage) => void,
     private readonly onStatus: (online: boolean) => void,
+    private readonly onOpen: () => void = () => {},
   ) {}
 
   connect(): void {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${proto}//${location.host}/ws`);
     this.ws = ws;
-    ws.onopen = () => this.onStatus(true);
+    ws.onopen = () => {
+      this.onStatus(true);
+      this.onOpen();
+    };
     ws.onclose = () => {
       this.onStatus(false);
       setTimeout(() => this.connect(), 2000);

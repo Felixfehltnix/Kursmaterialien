@@ -12,26 +12,29 @@ npm install
 npm run dev
 ```
 
-Dann http://localhost:5173 öffnen. Der Spielserver läuft auf Port 7400, Vite leitet `/ws` dorthin.
-Mehrere Browser-Tabs sind mehrere Spieler.
+Dann http://localhost:5173 öffnen. Zuerst erstellst du eine Figur (Name, Geschlecht, Körperbau,
+Frisur, Haarfarbe); der Browser merkt sie sich für das nächste Mal. Der Spielserver läuft auf
+Port 7400, Vite leitet `/ws` dorthin. Mehrere Browser-Tabs sind mehrere Spieler.
 
 **Steuerung:** Linksklick auf den Boden zum Laufen, auf eine Übungspuppe zum Angreifen.
-`1` Wuchtschlag, `X` hinsetzen, `A` Werte, rechte Maustaste Kamera drehen, Mausrad Zoom.
+`1` Wuchtschlag, `X` hinsetzen, `A` Werte, `E` Probeausrüstung (Waffe, Schild, Kopfschmuck),
+rechte Maustaste Kamera drehen, Mausrad Zoom.
 
 ## Weitere Befehle
 
 | Befehl | Zweck |
 | --- | --- |
-| `npm test` | Tests (Karte, Wegfindung, Kampf, Server-Ablauf) |
+| `npm test` | Tests (Karte, Wegfindung, Kampf, Aussehen, Server-Ablauf) |
 | `npm run lint` / `npm run typecheck` | Prüfungen |
 | `npm run build` und `npm start` | Produktionsbau: ein Server liefert Spiel und Seite auf Port 7400 |
 
 ## Aufbau
 
 ```
-shared/src/   Gemeinsamer Kern: Karte, Wegfindung, Werte, Kampf, Fähigkeiten, Protokoll
+shared/src/   Gemeinsamer Kern: Karte, Wegfindung, Werte, Kampf, Fähigkeiten, Aussehen, Protokoll
 server/src/   Autoritativer Spielserver (Tick-Schleife, WebSocket)
-client/src/   three.js-Client: Welt, Sprites, Figuren, Oberfläche
+client/src/   three.js-Client: Welt, Figuren, Charaktererstellung, Oberfläche
+  figure/     Pixel-Renderer der Spielfigur: Gerüst, Haltungen, Schläge, Ausrüstung, Ebenen
 docs/         Konzept und Planung
 test/         Tests
 ```

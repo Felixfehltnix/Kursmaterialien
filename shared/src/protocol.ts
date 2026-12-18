@@ -1,5 +1,6 @@
 // Nachrichten zwischen Client und Server (JSON über WebSocket).
 
+import type { Look } from './look.js';
 import type { Derived, StatKey, Stats } from './stats.js';
 
 export type EntityKind = 'player' | 'dummy';
@@ -16,8 +17,8 @@ export interface EntityState {
   maxHp: number;
   sitting: boolean;
   dead: boolean;
-  /** Aussehen (Haarfarbe als Farbton) */
-  hue: number;
+  /** Aussehen von Spielfiguren (Puppen haben keins) */
+  look: Look | null;
   /** Laufender Weg, falls die Figur sich bewegt */
   walk: WalkState | null;
 }
@@ -59,10 +60,13 @@ export type ServerMessage =
   | { t: 'dead'; id: number }
   | { t: 'revive'; id: number; hp: number; maxHp: number }
   | { t: 'sit'; id: number; sitting: boolean }
+  | { t: 'look'; id: number; look: Look }
   | { t: 'self'; self: SelfState }
   | { t: 'info'; text: string };
 
 export type ClientMessage =
+  | { t: 'join'; name: string; look: Look }
+  | { t: 'look'; look: Look }
   | { t: 'move'; x: number; y: number }
   | { t: 'attack'; target: number }
   | { t: 'skill'; skill: string; target: number }

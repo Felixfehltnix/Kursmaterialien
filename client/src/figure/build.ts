@@ -1,0 +1,548 @@
+// Aufbau der Spielfigur aus Kugeln und Ellipsoiden: Körper mit Klassengewand, Haltungen für
+// Stehen, Laufen, Schlagen und Sitzen, Waffen, Schilde, Frisuren und Kopfschmuck.
+// Koordinaten: y nach oben (Füße bei 0), x zur linken Seite der Figur, z nach vorn.
+// Die Waffenhand ist die rechte Hand (x < 0).
+
+import { type Look, TWO_HANDED, type WeaponKind } from '../../../shared/src/look.js';
+import { type Figure, type Fx, type MatSpec, type Material, type Prim, type Vec3, add, clamp, cross, lerp, norm, ramp, rotY, sub } from './render.js';
+
+export type Anim = 'idle' | 'walk' | 'attack' | 'sit';
+export type Part = 'body' | 'head' | 'hairback';
+
+const TAU = Math.PI * 2;
+const n3 = (x: number, y: number, z: number): Vec3 => norm([x, y, z]);
+const neg = (v: Vec3): Vec3 => [-v[0], -v[1], -v[2]];
+
+/** Proportionen: etwa 3,5 Köpfe, großer Kopf, eher kurze Beine. */
+const PR = { leg: 12.3, up: 9.4, fore: 8.6, HS: 1.3, eyeX: 2.9, eyeY: 65.7, jaw: [5.0, 4.0, 5.1] as Vec3, jawY: 64.8, foot: 1.08 };
+
+// ---------------------------------------------------------------- Materialien
+
+/** Novice-Gewand: hängt an der Klasse, nicht an der Ausrüstung. */
+const NOVICE = { shirt: [42, 34, 84], vest: [26, 36, 46], cape: [100, 24, 46], trim: [44, 50, 66], pants: [220, 12, 46], boots: [22, 34, 32] } as const;
+
+function materials(look: Look): Record<string, Material> {
+  const O = NOVICE;
+  const mk = (c: readonly number[], x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
+  return {
+    skin: { r: ramp(26, 44, 82, 0.2) },
+    hair: mk([look.hue, 46, 52], { shine: true }),
+    eye: mk([look.hue, 36, 30]),
+    shirt: mk(O.shirt), vest: mk(O.vest, { edge: true }), cape: mk(O.cape, { edge: true }), trim: mk(O.trim, { edge: true }),
+    pants: mk(O.pants), boots: mk(O.boots, { shine: true, edge: true }), belt: mk([24, 30, 30], { edge: true }),
+    buckle: mk([45, 62, 64], { shine: true }), bracer: mk([28, 34, 42], { edge: true }), tie: mk([350, 50, 56]),
+    wood: mk([30, 42, 48]), woodD: mk([22, 40, 34]), leather: mk([20, 34, 32], { edge: true }), metal: mk([212, 12, 66], { shine: true, edge: true }),
+    blade: mk([205, 16, 80], { shine: true }), gold: mk([42, 72, 58], { shine: true }), crystal: mk([190, 66, 62], { shine: true }),
+    shieldRed: mk([6, 46, 46], { edge: true }), shieldBlue: mk([214, 40, 44], { edge: true }), string: mk([45, 20, 86]),
+    band: mk([354, 56, 52], { edge: true }), capCloth: mk([214, 34, 48], { edge: true }), felt: mk([32, 26, 42], { edge: true }),
+    hatband: mk([8, 48, 40], { edge: true }), feather: mk([40, 26, 90], { shine: true }), ribbon: mk([346, 60, 64], { shine: true, edge: true }),
+    patch: mk([24, 14, 22], { edge: true }), scarf: mk([188, 34, 46], { edge: true }), grass: mk([92, 48, 46]),
+  };
+}
+
+// ---------------------------------------------------------------- Körperbau
+
+interface BodyShape { sh: number; chest: Vec3; abd: Vec3; pel: Vec3; hipX: number; legR: number; armR: number; foot: Vec3; cape: Vec3; boot: number }
+const BODY: Record<string, BodyShape> = {
+  'm-strong': { sh: 10.4, chest: [9.3, 7.6, 5.7], abd: [7.5, 6.2, 5.1], pel: [7.7, 5.2, 5.2], hipX: 4.7, legR: 3.7, armR: 3.25, foot: [3.2, 2.9, 5.3], cape: [12.8, 4.4, 8.2], boot: 3.5 },
+  'm-slim': { sh: 8.4, chest: [7.4, 7.0, 5.0], abd: [5.6, 5.8, 4.3], pel: [7.6, 5.4, 5.2], hipX: 4.2, legR: 3.1, armR: 2.5, foot: [2.6, 2.5, 4.6], cape: [10.6, 4.0, 7.2], boot: 2.9 },
+  // weiblich: schmalere Schultern und Taille, breitere Hüfte, etwas mehr Brust im Profil, feinere Hände und Füße
+  'f-strong': { sh: 8.8, chest: [8.0, 7.0, 5.7], abd: [5.9, 5.7, 4.5], pel: [8.5, 5.7, 5.6], hipX: 4.6, legR: 3.4, armR: 2.6, foot: [2.6, 2.5, 4.7], cape: [11.0, 4.1, 7.5], boot: 3.0 },
+  'f-slim': { sh: 7.5, chest: [6.9, 6.7, 5.4], abd: [4.9, 5.4, 4.0], pel: [7.9, 5.6, 5.4], hipX: 4.3, legR: 2.95, armR: 2.2, foot: [2.3, 2.3, 4.3], cape: [9.7, 3.8, 6.9], boot: 2.7 },
+};
+
+// ---------------------------------------------------------------- Animationen
+
+export const FRAMES: Record<Anim, number> = { idle: 4, walk: 8, attack: 4, sit: 1 };
+const FRAME_MS: Record<Exclude<Anim, 'attack'>, number[]> = { idle: [420, 420, 420, 420], walk: Array(8).fill(105), sit: [1000] };
+
+type Stance = (sx: number) => number[];
+const STANCE: Record<string, Stance> = {
+  ready: () => [0, 0.05, 0, 0.05],
+  wind: (sx) => (sx === -1 ? [-0.14, 0.08, -0.2, 0.08] : [0.12, 0.08, 0.05, 0.08]),
+  lunge: (sx) => (sx === -1 ? [-0.3, 0.08, -0.3, 0.08] : [0.32, 0.08, 0.1, 0.08]),
+  wide: () => [0, 0.2, 0, 0.12],
+  crouch: (sx) => (sx === -1 ? [-0.28, 0.16, -0.6, 0.12] : [0.42, 0.16, -0.15, 0.12]),
+};
+
+/** Schlüsselbild: Griff relativ zur Körpermitte auf Schulterhöhe, Waffenrichtung, Drehung, Heben/Senken, Stand. */
+interface KeyFrame { h: Vec3; d: Vec3; tw: number; br: number; st: string }
+interface Style { name: string; ms: number[]; two?: boolean; thrust?: boolean; frames?: KeyFrame[] }
+
+export const STYLES: Record<string, Style> = {
+  side: { name: 'Seitlicher Hieb', ms: [240, 300, 70, 420], frames: [
+    { h: [-10, -12, 5], d: n3(-0.45, 0.7, 0.55), tw: 0, br: 0, st: 'ready' },
+    { h: [-12, 0, -5], d: n3(-0.25, 0.75, -0.6), tw: -0.5, br: 0.3, st: 'wind' },
+    { h: [-7, -3, 9], d: n3(-1, 0.15, 0.3), tw: 0, br: 0, st: 'lunge' },
+    { h: [5, -5, 9], d: n3(0.85, 0.05, 0.55), tw: 0.45, br: -0.8, st: 'lunge' }] },
+  slash: { name: 'Schräger Schnitt', ms: [240, 300, 70, 420], frames: [
+    { h: [-9, -11, 6], d: n3(-0.4, 0.75, 0.55), tw: 0, br: 0, st: 'ready' },
+    { h: [-11, 5, -2], d: n3(-0.35, 0.55, -0.75), tw: -0.4, br: 0.3, st: 'wind' },
+    { h: [-7, 2, 8], d: n3(-0.45, 0.8, 0.4), tw: -0.05, br: 0, st: 'lunge' },
+    { h: [5, -10, 8], d: n3(0.55, -0.55, 0.6), tw: 0.4, br: -0.8, st: 'lunge' }] },
+  thrust: { name: 'Stich', ms: [220, 260, 60, 380], thrust: true, frames: [
+    { h: [-9, -11, 5], d: n3(0, 0.15, 1), tw: 0, br: 0, st: 'ready' },
+    { h: [-10, -7, -3], d: n3(0.05, 0.1, 1), tw: -0.35, br: 0.2, st: 'wind' },
+    { h: [-7, -5, 6], d: n3(0.1, 0.05, 1), tw: 0, br: 0, st: 'lunge' },
+    { h: [-3, -4, 14], d: n3(0.12, 0, 1), tw: 0.3, br: -0.6, st: 'lunge' }] },
+  great: { name: 'Zweihändiger Schnitt', ms: [260, 380, 70, 460], two: true, frames: [
+    { h: [-4, -11, 7], d: n3(0.35, 0.75, 0.55), tw: 0, br: 0, st: 'wide' },
+    { h: [-7, 6, -1], d: n3(-0.3, 0.35, -0.9), tw: -0.45, br: 0.4, st: 'wind' },
+    { h: [-4, 7, 6], d: n3(-0.3, 0.9, 0.3), tw: -0.1, br: 0, st: 'lunge' },
+    { h: [3, -12, 9], d: n3(0.45, -0.55, 0.7), tw: 0.35, br: -1.2, st: 'crouch' }] },
+  smash: { name: 'Schlag von oben', ms: [260, 400, 70, 480], two: true, frames: [
+    { h: [-4, -11, 7], d: n3(0.35, 0.75, 0.55), tw: 0, br: 0, st: 'wide' },
+    { h: [-4, 9, -1], d: n3(-0.55, 0.35, -0.75), tw: -0.2, br: 0.6, st: 'wind' },
+    { h: [0, 9, 5], d: n3(0, 1, 0.2), tw: 0, br: 0.2, st: 'lunge' },
+    { h: [0, -13, 9], d: n3(0, -0.7, 0.72), tw: 0.05, br: -1.6, st: 'crouch' }] },
+  bow: { name: 'Schuss', ms: [240, 320, 120, 420] },
+};
+export const STYLE_OF: Record<WeaponKind, string> = {
+  none: 'thrust', dagger: 'thrust', sword: 'slash', club: 'side', mace: 'side', axe: 'side', staff: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
+};
+const CARRY: KeyFrame = { h: [-5, -12, 6], d: n3(0.35, 0.75, 0.55), tw: 0, br: 0, st: 'ready' }; // Zweihänder schräg vor dem Körper
+
+/** Bildzeiten einer Animation; beim Schlag abhängig von der Waffe. */
+export function frameTimes(anim: Anim, weapon: WeaponKind): number[] {
+  return anim === 'attack' ? STYLES[STYLE_OF[weapon]].ms : FRAME_MS[anim];
+}
+
+/** Welches Bild läuft nach t Millisekunden (Schleife)? */
+export function frameAt(anim: Anim, t: number, weapon: WeaponKind): number {
+  const ms = frameTimes(anim, weapon);
+  const total = ms.reduce((a, b) => a + b, 0);
+  let r = ((t % total) + total) % total;
+  for (let i = 0; i < ms.length; i++) {
+    if (r < ms[i]) return i;
+    r -= ms[i];
+  }
+  return 0;
+}
+
+function sampleKF(frames: KeyFrame[], k: number): { h: Vec3; d: Vec3 } {
+  const i = clamp(Math.floor(k), 0, frames.length - 2), t = k - i;
+  const P = (j: number): Vec3 => frames[clamp(j, 0, frames.length - 1)].h;
+  const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+  const h = p1.map((_, c) => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t * t * t)) as Vec3;
+  const d = norm(frames[i].d.map((v, c) => lerp(v, frames[i + 1].d[c], t)) as Vec3);
+  return { h, d };
+}
+
+const dirFrom = (sx: number, pitch: number, ab: number): Vec3 => [sx * Math.sin(ab), -Math.cos(ab) * Math.cos(pitch), Math.cos(ab) * Math.sin(pitch)];
+
+interface Pose {
+  breath: number; sit: boolean; lift: number; tw: number;
+  leg: Stance; arm: (sx: number) => number[]; wrel: [number, number];
+  kf: KeyFrame | null; style: Style | null; f: number; smearFrom: number | null;
+  bowDraw: number; release: boolean; staffUp: boolean;
+}
+
+function pose(anim: Anim, f: number, look: Look): Pose {
+  const bow = look.weapon === 'bow', two = TWO_HANDED.has(look.weapon), shield = look.shield !== 'none' && !two;
+  const P: Pose = {
+    breath: 0, sit: false, lift: 0, tw: 0, leg: () => [0, 0.05, 0, 0.05], arm: () => [0.08, 0.16, 0.45, 0.1], wrel: [0.45, 0.45],
+    kf: null, style: null, f, smearFrom: null, bowDraw: 0, release: false, staffUp: false,
+  };
+  const off = (sx: number, a: number[]): number[] => (sx === 1 && shield ? [0.15, 0.12, 1.05, 0.0] : a); // Schildarm vor dem Körper
+  if (anim === 'idle') {
+    P.breath = [0, -0.35, -0.7, -0.35][f] ?? 0;
+    P.arm = (sx) => off(sx, [0.08 + (f === 2 ? 0.03 : 0), 0.16, 0.45, 0.1]);
+  } else if (anim === 'walk') {
+    const ph = (f / 8) * TAU, s = Math.sin(ph), c = Math.cos(ph);
+    P.leg = (sx) => {
+      const p1 = 0.46 * s * sx;
+      return [p1, 0.04, p1 - (0.1 + 0.65 * Math.max(0, c * sx)), 0.04];
+    };
+    P.arm = (sx) => {
+      const p1 = -0.42 * s * sx;
+      return sx === 1 && shield ? [0.15 + p1 * 0.3, 0.12, 1.05 + p1 * 0.3, 0] : [p1, 0.15, p1 + 0.5, 0.1];
+    };
+  } else if (anim === 'attack') {
+    const st = STYLES[STYLE_OF[look.weapon]];
+    if (bow) {
+      P.leg = (sx) => (f === 0 ? [0, 0.05, 0, 0.05] : sx === -1 ? [-0.2, 0.12, -0.2, 0.08] : [0.22, 0.12, 0.1, 0.08]);
+      const draw = [[0.08, 0.16, 0.45, 0.1], [1.35, 0.0, -1.2, -0.3], [1.22, 0.1, -1.75, -0.3], [0.9, 0.4, -2.2, 0.25]][f];
+      P.arm = (sx) => (sx === 1 ? (f === 0 ? [0.1, 0.16, 0.4, 0.1] : [1.45, -0.08, 1.5, -0.12]) : draw);
+      P.bowDraw = f === 1 ? 0.6 : f === 2 ? 1 : 0;
+      P.release = f === 3;
+    } else if (st.frames) {
+      const K = st.frames[f];
+      P.kf = K;
+      P.style = st;
+      P.leg = STANCE[K.st];
+      P.breath = K.br;
+      P.tw = K.tw;
+      if (f === 2) P.smearFrom = 1;
+      if (f === 3) P.smearFrom = 1.6;
+      const other = [0.25, 0.45, -0.1, -0.45][f];
+      P.arm = () => (shield ? [0.25 + 0.15 * f, 0.1, 1.15 + 0.1 * f, 0] : [other, 0.2, other + 0.6, 0.1]);
+    }
+  } else if (anim === 'sit') {
+    P.sit = true;
+    P.lift = -29;
+    P.leg = () => [1.42, 0.55, 1.5, -1.2];
+    P.arm = () => [0.55, 0.3, 1.2, 0.05];
+    P.wrel = [0.5, -0.3];
+  }
+  if (two && !bow && anim !== 'attack') {
+    P.kf = CARRY;
+    P.style = { name: '', ms: [], two: true };
+  }
+  if (look.weapon === 'staff' && anim !== 'attack') P.staffUp = true;
+  return P;
+}
+
+// ---------------------------------------------------------------- Werkzeugkasten
+
+interface Kit {
+  S: (c: Vec3, r: number, m: MatSpec, g: number) => void;
+  E: (c: Vec3, R: Vec3, m: MatSpec, g: number, clip?: ((p: Vec3) => boolean) | null, yaw?: number) => void;
+  chain: (a: Vec3, b: Vec3, r1: number, r2: number, m: MatSpec, g: number) => void;
+  poly: (pts: Vec3[], r1: number, r2: number, m: MatSpec, g: number) => void;
+  G: () => number;
+}
+interface WeaponKit extends Kit { g: number }
+interface HeadKit extends Kit { Hd: (x: number, y: number, z: number) => Vec3; local: (p: Vec3) => Vec3; HS: number; hat: boolean }
+
+function kit(prims: Prim[]): Kit & { weaponG: Set<number>; WG: () => number } {
+  let gid = 0;
+  const G = (): number => ++gid;
+  const weaponG = new Set<number>();
+  const S: Kit['S'] = (c, r, m, g) => void prims.push({ t: 's', c, r, m, g });
+  const E: Kit['E'] = (c, R, m, g, clip, yaw) => void prims.push({ t: 'e', c, R, m, g, clip, yaw });
+  const chain: Kit['chain'] = (a, b, r1, r2, m, g) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const n = Math.max(2, Math.ceil(len / (Math.min(r1, r2) * 0.4)));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      S([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], lerp(r1, r2, t), m, g);
+    }
+  };
+  const poly: Kit['poly'] = (pts, r1, r2, m, g) => {
+    for (let i = 0; i < pts.length - 1; i++) chain(pts[i], pts[i + 1], lerp(r1, r2, i / (pts.length - 1)), lerp(r1, r2, (i + 1) / (pts.length - 1)), m, g);
+  };
+  return { S, E, chain, poly, G, weaponG, WG: () => { const g = G(); weaponG.add(g); return g; } };
+}
+
+// ---------------------------------------------------------------- Figur
+
+/** Baut eine Ebene der Figur: Körper (mit Waffe und Schild), Kopf (mit Frisur und Kopfschmuck) oder hinteres Haar. */
+export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figure {
+  const prims: Prim[] = [];
+  const K0 = kit(prims);
+  const { S, E, chain, poly, G, weaponG, WG } = K0;
+  const mats = materials(look);
+
+  if (part !== 'body') return buildHead(look, part, prims, K0, mats);
+
+  const B = BODY[`${look.sex}-${look.build}`];
+  const P = pose(anim, f, look);
+  const bow = look.weapon === 'bow';
+  const legs = [-1, 1].map((sx) => {
+    const lp = P.leg(sx);
+    const d1 = dirFrom(sx, lp[0], lp[1]), d2 = dirFrom(sx, lp[2], lp[3]);
+    const k = add([0, 0, 0], d1, PR.leg), a = add(k, d2, PR.leg);
+    return { sx, k, a };
+  });
+  // Der Körper sinkt so weit, dass ein Fuß den Boden berührt
+  const lift = P.sit ? P.lift : 6 - Math.min(...legs.map((l) => l.a[1])) - 37;
+  const br = P.breath, tw = P.tw;
+  const Lw = (x: number, y: number, z: number): Vec3 => [x, y + lift, z];
+  const U = (x: number, y: number, z: number): Vec3 => rotY([x, y + lift + br, z], tw); // Oberkörper dreht mit
+  const fx: Fx = {};
+
+  for (const l of legs) {
+    const hip = Lw(l.sx * B.hipX, 37, 0);
+    const knee = add(hip, l.k, 1), ankle = add(hip, l.a, 1);
+    const g = G();
+    chain(hip, knee, B.legR, B.legR * 0.86, 'pants', g);
+    chain(knee, ankle, B.legR * 0.84, B.legR * 0.7, 'pants', g);
+    const bootTop: Vec3 = [lerp(knee[0], ankle[0], 0.36), lerp(knee[1], ankle[1], 0.36), lerp(knee[2], ankle[2], 0.36)];
+    S(bootTop, B.boot + 0.45, 'boots', g);
+    chain(bootTop, ankle, B.boot, B.boot * 0.9, 'boots', g);
+    E([ankle[0], ankle[1] - 2.9, ankle[2] + 1.8], B.foot.map((v) => v * PR.foot) as Vec3, 'boots', g);
+  }
+  const torsoMat = (p: Vec3): string => {
+    const y = p[1] - lift;
+    if (y > 41.3 && y < 43.7) return Math.abs(p[0]) < 1.5 && p[2] > 2 ? 'buckle' : 'belt';
+    if (y <= 41.3) return y > 35.2 ? 'vest' : 'pants';
+    if (y > 46 && p[2] > 1.2 && Math.abs(p[0]) < 1.4 + (y - 46) * 0.24) return 'shirt';
+    return 'vest';
+  };
+  const gT = G();
+  E(Lw(0, 38.6, 0), B.pel, torsoMat, gT);
+  const torsoTw = (p: Vec3): string => torsoMat(rotY(p, -tw));
+  E(U(0, 44, 0.1), B.abd, torsoTw, gT, null, tw);
+  E(U(0, 50.5, 0), B.chest, torsoTw, gT, null, tw);
+  S(Lw(-B.pel[0] * 0.82, 40.4, 2.2), 2.1, 'belt', G());
+  if (look.sex === 'f') {
+    // Rock des weiblichen Novice-Gewands, unten mit Borte
+    E(Lw(0, 35.2, 0.2), [B.pel[0] * 1.24, 6.6, B.pel[2] * 1.34], (p) => (p[1] - lift < 31 ? 'trim' : 'vest'), G(), (p) => p[1] - lift < 29.2 || p[1] - lift > 41.4);
+  }
+
+  // Arme: aus Winkeln oder per zweigelenkiger IK zu einem Griffpunkt
+  interface Arm { sh: Vec3; el: Vec3; wr: Vec3; d2: Vec3; hand: Vec3 }
+  const armAt = (sx: number, ap: number[]): Arm => {
+    const sh = U(sx * B.sh, 54.2, -0.3);
+    const d1 = dirFrom(sx, ap[0], ap[1]), d2 = dirFrom(sx, ap[2], ap[3]);
+    const el = add(sh, d1, PR.up), wr = add(el, d2, PR.fore);
+    return { sh, el, wr, d2, hand: add(wr, d2, 1.3) };
+  };
+  const ikArm = (sx: number, target: Vec3, pole: Vec3): Arm => {
+    const sh = U(sx * B.sh, 54.2, -0.3);
+    const v = sub(target, sh);
+    const dist = Math.hypot(v[0], v[1], v[2]) || 1;
+    const u: Vec3 = [v[0] / dist, v[1] / dist, v[2] / dist];
+    const la = PR.up, lb = PR.fore, d = clamp(dist, Math.abs(la - lb) + 0.5, la + lb - 0.05);
+    const x = (la * la - lb * lb + d * d) / (2 * d), hgt = Math.sqrt(Math.max(0, la * la - x * x));
+    const pn = norm(pole), pu = pn[0] * u[0] + pn[1] * u[1] + pn[2] * u[2];
+    const w = norm([pn[0] - u[0] * pu, pn[1] - u[1] * pu, pn[2] - u[2] * pu]);
+    const el = add(add(sh, u, x), w, hgt), wr = add(sh, u, d);
+    const d2 = norm(sub(wr, el));
+    return { sh, el, wr, d2, hand: add(wr, d2, 1.3) };
+  };
+  const C: Vec3 = [0, 54.2 + lift + br, 0];
+  const K = P.kf;
+  const hands: Record<number, Arm> = {};
+  if (K) {
+    const grip = add(C, K.h, 1);
+    hands[-1] = ikArm(-1, grip, [-0.5, -1, -0.7]);
+    hands[1] = P.style?.two ? ikArm(1, add(grip, K.d, -3.4), [0.6, -1, -0.5]) : armAt(1, P.arm(1));
+  } else for (const sx of [-1, 1]) hands[sx] = armAt(sx, P.arm(sx));
+  for (const sx of [-1, 1]) {
+    const A = hands[sx];
+    const g = G();
+    S(A.sh, B.armR * 1.15, 'shirt', g);
+    chain(A.sh, A.el, B.armR, B.armR * 0.86, 'shirt', g);
+    chain(A.el, A.wr, B.armR * 0.82, B.armR * 0.7, 'bracer', g);
+    S(A.hand, B.armR * 0.85, 'skin', g);
+  }
+
+  // Waffe und Comic-Effekte
+  const W = WEAPONS[look.weapon];
+  if (W && !bow) {
+    const ap = P.arm(-1);
+    const cd = K ? K.d : P.staffUp ? n3(-0.1, 1, 0.15) : dirFrom(-1, ap[2] + P.wrel[0], P.wrel[1]);
+    W.build(hands[-1].hand, cd, { ...K0, g: WG() });
+  }
+  if (K && P.style?.frames && anim === 'attack') {
+    const len = W ? W.len : 1.5, tip = add(hands[-1].hand, K.d, len);
+    if (P.style.thrust) {
+      if (f >= 2) fx.streaks = { from: add(tip, K.d, -2), to: add(tip, K.d, f === 3 ? -18 : -9) };
+      if (f === 3) fx.star = tip;
+    } else if (P.smearFrom !== null && W) {
+      const samples: { hand: Vec3; cd: Vec3 }[] = [];
+      for (let i = 0; i <= 16; i++) {
+        const q = sampleKF(P.style.frames, lerp(P.smearFrom, f, i / 16));
+        samples.push({ hand: add(C, q.h, 1), cd: q.d });
+      }
+      fx.smear = { samples, len };
+      if (f === 3) fx.star = tip;
+    }
+  }
+  if (bow) {
+    const A = hands[1], g = WG();
+    const up: Vec3 = [0, 1, 0], fw: Vec3 = [0, 0, 1];
+    const pts: Vec3[] = [];
+    for (let i = -6; i <= 6; i++) {
+      const t = i / 6;
+      pts.push(add(add(A.hand, up, t * 11), fw, -3 * t * t));
+    }
+    poly(pts.slice(0, 7), 0.7, 1.25, 'wood', g);
+    poly(pts.slice(6), 1.25, 0.7, 'wood', g);
+    chain(add(A.hand, up, -1.6), add(A.hand, up, 1.6), 1.45, 1.45, 'leather', g);
+    const top = pts[0], bot = pts[12];
+    if (P.bowDraw > 0) {
+      const pull = hands[-1].hand;
+      chain(top, pull, 0.5, 0.5, 'string', g);
+      chain(pull, bot, 0.5, 0.5, 'string', g);
+      const dir = norm(sub(A.hand, pull));
+      chain(pull, add(A.hand, dir, 3), 0.5, 0.5, 'wood', WG());
+      chain(add(A.hand, dir, 3), add(A.hand, dir, 4.6), 0.9, 0.3, 'metal', WG());
+    } else chain(top, bot, 0.5, 0.5, 'string', g);
+    if (P.release) fx.streaks = { from: add(A.hand, fw, 4), to: add(A.hand, fw, 30) };
+  }
+  const shield = SHIELDS[look.shield];
+  if (shield && !TWO_HANDED.has(look.weapon)) {
+    const A = hands[1];
+    const mid: Vec3 = [lerp(A.el[0], A.wr[0], 0.55), lerp(A.el[1], A.wr[1], 0.55), lerp(A.el[2], A.wr[2], 0.55)];
+    shield(add(mid, n3(1, 0, 0.6), 2.8), { ...K0, g: G() });
+  }
+
+  // Schulterumhang mit Kapuze, Schließe (Mann) oder Schleife (Frau), Hals
+  const gC = G();
+  E(U(0, 54.6, -0.3), B.cape, (p) => (p[1] - lift - br < 52.3 ? 'trim' : 'cape'), gC, null, tw);
+  E(U(0, 57.8, -6.2), [6.2, 3.2, 3.2], 'cape', gC, null, tw);
+  if (look.sex === 'f') {
+    const gR = G();
+    for (const sx of [-1, 1]) E(U(sx * 1.7, 57.2, 7.0), [1.7, 1.1, 0.9], 'tie', gR);
+    S(U(0, 57.2, 7.3), 0.9, 'tie', gR);
+  } else S(U(0, 57.4, 7.2), 1.3, 'buckle', gC);
+  chain(U(0, 55.5, -0.6), U(0, 61.5, -0.3), 2.5, 2.4, 'skin', G());
+  return { prims, eyes: [], mats, anchor: lift + br, weaponG, fx };
+}
+
+/** Kopfebene: immer in Grundhaltung; der Körper liefert pro Bild den Ankerpunkt. */
+function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<string, Material>): Figure {
+  const { S, E, chain, G } = K0;
+  const HS = PR.HS;
+  const Hd = (x: number, y: number, z: number): Vec3 => [x * HS, 60 + (y - 60) * HS, z * HS];
+  const local = (p: Vec3): Vec3 => [p[0] / HS, 60 + (p[1] - 60) / HS, p[2] / HS];
+  const eyes: Figure['eyes'] = [];
+  const female = look.sex === 'f';
+  if (part === 'head') {
+    const gH = G();
+    const skullC = Hd(0, 69.5, -0.4);
+    E(skullC, [6.9 * HS, 7.5 * HS, 7.1 * HS], 'skin', gH);
+    E(Hd(0, PR.jawY + (female ? 0.25 : 0), 0.9), PR.jaw.map((v) => v * HS * (female ? 0.94 : 1)) as Vec3, 'skin', gH);
+    if (look.mid === 'elf') for (const sx of [-1, 1]) chain(Hd(sx * 6.5, 67.2, -0.6), Hd(sx * 10.2, 71.6, -2.4), 1.7 * HS, 0.35, 'skin', gH);
+    else for (const sx of [-1, 1]) S(Hd(sx * 6.6, 67.1, -0.6), 1.6 * HS, 'skin', gH);
+    const ez = 0.5 + 7.1 * Math.sqrt(Math.max(0, 1 - (PR.eyeX / 6.9) ** 2 - ((PR.eyeY - 69.5) / 7.5) ** 2)) - 0.9;
+    for (const sx of [-1, 1]) eyes.push({ p: Hd(sx * PR.eyeX, PR.eyeY, ez), c: skullC });
+  }
+  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' };
+  const hb = HAIR_BUILD[look.hair] ?? HAIR_BUILD.spiky;
+  if (part === 'head') {
+    hb.front(k);
+    HEAD_TOP[look.top]?.(k);
+    HEAD_MID[look.mid]?.(k);
+    HEAD_LOW[look.low]?.(k);
+  } else hb.back?.(k);
+  return { prims, eyes, mats, anchor: 0, weaponG: new Set(), fx: {}, lash: female };
+}
+
+/** Hängt das hintere Haar von hinten über dem Kopf (Zöpfe) oder darunter (lange Haare)? */
+export const backHairOverHead = (look: Look): boolean => look.hair !== 'long';
+
+// ---------------------------------------------------------------- Waffen
+
+const perp = (cd: Vec3): Vec3 => {
+  const p = cross(cd, [0, 1, 0]);
+  return Math.hypot(p[0], p[1], p[2]) < 0.2 ? [1, 0, 0] : norm(p);
+};
+interface Weapon { len: number; build: (h: Vec3, cd: Vec3, k: WeaponKit) => void }
+const WEAPONS: Record<WeaponKind, Weapon | null> = {
+  none: null,
+  dagger: { len: 9, build: (h, cd, k) => { const p = perp(cd); k.chain(add(h, cd, -1.6), add(h, cd, 1.2), 0.9, 0.9, 'leather', k.g); k.chain(add(add(h, cd, 1.7), p, -2), add(add(h, cd, 1.7), p, 2), 0.7, 0.7, 'gold', k.g); k.chain(add(h, cd, 2.2), add(h, cd, 9), 1.15, 0.4, 'blade', k.g); } },
+  sword: { len: 15.5, build: (h, cd, k) => { const p = perp(cd); k.S(add(h, cd, -2.6), 1.1, 'gold', k.g); k.chain(add(h, cd, -2), add(h, cd, 1.4), 0.9, 0.9, 'leather', k.g); k.chain(add(add(h, cd, 1.9), p, -3.2), add(add(h, cd, 1.9), p, 3.2), 0.85, 0.85, 'gold', k.g); k.chain(add(h, cd, 2.4), add(h, cd, 15.5), 1.25, 0.5, 'blade', k.g); } },
+  greatsword: { len: 23, build: (h, cd, k) => { const p = perp(cd); k.S(add(h, cd, -5), 1.3, 'gold', k.g); k.chain(add(h, cd, -4.4), add(h, cd, 1.4), 1.0, 1.0, 'leather', k.g); k.chain(add(add(h, cd, 2), p, -4.4), add(add(h, cd, 2), p, 4.4), 1.0, 1.0, 'gold', k.g); k.chain(add(h, cd, 2.6), add(h, cd, 23), 1.7, 0.6, 'blade', k.g); } },
+  bigclub: { len: 19, build: (h, cd, k) => { const p = perp(cd), q = norm(cross(cd, p)); k.chain(add(h, cd, -5), add(h, cd, 19), 1.1, 3.1, 'wood', k.g); for (const t of [12.5, 16]) for (const d of [p, q, neg(p), neg(q)]) k.S(add(add(h, cd, t), d, 1.1 + t * 0.105), 0.85, 'metal', k.g); } },
+  club: { len: 13.5, build: (h, cd, k) => k.chain(add(h, cd, -2.2), add(h, cd, 13.5), 0.95, 1.95, 'wood', k.g) },
+  mace: { len: 13.5, build: (h, cd, k) => { const p = perp(cd), q = norm(cross(cd, p)); k.chain(add(h, cd, -2), add(h, cd, 10), 0.8, 0.8, 'woodD', k.g); const c = add(h, cd, 11.8); k.S(c, 2.6, 'metal', k.g); for (const d of [p, q, neg(p), neg(q), cd]) k.chain(add(c, d, 2.2), add(c, d, 3.6), 0.9, 0.4, 'metal', k.g); } },
+  axe: { len: 13.5, build: (h, cd, k) => { const p = perp(cd); k.chain(add(h, cd, -2.5), add(h, cd, 13.5), 0.85, 0.85, 'woodD', k.g); for (let i = 0; i <= 6; i++) { const t = i / 6, w = 1 - Math.abs(t - 0.5) * 0.9; k.chain(add(h, cd, 8.6 + t * 4.8), add(add(h, cd, 8.6 + t * 4.8), p, -(1.5 + 3.6 * w)), 1.15, 1.05, 'metal', k.g); } } },
+  staff: { len: 19, build: (h, cd, k) => { const p = perp(cd); k.chain(add(h, cd, -9), add(h, cd, 15.5), 0.95, 1.05, 'wood', k.g); k.S(add(h, cd, 18), 2.3, 'crystal', k.g); for (const s of [-1, 1]) k.chain(add(add(h, cd, 15.2), p, s * 1.2), add(add(h, cd, 19.6), p, s * 2.6), 0.7, 0.45, 'gold', k.g); } },
+  bow: null,
+};
+
+// Schilde: Fläche zeigt schräg nach vorn außen
+const SHIELDS: Record<string, ((c: Vec3, k: WeaponKit) => void) | null> = {
+  none: null,
+  buckler: (c, k) => {
+    k.E(c, [1.1, 5.4, 5.4], (p) => (Math.hypot(p[1] - c[1], rotY([p[0] - c[0], 0, p[2] - c[2]], 0.85)[2]) > 4.3 ? 'metal' : 'shieldRed'), k.g, null, -0.85);
+    k.S(add(c, rotY([1, 0, 0], -0.85), 1.1), 1.5, 'gold', k.g);
+  },
+  kite: (c, k) => {
+    const cc = add(c, [0, -1.5, 0], 1);
+    k.E(cc, [1.1, 8.8, 5.4], (p) => {
+      const l = rotY([p[0] - cc[0], 0, p[2] - cc[2]], 0.85);
+      const r = Math.hypot((p[1] - cc[1]) / 8.8, l[2] / 5.4);
+      return r > 0.84 ? 'metal' : Math.abs(l[2]) < 0.9 || Math.abs(p[1] - cc[1] - 2) < 0.9 ? 'gold' : 'shieldBlue';
+    }, k.g, null, -0.85);
+  },
+};
+
+// ---------------------------------------------------------------- Frisuren
+
+const SPIKES: [Vec3, number][] = [[[0, 1, 0.15], 5.5], [[-0.45, 0.88, 0.05], 5], [[0.45, 0.88, 0.05], 5.2], [[-0.8, 0.55, -0.15], 4.6], [[0.8, 0.55, -0.15], 4.8],
+  [[0, 0.75, -0.65], 5], [[-0.55, 0.45, -0.7], 4.5], [[0.55, 0.45, -0.7], 4.4], [[0, 0.2, -1], 4.2], [[-0.35, 0, -0.95], 3.5], [[0.35, 0, -0.95], 3.5],
+  [[-0.95, 0.05, 0.1], 3], [[0.95, 0.05, 0.1], 3.2], [[-0.25, 0.9, 0.4], 4], [[0.3, 0.85, 0.45], 3.8]];
+
+function hairCap(k: HeadKit): Vec3 {
+  const hc = k.Hd(0, 70.4, -1.1);
+  const clip = (p: Vec3): boolean => {
+    const [, y, z] = k.local(p);
+    return y < 62 || (z > -3 && y < 66.7) || (z > 1.6 && y < 72.7);
+  };
+  k.E(hc, [7.7 * k.HS, 7.9 * k.HS, 7.9 * k.HS], 'hair', k.G(), clip);
+  return hc;
+}
+function spikes(k: HeadKit, hc: Vec3, scale: number, tip: number, list = SPIKES): void {
+  for (const [d, len] of list) {
+    const u = norm(d);
+    if (k.hat && u[1] > 0.3) continue; // Hut drückt das Haar flach
+    const l = k.hat ? Math.min(len * scale, 1.6) : len * scale;
+    k.chain(add(hc, u, 6.2 * k.HS), add(hc, u, (6.2 + l) * k.HS), 2.7 * k.HS, tip, 'hair', k.G());
+  }
+}
+function bangs(k: HeadKit, swept = false): void {
+  if (swept) {
+    [-5.2, -2.8, -0.4, 2.0].forEach((x, i) => k.chain(k.Hd(x, 77, 3.6), k.Hd(x + 4.6, 70.2 - i * 0.35, 7.1), 2.6, 0.8, 'hair', k.G()));
+    k.chain(k.Hd(5.6, 72.5, 3.5), k.Hd(6.6, 65.8, 4.6), 2.2, 0.8, 'hair', k.G());
+  } else {
+    const bx = [-4.8, -2.4, 0, 2.5, 4.9], by = [0.5, -0.3, 0.2, -0.4, 0.6];
+    bx.forEach((x, i) => k.chain(k.Hd(x, 76.5, 4.3), k.Hd(x + (x < 0 ? -0.8 : x > 0 ? 0.8 : 0.3), 71.1 + by[i], 7.0), 2.5, 0.8, 'hair', k.G()));
+  }
+  for (const sx of [-1, 1]) k.chain(k.Hd(sx * 6.8, 71.5, 0.4), k.Hd(sx * 7.0, 66.8, 1.2), 2, 0.8, 'hair', k.G());
+}
+const HAIR_BUILD: Record<string, { front: (k: HeadKit) => void; back?: (k: HeadKit) => void }> = {
+  spiky: { front: (k) => { spikes(k, hairCap(k), 1, 0.8); bangs(k); } },
+  short: { front: (k) => { spikes(k, hairCap(k), 0.38, 1.8); bangs(k); } },
+  parted: { front: (k) => { spikes(k, hairCap(k), 0.5, 1.5); bangs(k, true); } },
+  tail: {
+    front: (k) => { spikes(k, hairCap(k), 0.38, 1.8); bangs(k); k.S(k.Hd(0, 71.1, -8.6), 1.7, 'tie', k.G()); },
+    back: (k) => { const g = k.G(); k.chain(k.Hd(0, 71.5, -8.2), k.Hd(0, 64.5, -10.5), 2.6, 2, 'hair', g); k.chain(k.Hd(0, 64.5, -10.5), k.Hd(0, 58, -9.4), 2, 1.2, 'hair', g); },
+  },
+  bun: { front: (k) => { spikes(k, hairCap(k), 0.3, 1.9); bangs(k); if (!k.hat) { k.S(k.Hd(0, 76.5, -7.4), 3.3 * k.HS, 'hair', k.G()); k.S(k.Hd(0, 74.4, -6.6), 1.4 * k.HS, 'tie', k.G()); } } },
+  twin: {
+    front: (k) => { spikes(k, hairCap(k), 0.38, 1.8); bangs(k); for (const sx of [-1, 1]) k.S(k.Hd(sx * 7.2, 71, -3.2), 1.6, 'tie', k.G()); },
+    back: (k) => { for (const sx of [-1, 1]) k.poly([k.Hd(sx * 7.4, 71, -3.6), k.Hd(sx * 10.2, 66, -4.6), k.Hd(sx * 10.4, 60.5, -4.2), k.Hd(sx * 9.4, 56.5, -3.4)], 2.5, 1.1, 'hair', k.G()); },
+  },
+  long: {
+    front: (k) => { spikes(k, hairCap(k), 0.38, 1.8); bangs(k); for (const sx of [-1, 1]) k.chain(k.Hd(sx * 6.4, 69.5, 1.2), k.Hd(sx * 6.6, 60.5, 2.2), 2.3, 1.2, 'hair', k.G()); },
+    back: (k) => k.E(k.Hd(0, 63.5, -5.4), [7.6, 10, 3.6], 'hair', k.G()),
+  },
+  mane: {
+    front: (k) => {
+      const hc = hairCap(k);
+      spikes(k, hc, 1.15, 0.8);
+      spikes(k, hc, 1, 0.9, [[[-0.85, -0.25, -0.45], 5.5], [[0.85, -0.25, -0.45], 5.5], [[-0.45, -0.35, -0.85], 7], [[0.45, -0.35, -0.85], 7], [[0, -0.45, -0.9], 8]]);
+      bangs(k);
+    },
+  },
+};
+
+// ---------------------------------------------------------------- Kopfschmuck (oben, Mitte, unten)
+
+function ring(k: HeadKit, cy: number, rx: number, rz: number, cz: number, r: number, m: string): void {
+  const pts: Vec3[] = [];
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * TAU;
+    pts.push(k.Hd(Math.cos(a) * rx, cy, cz + Math.sin(a) * rz));
+  }
+  k.poly(pts, r, r, m, k.G());
+}
+const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
+  band: (k) => { ring(k, 73.6, 8.1, 8.3, -1.1, 1.25 * k.HS, 'band'); const g = k.G(); for (const s of [-1, 1]) k.poly([k.Hd(s * 0.8, 73.4, -9.3), k.Hd(s * 2.6, 70, -10.6), k.Hd(s * 3.4, 66.5, -10.4)], 1.2, 0.6, 'band', g); k.S(k.Hd(0, 73.4, -9.4), 1.5, 'band', g); },
+  cap: (k) => { const g = k.G(); k.E(k.Hd(0, 74.2, -1.4), [8.6 * k.HS, 5.4 * k.HS, 8.8 * k.HS], 'capCloth', g, (p) => k.local(p)[1] < 73.4); k.E(k.Hd(0, 73.6, 6.6), [5.4 * k.HS, 0.9 * k.HS, 3.4 * k.HS], 'capCloth', g); k.S(k.Hd(0, 79.6, -1.4), 1.2 * k.HS, 'band', g); },
+  hat: (k) => { const g = k.G(); k.E(k.Hd(0, 74.4, -1), [12.6 * k.HS, 1.0 * k.HS, 12.6 * k.HS], 'felt', g); k.E(k.Hd(0, 77.6, -1.2), [7.4 * k.HS, 4.8 * k.HS, 7.6 * k.HS], (p) => (k.local(p)[1] < 76.4 ? 'hatband' : 'felt'), g, (p) => k.local(p)[1] < 74.6); k.poly([k.Hd(5.6, 77, -4.8), k.Hd(8.4, 81, -6.8), k.Hd(9.4, 86, -8)], 1.4, 0.4, 'feather', k.G()); },
+  ribbon: (k) => { const g = k.G(); for (const s of [-1, 1]) k.E(k.Hd(s * 3.4 + 2.2, 78.6, -1.6), [3.4 * k.HS, 2.4 * k.HS, 1.7 * k.HS], 'ribbon', g); k.S(k.Hd(2.2, 78.6, -1.2), 1.4 * k.HS, 'ribbon', k.G()); },
+};
+const HEAD_MID: Record<string, ((k: HeadKit) => void) | undefined> = {
+  glasses: (k) => {
+    const g = k.G();
+    for (const s of [-1, 1]) {
+      const pts: Vec3[] = [];
+      for (let i = 0; i <= 20; i++) { const a = (i / 20) * TAU; pts.push(k.Hd(s * PR.eyeX + Math.cos(a) * 1.85, PR.eyeY + 0.2 + Math.sin(a) * 1.75, 7.5)); }
+      k.poly(pts, 0.62, 0.62, 'gold', g);
+      k.chain(k.Hd(s * 4.7, PR.eyeY + 0.4, 6.4), k.Hd(s * 6.9, PR.eyeY + 1.2, 0.5), 0.55, 0.55, 'gold', g);
+    }
+    k.chain(k.Hd(-1.1, PR.eyeY + 0.5, 7.4), k.Hd(1.1, PR.eyeY + 0.5, 7.4), 0.55, 0.55, 'gold', g);
+  },
+  patch: (k) => { k.E(k.Hd(PR.eyeX, PR.eyeY + 0.2, 6.6), [2.3 * k.HS, 2.1 * k.HS, 1.1 * k.HS], 'patch', k.G()); k.poly([k.Hd(-5.4, 72.8, 4.6), k.Hd(PR.eyeX, PR.eyeY + 1.6, 7), k.Hd(7.2, 64.8, 1), k.Hd(5.5, 63.8, -6), k.Hd(0, 66, -8.4), k.Hd(-6.4, 70.5, -4.6), k.Hd(-5.4, 72.8, 4.6)], 0.6, 0.6, 'patch', k.G()); },
+  elf: undefined, // Ohrform wird am Kopf selbst getauscht
+};
+const HEAD_LOW: Record<string, ((k: HeadKit) => void) | undefined> = {
+  pipe: (k) => { const g = k.G(); k.chain(k.Hd(1.4, 62.6, 5.4), k.Hd(4.2, 61.4, 8.4), 0.6, 0.6, 'woodD', g); k.chain(k.Hd(4.4, 61.2, 8.8), k.Hd(4.6, 63.6, 9.2), 1.35, 1.5, 'woodD', g); },
+  scarf: (k) => { const g = k.G(); k.E(k.Hd(0, 63.2, 0.6), [6.1 * k.HS, 3.9 * k.HS, 6.4 * k.HS], 'scarf', g, (p) => k.local(p)[1] > 64.0); for (const s of [-1, 1]) k.poly([k.Hd(s * 1, 62.6, -6.2), k.Hd(s * 2.8, 59, -7.6), k.Hd(s * 3.4, 55.5, -7)], 1.3, 0.7, 'scarf', g); },
+  straw: (k) => { const g = k.G(); k.chain(k.Hd(-1.4, 62.6, 5.5), k.Hd(-6.4, 64.6, 8.4), 0.55, 0.5, 'grass', g); k.S(k.Hd(-6.8, 64.9, 8.6), 0.9, 'grass', g); },
+};

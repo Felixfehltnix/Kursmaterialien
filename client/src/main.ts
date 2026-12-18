@@ -2,7 +2,9 @@
 
 import * as THREE from 'three';
 import { type EntityState, SKILLS, type ServerMessage, generateForestClearing } from '../../shared/src/index.js';
+import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
 import { EntityView } from './entities.js';
+import { EquipWindow } from './equip.js';
 import { Hud } from './hud.js';
 import { Net } from './net.js';
 import { World } from './world.js';
@@ -35,7 +37,19 @@ const hud = new Hud({
   raiseStat: (stat) => net.send({ t: 'stat', stat }),
 });
 
-const net = new Net(handle, (online) => hud.setOnline(online));
+let character: Character | null = null;
+const net = new Net(handle, (online) => hud.setOnline(online), () => {
+  // Bei jeder (Wieder-)Verbindung betritt die Figur die Welt neu
+  if (character) net.send({ t: 'join', name: character.name, look: character.look });
+});
+
+const equip = new EquipWindow((look) => {
+  net.send({ t: 'look', look });
+  if (character) {
+    character.look = look;
+    saveCharacter(character);
+  }
+});
 
 // ------------------------------------------------------------ Nachrichten
 
@@ -53,6 +67,7 @@ function handle(msg: ServerMessage): void {
       hud.setSelf(msg.self);
       const me = entities.get(myId);
       if (me) cam.target.set(me.pos.x, 0, me.pos.y);
+      if (me?.state.look) equip.setLook(me.state.look);
       hud.info('Willkommen auf der Lichtung am Moosbach.');
       return;
     }
@@ -70,22 +85,23 @@ function handle(msg: ServerMessage): void {
       entities.get(msg.id)?.stop(msg.x, msg.y, msg.dir);
       return;
     case 'attack': {
-      entities.get(msg.id)?.attack(msg.dir, now);
+      entities.get(msg.id)?.attack(msg.dir, now, entities.get(msg.target)?.pos);
       if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].icon} ${SKILLS[msg.skill].name}!`);
       return;
     }
     case 'hit': {
       const t = entities.get(msg.dst);
       if (!t) return;
-      // Treffer leicht verzögert, passend zum Schwung
+      // Treffer erst, wenn der Schlag im Trefferbild ankommt
+      const delay = entities.get(msg.src)?.impactDelay() ?? 140;
       setTimeout(() => {
         t.updateHp(msg.hp, msg.maxHp);
         if (!msg.miss) t.hurt(performance.now());
-        const p = project(t.headPosition());
+        const p = project(t.headPosition(camUp));
         const text = msg.miss ? 'Daneben' : String(msg.damage);
         const kind = msg.miss ? 'miss' : msg.crit ? 'crit' : msg.skill ? 'skill' : 'normal';
         hud.damageNumber(p.x, p.y, text, kind);
-      }, 140);
+      }, delay);
       return;
     }
     case 'dead': {
@@ -101,6 +117,10 @@ function handle(msg: ServerMessage): void {
       return;
     case 'sit':
       entities.get(msg.id)?.setSitting(msg.sitting, now);
+      return;
+    case 'look':
+      entities.get(msg.id)?.setLook(msg.look);
+      if (msg.id === myId) equip.setLook(msg.look);
       return;
     case 'self':
       hud.setSelf(msg.self);
@@ -190,13 +210,15 @@ canvas.addEventListener(
   { passive: false },
 );
 window.addEventListener('keydown', (e) => {
-  if (e.repeat) return;
+  if (e.repeat || !character || e.target instanceof HTMLInputElement) return;
   if (e.key === '1') useSkill('heavyBlow');
   else if (e.key === 'x' || e.key === 'X') net.send({ t: 'sit' });
   else if (e.key === 'a' || e.key === 'A') hud.toggleStats();
+  else if (e.key === 'e' || e.key === 'E') equip.toggle();
   else if (e.key === 'Escape') {
     hud.setArmedSkill(null);
     hud.toggleStats(false);
+    equip.toggle(false);
   }
 });
 
@@ -237,6 +259,7 @@ window.addEventListener('resize', resize);
 resize();
 
 const tmp = new THREE.Vector3();
+const camUp = new THREE.Vector3(0, 1, 0);
 function project(v: THREE.Vector3): { x: number; y: number; visible: boolean } {
   tmp.copy(v).project(camera);
   return {
@@ -262,12 +285,14 @@ function frame(now: number): void {
   );
   camera.lookAt(cam.target.x, cam.target.y + 0.6, cam.target.z);
 
+  camera.updateMatrixWorld();
+  camUp.setFromMatrixColumn(camera.matrixWorld, 1);
   world?.update(now);
   for (const e of entities.values()) {
     e.update(now, serverNow, cam.yaw);
     // Namen bei Ziel, Maus und eigener Figur; HP-Balken bei Puppen und eigener Figur
     const showName = e.id === myId || e.id === hovered || e.id === target;
-    const head = project(e.headPosition());
+    const head = project(e.headPosition(camUp));
     const foot = project(e.footPosition());
     e.label.hidden = !showName || !head.visible;
     e.label.style.left = `${head.x}px`;
@@ -285,8 +310,13 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-net.connect();
 requestAnimationFrame(frame);
+// Erst die Figur erstellen (oder die letzte übernehmen), dann verbinden
+void createCharacter(loadCharacter()).then((c) => {
+  character = c;
+  saveCharacter(c);
+  net.connect();
+});
 
 // Nur im Entwicklungsmodus: Zugriff für automatische Tests und die Browser-Konsole
 if (import.meta.env.DEV) {

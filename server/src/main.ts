@@ -4,7 +4,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
-import { type ClientMessage, SERVER_PORT, TICK_MS } from '../../shared/src/index.js';
+import { type ClientMessage, SERVER_PORT, type ServerMessage, TICK_MS } from '../../shared/src/index.js';
 import { Game } from './game.js';
 
 const port = Number(process.env.PORT ?? SERVER_PORT);
@@ -40,19 +40,28 @@ const server = createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 wss.on('connection', (ws) => {
-  const id = game.join({
-    send: (msg) => {
+  // Die Figur betritt die Welt erst mit der ersten Nachricht `join` (Name und Aussehen).
+  let id: number | null = null;
+  const conn = {
+    send: (msg: ServerMessage) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
     },
-  });
+  };
   ws.on('message', (data) => {
     try {
-      game.handle(id, JSON.parse(String(data)) as ClientMessage);
+      const msg = JSON.parse(String(data)) as ClientMessage;
+      if (id === null) {
+        if (msg.t === 'join') id = game.join(conn, { name: msg.name, look: msg.look });
+        return;
+      }
+      game.handle(id, msg);
     } catch {
       // Ungültige Nachricht ignorieren
     }
   });
-  ws.on('close', () => game.leave(id));
+  ws.on('close', () => {
+    if (id !== null) game.leave(id);
+  });
 });
 
 setInterval(() => game.tick(), TICK_MS);

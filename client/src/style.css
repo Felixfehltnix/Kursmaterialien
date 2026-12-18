@@ -110,3 +110,42 @@ body.over-target #game { cursor: pointer; }
   100% { transform: translate(calc(-50% + var(--drift)), calc(-50% + 10px)) scale(0.95); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .dmg { animation-duration: 0.6s; } }
+
+/* ---------- Charaktererstellung ---------- */
+#create { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(60 74 58 / 0.45); padding: 16px; overflow: auto; z-index: 10; }
+.create-card { position: static; width: min(760px, 100%); padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; background: var(--paper-solid); }
+.create-card h1 { margin: 0; font-size: 22px; color: var(--wood); }
+.create-body { display: flex; gap: 18px; flex-wrap: wrap; }
+.create-preview { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px; background: #b6c69a; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.create-preview canvas { width: 192px; height: 300px; image-rendering: pixelated; }
+.create-turn { display: flex; gap: 6px; }
+.create-form { flex: 1 1 320px; display: flex; flex-direction: column; gap: 10px; }
+.create-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
+.create-row.top { align-items: start; }
+.create-row input#create-name { font: inherit; font-size: 15px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fffaf0; color: var(--ink); user-select: text; }
+#create button, #equip-window button { font: inherit; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: #efe4c9; color: var(--ink); cursor: pointer; }
+#create button[aria-pressed='true'], #equip-window button[aria-pressed='true'] { background: var(--accent); border-color: var(--wood); }
+#create button:focus-visible, #equip-window button:focus-visible, #create input:focus-visible { outline: 2px solid var(--wood); outline-offset: 1px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.hue-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hue-row input { width: 140px; accent-color: var(--wood); }
+.swatches { display: flex; gap: 4px; }
+#create button.swatch { width: 22px; min-height: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid #fff8; }
+.hair-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#create button.hair-cell { display: flex; flex-direction: column; align-items: center; padding: 4px; min-height: 0; background: #e8dcbd; }
+#create button.hair-cell canvas { width: 64px; height: 46px; image-rendering: pixelated; }
+.hair-cell span { font-size: 11px; }
+.create-note { margin: 0; }
+.create-foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.create-error { color: var(--hp); font-weight: 600; }
+#create button.primary { background: var(--wood); color: #fff8ea; border-color: var(--wood); font-weight: 700; min-height: 38px; padding: 0 18px; }
+
+/* ---------- Probeausrüstung ---------- */
+#equip-window { top: 12px; right: 12px; width: 330px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100% - 24px); overflow: auto; }
+#equip-window p { margin: 0; }
+.win-title { display: flex; justify-content: space-between; align-items: baseline; }
+.equip-row { display: flex; flex-direction: column; gap: 3px; }
+.equip-row > span { font-weight: 700; color: var(--wood); font-size: 12px; }
+.equip-options { display: flex; flex-wrap: wrap; gap: 4px; }
+#equip-window button { min-height: 26px; font-size: 12px; padding: 0 7px; }
+#equip-window button:disabled { opacity: 0.45; cursor: default; }
