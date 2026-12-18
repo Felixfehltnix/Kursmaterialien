@@ -56,7 +56,8 @@ Wesen und einen eigenen Stil.
   getrennte Ebenen. Der Körper liefert pro Bild einen Ankerpunkt für den Kopf. So passt jede
   Frisur und jeder Kopfschmuck zu jeder Klasse und Bewegung.
 - **Kleidung hängt an der Klasse.** Ein Novice sieht immer wie ein Novice aus, jede Klasse hat ihr
-  eigenes Gewand. Rüstungen, Umhänge und Schuhe ändern nur Werte, nicht das Aussehen.
+  eigenes Gewand, jeweils in einer männlichen und einer weiblichen Fassung (der weibliche Novice
+  trägt z. B. einen Rock mit Borte und eine Schleife statt der Schließe). Rüstungen, Umhänge und Schuhe ändern nur Werte, nicht das Aussehen.
 - **Sichtbare Ausrüstung:** Waffe in der Hand, Schild am Arm, und Kopfschmuck auf drei Plätzen:
   - **oben:** Hüte, Mützen, Stirnbänder, Haarschmuck
   - **Mitte:** Augen und Ohren (Brillen, Augenklappen, Ohrenformen)
@@ -65,14 +66,21 @@ Wesen und einen eigenen Stil.
 
 ### Charaktererstellung
 
-- Wählbar: Name, Körperbau (schlank oder kräftig), Frisur, Haarfarbe.
+- Wählbar: Name, Geschlecht (männlich oder weiblich), Körperbau (schlank oder kräftig), Frisur,
+  Haarfarbe. Frisuren stehen beiden Geschlechtern offen.
 - Mehrere eigene Frisuren; später kommen weitere beim Friseur in der Stadt dazu.
 - Die Kleidung ergibt sich aus der Klasse, am Anfang also Novice.
 
 ### Kampfdarstellung
 
-- Schläge in wenigen, gehaltenen Bildern wie im Vorbild: ausholen, ein kurzes Zwischenbild,
+- Schläge in wenigen, gehaltenen Bildern wie im Vorbild: bereit, ausholen, ein kurzes Zwischenbild,
   zuschlagen. Das wirkt knackig und sympathisch.
+- Jede Waffenart hat ihren eigenen Schlag: Knüppel, Streitkolben, Axt und Stab hauen waagerecht von
+  der Seite, Einhandschwerter schneiden schräg von oben, Dolche stechen, Zweihandschwerter schneiden
+  mit beiden Händen über die Schulter, Zweihandknüppel schlagen senkrecht von oben. Bögen werden
+  gespannt und losgelassen.
+- Schläge gehen in alle acht Richtungen: Die Figur bleibt stehen, wo sie ist, und dreht sich zum Ziel.
+  Gerendert werden fünf Richtungen, die übrigen drei gespiegelt.
 - Comic-Effekte: Die Waffe zieht eine helle Wischspur mit Speedlines hinter sich her, beim
   Treffer blitzt ein kleiner Stern auf. Schadenszahlen springen hoch.
 
@@ -121,9 +129,10 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
   Handwerks- und Questgegenstände.
 - **Ausrüstungsplätze:** Waffe, Schild (entfällt bei Zweihandwaffen), Kopf oben, Kopf Mitte,
   Kopf unten, Rüstung, Umhang, Schuhe, zwei Accessoires.
+- Zweihandwaffen (Zweihandschwert, Zweihandknüppel, Bogen) belegen auch den Schildplatz.
 - Ausrüstung kann Sockel für Fundstücke haben und verfeinert werden.
-- Jede Klasse darf nur bestimmte Waffenarten tragen. Waffenarten: Dolch, Schwert, Knüppel,
-  Streitkolben, Axt, Stab, Bogen; weitere folgen mit den Klassen.
+- Jede Klasse darf nur bestimmte Waffenarten tragen. Waffenarten: Dolch, Einhandschwert,
+  Zweihandschwert, Knüppel, Zweihandknüppel, Streitkolben, Axt, Stab, Bogen; weitere folgen mit den Klassen.
 
 ## Technik
 
