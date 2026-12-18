@@ -457,56 +457,76 @@ const SPIKES: [Vec3, number][] = [[[0, 1, 0.15], 5.5], [[-0.45, 0.88, 0.05], 5],
   [[0, 0.75, -0.65], 5], [[-0.55, 0.45, -0.7], 4.5], [[0.55, 0.45, -0.7], 4.4], [[0, 0.2, -1], 4.2], [[-0.35, 0, -0.95], 3.5], [[0.35, 0, -0.95], 3.5],
   [[-0.95, 0.05, 0.1], 3], [[0.95, 0.05, 0.1], 3.2], [[-0.25, 0.9, 0.4], 4], [[0.3, 0.85, 0.45], 3.8]];
 
-function hairCap(k: HeadKit): Vec3 {
+// Dreieckswelle 0…1 für gezackte Ränder
+const tri = (t: number): number => Math.abs((((t % 2) + 2) % 2) - 1);
+
+/** Ponyform: Unterkante des Haars über der Stirn in Abhängigkeit von x (Kopfkoordinaten). */
+type Fringe = (x: number) => number;
+const FRINGE: Record<'straight' | 'swept' | 'high', Fringe> = {
+  // gerader Pony mit drei weichen Spitzen
+  straight: (x) => 69.7 + 1.5 * tri((x + 0.9) / 2.1),
+  // seitlich gekämmt: zur rechten Gesichtshälfte hin länger
+  swept: (x) => 68.9 + Math.max(0, x + 5.5) * 0.34 + 0.6 * tri(x / 1.6),
+  // kurz und hoch, für Mähne und Dutt
+  high: (x) => 71.0 + 1.0 * tri((x + 0.4) / 1.8),
+};
+
+/**
+ * Haarkappe mit Pony aus einem Stück: Die Kappe liegt eng am Schädel an und reicht über der Stirn
+ * bis zur Ponykante herunter. Weil alles eine Fläche ist, entstehen keine Zinken wie bei einem Kamm,
+ * und unter Kopfbedeckungen schaut nur der Rand hervor.
+ */
+function hairCap(k: HeadKit, fringe: Fringe = FRINGE.straight): { hc: Vec3; g: number } {
   const hc = k.Hd(0, 70.4, -1.1);
+  const g = k.G();
   const clip = (p: Vec3): boolean => {
-    const [, y, z] = k.local(p);
-    return y < 62 || (z > -3 && y < 66.7) || (z > 1.6 && y < 72.7);
+    const [x, y, z] = k.local(p);
+    if (y < 62) return true;
+    if (z > -3 && y < 66.7) return true; // Ohren und Wangen frei
+    // Stirn: bis zur Ponykante; an den Schläfen reicht das Haar bis zu den Koteletten
+    return z > 1.2 && y < (Math.abs(x) > 5.8 ? 66.7 : fringe(x));
   };
-  k.E(hc, [7.7 * k.HS, 7.9 * k.HS, 7.9 * k.HS], 'hair', k.G(), clip);
-  return hc;
+  k.E(hc, [7.7 * k.HS, 7.9 * k.HS, 7.9 * k.HS], 'hair', g, clip);
+  // Etwas Volumen über der Stirn, als Teil derselben Fläche (gleiche Gruppe, also ohne Trennlinie)
+  k.E(k.Hd(0, 73.2, 2.2), [6.6 * k.HS, 3.6 * k.HS, 5.9 * k.HS], 'hair', g, (p) => {
+    const [x, y] = k.local(p);
+    return y < fringe(x);
+  });
+  // Koteletten vor den Ohren, ebenfalls aus einem Stück mit der Kappe
+  for (const sx of [-1, 1]) k.chain(k.Hd(sx * 6.9, 71.5, 0.2), k.Hd(sx * 7.1, 66.4, 0.9), 1.9, 1.0, 'hair', g);
+  return { hc, g };
 }
 function spikes(k: HeadKit, hc: Vec3, scale: number, tip: number, list = SPIKES): void {
   for (const [d, len] of list) {
     const u = norm(d);
-    if (k.hat && u[1] > 0.3) continue; // Hut drückt das Haar flach
-    const l = k.hat ? Math.min(len * scale, 1.6) : len * scale;
+    // Hut oder Kappe drücken das Haar flach: nur nach hinten unten schaut noch etwas heraus
+    if (k.hat && u[1] > -0.05) continue;
+    const l = k.hat ? Math.min(len * scale, 1.2) : len * scale;
     k.chain(add(hc, u, 6.2 * k.HS), add(hc, u, (6.2 + l) * k.HS), 2.7 * k.HS, tip, 'hair', k.G());
   }
 }
-function bangs(k: HeadKit, swept = false): void {
-  if (swept) {
-    [-5.2, -2.8, -0.4, 2.0].forEach((x, i) => k.chain(k.Hd(x, 77, 3.6), k.Hd(x + 4.6, 70.2 - i * 0.35, 7.1), 2.6, 0.8, 'hair', k.G()));
-    k.chain(k.Hd(5.6, 72.5, 3.5), k.Hd(6.6, 65.8, 4.6), 2.2, 0.8, 'hair', k.G());
-  } else {
-    const bx = [-4.8, -2.4, 0, 2.5, 4.9], by = [0.5, -0.3, 0.2, -0.4, 0.6];
-    bx.forEach((x, i) => k.chain(k.Hd(x, 76.5, 4.3), k.Hd(x + (x < 0 ? -0.8 : x > 0 ? 0.8 : 0.3), 71.1 + by[i], 7.0), 2.5, 0.8, 'hair', k.G()));
-  }
-  for (const sx of [-1, 1]) k.chain(k.Hd(sx * 6.8, 71.5, 0.4), k.Hd(sx * 7.0, 66.8, 1.2), 2, 0.8, 'hair', k.G());
-}
 const HAIR_BUILD: Record<string, { front: (k: HeadKit) => void; back?: (k: HeadKit) => void }> = {
-  spiky: { front: (k) => { spikes(k, hairCap(k), 1, 0.8); bangs(k); } },
-  short: { front: (k) => { spikes(k, hairCap(k), 0.38, 1.8); bangs(k); } },
-  parted: { front: (k) => { spikes(k, hairCap(k), 0.5, 1.5); bangs(k, true); } },
+  spiky: { front: (k) => { spikes(k, hairCap(k).hc, 1, 0.8); } },
+  short: { front: (k) => { spikes(k, hairCap(k).hc, 0.38, 1.8); } },
+  parted: { front: (k) => { spikes(k, hairCap(k, FRINGE.swept).hc, 0.5, 1.5); } },
   tail: {
-    front: (k) => { spikes(k, hairCap(k), 0.38, 1.8); bangs(k); k.S(k.Hd(0, 71.1, -8.6), 1.7, 'tie', k.G()); },
+    front: (k) => { spikes(k, hairCap(k).hc, 0.38, 1.8); k.S(k.Hd(0, 71.1, -8.6), 1.7, 'tie', k.G()); },
     back: (k) => { const g = k.G(); k.chain(k.Hd(0, 71.5, -8.2), k.Hd(0, 64.5, -10.5), 2.6, 2, 'hair', g); k.chain(k.Hd(0, 64.5, -10.5), k.Hd(0, 58, -9.4), 2, 1.2, 'hair', g); },
   },
-  bun: { front: (k) => { spikes(k, hairCap(k), 0.3, 1.9); bangs(k); if (!k.hat) { k.S(k.Hd(0, 76.5, -7.4), 3.3 * k.HS, 'hair', k.G()); k.S(k.Hd(0, 74.4, -6.6), 1.4 * k.HS, 'tie', k.G()); } } },
+  bun: { front: (k) => { spikes(k, hairCap(k, FRINGE.high).hc, 0.3, 1.9); if (!k.hat) { k.S(k.Hd(0, 76.5, -7.4), 3.3 * k.HS, 'hair', k.G()); k.S(k.Hd(0, 74.4, -6.6), 1.4 * k.HS, 'tie', k.G()); } } },
   twin: {
-    front: (k) => { spikes(k, hairCap(k), 0.38, 1.8); bangs(k); for (const sx of [-1, 1]) k.S(k.Hd(sx * 7.2, 71, -3.2), 1.6, 'tie', k.G()); },
+    front: (k) => { spikes(k, hairCap(k).hc, 0.38, 1.8); for (const sx of [-1, 1]) k.S(k.Hd(sx * 7.2, 71, -3.2), 1.6, 'tie', k.G()); },
     back: (k) => { for (const sx of [-1, 1]) k.poly([k.Hd(sx * 7.4, 71, -3.6), k.Hd(sx * 10.2, 66, -4.6), k.Hd(sx * 10.4, 60.5, -4.2), k.Hd(sx * 9.4, 56.5, -3.4)], 2.5, 1.1, 'hair', k.G()); },
   },
   long: {
-    front: (k) => { spikes(k, hairCap(k), 0.38, 1.8); bangs(k); for (const sx of [-1, 1]) k.chain(k.Hd(sx * 6.4, 69.5, 1.2), k.Hd(sx * 6.6, 60.5, 2.2), 2.3, 1.2, 'hair', k.G()); },
+    front: (k) => { spikes(k, hairCap(k).hc, 0.38, 1.8); for (const sx of [-1, 1]) k.chain(k.Hd(sx * 6.4, 69.5, 1.2), k.Hd(sx * 6.6, 60.5, 2.2), 2.3, 1.2, 'hair', k.G()); },
     back: (k) => k.E(k.Hd(0, 63.5, -5.4), [7.6, 10, 3.6], 'hair', k.G()),
   },
   mane: {
     front: (k) => {
-      const hc = hairCap(k);
+      const { hc } = hairCap(k, FRINGE.high);
       spikes(k, hc, 1.15, 0.8);
       spikes(k, hc, 1, 0.9, [[[-0.85, -0.25, -0.45], 5.5], [[0.85, -0.25, -0.45], 5.5], [[-0.45, -0.35, -0.85], 7], [[0.45, -0.35, -0.85], 7], [[0, -0.45, -0.9], 8]]);
-      bangs(k);
     },
   },
 };
