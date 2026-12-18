@@ -37,13 +37,44 @@ Wesen und einen eigenen Stil.
 
 ## Darstellung
 
-- **2D auf 3D:** Figuren und Monster sind Pixel-Sprites (Ansicht vorn, Seite, hinten; Seite
-  gespiegelt), die immer zur Kamera zeigen. Karten sind 3D: Gelände mit Pixel-Textur,
-  Low-Poly-Bäume, Steine, Wasser.
+- **2D auf 3D:** Figuren und Monster sind Pixel-Sprites, die immer zur Kamera zeigen. Karten sind
+  3D: Gelände mit Pixel-Textur, Low-Poly-Bäume, Steine, Wasser.
+- **Fünf Richtungen:** vorn, schräg vorn, Seite, schräg hinten, hinten. Die drei Richtungen nach
+  links sind gespiegelt.
 - **Kamera:** fester Neigungswinkel (ca. 53°), drehbar mit der rechten Maustaste, Zoom per Mausrad.
-- **Grafiken entstehen im Code.** Sprites und Texturen werden prozedural gezeichnet
-  (`client/src/sprites.ts`, `client/src/world.ts`). Dadurch lassen sich Farben, Ausrüstung und
-  Varianten frei kombinieren.
+- **Grafiken entstehen im Code.** Figuren sind ein kleines 3D-Gerüst aus Kugeln und Ellipsoiden,
+  das für jede Richtung und jedes Bild direkt in Pixel gerendert wird: sechs Farbstufen pro
+  Material, farbige Konturen, Licht von oben. Dadurch passen Ansichten, Bewegungen und Ausrüstung
+  immer zusammen.
+
+### Spielfigur
+
+- Proportionen: etwa 3,5 Köpfe hoch, großer Kopf mit Haar, eher kurze Beine, schlanke Glieder,
+  kräftige Stiefel. Niedlich, aber nicht albern.
+- Gesicht schlicht: zwei Augen als dunkle Striche, kein Mund.
+- **Ebenen:** Körper, Kopf mit Frisur, hinteres Haar (Zopf, lange Haare) und Kopfschmuck sind
+  getrennte Ebenen. Der Körper liefert pro Bild einen Ankerpunkt für den Kopf. So passt jede
+  Frisur und jeder Kopfschmuck zu jeder Klasse und Bewegung.
+- **Kleidung hängt an der Klasse.** Ein Novice sieht immer wie ein Novice aus, jede Klasse hat ihr
+  eigenes Gewand. Rüstungen, Umhänge und Schuhe ändern nur Werte, nicht das Aussehen.
+- **Sichtbare Ausrüstung:** Waffe in der Hand, Schild am Arm, und Kopfschmuck auf drei Plätzen:
+  - **oben:** Hüte, Mützen, Stirnbänder, Haarschmuck
+  - **Mitte:** Augen und Ohren (Brillen, Augenklappen, Ohrenformen)
+  - **unten:** Mund und Kinn (Pfeife, Halstuch, Grashalm)
+  - Ein Gegenstand kann mehrere Plätze belegen, z. B. eine Maske für Mitte und unten.
+
+### Charaktererstellung
+
+- Wählbar: Name, Körperbau (schlank oder kräftig), Frisur, Haarfarbe.
+- Mehrere eigene Frisuren; später kommen weitere beim Friseur in der Stadt dazu.
+- Die Kleidung ergibt sich aus der Klasse, am Anfang also Novice.
+
+### Kampfdarstellung
+
+- Schläge in wenigen, gehaltenen Bildern wie im Vorbild: ausholen, ein kurzes Zwischenbild,
+  zuschlagen. Das wirkt knackig und sympathisch.
+- Comic-Effekte: Die Waffe zieht eine helle Wischspur mit Speedlines hinter sich her, beim
+  Treffer blitzt ein kleiner Stern auf. Schadenszahlen springen hoch.
 
 ## Fortschritt
 
@@ -82,6 +113,18 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 - Hinsetzen verdoppelt die Erholung.
 - Geplant: Elemente, Größen, Rassen, Statuseffekte, Fundstücke in Sockeln.
 
+## Inventar und Ausrüstung
+
+- **Inventar** mit Gewicht statt fester Platzzahl. Die Tragkraft steigt mit STR. Ab 50 % Last keine
+  natürliche Erholung mehr, ab 90 % kein Angriff mehr.
+- Gegenstandsarten: Verbrauchsgüter (Tränke, Essen), Ausrüstung, Fundstücke für Sockel,
+  Handwerks- und Questgegenstände.
+- **Ausrüstungsplätze:** Waffe, Schild (entfällt bei Zweihandwaffen), Kopf oben, Kopf Mitte,
+  Kopf unten, Rüstung, Umhang, Schuhe, zwei Accessoires.
+- Ausrüstung kann Sockel für Fundstücke haben und verfeinert werden.
+- Jede Klasse darf nur bestimmte Waffenarten tragen. Waffenarten: Dolch, Schwert, Knüppel,
+  Streitkolben, Axt, Stab, Bogen; weitere folgen mit den Klassen.
+
 ## Technik
 
 - **TypeScript** überall. Gemeinsamer Kern in `shared/` (Karte, Wegfindung, Werte, Kampf,
@@ -98,8 +141,9 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 | Meilenstein | Inhalt | Stand |
 | --- | --- | --- |
 | 1 | Waldkarte mit Weg, Lichtung und Weiher; Laufen; Übungspuppen; Novice-Angriffe; Werte verteilen | ✅ |
+| 1b | Neue Spielfigur (Pixel, fünf Richtungen, Ebenen), Charaktererstellung, Schlag mit Comic-Effekten | |
 | 2 | Erste Monster mit KI, Erfahrung, Base- und Job-Level, Tod und Wiederbelebung | |
-| 3 | Inventar, Beute, Ausrüstung, Gewicht; eine kleine Siedlung mit Händler | |
+| 3 | Inventar, Beute, Ausrüstung mit sichtbarer Waffe, Schild und Kopfschmuck, Gewicht; eine kleine Siedlung mit Händler | |
 | 4 | Speichern (Konten, Figuren), mehrere Karten mit Übergängen | |
 | 5 | Erste Klassen (Entwurf + Jobwechsel-Prüfung), Skillbäume | |
 | 6 | Gruppen, Chat, Emotes, Handel zwischen Spielern | |
