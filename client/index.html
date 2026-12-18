@@ -3,29 +3,30 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Welt</title>
-    <meta name="description" content="Eine kleine Welt, die immer weiterläuft. Ohne Sprache, ohne Wissen – alles entsteht von selbst." />
-    <link rel="stylesheet" href="style.css" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%233f7d4e'/%3E%3Crect x='6' y='3' width='4' height='4' fill='%23f2c9a0'/%3E%3Crect x='5' y='7' width='6' height='6' fill='%23d9822b'/%3E%3C/svg%3E" />
+    <title>Swift-Tuttle</title>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <main id="app">
-      <section id="stage" aria-label="Welt">
-        <canvas id="world"></canvas>
-        <div id="sky" aria-hidden="true"></div>
-        <div id="status" class="status connecting" role="status">…</div>
-      </section>
-      <aside id="sidebar" hidden>
-        <div class="panel-head">
-          <h2 id="agent-name"></h2>
-          <div class="panel-actions">
-            <button id="follow-btn" type="button" aria-pressed="false" title="Folgen">👁️</button>
-            <button id="close-agent" type="button" aria-label="Schließen" title="Schließen">×</button>
-          </div>
-        </div>
-        <div id="agent-body"></div>
-      </aside>
-    </main>
-    <script type="module" src="app.js"></script>
+    <canvas id="game"></canvas>
+    <div id="overlay"></div>
+
+    <section id="char-window" class="window" aria-label="Figur">
+      <div class="char-top"><b id="char-name">…</b><span id="char-job"></span></div>
+      <div id="char-levels" class="muted"></div>
+      <div id="hp" class="bar hp"><div class="fill"></div><span class="label">HP</span><span class="text"></span></div>
+      <div id="sp" class="bar sp"><div class="fill"></div><span class="label">SP</span><span class="text"></span></div>
+      <div id="sit-hint" class="muted" hidden>Du sitzt und erholst dich.</div>
+    </section>
+
+    <section id="stats-window" class="window" hidden aria-label="Werte"></section>
+
+    <div id="skillbar"></div>
+    <div id="log" aria-live="polite"></div>
+    <div id="help" class="window">
+      Linksklick: laufen · Puppe anklicken: angreifen<br />
+      1: Wuchtschlag · X: sitzen · A: Werte · Rechte Maustaste: Kamera drehen · Mausrad: Zoom
+    </div>
+    <div id="status" class="window">Verbinde …</div>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

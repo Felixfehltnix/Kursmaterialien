@@ -1,0 +1,74 @@
+// Nachrichten zwischen Client und Server (JSON über WebSocket).
+
+import type { Derived, StatKey, Stats } from './stats.js';
+
+export type EntityKind = 'player' | 'dummy';
+
+export interface EntityState {
+  id: number;
+  kind: EntityKind;
+  name: string;
+  x: number;
+  y: number;
+  /** Blickrichtung 0–7 (0 = Süden, im Uhrzeigersinn) */
+  dir: number;
+  hp: number;
+  maxHp: number;
+  sitting: boolean;
+  dead: boolean;
+  /** Aussehen (Haarfarbe als Farbton) */
+  hue: number;
+  /** Laufender Weg, falls die Figur sich bewegt */
+  walk: WalkState | null;
+}
+
+export interface WalkState {
+  /** Startzelle und die folgenden Zellen */
+  from: [number, number];
+  path: [number, number][];
+  /** Millisekunden pro gerader Zelle (diagonal × √2) */
+  msPerCell: number;
+  /** Serverzeit beim Start */
+  startedAt: number;
+}
+
+export interface SelfState {
+  id: number;
+  name: string;
+  job: string;
+  baseLevel: number;
+  jobLevel: number;
+  hp: number;
+  maxHp: number;
+  sp: number;
+  maxSp: number;
+  stats: Stats;
+  statPoints: number;
+  derived: Derived;
+  sitting: boolean;
+}
+
+export type ServerMessage =
+  | { t: 'welcome'; you: number; mapId: string; seed: number; serverTime: number; entities: EntityState[]; self: SelfState }
+  | { t: 'spawn'; e: EntityState }
+  | { t: 'despawn'; id: number }
+  | { t: 'walk'; id: number; walk: WalkState }
+  | { t: 'stop'; id: number; x: number; y: number; dir: number }
+  | { t: 'attack'; id: number; target: number; dir: number; skill?: string }
+  | { t: 'hit'; src: number; dst: number; damage: number; crit: boolean; miss: boolean; skill?: string; hp: number; maxHp: number }
+  | { t: 'dead'; id: number }
+  | { t: 'revive'; id: number; hp: number; maxHp: number }
+  | { t: 'sit'; id: number; sitting: boolean }
+  | { t: 'self'; self: SelfState }
+  | { t: 'info'; text: string };
+
+export type ClientMessage =
+  | { t: 'move'; x: number; y: number }
+  | { t: 'attack'; target: number }
+  | { t: 'skill'; skill: string; target: number }
+  | { t: 'sit' }
+  | { t: 'stat'; stat: StatKey };
+
+export const SERVER_PORT = 7400;
+export const TICK_MS = 50;
+export const WALK_MS_PER_CELL = 150;

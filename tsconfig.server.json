@@ -3,8 +3,7 @@
   "compilerOptions": {
     "lib": ["ES2022"],
     "outDir": "dist",
-    "rootDir": ".",
-    "sourceMap": false
+    "rootDir": "."
   },
-  "include": ["server", "shared"]
+  "include": ["shared", "server"]
 }

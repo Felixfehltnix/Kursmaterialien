@@ -1,0 +1,382 @@
+// Die 3D-Welt: Gelände mit Pixel-Textur, Bäume, Steine, Wasser, Licht und Atmosphäre.
+// Koordinaten: Zelle (x, y) liegt in Three.js bei (x, Höhe, y); Süden zeigt zur Kamera.
+
+import * as THREE from 'three';
+import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
+
+const PX = 16; // Texturpixel pro Zelle
+
+type RGB = [number, number, number];
+const GROUND_COLORS: Record<number, RGB> = {
+  [Ground.Grass]: [108, 158, 82],
+  [Ground.Meadow]: [122, 168, 88],
+  [Ground.Moss]: [92, 138, 76],
+  [Ground.Forest]: [74, 112, 62],
+  [Ground.Path]: [168, 140, 98],
+  [Ground.Water]: [70, 98, 92],
+};
+
+export class World {
+  readonly group = new THREE.Group();
+  readonly terrain: THREE.Mesh;
+  private readonly water: THREE.Mesh | null = null;
+  private readonly motes: THREE.Points;
+  readonly sun: THREE.DirectionalLight;
+
+  constructor(
+    readonly map: MapData,
+    scene: THREE.Scene,
+  ) {
+    scene.add(this.group);
+    this.terrain = this.buildTerrain();
+    this.group.add(this.terrain);
+    this.buildTrees();
+    this.buildDecorations();
+    this.water = this.buildWater();
+
+    // Licht: weicher Himmel, warme tiefstehende Sonne mit Schatten
+    const hemi = new THREE.HemisphereLight(0xdcebff, 0x5a6a44, 1.0);
+    scene.add(hemi);
+    this.sun = new THREE.DirectionalLight(0xfff0d2, 1.7);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    const sc = this.sun.shadow.camera;
+    sc.left = -24;
+    sc.right = 24;
+    sc.top = 24;
+    sc.bottom = -24;
+    sc.near = 1;
+    sc.far = 80;
+    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.normalBias = 0.03;
+    scene.add(this.sun);
+    scene.add(this.sun.target);
+
+    this.motes = this.buildMotes();
+    scene.add(this.motes);
+  }
+
+  /** Sonne und Schattenbereich folgen dem Blickpunkt. */
+  follow(x: number, z: number): void {
+    this.sun.position.set(x - 14, 26, z - 10);
+    this.sun.target.position.set(x, 0, z);
+    this.motes.position.set(x, 0, z);
+  }
+
+  update(time: number): void {
+    if (this.water) {
+      const m = this.water.material as THREE.MeshStandardMaterial;
+      m.opacity = 0.72 + Math.sin(time * 0.0012) * 0.04;
+      this.water.position.y = this.map.waterLevel + Math.sin(time * 0.0009) * 0.015;
+    }
+    // Lichtpunkte schweben langsam
+    const pos = this.motes.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const base = this.motes.userData.base as Float32Array;
+    for (let i = 0; i < pos.count; i++) {
+      const t = time * 0.0004 + i * 1.7;
+      pos.setXYZ(i, base[i * 3] + Math.sin(t) * 0.6, base[i * 3 + 1] + Math.sin(t * 1.3) * 0.35, base[i * 3 + 2] + Math.cos(t * 0.8) * 0.6);
+    }
+    pos.needsUpdate = true;
+    (this.motes.material as THREE.PointsMaterial).opacity = 0.55 + Math.sin(time * 0.002) * 0.15;
+  }
+
+  heightAt(x: number, y: number): number {
+    return heightAt(this.map, x, y);
+  }
+
+  // ---------------------------------------------------------------- Gelände
+
+  private buildTerrain(): THREE.Mesh {
+    const { width: w, height: h } = this.map;
+    const geo = new THREE.PlaneGeometry(w, h, w, h);
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(w / 2, 0, h / 2);
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = Math.round(pos.getX(i));
+      const z = Math.round(pos.getZ(i));
+      pos.setY(i, this.map.heights[z * (w + 1) + x]);
+    }
+    geo.computeVertexNormals();
+
+    const tex = new THREE.CanvasTexture(this.paintGround());
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = 4;
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
+    mesh.receiveShadow = true;
+    mesh.name = 'terrain';
+    return mesh;
+  }
+
+  /** Malt die Bodentextur Pixel für Pixel; Ränder zwischen Bodenarten werden unregelmäßig. */
+  private paintGround(): HTMLCanvasElement {
+    const { width: w, height: h, ground } = this.map;
+    const canvas = document.createElement('canvas');
+    canvas.width = w * PX;
+    canvas.height = h * PX;
+    const ctx = canvas.getContext('2d')!;
+    const img = ctx.createImageData(canvas.width, canvas.height);
+    const d = img.data;
+    const groundAt = (wx: number, wy: number): number => {
+      const x = Math.max(0, Math.min(w - 1, Math.floor(wx)));
+      const y = Math.max(0, Math.min(h - 1, Math.floor(wy)));
+      return ground[y * w + x];
+    };
+    for (let py = 0; py < canvas.height; py++) {
+      for (let px = 0; px < canvas.width; px++) {
+        const wx = px / PX;
+        const wy = py / PX;
+        // Unregelmäßige Grenzen: leicht verschobene Abfrage
+        const jx = (valueNoise(wx * 2.2, wy * 2.2, 7) - 0.5) * 0.9;
+        const jy = (valueNoise(wx * 2.2 + 50, wy * 2.2, 7) - 0.5) * 0.9;
+        const g = groundAt(wx + jx, wy + jy);
+        const base = GROUND_COLORS[g];
+        const n = hash2(px, py, 3);
+        const broad = valueNoise(wx * 0.35, wy * 0.35, 11);
+        let f = 0.9 + broad * 0.18;
+        if (n > 0.93) f *= 1.12;
+        else if (n < 0.07) f *= 0.86;
+        let [r, gg, b] = base;
+        if (g === Ground.Path) {
+          if (n > 0.965) [r, gg, b] = [140, 132, 118]; // Kiesel
+          f = 0.92 + broad * 0.12 + (n > 0.9 ? 0.05 : 0);
+        }
+        if (g === Ground.Grass || g === Ground.Meadow || g === Ground.Moss || g === Ground.Forest) {
+          // Grashalme: kurze, hellere senkrechte Striche
+          if (hash2(Math.floor(px / 2), Math.floor(py / 3), 9) > 0.86 && py % 3 !== 0) f *= 1.13;
+        }
+        const i = (py * canvas.width + px) * 4;
+        d[i] = Math.min(255, r * f);
+        d[i + 1] = Math.min(255, gg * f);
+        d[i + 2] = Math.min(255, b * f);
+        d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    // Blumen auf Wiesen
+    const flowers = ['#f6f1df', '#f3d25b', '#e9a0bd', '#b9a6ef', '#f08a6a'];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const g = ground[y * w + x];
+        const count = g === Ground.Meadow ? 4 : g === Ground.Grass ? (hash2(x, y, 21) > 0.8 ? 1 : 0) : 0;
+        for (let k = 0; k < count; k++) {
+          const fx = x * PX + 2 + Math.floor(hash2(x, y, 30 + k) * 12);
+          const fy = y * PX + 2 + Math.floor(hash2(x, y, 40 + k) * 12);
+          ctx.fillStyle = flowers[Math.floor(hash2(x, y, 50 + k) * flowers.length)];
+          ctx.fillRect(fx - 1, fy, 3, 1);
+          ctx.fillRect(fx, fy - 1, 1, 3);
+          ctx.fillStyle = '#f2c14e';
+          ctx.fillRect(fx, fy, 1, 1);
+        }
+      }
+    }
+    return canvas;
+  }
+
+  // ---------------------------------------------------------------- Bäume
+
+  private buildTrees(): void {
+    const trees = this.map.trees;
+    const flat = { flatShading: true };
+    const mats = {
+      trunk: new THREE.MeshLambertMaterial({ color: 0x6b4a30 }),
+      birch: new THREE.MeshLambertMaterial({ color: 0xe8e2d6 }),
+      leaf: new THREE.MeshLambertMaterial({ ...flat, color: 0xffffff }),
+    };
+    const geos = {
+      trunk: new THREE.CylinderGeometry(0.09, 0.14, 1.2, 6).translate(0, 0.6, 0),
+      crownA: new THREE.IcosahedronGeometry(0.68, 1).translate(0, 1.7, 0),
+      crownB: new THREE.IcosahedronGeometry(0.48, 1).translate(0.28, 2.15, -0.12),
+      cone1: new THREE.ConeGeometry(0.72, 1.1, 7).translate(0, 1.2, 0),
+      cone2: new THREE.ConeGeometry(0.55, 0.95, 7).translate(0, 1.8, 0),
+      cone3: new THREE.ConeGeometry(0.36, 0.8, 7).translate(0, 2.35, 0),
+      birchCrown: new THREE.IcosahedronGeometry(0.5, 1).translate(0, 2.0, 0),
+    };
+    // Kronen leicht unregelmäßig formen
+    for (const g of [geos.crownA, geos.crownB, geos.birchCrown]) {
+      const p = g.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const k = 1 + (hash2(Math.round(p.getX(i) * 10), Math.round(p.getY(i) * 10), Math.round(p.getZ(i) * 10)) - 0.5) * 0.25;
+        p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k);
+      }
+      g.computeVertexNormals();
+    }
+
+    const byVariant = [0, 1, 2].map((v) => trees.filter((t) => t.variant === v));
+    const parts: [THREE.BufferGeometry, THREE.Material, typeof trees, (i: number) => THREE.Color | null][] = [
+      [geos.trunk, mats.trunk, [...byVariant[0], ...byVariant[1]], () => null],
+      [geos.trunk, mats.birch, byVariant[2], () => null],
+      [geos.crownA, mats.leaf, byVariant[0], (i) => leafColor(byVariant[0][i], 0)],
+      [geos.crownB, mats.leaf, byVariant[0], (i) => leafColor(byVariant[0][i], 0.06)],
+      [geos.cone1, mats.leaf, byVariant[1], (i) => pineColor(byVariant[1][i], 0)],
+      [geos.cone2, mats.leaf, byVariant[1], (i) => pineColor(byVariant[1][i], 0.04)],
+      [geos.cone3, mats.leaf, byVariant[1], (i) => pineColor(byVariant[1][i], 0.08)],
+      [geos.birchCrown, mats.leaf, byVariant[2], (i) => new THREE.Color().setHSL(0.22, 0.55, 0.42 + hash2(i, 2, 9) * 0.06)],
+    ];
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const [geo, mat, list, color] of parts) {
+      if (!list.length) continue;
+      const inst = new THREE.InstancedMesh(geo, mat, list.length);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      list.forEach((t, i) => {
+        const s = t.scale;
+        q.setFromAxisAngle(up, t.rot);
+        m.compose(new THREE.Vector3(t.x, this.heightAt(t.x, t.y) - 0.05, t.y), q, new THREE.Vector3(s, s * (0.9 + (t.scale - 0.8) * 0.3), s));
+        inst.setMatrixAt(i, m);
+        const c = color(i);
+        if (c) inst.setColorAt(i, c);
+      });
+      this.group.add(inst);
+    }
+  }
+
+  // ---------------------------------------------------------------- Dekoration
+
+  private buildDecorations(): void {
+    const kinds: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material; color?: (i: number) => THREE.Color }[]> = {
+      rock: [
+        {
+          geo: new THREE.DodecahedronGeometry(0.35, 0).scale(1, 0.7, 1).translate(0, 0.15, 0),
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
+          color: (i) => new THREE.Color().setHSL(0.1, 0.06, 0.52 + hash2(i, 1, 2) * 0.1),
+        },
+      ],
+      bush: [
+        {
+          geo: new THREE.IcosahedronGeometry(0.42, 1).scale(1, 0.75, 1).translate(0, 0.28, 0),
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
+          color: (i) => new THREE.Color().setHSL(0.27 + hash2(i, 3, 2) * 0.04, 0.42, 0.32 + hash2(i, 4, 2) * 0.08),
+        },
+      ],
+      mushroom: [
+        { geo: new THREE.CylinderGeometry(0.04, 0.05, 0.18, 6).translate(0, 0.09, 0), mat: new THREE.MeshLambertMaterial({ color: 0xf0e6d2 }) },
+        {
+          geo: new THREE.SphereGeometry(0.12, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.17, 0),
+          mat: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+          color: (i) => new THREE.Color(hash2(i, 5, 2) > 0.5 ? 0xc0483a : 0xc98a4a),
+        },
+      ],
+      stump: [{ geo: new THREE.CylinderGeometry(0.22, 0.28, 0.32, 8).translate(0, 0.16, 0), mat: new THREE.MeshLambertMaterial({ color: 0x7a5636 }) }],
+      log: [
+        {
+          geo: new THREE.CylinderGeometry(0.17, 0.17, 1.4, 8).rotateZ(Math.PI / 2).translate(0, 0.17, 0),
+          mat: new THREE.MeshLambertMaterial({ color: 0x6e4c30 }),
+        },
+      ],
+    };
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const [kind, parts] of Object.entries(kinds)) {
+      const list = this.map.decorations.filter((d) => d.kind === kind);
+      if (!list.length) continue;
+      for (const part of parts) {
+        const inst = new THREE.InstancedMesh(part.geo, part.mat, list.length);
+        inst.castShadow = kind !== 'mushroom';
+        inst.receiveShadow = true;
+        list.forEach((d, i) => {
+          q.setFromAxisAngle(up, d.rot);
+          m.compose(new THREE.Vector3(d.x, this.heightAt(d.x, d.y) - 0.02, d.y), q, new THREE.Vector3(d.scale, d.scale, d.scale));
+          inst.setMatrixAt(i, m);
+          if (part.color) inst.setColorAt(i, part.color(i));
+        });
+        this.group.add(inst);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- Wasser
+
+  private buildWater(): THREE.Mesh | null {
+    const { width: w, height: h, ground } = this.map;
+    let minX = w;
+    let minY = h;
+    let maxX = 0;
+    let maxY = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (ground[y * w + x] !== Ground.Water) continue;
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+    }
+    if (maxX < minX) return null;
+    const pad = 2;
+    const geo = new THREE.PlaneGeometry(maxX - minX + 1 + pad * 2, maxY - minY + 1 + pad * 2);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x5a9bb8, transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set((minX + maxX + 1) / 2, this.map.waterLevel, (minY + maxY + 1) / 2);
+    mesh.receiveShadow = true;
+    this.group.add(mesh);
+
+    // Seerosenblätter
+    const pads = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(0.22, 8, 0.3, Math.PI * 1.8).rotateX(-Math.PI / 2),
+      new THREE.MeshLambertMaterial({ color: 0x5f9a4c, side: THREE.DoubleSide }),
+      14,
+    );
+    const m = new THREE.Matrix4();
+    let n = 0;
+    for (let y = minY; y <= maxY && n < 14; y++) {
+      for (let x = minX; x <= maxX && n < 14; x++) {
+        if (ground[y * w + x] !== Ground.Water || hash2(x, y, 77) < 0.75) continue;
+        m.makeRotationY(hash2(x, y, 78) * 6.28);
+        m.setPosition(x + 0.5, this.map.waterLevel + 0.02, y + 0.5);
+        pads.setMatrixAt(n++, m);
+      }
+    }
+    pads.count = n;
+    this.group.add(pads);
+    return mesh;
+  }
+
+  // ---------------------------------------------------------------- Lichtpunkte
+
+  private buildMotes(): THREE.Points {
+    const count = 70;
+    const base = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      base[i * 3] = (hash2(i, 1, 5) - 0.5) * 34;
+      base[i * 3 + 1] = 0.4 + hash2(i, 2, 5) * 3.2;
+      base[i * 3 + 2] = (hash2(i, 3, 5) - 0.5) * 34;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3));
+    const dot = document.createElement('canvas');
+    dot.width = dot.height = 16;
+    const g = dot.getContext('2d')!;
+    const grad = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+    grad.addColorStop(0, 'rgba(255,250,220,1)');
+    grad.addColorStop(1, 'rgba(255,250,220,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 16, 16);
+    const mat = new THREE.PointsMaterial({
+      size: 0.16,
+      map: new THREE.CanvasTexture(dot),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.6,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.userData.base = base;
+    return pts;
+  }
+}
+
+function leafColor(t: { x: number; y: number }, shift: number): THREE.Color {
+  const h = 0.26 + (hash2(Math.floor(t.x * 3), Math.floor(t.y * 3), 1) - 0.5) * 0.06;
+  return new THREE.Color().setHSL(h, 0.55, 0.3 + shift + hash2(Math.floor(t.x * 3), Math.floor(t.y * 3), 2) * 0.06);
+}
+
+function pineColor(t: { x: number; y: number }, shift: number): THREE.Color {
+  return new THREE.Color().setHSL(0.38, 0.42, 0.22 + shift + hash2(Math.floor(t.x * 3), Math.floor(t.y * 3), 3) * 0.05);
+}

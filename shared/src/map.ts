@@ -1,0 +1,251 @@
+// Karten: ein Raster aus Zellen (1 Zelle = 1 Welteinheit) mit Gelände, Höhe und Objekten.
+// Karten werden aus einem Seed erzeugt und von Server und Client identisch berechnet.
+
+import { Rng, fbm, hash2 } from './rng.js';
+
+export const Ground = {
+  Grass: 0,
+  Path: 1,
+  Forest: 2, // Waldboden unter Bäumen (nicht begehbar, wenn ein Baum darauf steht)
+  Water: 3,
+  Meadow: 4, // Wiese mit Blumen
+  Moss: 5,
+} as const;
+export type Ground = (typeof Ground)[keyof typeof Ground];
+
+export interface TreeObject {
+  x: number;
+  y: number;
+  /** Größe 0.8–1.4 */
+  scale: number;
+  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke */
+  variant: number;
+  rot: number;
+}
+
+export interface Decoration {
+  x: number;
+  y: number;
+  /** 'rock' | 'bush' | 'mushroom' | 'log' | 'stump' */
+  kind: string;
+  scale: number;
+  rot: number;
+}
+
+export interface SpawnPoint {
+  x: number;
+  y: number;
+}
+
+export interface MapData {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  /** Höhen an den Eckpunkten: (width+1) * (height+1) */
+  heights: Float32Array;
+  ground: Uint8Array;
+  /** 1 = begehbar */
+  walkable: Uint8Array;
+  trees: TreeObject[];
+  decorations: Decoration[];
+  playerSpawn: SpawnPoint;
+  dummySpawns: SpawnPoint[];
+  waterLevel: number;
+}
+
+export function idx(map: { width: number }, x: number, y: number): number {
+  return y * map.width + x;
+}
+
+export function inBounds(map: { width: number; height: number }, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < map.width && y < map.height;
+}
+
+export function isWalkable(map: MapData, x: number, y: number): boolean {
+  return inBounds(map, x, y) && map.walkable[idx(map, x, y)] === 1;
+}
+
+/** Höhe an einer beliebigen Stelle (bilinear zwischen den Eckpunkten). */
+export function heightAt(map: MapData, x: number, y: number): number {
+  const w = map.width + 1;
+  const cx = Math.max(0, Math.min(map.width - 0.001, x));
+  const cy = Math.max(0, Math.min(map.height - 0.001, y));
+  const x0 = Math.floor(cx);
+  const y0 = Math.floor(cy);
+  const tx = cx - x0;
+  const ty = cy - y0;
+  const h = (xx: number, yy: number): number => map.heights[yy * w + xx];
+  const a = h(x0, y0);
+  const b = h(x0 + 1, y0);
+  const c = h(x0, y0 + 1);
+  const d = h(x0 + 1, y0 + 1);
+  return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+}
+
+/** Abstand eines Punkts zu einer Polylinie. */
+function distToPolyline(px: number, py: number, pts: [number, number][]): number {
+  let best = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[i + 1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+    const qx = ax + dx * t - px;
+    const qy = ay + dy * t - py;
+    best = Math.min(best, Math.sqrt(qx * qx + qy * qy));
+  }
+  return best;
+}
+
+/**
+ * Die erste Karte: ein Waldstück mit einem Weg von Süden nach Norden,
+ * einer Lichtung mit Übungspuppen in der Mitte und einem kleinen Weiher.
+ */
+export function generateForestClearing(seed = 1907): MapData {
+  const width = 72;
+  const height = 72;
+  const rng = new Rng(seed);
+  const n = width * height;
+  const ground = new Uint8Array(n);
+  const walkable = new Uint8Array(n).fill(1);
+  const heights = new Float32Array((width + 1) * (height + 1));
+
+  const cx = width / 2;
+  const cy = height / 2;
+  const clearingR = 9;
+
+  // Weg: geschwungene Linie von Süd nach Nord durch die Lichtung
+  const path: [number, number][] = [];
+  for (let i = 0; i <= 12; i++) {
+    const y = height - 1 - (i / 12) * (height - 1);
+    const wiggle = (fbm(i * 0.6, 3.3, seed + 5, 2) - 0.5) * 18;
+    // In der Mitte führt der Weg durch die Lichtung
+    path.push([cx + wiggle * (1 - Math.sin((i / 12) * Math.PI) * 0.9), y]);
+  }
+  // Abzweig nach Westen
+  const branch: [number, number][] = [
+    [cx - 3, cy + 2],
+    [cx - 14, cy + 6],
+    [cx - 24, cy + 4],
+    [2, cy + 9],
+  ];
+
+  // Weiher im Nordosten
+  const pond = { x: cx + 17, y: cy - 13, rx: 6.5, ry: 4.5 };
+  const inPond = (x: number, y: number): number => ((x - pond.x) / pond.rx) ** 2 + ((y - pond.y) / pond.ry) ** 2;
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const px = x + 0.5;
+      const py = y + 0.5;
+      const dPath = Math.min(distToPolyline(px, py, path), distToPolyline(px, py, branch));
+      const dClear = Math.hypot(px - cx, py - cy);
+      const p = inPond(px, py);
+      let g: Ground = Ground.Grass;
+      if (p < 1) g = Ground.Water;
+      else if (dPath < 1.3 + (fbm(px * 0.3, py * 0.3, seed + 9, 2) - 0.5) * 0.8) g = Ground.Path;
+      else if (dClear < clearingR) g = fbm(px * 0.2, py * 0.2, seed + 11, 2) > 0.55 ? Ground.Meadow : Ground.Grass;
+      else {
+        const forest = fbm(px * 0.09, py * 0.09, seed + 1, 3);
+        const edge = Math.min(x, y, width - 1 - x, height - 1 - y);
+        if (edge < 3 || forest > 0.47 - Math.max(0, 6 - dPath) * 0.03) g = Ground.Forest;
+        else g = fbm(px * 0.15, py * 0.15, seed + 3, 2) > 0.58 ? Ground.Meadow : fbm(px * 0.2, py * 0.2, seed + 4, 2) > 0.6 ? Ground.Moss : Ground.Grass;
+      }
+      ground[i] = g;
+      if (g === Ground.Water) walkable[i] = 0;
+    }
+  }
+
+  // Höhen: sanfte Hügel, Weg und Lichtung abgeflacht, Weiher als Mulde
+  for (let y = 0; y <= height; y++) {
+    for (let x = 0; x <= width; x++) {
+      const hill = (fbm(x * 0.06, y * 0.06, seed + 20, 3) - 0.5) * 5;
+      const dClear = Math.hypot(x - cx, y - cy);
+      const flatten = Math.max(0, 1 - Math.max(0, dClear - clearingR + 2) / 8);
+      const p = inPond(x, y);
+      let h = hill * (1 - flatten * 0.85);
+      if (p < 1.6) h = Math.min(h, -0.6 + Math.max(0, p - 1) * 1.5);
+      heights[y * (width + 1) + x] = h;
+    }
+  }
+  const map: MapData = {
+    id: 'lichtung',
+    name: 'Lichtung am Moosbach',
+    width,
+    height,
+    heights,
+    ground,
+    walkable,
+    trees: [],
+    decorations: [],
+    playerSpawn: { x: 0, y: 0 },
+    dummySpawns: [],
+    waterLevel: -0.35,
+  };
+
+  // Start: auf dem Weg, ein gutes Stück südlich der Lichtung
+  for (let y = height - 16; y > cy; y--) {
+    const row = [...Array(width).keys()].filter((x) => ground[y * width + x] === Ground.Path);
+    if (row.length) {
+      map.playerSpawn = { x: row[Math.floor(row.length / 2)], y };
+      break;
+    }
+  }
+
+  // Übungspuppen im Halbkreis auf der Lichtung
+  for (let k = 0; k < 5; k++) {
+    const a = Math.PI * (0.15 + (k / 4) * 0.7);
+    const x = Math.round(cx + Math.cos(a) * 5.5);
+    const y = Math.round(cy - Math.sin(a) * 4.5);
+    map.dummySpawns.push({ x, y });
+  }
+
+  // Bäume: dicht im Wald, vereinzelt auf Wiesen; nie auf Weg, Lichtung oder Puppen
+  const reserved = new Set(map.dummySpawns.map((s) => idx(map, s.x, s.y)));
+  // Abstand zum Weg: Bäume lassen einen Saum frei
+  const nearPath = (x: number, y: number, r: number): boolean => {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (inBounds(map, x + dx, y + dy) && ground[idx(map, x + dx, y + dy)] === Ground.Path) return true;
+      }
+    }
+    return false;
+  };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const g = ground[i];
+      if (g === Ground.Path || g === Ground.Water || reserved.has(i)) continue;
+      const dClear = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (dClear < clearingR + 1 || nearPath(x, y, 2)) continue;
+      const chance = g === Ground.Forest ? 0.42 : g === Ground.Moss ? 0.06 : 0.02;
+      if (hash2(x, y, seed) >= chance) continue;
+      const conifer = fbm(x * 0.05, y * 0.05, seed + 30, 2) > 0.56;
+      map.trees.push({
+        x: x + 0.5 + (hash2(x, y, seed + 1) - 0.5) * 0.5,
+        y: y + 0.5 + (hash2(x, y, seed + 2) - 0.5) * 0.5,
+        scale: 0.8 + hash2(x, y, seed + 3) * 0.5,
+        variant: conifer ? 1 : hash2(x, y, seed + 4) > 0.85 ? 2 : 0,
+        rot: hash2(x, y, seed + 5) * Math.PI * 2,
+      });
+      walkable[i] = 0;
+    }
+  }
+
+  // Dekoration: Steine, Büsche, Pilze, Baumstümpfe (Steine und Stämme blockieren)
+  for (let k = 0; k < 260; k++) {
+    const x = rng.int(2, width - 3);
+    const y = rng.int(2, height - 3);
+    const i = y * width + x;
+    if (!walkable[i] || ground[i] === Ground.Path || reserved.has(i)) continue;
+    if (Math.hypot(x + 0.5 - map.playerSpawn.x, y + 0.5 - map.playerSpawn.y) < 3) continue;
+    const roll = rng.next();
+    const kind = roll < 0.25 ? 'rock' : roll < 0.6 ? 'bush' : roll < 0.85 ? 'mushroom' : roll < 0.93 ? 'stump' : 'log';
+    map.decorations.push({ x: x + 0.5, y: y + 0.5, kind, scale: rng.range(0.7, 1.3), rot: rng.range(0, Math.PI * 2) });
+    if (kind === 'rock' || kind === 'stump' || kind === 'log') walkable[i] = 0;
+  }
+  return map;
+}

@@ -1,37 +1,37 @@
 {
-  "name": "welt-simulation",
+  "name": "swift-tuttle",
   "version": "0.1.0",
   "private": true,
-  "description": "Eine kleine, dauerhaft laufende Welt mit Figuren, die sich selbstständig entwickeln.",
+  "description": "Ein ruhiges, klassisches MMORPG im Browser: 2D-Figuren in einer 3D-Welt.",
   "type": "module",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "npm run build:server && npm run build:client",
-    "build:server": "tsc -p tsconfig.server.json",
-    "build:client": "node scripts/build-client.mjs",
-    "start": "node --max-old-space-size=256 dist/server/main.js",
-    "dev": "npm run build:client && tsx watch server/main.ts",
+    "dev": "concurrently -k -n server,client -c cyan,magenta \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "tsx watch server/src/main.ts",
+    "dev:client": "vite client",
+    "build": "vite build client && tsc -p tsconfig.server.json",
+    "start": "node dist/server/src/main.js",
     "test": "vitest run",
-    "test:watch": "vitest",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "better-sqlite3": "^12.4.1",
+    "three": "0.180.0",
     "ws": "^8.18.3"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.0",
-    "@types/better-sqlite3": "^7.6.13",
+    "@eslint/js": "^9.39.1",
     "@types/node": "^22.18.0",
+    "@types/three": "0.180.0",
     "@types/ws": "^8.18.1",
-    "esbuild": "^0.28.2",
-    "eslint": "^9.39.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.1",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.46.2",
+    "vite": "^7.1.12",
     "vitest": "^5.1.0"
   }
 }
