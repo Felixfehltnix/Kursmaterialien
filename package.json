@@ -12,6 +12,7 @@
     "dev:server": "tsx watch server/src/main.ts",
     "dev:client": "vite client",
     "build": "vite build client && tsc -p tsconfig.server.json",
+    "build:offline": "vite build client --mode offline && node scripts/inline-offline.mjs",
     "start": "node dist/server/src/main.js",
     "test": "vitest run",
     "lint": "eslint .",

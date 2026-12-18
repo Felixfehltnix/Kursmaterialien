@@ -6,6 +6,7 @@ import { type Character, createCharacter, loadCharacter, saveCharacter } from '.
 import { EntityView } from './entities.js';
 import { EquipWindow } from './equip.js';
 import { Hud } from './hud.js';
+import { LocalNet } from './localnet.js';
 import { Net } from './net.js';
 import { World } from './world.js';
 
@@ -38,7 +39,9 @@ const hud = new Hud({
 });
 
 let character: Character | null = null;
-const net = new Net(handle, (online) => hud.setOnline(online), () => {
+// Einzelspieler-Bau (npm run build:offline) oder ?offline: Server läuft im Browser
+const OFFLINE = import.meta.env.MODE === 'offline' || new URLSearchParams(location.search).has('offline');
+const net = new (OFFLINE ? LocalNet : Net)(handle, (online) => hud.setOnline(online), () => {
   // Bei jeder (Wieder-)Verbindung betritt die Figur die Welt neu
   if (character) net.send({ t: 'join', name: character.name, look: character.look });
 });

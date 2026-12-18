@@ -1,7 +1,10 @@
 import { defineConfig } from 'vite';
 
 // Der Client spricht im Entwicklungsmodus über /ws mit dem lokalen Spielserver.
-export default defineConfig({
+// Mit --mode offline entsteht eine eigenständige Seite: Der Spielserver läuft im Browser,
+// alle Pfade sind relativ, damit die Seite von überall geladen werden kann.
+export default defineConfig(({ mode }) => ({
+  base: mode === 'offline' ? './' : '/',
   server: {
     port: 5173,
     proxy: {
@@ -9,7 +12,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../dist/client',
+    outDir: mode === 'offline' ? '../dist/offline' : '../dist/client',
     emptyOutDir: true,
   },
-});
+}));

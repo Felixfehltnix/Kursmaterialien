@@ -27,6 +27,7 @@ rechte Maustaste Kamera drehen, Mausrad Zoom.
 | `npm test` | Tests (Karte, Wegfindung, Kampf, Aussehen, Server-Ablauf) |
 | `npm run lint` / `npm run typecheck` | Prüfungen |
 | `npm run build` und `npm start` | Produktionsbau: ein Server liefert Spiel und Seite auf Port 7400 |
+| `npm run build:offline` | Einzelspieler-Testversion ohne Server: `dist/offline/swift-tuttle.html` (der Spielserver läuft im Browser) |
 
 ## Aufbau
 
