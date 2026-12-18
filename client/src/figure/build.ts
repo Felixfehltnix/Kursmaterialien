@@ -477,8 +477,8 @@ const FRINGE: Record<string, Fringe> = {
   blunt: { edge: (x) => 69.4 + Math.max(0, Math.abs(x) - 4.4) * 0.6, slant: 0, period: 1.7 },
   // Mittelscheitel, zu beiden Seiten fallend
   curtain: { edge: (x) => 72.8 - Math.min(Math.abs(x), 5) * 0.62, slant: 0.9, period: 2.0, part: 0 },
-  // ganz kurz, Stirn fast frei
-  crop: { edge: () => 72.6, slant: 0, period: 1.4 },
+  // kurz und zerzaust: unregelmäßige Spitzen, etwas schräg
+  tousled: { edge: (x) => 70.9 + 1.4 * tri((x + 0.6) / 1.45) + 0.5 * tri((x + 3) / 3.7), slant: 0.4, period: 1.6 },
 };
 
 /**
@@ -534,6 +534,9 @@ function puffs(k: HeadKit, hc: Vec3, list: [Vec3, number][], r = 2.4): void {
     k.S(add(hc, u, (6.0 + len) * k.HS), r * k.HS, 'hair', k.G());
   }
 }
+// Kleine Büschel für kurzes, lockeres Haar: kurz, unregelmäßig, mit stumpfen Spitzen
+const TUFTS: [Vec3, number][] = [[[0.15, 1, 0.3], 2.4], [[-0.5, 0.85, 0.2], 1.9], [[0.6, 0.8, -0.05], 2.2], [[-0.85, 0.45, -0.2], 1.5], [[0.9, 0.4, -0.1], 1.7],
+  [[-0.2, 0.75, -0.65], 2.0], [[0.4, 0.55, -0.75], 1.7], [[0, 0.15, -1], 1.6], [[-0.6, 0.1, -0.8], 1.3], [[0.75, 0.05, -0.65], 1.2], [[-0.3, 0.95, 0.55], 1.6]];
 const SWEPT_BACK: [Vec3, number][] = [[[0, 0.8, -0.6], 1.2], [[-0.5, 0.6, -0.6], 1.1], [[0.5, 0.6, -0.6], 1.1], [[0, 0.3, -1], 1.3], [[-0.85, 0.3, -0.4], 0.8], [[0.85, 0.3, -0.4], 0.8]];
 const LOCKS_SIDE = (k: HeadKit, len: number, r = 2.3): void => {
   for (const sx of [-1, 1]) k.poly([k.Hd(sx * 6.5, 70, 1.2), k.Hd(sx * 7.1, 66, 1.8), k.Hd(sx * 6.7, 69.5 - len, 2.2)], r, 1.1, 'hair', k.G());
@@ -542,8 +545,8 @@ const LOCKS_SIDE = (k: HeadKit, len: number, r = 2.3): void => {
 const HAIR_BUILD: Record<string, { front: (k: HeadKit) => void; back?: (k: HeadKit) => void }> = {
   // große, wilde Zacken mit geradem Pony
   spiky: { front: (k) => spikes(k, hairCap(k).hc, 1, 0.8) },
-  // kurz und ordentlich: eng anliegend, ganz kurzer Pony, nur leichte Wölbungen
-  short: { front: (k) => puffs(k, hairCap(k, FRINGE.crop, 0.97).hc, SWEPT_BACK, 2.0) },
+  // kurz und locker: zerzauster Pony, kleine Büschel in verschiedene Richtungen
+  short: { front: (k) => spikes(k, hairCap(k, FRINGE.tousled).hc, 1, 1.1, TUFTS) },
   // seitlich gekämmter Pony mit Scheitel, Volumen zur Seite
   parted: { front: (k) => { const { hc } = hairCap(k, FRINGE.swept); puffs(k, hc, [[[0.6, 0.75, 0.1], 1.4], [[0.9, 0.35, 0], 1.2], [[-0.3, 0.9, -0.2], 1.0], [[0, 0.4, -0.95], 1.0]], 2.6); } },
   // Mittelscheitel, glatt nach hinten zum Zopf
