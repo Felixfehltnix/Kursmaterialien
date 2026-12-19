@@ -35,7 +35,10 @@ function materials(look: Look): Record<string, Material> {
     buckle: mk([45, 62, 64], { shine: true }), bracer: mk([28, 34, 42], { edge: true }), tie: mk([350, 50, 56]),
     wood: mk([30, 42, 48]), woodD: mk([22, 40, 34]), leather: mk([20, 34, 32], { edge: true }), metal: mk([212, 12, 66], { shine: true, edge: true }),
     blade: mk([205, 16, 80], { shine: true }), gold: mk([42, 72, 58], { shine: true }), crystal: mk([190, 66, 62], { shine: true }),
-    shieldRed: mk([6, 46, 46], { edge: true }), shieldBlue: mk([214, 40, 44], { edge: true }), string: mk([45, 20, 86]),
+    // Holzschild: warme Bretter mit dunklen Fugen, Eisenrand mit hellen Nieten, dunkle Rückseite
+    shieldWood: mk([30, 44, 54]), shieldSeam: mk([24, 42, 36]), shieldBack: mk([24, 34, 38]),
+    iron: mk([34, 9, 56], { shine: true, edge: true }), rivet: mk([40, 10, 84], { shine: true }),
+    string: mk([45, 20, 86]),
     band: mk([354, 56, 52], { edge: true }), capCloth: mk([214, 34, 48], { edge: true }), felt: mk([32, 26, 42], { edge: true }),
     hatband: mk([8, 48, 40], { edge: true }), feather: mk([40, 26, 90], { shine: true }), ribbon: mk([346, 60, 64], { shine: true, edge: true }),
     patch: mk([24, 14, 22], { edge: true }), scarf: mk([188, 34, 46], { edge: true }), grass: mk([92, 48, 46]), appleRed: mk([2, 62, 52], { shine: true }), leaf: mk([100, 46, 44]),
@@ -368,7 +371,10 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
   if (shield && !TWO_HANDED.has(look.weapon)) {
     const A = hands[1];
     const mid: Vec3 = [lerp(A.el[0], A.wr[0], 0.55), lerp(A.el[1], A.wr[1], 0.55), lerp(A.el[2], A.wr[2], 0.55)];
-    shield(add(mid, n3(1, 0, 0.6), 2.8), { ...K0, g: G() });
+    // Schild sitzt außen auf dem Unterarm und dreht mit dem Oberkörper
+    const yaw = SHIELD_YAW + tw;
+    // etwas nach außen versetzt, damit er neben dem Körper sitzt und nicht vor dem Bauch
+    shield(add(add(mid, rotY([1, 0, 0], yaw), 2.2), rotY([0, 0, -1], yaw), 2.0), yaw, { ...K0, g: G() });
   }
 
   // Schulterumhang mit Kapuze, Schließe (Mann) oder Schleife (Frau), Hals
@@ -436,22 +442,42 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
   bow: null,
 };
 
-// Schilde: Fläche zeigt schräg nach vorn außen
-const SHIELDS: Record<string, ((c: Vec3, k: WeaponKit) => void) | null> = {
-  none: null,
-  buckler: (c, k) => {
-    k.E(c, [1.1, 5.4, 5.4], (p) => (Math.hypot(p[1] - c[1], rotY([p[0] - c[0], 0, p[2] - c[2]], 0.85)[2]) > 4.3 ? 'metal' : 'shieldRed'), k.g, null, -0.85);
-    k.S(add(c, rotY([1, 0, 0], -0.85), 1.1), 1.5, 'gold', k.g);
-  },
-  kite: (c, k) => {
-    const cc = add(c, [0, -1.5, 0], 1);
-    k.E(cc, [1.1, 8.8, 5.4], (p) => {
-      const l = rotY([p[0] - cc[0], 0, p[2] - cc[2]], 0.85);
-      const r = Math.hypot((p[1] - cc[1]) / 8.8, l[2] / 5.4);
-      return r > 0.84 ? 'metal' : Math.abs(l[2]) < 0.9 || Math.abs(p[1] - cc[1] - 2) < 0.9 ? 'gold' : 'shieldBlue';
-    }, k.g, null, -0.85);
-  },
+// Schilde. Lokale Achsen: x = Dicke (positiv = Vorderseite), y = oben, z = waagerecht über die Fläche.
+// `yaw` dreht den Schild um die Hochachse; bei yaw = -π/2 zeigt die Vorderseite nach vorn (+z).
+type ShieldBuild = (c: Vec3, yaw: number, k: WeaponKit) => void;
+
+/** Holzschild: rund, etwa 0,4 m, Bretter mit Fugen, Eisenrand mit Nieten, Buckel in der Mitte. */
+const SHIELD_R = 9.2;
+const roundShield: ShieldBuild = (c, yaw, k) => {
+  const R = SHIELD_R;
+  const mat = (p: Vec3): string => {
+    const l = rotY(sub(p, c), -yaw);
+    if (l[0] < 0) return Math.abs(l[1]) < 1.5 ? 'leather' : 'shieldBack'; // Rückseite mit Riemen
+    const r = Math.hypot(l[1], l[2]) / R;
+    if (r > 0.8) {
+      // Eisenrand mit acht Nieten
+      const a = Math.atan2(l[1], l[2]) / (Math.PI / 4);
+      return Math.abs(a - Math.round(a)) < 0.12 && r > 0.84 && r < 0.95 ? 'rivet' : 'iron';
+    }
+    // senkrechte Bretter, Fugen alle gut drei Einheiten
+    const u = (l[2] + R) / 3.3;
+    return u - Math.floor(u) < 0.2 ? 'shieldSeam' : 'shieldWood';
+  };
+  k.E(c, [1.4, R, R], mat, k.g, null, yaw);
+  // Buckel: gewölbte Eisenkappe vorn in der Mitte
+  k.S(add(c, rotY([1, 0, 0], yaw), 1.1), 2.6, 'iron', k.g);
 };
+
+const SHIELDS: Record<string, ShieldBuild | null> = {
+  none: null,
+  round: roundShield,
+};
+
+/**
+ * Drehung des Schilds am linken Arm: Die Vorderseite zeigt fast nach vorn, nur 12° nach außen.
+ * So ist die Fläche von vorn und auch schräg von vorn gut zu erkennen.
+ */
+const SHIELD_YAW = -Math.PI / 2 + (12 * Math.PI) / 180;
 
 // ---------------------------------------------------------------- Frisuren
 
@@ -642,7 +668,8 @@ export function buildIcon(icon: ItemIcon): Figure {
       K0.chain(add(c, n3(1, 1, 0), -1.4), add(c, n3(1, 1, 0), 1.4), 1.4, 1.4, 'leather', g);
     }
   } else if ('shield' in icon) {
-    SHIELDS[icon.shield]?.(c, { ...K0, g: K0.G() });
+    // fast von vorn, leicht gedreht, damit Rand und Wölbung zu sehen sind
+    SHIELDS[icon.shield]?.(c, -Math.PI / 2 + 0.35, { ...K0, g: K0.G() });
   } else if ('shape' in icon) {
     const g = K0.G();
     // Apfel: rot glänzend, mit Stiel und Blatt

@@ -5,7 +5,7 @@ export const SEXES = ['m', 'f'] as const;
 export const BUILDS = ['slim', 'strong'] as const;
 export const HAIR_STYLES = ['spiky', 'short', 'parted', 'tail', 'bun', 'twin', 'long', 'mane'] as const;
 export const WEAPON_KINDS = ['none', 'dagger', 'sword', 'greatsword', 'club', 'bigclub', 'mace', 'axe', 'staff', 'bow'] as const;
-export const SHIELD_KINDS = ['none', 'buckler', 'kite'] as const;
+export const SHIELD_KINDS = ['none', 'round'] as const;
 export const HEAD_TOP = ['none', 'band', 'cap', 'hat', 'ribbon'] as const;
 export const HEAD_MID = ['none', 'glasses', 'patch', 'elf'] as const;
 export const HEAD_LOW = ['none', 'pipe', 'scarf', 'straw'] as const;
@@ -43,7 +43,7 @@ export const LABELS = {
     none: 'Ohne', dagger: 'Dolch', sword: 'Einhandschwert', greatsword: 'Zweihandschwert', club: 'Knüppel',
     bigclub: 'Zweihandknüppel', mace: 'Streitkolben', axe: 'Axt', staff: 'Stab', bow: 'Bogen',
   },
-  shield: { none: 'Ohne', buckler: 'Faustschild', kite: 'Langschild' },
+  shield: { none: 'Ohne', round: 'Holzschild' },
   top: { none: 'Ohne', band: 'Stirnband', cap: 'Kappe', hat: 'Wanderhut', ribbon: 'Schleife' },
   mid: { none: 'Ohne', glasses: 'Brille', patch: 'Augenklappe', elf: 'Spitzohren' },
   low: { none: 'Ohne', pipe: 'Pfeife', scarf: 'Halstuch', straw: 'Grashalm' },

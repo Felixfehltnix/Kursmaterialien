@@ -1,6 +1,6 @@
 // Symbole für Gegenstände: einmal im Pixelstil gerendert, zugeschnitten und zwischengespeichert.
 
-import { ITEMS } from '../../../shared/src/items.js';
+import { ITEMS, type ItemIcon } from '../../../shared/src/items.js';
 import { buildIcon } from './build.js';
 import { SH, SW, canvas, renderSprite } from './render.js';
 
@@ -13,35 +13,48 @@ const bottoms = new Map<string, number>();
 /** Meter pro Figurenpixel (die Figur ist etwa 82 Pixel und 1,75 m groß) */
 export const METERS_PER_PIXEL = 1.75 / 82;
 
-/** 32 × 32 Pixel großes Symbol eines Gegenstands. */
+/** 32 × 32 Pixel großes Symbol eines Gegenstands aus dem Katalog. */
 export function itemIcon(itemId: string): HTMLCanvasElement {
+  const def = ITEMS[itemId];
+  return iconFor(itemId, def?.icon ?? null);
+}
+
+/** Symbol zu einer Bauanleitung (auch für Gegenstände, die noch in der Vorschau sind). */
+export function iconFor(key: string, spec: ItemIcon | null): HTMLCanvasElement {
+  const itemId = key;
   let c = cache.get(itemId);
   if (c) return c;
   c = canvas(ICON, ICON);
-  const def = ITEMS[itemId];
-  if (def) {
-    // Waffen flach von vorn, alles andere leicht schräg, damit es räumlich wirkt
-    const view = 'weapon' in def.icon ? 0 : 1;
-    const src = renderSprite(buildIcon(def.icon), view);
-    const data = src.getContext('2d')!.getImageData(0, 0, SW, SH).data;
-    let x0 = SW, y0 = SH, x1 = -1, y1 = -1;
-    for (let y = 0; y < SH; y++)
-      for (let x = 0; x < SW; x++)
-        if (data[(y * SW + x) * 4 + 3] > 0) {
-          x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-          y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-        }
-    if (x1 >= 0) {
-      const w = x1 - x0 + 1, h = y1 - y0 + 1, size = Math.max(w, h);
-      // kleine Dinge ganzzahlig vergrößern, große bei Bedarf verkleinern
-      const scale = size <= 30 ? Math.max(1, Math.floor(30 / size)) : 30 / size;
-      scales.set(itemId, scale);
+  if (spec) {
+    // Waffen und Schilde von vorn, alles andere leicht schräg, damit es räumlich wirkt
+    const view = 'weapon' in spec || 'shield' in spec ? 0 : 1;
+    const fig = buildIcon(spec);
+    // Erst in Figurengröße messen, dann so gezoomt neu rendern, dass das Symbol das Feld gut füllt
+    const bounds = (src: HTMLCanvasElement): [number, number, number, number] | null => {
+      const data = src.getContext('2d')!.getImageData(0, 0, SW, SH).data;
+      let x0 = SW, y0 = SH, x1 = -1, y1 = -1;
+      for (let y = 0; y < SH; y++)
+        for (let x = 0; x < SW; x++)
+          if (data[(y * SW + x) * 4 + 3] > 0) {
+            x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+            y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+          }
+      return x1 >= 0 ? [x0, y0, x1, y1] : null;
+    };
+    // Gerüste für Symbole liegen um die Höhe 40; Bildmitte darauf legen
+    const at = (zoom: number): HTMLCanvasElement => renderSprite(fig, view, { zoom, originY: SH / 2 + 40 * zoom });
+    const first = bounds(at(1));
+    if (first) {
+      const size = Math.max(first[2] - first[0] + 1, first[3] - first[1] + 1);
+      const zoom = Math.min(3, (ICON - 4) / size);
+      const src = at(zoom);
+      const b = bounds(src) ?? first;
+      const w = b[2] - b[0] + 1, h = b[3] - b[1] + 1;
+      scales.set(itemId, zoom);
       const g = c.getContext('2d')!;
-      g.imageSmoothingEnabled = scale < 1;
-      const dw = w * scale, dh = h * scale;
-      const top = Math.round((ICON - dh) / 2);
-      g.drawImage(src, x0, y0, w, h, Math.round((ICON - dw) / 2), top, dw, dh);
-      bottoms.set(itemId, top + dh);
+      const top = Math.round((ICON - h) / 2);
+      g.drawImage(src, b[0], b[1], w, h, Math.round((ICON - w) / 2), top, w, h);
+      bottoms.set(itemId, top + h);
     }
   }
   cache.set(itemId, c);

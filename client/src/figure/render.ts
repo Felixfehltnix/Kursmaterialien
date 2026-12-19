@@ -93,7 +93,11 @@ const norm3 = (x: number, y: number, z: number): Vec3 => norm([x, y, z]);
 const LIGHTS: Vec3[] = [norm3(-0.5, 0.72, 0.55), norm3(0.1, 0.7, 0.7), norm3(0.42, 0.68, 0.6), norm3(-0.2, 0.75, 0.6), norm3(-0.5, 0.72, 0.55)];
 
 /** Rendert eine Figur in Ansicht 0–4 (vorn, schräg vorn, Seite, schräg hinten, hinten; alle nach rechts gewandt). */
-export function renderSprite(fig: Figure, view: number): SpriteCanvas {
+export function renderSprite(fig: Figure, view: number, opts: { zoom?: number; originY?: number } = {}): SpriteCanvas {
+  // Zoom: wie viele Bildpixel ein Figurenpixel bekommt. Für Symbole wird direkt in Zielgröße
+  // gerendert statt nachträglich hochskaliert – so bleibt jedes Pixel scharf.
+  const Z = opts.zoom ?? 1;
+  const OYZ = opts.originY ?? OY;
   const a = (view * Math.PI) / 4, ca = Math.cos(a), sa = Math.sin(a);
   const rot = (p: Vec3): Vec3 => [p[0] * ca + p[2] * sa, p[1], -p[0] * sa + p[2] * ca];
   const inv = (p: Vec3): Vec3 => [p[0] * ca - p[2] * sa, p[1], p[0] * sa + p[2] * ca];
@@ -117,12 +121,12 @@ export function renderSprite(fig: Figure, view: number): SpriteCanvas {
 
   for (const P of fig.prims) {
     if (P.t === 's') {
-      const v = rot(P.c), r = P.r, cx = OX + v[0], cy = OY - v[1];
-      for (let j = Math.floor(cy - r); j <= Math.ceil(cy + r); j++) {
+      const v = rot(P.c), r = P.r, cx = OX + v[0] * Z, cy = OYZ - v[1] * Z, rp = r * Z;
+      for (let j = Math.floor(cy - rp); j <= Math.ceil(cy + rp); j++) {
         if (j < 0 || j >= SH) continue;
-        for (let i = Math.floor(cx - r); i <= Math.ceil(cx + r); i++) {
+        for (let i = Math.floor(cx - rp); i <= Math.ceil(cx + rp); i++) {
           if (i < 0 || i >= SW) continue;
-          const dx = i + 0.5 - cx, dy = cy - (j + 0.5), d2 = dx * dx + dy * dy;
+          const dx = (i + 0.5 - cx) / Z, dy = (cy - (j + 0.5)) / Z, d2 = dx * dx + dy * dy;
           if (d2 > r * r) continue;
           const dz = Math.sqrt(r * r - d2), z = v[2] + dz, k = j * SW + i;
           if (z <= depth[k]) continue;
@@ -134,7 +138,7 @@ export function renderSprite(fig: Figure, view: number): SpriteCanvas {
         }
       }
     } else {
-      const v = rot(P.c), R = P.R, rm = Math.max(R[0], R[1], R[2]), cx = OX + v[0], cy = OY - v[1];
+      const v = rot(P.c), R = P.R, rm = Math.max(R[0], R[1], R[2]) * Z, cx = OX + v[0] * Z, cy = OYZ - v[1] * Z;
       const yaw = P.yaw ?? 0;
       const dL = rotY(dirC, -yaw);
       const e: Vec3 = [dL[0] / R[0], dL[1] / R[1], dL[2] / R[2]];
@@ -143,7 +147,7 @@ export function renderSprite(fig: Figure, view: number): SpriteCanvas {
         if (j < 0 || j >= SH) continue;
         for (let i = Math.floor(cx - rm); i <= Math.ceil(cx + rm); i++) {
           if (i < 0 || i >= SW) continue;
-          const o = inv([i + 0.5 - OX, OY - (j + 0.5), 200]);
+          const o = inv([(i + 0.5 - OX) / Z, (OYZ - (j + 0.5)) / Z, 200]);
           const oL = rotY(sub(o, P.c), -yaw);
           const q: Vec3 = [oL[0] / R[0], oL[1] / R[1], oL[2] / R[2]];
           const Bq = 2 * (q[0] * e[0] + q[1] * e[1] + q[2] * e[2]);
@@ -207,7 +211,7 @@ export function renderSprite(fig: Figure, view: number): SpriteCanvas {
     const cn = rot(sub(e.p, e.c));
     const nz = cn[2] / Math.hypot(cn[0], cn[1], cn[2]);
     if (nz < 0.3) continue;
-    const v = rot(e.p), i = Math.floor(OX + v[0]), j = Math.floor(OY - v[1]);
+    const v = rot(e.p), i = Math.floor(OX + v[0] * Z), j = Math.floor(OYZ - v[1] * Z);
     const k = j * SW + i;
     if (k < 0 || k >= N || mat[k] < 0 || keys[mat[k]] !== 'skin' || Math.abs(depth[k] - v[2]) > 3) continue;
     const r = fig.mats.eye.r;
