@@ -182,7 +182,7 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 | --- | --- | --- |
 | 1 | Waldkarte mit Weg, Lichtung und Weiher; Laufen; Übungspuppen; Novice-Angriffe; Werte verteilen | ✅ |
 | 1b | Neue Spielfigur (Pixel, fünf Richtungen, Ebenen), Charaktererstellung, Schlag mit Comic-Effekten | ✅ |
-| 2 | Erste Monster mit KI, Erfahrung, Base- und Job-Level, Tod und Wiederbelebung | |
+| 2 | Erste Monster mit KI, Erfahrung, Base- und Job-Level, Tod und Wiederbelebung | 🟡 Glibber-Familie (4 Arten, Zwischengegner), Erfahrung, Level, Umfallen und Aufstehen fertig; weitere Gegner offen |
 | 3 | Inventar, Beute, Ausrüstung mit sichtbarer Waffe, Schild und Kopfschmuck, Gewicht; eine kleine Siedlung mit Händler | 🟡 Inventar, Ausrüstung, Bodenbeute und Gewicht fertig; Siedlung und Händler offen |
 | 4 | Speichern (Konten, Figuren), mehrere Karten mit Übergängen | |
 | 5 | Erste Klassen (Entwurf + Jobwechsel-Prüfung), Skillbäume | |

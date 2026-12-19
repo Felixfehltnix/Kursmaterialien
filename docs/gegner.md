@@ -1,8 +1,8 @@
 # Gegner und Beute – Entwurf für die erste Welt
 
-Stand: Entwurf zum Abnehmen. Umgesetzt ist bisher nur das Dropsystem selbst (mit der
-Übungspuppe als vorläufigem Gegner). Jeder Gegner und jeder neue Gegenstand entsteht einzeln,
-mit Vorschau, wie beim Holzschild.
+Stand: Das Dropsystem und die Glibber der ersten Welt (Glibber, Moosglibber, Bachglibber,
+Urglibber) sind im Spiel. Die übrigen Gegner sind noch Entwurf. Jeder Gegner und jeder neue
+Gegenstand entsteht einzeln, mit Vorschau, wie beim Holzschild.
 
 ## Dropsystem
 
@@ -79,6 +79,29 @@ sie. Die Familie zieht sich durch mehrere Welten – die ersten drei leben in de
 | Frostglibber | 24 | 1 100 | eisblau mit Reif, Eiskristalle | greift an, verlangsamt | Frostkamm (später) |
 | Nebelglibber | 30 | 1 500 | blasslila, schwebt, Schwaden, leuchtende Augen, kein Lächeln | greift an, Geist | Nebelmoor (später) |
 | **Urglibber** | 20 | 9 000 | etwa 1,5 m, große Blätterkrone mit Blüte | seltener Zwischengegner, ruft Glibber herbei, Bauchklatscher trifft alle in der Nähe | Lichtung am Moosbach, etwa alle 2 Stunden |
+
+**Im Spiel** (Werte in `shared/src/monsters.ts`):
+
+| Glibber | Anzahl | Wiederkehr | ATK | EXP (Base/Job) |
+| --- | --- | --- | --- | --- |
+| Glibber | 8 auf den Wiesen | 30 s | 7–10 | 6 / 4 |
+| Moosglibber | 6 im Wald | 40 s | 16–22 | 24 / 16 |
+| Bachglibber | 4 am Wasser | 60 s | 30–40 | 70 / 48 |
+| Urglibber | 1 auf der Lichtung (12–24 Felder vom Start) | beim Serverstart, dann 2 Stunden nach dem Umfallen | 60–85 | 1 400 / 900 |
+
+- Glibber hüpfen um ihren Heimatplatz. Friedliche schlagen erst zurück, wenn man sie angreift.
+  Moosglibber in der Nähe helfen einander. Der Urglibber greift von selbst an (ab 5 Feldern),
+  ruft bei 70 % und 35 % HP je 2–4 Glibber herbei und klatscht etwa alle 9 Sekunden auf alle
+  Figuren im Umkreis von 2 Feldern (1,5-facher Schaden).
+- Wer sich zu weit vom Heimatplatz entfernt, wird nicht weiter verfolgt.
+- Erfahrung wird nach Schadensanteil verteilt, die Beute gehört 3 Sekunden lang dem, der am
+  meisten Schaden gemacht hat.
+- Gegenstände, die es noch nicht gibt (Glibberschleim, Grashalm, Kerne, Kappe, Faustschild,
+  Großer Apfel, Blütenkrone), stehen schon in den Tabellen, fallen aber erst, wenn sie fertig sind.
+- **Umfallen:** Gegner können die Figur umhauen. Sie bleibt liegen, bis man „Am Startpunkt
+  aufstehen“ wählt, und steht dort mit halben HP und SP wieder auf. Danach übersehen
+  angriffslustige Gegner sie 5 Sekunden lang (bis zum ersten eigenen Angriff). Vorerst gibt es
+  keinen Erfahrungsverlust.
 
 Beute der Familie (Entwurf): jede Art ihr eigener Schleim (häufig) und ein eigener Kern
 (Fundstück, sehr selten); dazu je ein Verbrauchsgut und ein Ausrüstungsteil – Moosglibber: Kappe 1 %,
@@ -157,7 +180,8 @@ sollte.
 
 ## Was noch zu klären ist
 
-- Welche Gegner zuerst? Vorschlag: Glibber (einfach, prüft das ganze Gegner-System), dann der
-  Strohwicht (macht den Holzschild zur echten Jagdbeute).
+- ~~Welche Gegner zuerst?~~ Glibber sind im Spiel; als Nächstes der Strohwicht (macht den
+  Holzschild zur echten Jagdbeute).
+- Erfahrungsverlust beim Umfallen: ja oder nein, und wie viel?
 - Wie gruselig darf der Wurzelgreis werden?
 - ~~Sollen Gegner nachts anders sein?~~ Entschieden: Nein, Gegner verhalten sich tags und nachts gleich.

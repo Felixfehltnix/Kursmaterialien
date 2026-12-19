@@ -34,6 +34,11 @@ import {
   findPath,
   generateForestClearing,
   physicalAttack,
+  AGGRO_RANGE,
+  Ground,
+  LOOT_PRIORITY_MS,
+  MONSTER_DEFS,
+  type MonsterDef,
   DROP_TABLES,
   rollDrops,
   baseExpToNext,
@@ -66,6 +71,8 @@ interface PlayerData {
   stats: Stats;
   statPoints: number;
   sp: number;
+  /** Nach dem Aufstehen kurz unbemerkt von angriffslustigen Gegnern (endet mit dem ersten eigenen Angriff) */
+  protectedUntil?: number;
   weaponAtk: number;
   armorDef: number;
   derived: Derived;
@@ -104,6 +111,25 @@ interface Entity {
   walk: Walk | null;
   player?: PlayerData;
   dummy?: DummyData;
+  mon?: MonsterData;
+}
+
+interface MonsterData {
+  def: MonsterDef;
+  /** Wo der Gegner lebt; dorthin kehrt er zurück */
+  home: [number, number];
+  target: number | null;
+  nextMoveAt: number;
+  nextAttackAt: number;
+  lastRepathAt: number;
+  /** Schaden je Figur – für Erfahrung und Beutevorrecht */
+  damage: Map<number, number>;
+  removeAt: number;
+  /** Zwischengegner: nächster Bauchklatscher, schon gerufene Helfer */
+  slamAt: number;
+  summoned: number;
+  /** Von einem Zwischengegner gerufen: kommt nach dem Umfallen nicht wieder */
+  minion: boolean;
 }
 
 const REGEN_MS = 4000;
@@ -113,6 +139,14 @@ const DUMMY_REVIVE_MS = 3000;
 const DUMMY_EXP = { base: 14, job: 10 };
 const GROUND_DESPAWN_MS = 120_000;
 const SPOT_RESPAWN_MS = 60_000;
+/** So lange liegt ein umgefallener Gegner, bevor er verschwindet (Zerfließen) */
+const MONSTER_CORPSE_MS = 2500;
+/** Helfer in der Nähe (Zellen) */
+const ASSIST_RANGE = 7;
+/** Wiederbelebung am Startpunkt mit diesem Anteil an HP und SP */
+const RESPAWN_SHARE = 0.5;
+/** So lange übersehen angriffslustige Gegner eine gerade aufgestandene Figur. */
+export const RESPAWN_PROTECT_MS = 5000;
 
 const cheb = (ax: number, ay: number, bx: number, by: number): number => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
@@ -123,10 +157,14 @@ export class Game {
   private nextId = 1;
   private lastRegen = 0;
   /** Gegenstände auf dem Boden */
-  private readonly ground = new Map<number, GroundItem & { despawnAt: number; spot: number | null }>();
+  private readonly ground = new Map<number, GroundItem & { despawnAt: number; spot: number | null; owner: number | null; ownerUntil: number }>();
   private nextGroundId = 1;
   /** Fundstellen: dort liegt zu Beginn etwas, und es kommt nach dem Aufheben wieder */
   private readonly spots: { x: number; y: number; itemId: string; count: number; respawnAt: number; current: number | null }[] = [];
+  /** Wo welche Gegner auftauchen können, nach Lebensraum */
+  private readonly habitats = new Map<string, [number, number][]>();
+  /** Gegner, die nach dem Umfallen wiederkommen */
+  private readonly respawns: { defId: string; at: number }[] = [];
 
   constructor(
     seed = 1907,
@@ -150,6 +188,8 @@ export class Game {
         dummy: { lastHitAt: 0, reviveAt: 0, def: 3, flee: 5 },
       });
     }
+    this.findHabitats();
+    for (const def of Object.values(MONSTER_DEFS)) for (let i = 0; i < def.count; i++) this.spawnMonster(def.id);
   }
 
   private add(e: Omit<Entity, 'id' | 'sitting' | 'dead' | 'walk' | 'headDir'>): Entity {
@@ -234,6 +274,10 @@ export class Game {
   handle(id: number, msg: ClientMessage): void {
     const e = this.entities.get(id);
     const p = e?.player;
+    if (e && p && e.dead && msg.t === 'respawn') {
+      this.respawnPlayer(e, p);
+      return;
+    }
     if (!e || !p || e.dead) return;
     switch (msg.t) {
       case 'move': {
@@ -247,11 +291,12 @@ export class Game {
       }
       case 'attack': {
         const t = this.entities.get(msg.target);
-        if (!t || t.id === e.id || t.kind !== 'dummy' || t.dead) return;
+        if (!t || t.id === e.id || (t.kind !== 'dummy' && t.kind !== 'monster') || t.dead) return;
         if (e.sitting) this.setSitting(e, false);
         p.target = t.id;
         p.pickup = null;
         p.pendingSkill = null;
+        p.protectedUntil = 0;
         return;
       }
       case 'skill': {
@@ -261,7 +306,7 @@ export class Game {
           return;
         }
         const t = this.entities.get(msg.target);
-        if (!skill || skill.kind !== 'attack' || !t || t.kind !== 'dummy' || t.dead) return;
+        if (!skill || skill.kind !== 'attack' || !t || (t.kind !== 'dummy' && t.kind !== 'monster') || t.dead) return;
         if (p.sp < skill.sp) {
           p.conn.send({ t: 'info', text: 'Nicht genug SP.' });
           return;
@@ -269,6 +314,7 @@ export class Game {
         if (e.sitting) this.setSitting(e, false);
         p.target = t.id;
         p.pendingSkill = skill.id;
+        p.protectedUntil = 0;
         return;
       }
       case 'sit': {
@@ -325,6 +371,13 @@ export class Game {
       if (e.walk) this.advanceWalk(e, now);
       if (e.player) this.playerTick(e, e.player, now);
       if (e.dummy) this.dummyTick(e, e.dummy, now);
+      if (e.mon) this.monsterTick(e, e.mon, now);
+    }
+    for (let i = this.respawns.length - 1; i >= 0; i--) {
+      if (now >= this.respawns[i].at) {
+        this.spawnMonster(this.respawns[i].defId);
+        this.respawns.splice(i, 1);
+      }
     }
     this.groundTick(now);
     if (now - this.lastRegen >= REGEN_MS) {
@@ -384,7 +437,7 @@ export class Game {
     }
     e.dir = directionTo(e.x, e.y, t.x, t.y);
     e.headDir = e.dir;
-    const defense = t.dummy ? { def: t.dummy.def, flee: t.dummy.flee } : { def: 0, flee: 0 };
+    const defense = t.dummy ? { def: t.dummy.def, flee: t.dummy.flee } : t.mon ? { def: t.mon.def.def, flee: t.mon.def.flee } : { def: 0, flee: 0 };
     const res = physicalAttack(p.derived, defense, this.rand, skill?.multiplier ?? 1);
     if (skill) {
       p.sp -= skill.sp;
@@ -397,6 +450,8 @@ export class Game {
     this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: skill?.id });
     if (!res.miss) t.hp = Math.max(0, t.hp - res.damage);
     if (t.dummy) t.dummy.lastHitAt = now;
+    if (t.mon && !res.miss) this.monsterHurt(t, t.mon, e, res.damage, now);
+    else if (t.mon) this.monsterProvoked(t, t.mon, e);
     this.broadcast({
       t: 'hit',
       src: e.id,
@@ -414,6 +469,7 @@ export class Game {
       this.broadcast({ t: 'dead', id: t.id });
       p.target = null;
       // Übungspuppen geben fürs Erste etwas Erfahrung, bis es Monster gibt
+      if (t.mon) this.monsterDie(t, t.mon, now);
       if (t.dummy) {
         this.gainExp(e, DUMMY_EXP.base, DUMMY_EXP.job);
         // Beute nach der Droptabelle der Puppe, jeder Fund fliegt in eine eigene Richtung
@@ -500,6 +556,233 @@ export class Game {
       p.sp = sp;
       this.sendSelf(e);
     }
+  }
+
+  // ------------------------------------------------------------ Gegner
+
+  /** Zellen je Lebensraum: Wiese, Wald, Wasserrand, Lichtung (für den Urglibber). */
+  private findHabitats(): void {
+    const m = this.map, s = m.playerSpawn;
+    const meadow: [number, number][] = [], forest: [number, number][] = [], water: [number, number][] = [], clearing: [number, number][] = [];
+    const nearDummy = (x: number, y: number): boolean => m.dummySpawns.some((d) => cheb(d.x, d.y, x, y) <= 2);
+    const nearWater = (x: number, y: number): boolean => {
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < m.width && yy < m.height && m.ground[yy * m.width + xx] === Ground.Water) return true;
+      }
+      return false;
+    };
+    for (let y = 1; y < m.height - 1; y++)
+      for (let x = 1; x < m.width - 1; x++) {
+        if (!isWalkable(m, x, y) || cheb(s.x, s.y, x, y) < 5 || nearDummy(x, y)) continue;
+        const g = m.ground[y * m.width + x];
+        if (nearWater(x, y)) water.push([x, y]);
+        else if (g === Ground.Forest || g === Ground.Moss) forest.push([x, y]);
+        else if (g === Ground.Grass || g === Ground.Meadow) {
+          meadow.push([x, y]);
+          const d = cheb(s.x, s.y, x, y);
+          if (d >= 12 && d <= 24) clearing.push([x, y]);
+        }
+      }
+    this.habitats.set('meadow', meadow);
+    this.habitats.set('forest', forest.length ? forest : meadow);
+    this.habitats.set('water', water.length ? water : meadow);
+    this.habitats.set('clearing', clearing.length ? clearing : meadow);
+  }
+
+  private spawnMonster(defId: string, at?: [number, number], minion = false): Entity | null {
+    const def = MONSTER_DEFS[defId];
+    const cells = this.habitats.get(def.habitat) ?? [];
+    const pos = at ?? cells[Math.floor(this.rand() * cells.length)];
+    if (!pos) return null;
+    const now = this.now();
+    return this.add({
+      kind: 'monster',
+      name: def.name,
+      x: pos[0],
+      y: pos[1],
+      dir: Math.floor(this.rand() * 8),
+      hp: def.hp,
+      maxHp: def.hp,
+      look: null,
+      mon: {
+        def, home: [pos[0], pos[1]], target: null, nextMoveAt: now + 1000 + this.rand() * 4000, nextAttackAt: 0, lastRepathAt: 0,
+        damage: new Map(), removeAt: 0, slamAt: 0, summoned: 0, minion,
+      },
+    });
+  }
+
+  private monsterTick(e: Entity, m: MonsterData, now: number): void {
+    if (e.dead) {
+      // Nach dem Zerfließen verschwinden und später an anderer Stelle wiederkommen
+      if (now >= m.removeAt) {
+        this.entities.delete(e.id);
+        this.broadcast({ t: 'despawn', id: e.id });
+        if (!m.minion) this.respawns.push({ defId: m.def.id, at: now + m.def.respawnMs });
+      }
+      return;
+    }
+    // Angriffslustige bemerken Figuren in der Nähe
+    if (m.target === null && m.def.behaviour === 'aggressive') {
+      let best: Entity | null = null, bd = AGGRO_RANGE + 1;
+      for (const o of this.entities.values()) {
+        if (!o.player || o.dead || (o.player.protectedUntil ?? 0) > now) continue;
+        const d = cheb(e.x, e.y, o.x, o.y);
+        if (d < bd) {
+          bd = d;
+          best = o;
+        }
+      }
+      if (best) m.target = best.id;
+    }
+    if (m.target !== null) {
+      const t = this.entities.get(m.target);
+      const tooFar = !t || t.dead || cheb(m.home[0], m.home[1], t.x, t.y) > m.def.leash + 4 || cheb(e.x, e.y, m.home[0], m.home[1]) > m.def.leash;
+      if (!t || tooFar) {
+        // aufgeben und heimkehren
+        m.target = null;
+        this.walkTo(e, m.home[0], m.home[1]);
+        m.nextMoveAt = now + 3000;
+        return;
+      }
+      if (m.def.boss) this.bossTick(e, m, t, now);
+      if (cheb(e.x, e.y, t.x, t.y) <= m.def.range) {
+        if (e.walk) this.stopWalk(e);
+        if (now >= m.nextAttackAt) this.monsterStrike(e, m, t, now);
+        return;
+      }
+      const end = e.walk ? e.walk.path[e.walk.path.length - 1] : null;
+      if ((!end || cheb(end[0], end[1], t.x, t.y) > m.def.range) && now - m.lastRepathAt > 400) {
+        m.lastRepathAt = now;
+        const [ox, oy] = this.walkOrigin(e);
+        const path = findPath(this.map, ox, oy, t.x, t.y);
+        if (path) {
+          while (path.length && cheb(path[path.length - 1][0], path[path.length - 1][1], t.x, t.y) < 1) path.pop();
+          this.startWalk(e, path, now);
+        }
+      }
+      return;
+    }
+    // Herumhüpfen rund um das Zuhause, mit Pausen
+    if (!e.walk && now >= m.nextMoveAt) {
+      m.nextMoveAt = now + 2500 + this.rand() * 4500;
+      for (let tries = 0; tries < 6; tries++) {
+        const x = m.home[0] + Math.round((this.rand() - 0.5) * 8), y = m.home[1] + Math.round((this.rand() - 0.5) * 8);
+        if (isWalkable(this.map, x, y) && (x !== e.x || y !== e.y)) {
+          this.walkTo(e, x, y);
+          break;
+        }
+      }
+    }
+  }
+
+  /** Angriff eines Gegners auf eine Figur. */
+  private monsterStrike(e: Entity, m: MonsterData, t: Entity, now: number, factor = 1, skill?: string): void {
+    const p = t.player;
+    if (!p) return;
+    m.nextAttackAt = now + m.def.attackDelay;
+    e.dir = directionTo(e.x, e.y, t.x, t.y);
+    e.headDir = e.dir;
+    const [lo, hi] = m.def.atk;
+    const attacker = { atk: (lo + hi) / 2, hit: m.def.hit, crit: 1, maxHp: 0, maxSp: 0, def: 0, flee: 0, attackDelay: m.def.attackDelay, hpRegen: 0, spRegen: 0 };
+    const res = physicalAttack(attacker, { def: p.derived.def, flee: p.derived.flee }, this.rand, factor);
+    this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill });
+    if (!res.miss) {
+      t.hp = Math.max(0, t.hp - res.damage);
+      if (t.sitting) this.setSitting(t, false);
+    }
+    this.broadcast({ t: 'hit', src: e.id, dst: t.id, damage: res.damage, crit: res.crit, miss: res.miss, skill, hp: t.hp, maxHp: t.maxHp });
+    this.sendSelf(t);
+    if (t.hp <= 0) this.playerDie(t, p);
+  }
+
+  /** Zwischengegner: Bauchklatscher gegen alle in der Nähe, Helfer rufen bei wenig HP. */
+  private bossTick(e: Entity, m: MonsterData, t: Entity, now: number): void {
+    const b = m.def.boss!;
+    if (m.slamAt === 0) m.slamAt = now + b.slam.everyMs;
+    if (now >= m.slamAt && cheb(e.x, e.y, t.x, t.y) <= b.slam.radius) {
+      m.slamAt = now + b.slam.everyMs;
+      for (const o of [...this.entities.values()]) {
+        if (o.player && !o.dead && cheb(e.x, e.y, o.x, o.y) <= b.slam.radius) this.monsterStrike(e, m, o, now, b.slam.factor, 'bauchklatscher');
+      }
+    }
+    const share = e.hp / e.maxHp;
+    if ((m.summoned === 0 && share < 0.7) || (m.summoned === 1 && share < 0.35)) {
+      m.summoned++;
+      const n = b.summonCount[0] + Math.floor(this.rand() * (b.summonCount[1] - b.summonCount[0] + 1));
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, x = e.x + Math.round(Math.cos(a) * 2), y = e.y + Math.round(Math.sin(a) * 2);
+        const minion = this.spawnMonster(b.summon, isWalkable(this.map, x, y) ? [x, y] : [e.x, e.y], true);
+        if (minion?.mon) minion.mon.target = t.id;
+      }
+    }
+  }
+
+  /** Gegner wurde getroffen: Schaden merken, zurückschlagen, Artgenossen helfen. */
+  private monsterHurt(t: Entity, m: MonsterData, by: Entity, damage: number, now: number): void {
+    m.damage.set(by.id, (m.damage.get(by.id) ?? 0) + damage);
+    this.monsterProvoked(t, m, by);
+    if (m.nextAttackAt < now) m.nextAttackAt = now + 500; // kurz zusammenzucken, dann zurückschlagen
+  }
+
+  /** Angegriffen (getroffen oder nicht): Angreifer ins Visier nehmen, Artgenossen rufen. */
+  private monsterProvoked(t: Entity, m: MonsterData, by: Entity): void {
+    if (m.target === null) m.target = by.id;
+    if (!m.def.assist) return;
+    for (const o of this.entities.values()) {
+      if (o === t || o.dead || !o.mon || o.mon.def.id !== m.def.id || o.mon.target !== null) continue;
+      if (cheb(o.x, o.y, t.x, t.y) <= ASSIST_RANGE) o.mon.target = by.id;
+    }
+  }
+
+  /** Gegner fällt um: Erfahrung nach Schadensanteil, Beute mit kurzem Vorrecht für den Sieger. */
+  private monsterDie(t: Entity, m: MonsterData, now: number): void {
+    if (t.walk) t.walk = null;
+    m.target = null;
+    m.removeAt = now + MONSTER_CORPSE_MS;
+    const total = [...m.damage.values()].reduce((a, b) => a + b, 0) || 1;
+    let top: number | null = null, topDmg = -1;
+    for (const [pid, dmg] of m.damage) {
+      const pe = this.entities.get(pid);
+      if (dmg > topDmg) {
+        topDmg = dmg;
+        top = pid;
+      }
+      if (pe?.player && !pe.dead) {
+        const share = dmg / total;
+        this.gainExp(pe, Math.max(1, Math.round(m.def.exp.base * share)), Math.max(1, Math.round(m.def.exp.job * share)));
+      }
+    }
+    for (const d of rollDrops(m.def.drops, this.rand)) this.tossItem(d.itemId, d.count, t.x + 0.5, t.y + 0.5, top);
+  }
+
+  /** Figur fällt um: Gegner lassen ab, Wiederbelebung am Startpunkt auf Wunsch. */
+  private playerDie(e: Entity, p: PlayerData): void {
+    e.dead = true;
+    e.hp = 0;
+    if (e.walk) this.stopWalk(e);
+    p.target = null;
+    p.pickup = null;
+    p.pendingSkill = null;
+    for (const o of this.entities.values()) if (o.mon?.target === e.id) o.mon.target = null;
+    this.broadcast({ t: 'dead', id: e.id });
+    p.conn.send({ t: 'info', text: 'Du bist umgefallen.' });
+    this.sendSelf(e);
+  }
+
+  private respawnPlayer(e: Entity, p: PlayerData): void {
+    const s = this.map.playerSpawn;
+    e.dead = false;
+    e.x = s.x;
+    e.y = s.y;
+    e.dir = 4;
+    e.headDir = 4;
+    e.hp = Math.max(1, Math.round(e.maxHp * RESPAWN_SHARE));
+    p.sp = Math.round(p.derived.maxSp * RESPAWN_SHARE);
+    p.protectedUntil = this.now() + RESPAWN_PROTECT_MS;
+    this.broadcast({ t: 'revive', id: e.id, hp: e.hp, maxHp: e.maxHp });
+    this.broadcast({ t: 'stop', id: e.id, x: e.x, y: e.y, dir: e.dir });
+    this.sendSelf(e);
   }
 
   // ------------------------------------------------------------ Gegenstände
@@ -614,7 +897,7 @@ export class Game {
    * Wirft einen Gegenstand von einem Punkt aus (Figur oder Gegner) in eine zufällige Richtung,
    * 0 bis 1,5 Meter weit, auf eine begehbare Stelle. Der Client zeigt den Bogen.
    */
-  tossItem(itemId: string, count: number, ox: number, oy: number): GroundItem {
+  tossItem(itemId: string, count: number, ox: number, oy: number, owner: number | null = null): GroundItem {
     let x = ox, y = oy;
     for (let tries = 0; tries < 8; tries++) {
       const a = this.rand() * Math.PI * 2, d = this.rand() * TOSS_RANGE;
@@ -625,11 +908,17 @@ export class Game {
         break;
       }
     }
-    return this.spawnGround(itemId, count, x, y, this.now() + GROUND_DESPAWN_MS, null, [ox, oy]);
+    const g = this.spawnGround(itemId, count, x, y, this.now() + GROUND_DESPAWN_MS, null, [ox, oy]);
+    if (owner !== null) {
+      const stored = this.ground.get(g.id)!;
+      stored.owner = owner;
+      stored.ownerUntil = this.now() + LOOT_PRIORITY_MS;
+    }
+    return g;
   }
 
   private spawnGround(itemId: string, count: number, x: number, y: number, despawnAt: number, spot: number | null, toss?: [number, number]): GroundItem {
-    const g = { id: this.nextGroundId++, itemId, count, x, y, despawnAt, spot };
+    const g = { id: this.nextGroundId++, itemId, count, x, y, despawnAt, spot, owner: null, ownerUntil: 0 };
     this.ground.set(g.id, g);
     this.broadcast({ t: 'groundAdd', item: { ...this.groundView(g), ...(toss ? { toss } : {}) } });
     return g;
@@ -649,6 +938,10 @@ export class Game {
     const [gx, gy] = groundCell(g);
     if (cheb(e.x, e.y, gx, gy) <= 1) {
       p.pickup = null;
+      if (g.owner !== null && g.owner !== e.id && this.now() < g.ownerUntil) {
+        p.conn.send({ t: 'info', text: 'Das gehört noch einen Moment dem Sieger.' });
+        return;
+      }
       if (e.walk) this.stopWalk(e);
       const extra = (ITEMS[g.itemId]?.weight ?? 0) * g.count;
       if (this.weightOf(p) + extra > this.carryLimit(p)) {
@@ -739,6 +1032,11 @@ export class Game {
     return w && w.next < w.path.length ? w.path[w.next] : [e.x, e.y];
   }
 
+  /** Lauftempo: Figuren einheitlich, Gegner je nach Art. */
+  private walkSpeed(e: Entity): number {
+    return e.mon ? e.mon.def.msPerCell : WALK_MS_PER_CELL;
+  }
+
   /** Startet einen Weg, der an walkOrigin(e) beginnt. */
   private startWalk(e: Entity, path: [number, number][], now: number): void {
     const w = e.walk;
@@ -748,13 +1046,13 @@ export class Game {
       const step = w.path[w.next];
       const full: [number, number][] = [step, ...path];
       const startedAt = w.nextAt - stepCost([e.x, e.y], step, w.msPerCell);
-      walk = { from: [e.x, e.y], path: full, msPerCell: WALK_MS_PER_CELL, startedAt, next: 0, nextAt: w.nextAt };
+      walk = { from: [e.x, e.y], path: full, msPerCell: this.walkSpeed(e), startedAt, next: 0, nextAt: w.nextAt };
     } else {
       if (path.length === 0) {
         if (w) this.stopWalk(e);
         return;
       }
-      walk = { from: [e.x, e.y], path, msPerCell: WALK_MS_PER_CELL, startedAt: now, next: 0, nextAt: 0 };
+      walk = { from: [e.x, e.y], path, msPerCell: this.walkSpeed(e), startedAt: now, next: 0, nextAt: 0 };
       walk.nextAt = now + stepCost(walk.from, path[0], walk.msPerCell);
     }
     e.walk = walk;
@@ -820,6 +1118,7 @@ export class Game {
       sitting: e.sitting,
       dead: e.dead,
       look: e.look ? { ...e.look } : null,
+      ...(e.mon ? { monster: e.mon.def.id } : {}),
       walk: e.walk
         ? { from: e.walk.from, path: e.walk.path, msPerCell: e.walk.msPerCell, startedAt: e.walk.startedAt }
         : null,

@@ -16,7 +16,7 @@ Dann http://localhost:5173 öffnen. Zuerst erstellst du eine Figur (Name, Geschl
 Frisur, Haarfarbe); der Browser merkt sie sich für das nächste Mal. Der Spielserver läuft auf
 Port 7400, Vite leitet `/ws` dorthin. Mehrere Browser-Tabs sind mehrere Spieler.
 
-**Steuerung:** Linksklick auf den Boden zum Laufen, auf eine Übungspuppe zum Angreifen.
+**Steuerung:** Linksklick auf den Boden zum Laufen, auf einen Gegner oder eine Übungspuppe zum Angreifen.
 Linke Maustaste gedrückt halten: Die Figur folgt dem Mauszeiger. Im Sitzen oder mit gedrückter
 Shift-Taste dreht ein Klick nur die Blickrichtung: erst den Kopf, beim nächsten Klick den Körper.
 `1`–`9` Skillleiste (Tasten änderbar), `X` hinsetzen, `A` Werte, `I` Inventar, `S` Skillbuch, `O` Optionen,
@@ -29,6 +29,7 @@ rechte Maustaste Kamera drehen, Mausrad Zoom.
 | `npm test` | Tests (Karte, Wegfindung, Kampf, Aussehen, Server-Ablauf) |
 | `npm run lint` / `npm run typecheck` | Prüfungen |
 | `npm run build` und `npm start` | Produktionsbau: ein Server liefert Spiel und Seite auf Port 7400 |
+| `npm run build:vorschau:gegner` | Vorschauseite der Gegner (Glibber-Familie) |
 | `npm run build:offline` | Einzelspieler-Testversion ohne Server: `dist/offline/swift-tuttle.html` (der Spielserver läuft im Browser) |
 
 ## Aufbau

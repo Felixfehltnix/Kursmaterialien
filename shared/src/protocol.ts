@@ -4,7 +4,7 @@ import type { EquipSlot, GroundItem, InvItem } from './items.js';
 import type { Look } from './look.js';
 import type { Derived, StatKey, Stats } from './stats.js';
 
-export type EntityKind = 'player' | 'dummy';
+export type EntityKind = 'player' | 'dummy' | 'monster';
 
 export interface EntityState {
   id: number;
@@ -22,6 +22,8 @@ export interface EntityState {
   dead: boolean;
   /** Aussehen von Spielfiguren (Puppen haben keins) */
   look: Look | null;
+  /** Art eines Gegners (siehe MONSTER_DEFS) */
+  monster?: string;
   /** Laufender Weg, falls die Figur sich bewegt */
   walk: WalkState | null;
 }
@@ -95,6 +97,7 @@ export type ClientMessage =
   | { t: 'attack'; target: number }
   | { t: 'skill'; skill: string; target: number }
   | { t: 'sit' }
+  | { t: 'respawn' }
   | { t: 'face'; dir: number }
   | { t: 'stat'; stat: StatKey };
 

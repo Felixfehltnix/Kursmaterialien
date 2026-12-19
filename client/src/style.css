@@ -92,6 +92,8 @@ body.over-target #game { cursor: pointer; }
   color: #fff; text-shadow: 0 0 3px rgb(0 0 0 / 0.75), 0 1px 1px rgb(0 0 0 / 0.6);
 }
 .name-label.self { color: #fff4c9; }
+.name-label.monster { color: #e9f2df; }
+.name-label.boss { color: #ffd88a; }
 .hp-bar { position: absolute; width: 40px; height: 5px; transform: translate(-50%, 0); background: rgb(30 24 18 / 0.6); border-radius: 2px; overflow: hidden; border: 1px solid rgb(0 0 0 / 0.4); }
 .hp-bar div { height: 100%; background: #7cc463; }
 .hp-bar div.low { background: #e0704f; }
@@ -105,6 +107,7 @@ body.over-target #game { cursor: pointer; }
 .dmg.crit { color: #ffd34d; font-size: 26px; }
 .dmg.skill { color: #ffb38a; font-size: 24px; }
 .dmg.miss { color: #a9d4ff; font-size: 16px; }
+.dmg.taken { color: #ff6b5a; font-size: 19px; }
 @keyframes dmg-pop {
   0% { transform: translate(-50%, -50%) scale(0.6); opacity: 1; }
   15% { transform: translate(calc(-50% + var(--drift) * 0.2), calc(-50% - 36px)) scale(1.15); }
@@ -232,3 +235,18 @@ body.over-target #game { cursor: pointer; }
 .weight-bar .fill.over90 { background: var(--hp); }
 .inv-hint { font-size: 11px; }
 .item-label { color: #fff4c9; }
+
+/* Umgefallen: ruhiger Hinweis unten in der Mitte */
+#respawn {
+  position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 20;
+  padding: 14px 20px; text-align: center; color: #f4ead4;
+  background: rgb(36 30 22 / 0.88); border: 1px solid rgb(255 236 190 / 0.25); border-radius: 8px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+#respawn[hidden] { display: none; }
+#respawn p { margin: 0 0 10px; font-weight: 700; }
+#respawn button {
+  font: inherit; padding: 6px 14px; cursor: pointer; color: #2a2116;
+  background: #e8cf8f; border: 1px solid #8a6d36; border-radius: 5px;
+}
+#respawn button:hover { background: #f2dca4; }

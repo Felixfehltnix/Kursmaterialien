@@ -1,7 +1,7 @@
 // Einstiegspunkt des Clients: Szene, Kamera, Eingabe, Server-Nachrichten und Bildschleife.
 
 import * as THREE from 'three';
-import { type EntityState, type GroundItem, SKILLS, type SelfState, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
+import { type EntityState, type GroundItem, MONSTER_DEFS, SKILLS, type SelfState, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
 import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
 import { EntityView } from './entities.js';
 import { GroundView } from './ground.js';
@@ -39,6 +39,13 @@ let meSitting = false;
 const ground = new Map<number, GroundView>();
 let selfState: SelfState | null = null;
 
+// Umgefallen: Hinweis mit Knopf, um am Startpunkt wieder aufzustehen
+const respawnBox = document.createElement('div');
+respawnBox.id = 'respawn';
+respawnBox.hidden = true;
+respawnBox.innerHTML = '<p>Du bist umgefallen.</p><button type="button">Am Startpunkt aufstehen</button>';
+respawnBox.querySelector('button')!.addEventListener('click', () => net.send({ t: 'respawn' }));
+document.body.append(respawnBox);
 const hud = new Hud({ raiseStat: (stat) => net.send({ t: 'stat', stat }) });
 
 // Skillleiste, Skillbuch, Optionen und Inventar
@@ -144,7 +151,8 @@ function handle(msg: ServerMessage): void {
         if (!msg.miss) t.hurt(performance.now());
         const p = project(t.headPosition(camUp));
         const text = msg.miss ? 'Daneben' : String(msg.damage);
-        const kind = msg.miss ? 'miss' : msg.crit ? 'crit' : msg.skill ? 'skill' : 'normal';
+        // Schaden an der eigenen Figur rot, damit man ihn sofort von eigenen Treffern unterscheidet
+        const kind = msg.miss ? 'miss' : msg.dst === myId ? 'taken' : msg.crit ? 'crit' : msg.skill ? 'skill' : 'normal';
         hud.damageNumber(p.x, p.y, text, kind);
       }, delay);
       return;
@@ -153,10 +161,14 @@ function handle(msg: ServerMessage): void {
       const e = entities.get(msg.id);
       e?.setDead(true, now);
       if (msg.id === target) target = null;
-      if (e) hud.info(`${e.state.name} fällt um.`);
+      if (msg.id === myId) {
+        target = null;
+        respawnBox.hidden = false;
+      } else if (e && e.state.kind !== 'monster') hud.info(`${e.state.name} fällt um.`);
       return;
     }
     case 'revive':
+      if (msg.id === myId) respawnBox.hidden = true;
       entities.get(msg.id)?.setDead(false, now);
       entities.get(msg.id)?.updateHp(msg.hp, msg.maxHp);
       return;
@@ -221,6 +233,12 @@ function addEntity(e: EntityState): void {
   if (!world || entities.has(e.id)) return;
   const view = new EntityView(e, world, scene, overlay);
   if (e.id === myId) view.label.classList.add('self');
+  const def = e.monster ? MONSTER_DEFS[e.monster] : undefined;
+  if (def) {
+    view.label.textContent = `${def.name} · Lv ${def.level}`;
+    view.label.classList.add(def.boss ? 'boss' : 'monster');
+  }
+  if (e.id === myId) respawnBox.hidden = !e.dead;
   entities.set(e.id, view);
 }
 
@@ -291,7 +309,7 @@ canvas.addEventListener('pointerdown', (e) => {
     net.send({ t: 'pickup', id: item.item.id });
     return;
   }
-  if (entity && entity.state.kind === 'dummy') {
+  if (entity && (entity.state.kind === 'dummy' || entity.state.kind === 'monster')) {
     target = entity.id;
     if (hud.armed) {
       net.send({ t: 'skill', skill: hud.armed, target: entity.id });
@@ -456,14 +474,14 @@ function frame(now: number): void {
   } else itemLabel.hidden = true;
   for (const e of entities.values()) {
     e.update(now, serverNow, cam.yaw);
-    // Namen bei Ziel, Maus und eigener Figur; HP-Balken bei Puppen und eigener Figur
-    const showName = e.id === myId || e.id === hovered || e.id === target;
+    // Namen bei Ziel, Maus und eigener Figur; HP-Balken bei verletzten Puppen und Gegnern, dem Ziel und der eigenen Figur
+    const showName = (e.id === myId || e.id === hovered || e.id === target) && !(e.monster && e.state.dead);
     const head = project(e.headPosition(camUp));
     const foot = project(e.footPosition());
     e.label.hidden = !showName || !head.visible;
     e.label.style.left = `${head.x}px`;
     e.label.style.top = `${head.y - 26}px`;
-    const showHp = (e.state.kind === 'dummy' && e.state.hp < e.state.maxHp) || e.id === myId || e.id === target;
+    const showHp = (e.state.kind !== 'player' && e.state.hp < e.state.maxHp) || e.id === myId || e.id === target;
     e.hpBar.hidden = !showHp || e.state.dead || !foot.visible;
     e.hpBar.style.left = `${foot.x}px`;
     e.hpBar.style.top = `${foot.y + 6}px`;

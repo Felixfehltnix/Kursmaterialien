@@ -3,12 +3,17 @@
 import * as THREE from 'three';
 import type { EntityState, Look, WalkState } from '../../shared/src/index.js';
 import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, dir8ForAngle, figureSprite, frameAt } from './figure/compose.js';
+import { GLIBBER_KINDS, type MonsterAnim } from './figure/monsters.js';
+import { monsterAnimMs, monsterFrame, monsterFrameAt, monsterHeightPx, monsterImpactMs, monsterSprite } from './figure/monster-sprites.js';
 import { FRAME_H, FRAME_W, POSE_FRAMES, type Pose, type SpriteSheet, type View, dummySheet } from './sprites.js';
 import type { World } from './world.js';
 
 const SPRITE_HEIGHT = 1.75; // Welteinheiten (Puppen)
 /** Spielfiguren: die Person ist etwa 82 von 100 Pixeln hoch und soll gut 1,75 Einheiten messen. */
 const FIGURE_SCALE = 1.75 / 82;
+/** Gegnerleichen verblassen zum Schluss (der Server entfernt sie nach 2,5 s). */
+const CORPSE_FADE_FROM = 1700;
+const CORPSE_FADE_MS = 800;
 const sheetCache = new Map<string, THREE.Texture>();
 
 function sheetTexture(key: string, make: () => SpriteSheet): { tex: THREE.Texture; sheet: SpriteSheet } {
@@ -50,6 +55,9 @@ export class EntityView {
   /** Spielfiguren zeichnen ihr aktuelles Bild in eine eigene kleine Leinwand. */
   private readonly figCanvas: HTMLCanvasElement | null = null;
   private figKey = '';
+  /** Gegner: Art und eigene Leinwand in der Größe ihres Bildes */
+  readonly monster: string | null = null;
+  private readonly monCanvas: HTMLCanvasElement | null = null;
   /** Blickrichtung in der Welt (x, z); beim Schlag genau zum Ziel */
   private face = new THREE.Vector2(0, 1);
   /** Blickrichtung des Kopfes 0–7; weicht beim Umschauen vom Körper ab */
@@ -74,16 +82,19 @@ export class EntityView {
   ) {
     this.id = state.id;
     this.state = state;
-    if (state.look) {
+    if (state.monster) {
+      this.monster = state.monster;
+      const fr = monsterFrame(state.monster);
+      this.monCanvas = document.createElement('canvas');
+      this.monCanvas.width = fr.w;
+      this.monCanvas.height = fr.h;
+      this.tex = pixelTexture(this.monCanvas);
+      this.sheet = null;
+    } else if (state.look) {
       this.figCanvas = document.createElement('canvas');
       this.figCanvas.width = SW;
       this.figCanvas.height = SH;
-      const tex = new THREE.CanvasTexture(this.figCanvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.magFilter = THREE.NearestFilter;
-      tex.minFilter = THREE.NearestFilter;
-      tex.generateMipmaps = false;
-      this.tex = tex;
+      this.tex = pixelTexture(this.figCanvas);
       this.sheet = null;
     } else {
       const made = sheetTexture('dummy', dummySheet);
@@ -91,9 +102,14 @@ export class EntityView {
       this.sheet = made.sheet;
       this.tex.repeat.set(1 / made.sheet.cols, 1 / made.sheet.rows);
     }
-    const mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, alphaTest: 0.5 });
+    // Gegner dürfen beim Verschwinden verblassen, daher eine niedrige Alphaschwelle
+    const mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, alphaTest: this.monster ? 0.02 : 0.5 });
     this.sprite = new THREE.Sprite(mat);
-    if (this.figCanvas) {
+    if (this.monCanvas) {
+      const fr = monsterFrame(this.monster!);
+      this.sprite.center.set(fr.footX / fr.w, 1 - fr.footY / fr.h);
+      this.sprite.scale.set(fr.w * FIGURE_SCALE, fr.h * FIGURE_SCALE, 1);
+    } else if (this.figCanvas) {
       this.sprite.center.set(OX / SW, 1 - OY / SH);
       this.sprite.scale.set(SW * FIGURE_SCALE, SH * FIGURE_SCALE, 1);
     } else {
@@ -107,6 +123,7 @@ export class EntityView {
       new THREE.CircleGeometry(0.32, 16).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x1a2416, transparent: true, opacity: 0.32, depthWrite: false }),
     );
+    if (this.monster) this.shadow.scale.setScalar(0.85 * (GLIBBER_KINDS[this.monster]?.scale ?? 1));
     scene.add(this.shadow);
 
     this.label = document.createElement('div');
@@ -161,12 +178,14 @@ export class EntityView {
   }
 
   private attackTotalMs(): number {
+    if (this.monster) return monsterAnimMs(this.monster, 'attack');
     const w = this.state.look?.weapon ?? 'none';
     return STYLES[STYLE_OF[w]].ms.reduce((a, b) => a + b, 0);
   }
 
   /** Millisekunden vom Beginn des Schlags bis zum Trefferbild. */
   impactDelay(): number {
+    if (this.monster) return monsterImpactMs(this.monster) * this.attackSpeed;
     if (!this.state.look) return 140;
     const ms = STYLES[STYLE_OF[this.state.look.weapon]].ms;
     return (ms[0] + ms[1] + ms[2]) * this.attackSpeed;
@@ -230,13 +249,73 @@ export class EntityView {
       this.pos.lerp(new THREE.Vector2(this.state.x + 0.5, this.state.y + 0.5), 0.2);
     }
 
-    if (this.figCanvas && this.state.look) {
+    if (this.monCanvas) {
+      this.drawMonster(now, moving, cameraYaw);
+    } else if (this.figCanvas && this.state.look) {
       this.drawFigure(now, moving, cameraYaw);
     } else this.drawSheet(now, moving, cameraYaw);
 
     const h = this.world.heightAt(this.pos.x, this.pos.y);
-    this.sprite.position.set(this.pos.x, h, this.pos.y);
+    // Umgefallene Spieler liegen: das Bild um 90° gedreht und etwas angehoben, damit nichts im Boden steckt
+    const lying = !!this.figCanvas && this.state.dead;
+    const mat = this.sprite.material as THREE.SpriteMaterial;
+    if (lying !== (mat.rotation !== 0)) {
+      mat.rotation = lying ? Math.PI / 2 : 0;
+      if (lying) this.sprite.center.set(0.5, 0.5);
+      else this.sprite.center.set(OX / SW, 1 - OY / SH);
+    }
+    this.sprite.position.set(this.pos.x, h + (lying ? 0.32 : 0), this.pos.y);
     this.shadow.position.set(this.pos.x, h + 0.02, this.pos.y);
+  }
+
+  /** Blickrichtung im Bild (0–7) für einen Weltvektor, je nach Kameradrehung. */
+  private screen8(fx: number, fz: number, cameraYaw: number): number {
+    return dir8ForAngle(Math.atan2(fx * Math.cos(cameraYaw) - fz * Math.sin(cameraYaw), fx * Math.sin(cameraYaw) + fz * Math.cos(cameraYaw)));
+  }
+
+  private drawMonster(now: number, moving: boolean, cameraYaw: number): void {
+    const id = this.monster!;
+    if (moving) {
+      const [dx, dz] = DIR_VEC[this.dir] ?? DIR_VEC[0];
+      this.face.set(dx, dz).normalize();
+    }
+    const elapsed = now - this.poseStart;
+    let anim: MonsterAnim = moving ? 'move' : 'idle';
+    let t = now;
+    let hold = false;
+    if (this.state.dead) {
+      anim = 'die';
+      t = elapsed;
+      hold = true;
+    } else if (this.pose === 'attack') {
+      const scaled = elapsed / this.attackSpeed;
+      if (scaled >= monsterAnimMs(id, 'attack')) this.pose = 'idle';
+      else {
+        anim = 'attack';
+        t = scaled;
+      }
+    } else if (this.pose === 'hurt') {
+      if (elapsed >= monsterAnimMs(id, 'hurt')) this.pose = 'idle';
+      else {
+        anim = 'hurt';
+        t = elapsed;
+      }
+    }
+    // Leiche verblasst zum Schluss
+    const mat = this.sprite.material as THREE.SpriteMaterial;
+    const fade = this.state.dead ? Math.max(0, Math.min(1, (elapsed - CORPSE_FADE_FROM) / CORPSE_FADE_MS)) : 0;
+    mat.opacity = 1 - fade;
+    (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.32 * (1 - fade);
+    const f = monsterFrameAt(id, anim, t, hold);
+    const d8 = this.screen8(this.face.x, this.face.y, cameraYaw);
+    const key = `${anim}|${f}|${d8}`;
+    if (key === this.figKey) return;
+    this.figKey = key;
+    const c = this.monCanvas!;
+    const g = c.getContext('2d')!;
+    g.clearRect(0, 0, c.width, c.height);
+    g.drawImage(monsterSprite(id, anim, f, d8), 0, 0);
+    this.tex.needsUpdate = true;
   }
 
   private drawFigure(now: number, moving: boolean, cameraYaw: number): void {
@@ -263,8 +342,7 @@ export class EntityView {
     }
     const f = frameAt(anim, t, look.weapon);
     // Blickrichtung in Kamerakoordinaten: 0 = zur Kamera, +π/2 = nach rechts im Bild
-    const screen8 = (fx: number, fz: number): number =>
-      dir8ForAngle(Math.atan2(fx * Math.cos(cameraYaw) - fz * Math.sin(cameraYaw), fx * Math.sin(cameraYaw) + fz * Math.cos(cameraYaw)));
+    const screen8 = (fx: number, fz: number): number => this.screen8(fx, fz, cameraYaw);
     const body8 = screen8(this.face.x, this.face.y);
     // Der Kopf schaut nur im Stehen oder Sitzen eigenständig, beim Laufen und Schlagen mit dem Körper
     const [hx, hz] = DIR_VEC[this.headDir] ?? DIR_VEC[0];
@@ -303,7 +381,8 @@ export class EntityView {
    * daher wird entlang der Bild-Senkrechten der Kamera gemessen.
    */
   headPosition(cameraUp: THREE.Vector3): THREE.Vector3 {
-    return this.sprite.position.clone().addScaledVector(cameraUp, this.figCanvas ? 1.84 : SPRITE_HEIGHT * 0.92);
+    const up = this.monster ? monsterHeightPx(this.monster) * FIGURE_SCALE + 0.12 : this.figCanvas ? (this.state.dead ? 0.6 : 1.84) : SPRITE_HEIGHT * 0.92;
+    return this.sprite.position.clone().addScaledVector(cameraUp, up);
   }
 
   footPosition(): THREE.Vector3 {
@@ -318,6 +397,15 @@ export class EntityView {
     this.tex.dispose();
     (this.sprite.material as THREE.SpriteMaterial).dispose();
   }
+}
+
+function pixelTexture(c: HTMLCanvasElement): THREE.Texture {
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
 }
 
 /** Position auf einem Weg zu einer bestimmten Serverzeit. */

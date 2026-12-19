@@ -4,6 +4,7 @@ export * from './exp.js';
 export * from './items.js';
 export * from './look.js';
 export * from './map.js';
+export * from './monsters.js';
 export * from './pathfinding.js';
 export * from './protocol.js';
 export * from './rng.js';
