@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: mode === 'offline' ? '../dist/offline' : mode === 'vorschau' ? '../dist/vorschau' : '../dist/client',
     emptyOutDir: true,
-    rollupOptions: mode === 'vorschau' ? { input: fileURLToPath(new URL('./vorschau.html', import.meta.url)) } : {},
+    // Vorschau: Seite über PAGE wählbar (vorschau.html für Gegenstände, vorschau-gegner.html für Gegner)
+    rollupOptions: mode === 'vorschau' ? { input: fileURLToPath(new URL(`./${process.env.PAGE ?? 'vorschau'}.html`, import.meta.url)) } : {},
   },
 }));

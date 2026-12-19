@@ -36,7 +36,8 @@ mit Vorschau, wie beim Holzschild.
 ## Gegner der ersten Welt
 
 Die erste Welt ist ruhig: Lichtungen, Bachläufe, Wiesen und ein dunklerer Waldteil. Die Gegner
-pendeln zwischen süß und gruselig – tagsüber eher niedlich, im Dickicht und am Abend unheimlicher.
+pendeln zwischen süß und gruselig – auf den Wiesen eher niedlich, im Dickicht unheimlicher.
+Tags und nachts verhalten sie sich gleich.
 Alles sind eigene Entwürfe; vom Vorbild übernehmen wir nur die Art der Mischung und die Rollen
 (harmloser Einstieg, Fluchttier, Gruppentier, kleiner Brocken, seltener Zwischengegner).
 
@@ -53,9 +54,10 @@ Werte sind erste Schätzungen für eine Novice-Figur mit Holzknüppel (ATK etwa 
 | **Wurzelgreis** | 14 | 1 800 | seltener Zwischengegner, einer pro Gebiet | gruselig |
 
 ### Glibber
-Ein Tropfen aus grünlichem Gelee mit einem kleinen Blattspross obendrauf. Hüpft gemütlich, wackelt
-bei Treffern nach und zerfließt beim Umfallen. Der klassische erste Gegner: ungefährlich und
-freundlich.
+Ein Tropfen aus minzgrünem Gelee mit breiter Unterseite, eingedrehter Spitze und einem Keimling
+obendrauf; große glänzende Augen, ein winziges Lächeln. Hüpft gemütlich, kneift bei Treffern die
+Augen zu und zerfließt beim Umfallen zur Pfütze. Der klassische erste Gegner: ungefährlich und
+freundlich. Vorschau: `npm run build:vorschau:gegner`.
 
 | Beute | Chance |
 | --- | --- |
@@ -139,4 +141,4 @@ sollte.
 - Welche Gegner zuerst? Vorschlag: Glibber (einfach, prüft das ganze Gegner-System), dann der
   Strohwicht (macht den Holzschild zur echten Jagdbeute).
 - Wie gruselig darf der Wurzelgreis werden?
-- Sollen Gegner nachts anders sein (z. B. Strohwichte greifen nachts überall an)?
+- ~~Sollen Gegner nachts anders sein?~~ Entschieden: Nein, Gegner verhalten sich tags und nachts gleich.

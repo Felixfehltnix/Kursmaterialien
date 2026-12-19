@@ -83,6 +83,15 @@ export interface Figure {
   weaponG: Set<number>;
   fx: Fx;
   lash?: boolean;
+  /**
+   * Augenart: 'stroke' schlichte Striche (Spielfiguren), 'big' große Augen mit Lichtpunkt,
+   * 'shut' zugekniffen, 'none' keine. Gegner nutzen die übrigen Arten.
+   */
+  eyeStyle?: 'stroke' | 'big' | 'shut' | 'none';
+  /** Material, auf dem Augen sitzen dürfen (Standard: Haut) */
+  eyeMat?: string;
+  /** Kleiner Mund bei Gegnern: Punkt auf der Oberfläche und Mittelpunkt für die Blickrichtung */
+  mouth?: { p: Vec3; c: Vec3 };
 }
 
 export type SpriteCanvas = HTMLCanvasElement & { fx?: HTMLCanvasElement; anchor?: number };
@@ -213,12 +222,47 @@ export function renderSprite(fig: Figure, view: number, opts: { zoom?: number; o
     if (nz < 0.3) continue;
     const v = rot(e.p), i = Math.floor(OX + v[0] * Z), j = Math.floor(OYZ - v[1] * Z);
     const k = j * SW + i;
-    if (k < 0 || k >= N || mat[k] < 0 || keys[mat[k]] !== 'skin' || Math.abs(depth[k] - v[2]) > 3) continue;
+    if (k < 0 || k >= N || mat[k] < 0 || keys[mat[k]] !== (fig.eyeMat ?? 'skin') || Math.abs(depth[k] - v[2]) > 3) continue;
     const r = fig.mats.eye.r;
+    const style = fig.eyeStyle ?? 'stroke';
+    if (style === 'none') continue;
+    if (style === 'shut') {
+      // zugekniffen: kurzer waagerechter Strich
+      put(j * SW + i, r[0]);
+      put(j * SW + i + (v[0] > rot(e.c)[0] ? 1 : -1), r[0]);
+      continue;
+    }
+    if (style === 'big') {
+      // große, glänzende Augen: zwei Pixel breit, drei hoch, Lichtpunkt oben zur Lichtseite
+      if (nz > 0.55) {
+        const W: RGB = [255, 253, 244];
+        put((j - 1) * SW + i, W);
+        put((j - 1) * SW + i + 1, r[0]);
+        put(j * SW + i, r[0]);
+        put(j * SW + i + 1, r[0]);
+        put((j + 1) * SW + i, r[1]);
+        put((j + 1) * SW + i + 1, r[1]);
+      } else [r[0], r[0], r[1]].forEach((c, ri) => put((j - 1 + ri) * SW + i, c));
+      continue;
+    }
     (nz > 0.55 ? [r[0], r[0], r[1]] : [r[0], r[1]]).forEach((c, ri) => put((j - 1 + ri) * SW + i, c));
     if (fig.lash && nz > 0.55) {
       const outer = v[0] > rot(e.c)[0] ? 1 : -1;
       put((j - 1) * SW + i + outer, r[0]);
+    }
+  }
+
+  // Mund (nur bei Gegnern): ein kleines Lächeln aus drei Pixeln
+  if (fig.mouth && fig.eyeStyle !== 'none') {
+    const cn = rot(sub(fig.mouth.p, fig.mouth.c));
+    const nz = cn[2] / Math.hypot(cn[0], cn[1], cn[2]);
+    const v = rot(fig.mouth.p), i = Math.floor(OX + v[0] * Z), j = Math.floor(OYZ - v[1] * Z);
+    const k = j * SW + i;
+    if (nz > 0.45 && k >= 0 && k < N && mat[k] >= 0 && keys[mat[k]] === (fig.eyeMat ?? 'skin')) {
+      const r = fig.mats.eye.r;
+      put(j * SW + i - 1, r[1]);
+      put((j + 1) * SW + i, r[0]);
+      put(j * SW + i + 1, r[1]);
     }
   }
 
