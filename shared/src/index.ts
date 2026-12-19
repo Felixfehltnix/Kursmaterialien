@@ -1,5 +1,6 @@
 export * from './combat.js';
 export * from './exp.js';
+export * from './items.js';
 export * from './look.js';
 export * from './map.js';
 export * from './pathfinding.js';

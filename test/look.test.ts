@@ -27,8 +27,8 @@ describe('Aussehen und Namen', () => {
   });
 });
 
-describe('Beitritt und Probeausrüstung', () => {
-  it('Name und Aussehen kommen bei allen an, Ausrüstung lässt sich wechseln', () => {
+describe('Beitritt', () => {
+  it('Name und Aussehen kommen bei allen an', () => {
     const game = new Game(1907, () => 1000, () => 0.5);
     const a: ServerMessage[] = [];
     const b: ServerMessage[] = [];
@@ -38,16 +38,10 @@ describe('Beitritt und Probeausrüstung', () => {
     expect(welcome.t).toBe('welcome');
     const mira = welcome.t === 'welcome' ? welcome.entities.find((e) => e.id === ida) : undefined;
     expect(mira?.name).toBe('Mira');
-    expect(mira?.look).toMatchObject({ sex: 'f', hair: 'bun', hue: 200, weapon: 'dagger' });
+    expect(mira?.look).toMatchObject({ sex: 'f', hair: 'bun', hue: 200 });
 
-    // Probeausrüstung: Waffe und Kopfschmuck ändern sich, Geschlecht und Frisur bleiben
-    game.handle(ida, { t: 'look', look: { ...defaultLook('m'), hair: 'mane', weapon: 'bigclub', shield: 'kite', top: 'cap' } });
-    const msg = b.find((m) => m.t === 'look');
-    expect(msg?.t).toBe('look');
-    if (msg?.t === 'look') {
-      expect(msg.id).toBe(ida);
-      expect(msg.look).toMatchObject({ sex: 'f', hair: 'bun', hue: 200, weapon: 'bigclub', shield: 'none', top: 'cap' });
-    }
+    // Das Aussehen der Ausrüstung kommt vom Server (angelegte Gegenstände), nicht vom Client
+    expect(mira?.look).toMatchObject({ weapon: 'club', shield: 'none' });
   });
 
   it('ungültiger Name wird ersetzt', () => {

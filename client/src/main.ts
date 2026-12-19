@@ -1,13 +1,15 @@
 // Einstiegspunkt des Clients: Szene, Kamera, Eingabe, Server-Nachrichten und Bildschleife.
 
 import * as THREE from 'three';
-import { type EntityState, SKILLS, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
+import { type EntityState, type GroundItem, SKILLS, type SelfState, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
 import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
 import { EntityView } from './entities.js';
-import { EquipWindow } from './equip.js';
+import { GroundView } from './ground.js';
 import { Hud } from './hud.js';
+import { InventoryWindow, type ItemDrag } from './inventory.js';
 import { LocalNet } from './localnet.js';
 import { Net } from './net.js';
+import { DRAG, OptionsWindow, SkillBook, Skillbar } from './skillbar.js';
 import { World } from './world.js';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -34,11 +36,51 @@ let target: number | null = null;
 /** Sitzt die eigene Figur? Dann dreht ein Klick auf den Boden nur Kopf und Körper. */
 let meSitting = false;
 
-const hud = new Hud({
-  skill: (id) => useSkill(id),
-  sit: () => net.send({ t: 'sit' }),
-  raiseStat: (stat) => net.send({ t: 'stat', stat }),
+const ground = new Map<number, GroundView>();
+let selfState: SelfState | null = null;
+
+const hud = new Hud({ raiseStat: (stat) => net.send({ t: 'stat', stat }) });
+
+// Skillleiste, Skillbuch, Optionen und Inventar
+const countOf = (itemId: string): number => selfState?.inventory.filter((i) => i.itemId === itemId).reduce((n, i) => n + i.count, 0) ?? 0;
+const skillbar = new Skillbar({
+  activate: (c) => {
+    if (c.type === 'skill') useSkill(c.id);
+    else {
+      const it = selfState?.inventory.find((i) => i.itemId === c.itemId);
+      if (it) net.send({ t: 'useItem', uid: it.uid });
+      else hud.info('Davon ist nichts mehr in den Taschen.');
+    }
+  },
+  countOf,
+  openWindow: (w) => {
+    if (w === 'sit') net.send({ t: 'sit' });
+    else if (w === 'stats') hud.toggleStats();
+    else if (w === 'inventory') inventory.toggle();
+    else if (w === 'skills') skillbook.toggle();
+    else options.toggle();
+  },
 });
+const skillbook = new SkillBook((id) => useSkill(id));
+const options = new OptionsWindow(skillbar);
+const inventory = new InventoryWindow({
+  equip: (uid) => net.send({ t: 'equip', uid }),
+  unequip: (slot) => net.send({ t: 'unequip', slot }),
+  use: (uid) => net.send({ t: 'useItem', uid }),
+});
+
+function setSelf(s: SelfState): void {
+  selfState = s;
+  meSitting = s.sitting;
+  hud.setSelf(s);
+  inventory.setSelf(s);
+  skillbar.refreshCounts();
+}
+
+function addGround(g: GroundItem): void {
+  if (!world || ground.has(g.id)) return;
+  ground.set(g.id, new GroundView(g, world, scene));
+}
 
 let character: Character | null = null;
 // Einzelspieler-Bau (npm run build:offline) oder ?offline: Server läuft im Browser
@@ -48,13 +90,6 @@ const net = new (OFFLINE ? LocalNet : Net)(handle, (online) => hud.setOnline(onl
   if (character) net.send({ t: 'join', name: character.name, look: character.look });
 });
 
-const equip = new EquipWindow((look) => {
-  net.send({ t: 'look', look });
-  if (character) {
-    character.look = look;
-    saveCharacter(character);
-  }
-});
 
 // ------------------------------------------------------------ Nachrichten
 
@@ -69,10 +104,12 @@ function handle(msg: ServerMessage): void {
       }
       myId = msg.you;
       for (const e of msg.entities) addEntity(e);
-      hud.setSelf(msg.self);
+      setSelf(msg.self);
+      for (const g of ground.values()) g.dispose();
+      ground.clear();
+      for (const g of msg.ground) addGround(g);
       const me = entities.get(myId);
       if (me) cam.target.set(me.pos.x, 0, me.pos.y);
-      if (me?.state.look) equip.setLook(me.state.look);
       hud.info('Willkommen auf der Lichtung am Moosbach.');
       return;
     }
@@ -157,11 +194,21 @@ function handle(msg: ServerMessage): void {
       return;
     case 'look':
       entities.get(msg.id)?.setLook(msg.look);
-      if (msg.id === myId) equip.setLook(msg.look);
+      if (msg.id === myId && character) {
+        // Ausrüstung bleibt für das nächste Mal gemerkt (die Figur selbst kommt aus der Erstellung)
+        character.look = msg.look;
+        saveCharacter(character);
+      }
+      return;
+    case 'groundAdd':
+      addGround(msg.item);
+      return;
+    case 'groundRemove':
+      ground.get(msg.id)?.dispose();
+      ground.delete(msg.id);
       return;
     case 'self':
-      meSitting = msg.self.sitting;
-      hud.setSelf(msg.self);
+      setSelf(msg.self);
       entities.get(msg.self.id)?.updateHp(msg.self.hp, msg.self.maxHp);
       return;
     case 'info':
@@ -182,19 +229,21 @@ function addEntity(e: EntityState): void {
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
-function pick(clientX: number, clientY: number): { entity: EntityView | null; cell: [number, number] | null } {
+function pick(clientX: number, clientY: number): { entity: EntityView | null; cell: [number, number] | null; item: GroundView | null } {
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
   const sprites = [...entities.values()].filter((e) => e.id !== myId && !e.state.dead).map((e) => e.sprite);
   const hitSprite = raycaster.intersectObjects(sprites, false)[0];
   const entity = hitSprite ? (entities.get(hitSprite.object.userData.entityId as number) ?? null) : null;
+  const hitItem = raycaster.intersectObjects([...ground.values()].map((g) => g.sprite), false)[0];
+  const item = hitItem ? (ground.get(hitItem.object.userData.groundId as number) ?? null) : null;
   let cell: [number, number] | null = null;
   if (world) {
     const hit = raycaster.intersectObject(world.terrain, false)[0];
     if (hit) cell = [Math.floor(hit.point.x), Math.floor(hit.point.z)];
   }
-  return { entity, cell };
+  return { entity, cell, item };
 }
 
 let dragging = false;
@@ -213,6 +262,20 @@ function followPointer(now: number): void {
   net.send({ t: 'move', x: cell[0], y: cell[1] });
 }
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+// Gegenstand aus dem Inventar in die Welt ziehen: auf den Boden werfen
+canvas.addEventListener('dragover', (e) => {
+  if (e.dataTransfer?.types.includes(DRAG.item)) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  }
+});
+canvas.addEventListener('drop', (e) => {
+  if (!e.dataTransfer?.types.includes(DRAG.item)) return;
+  e.preventDefault();
+  const data = JSON.parse(e.dataTransfer.getData(DRAG.item)) as ItemDrag;
+  if (data.slot) net.send({ t: 'drop', slot: data.slot });
+  else if (data.uid !== undefined) net.send({ t: 'drop', uid: data.uid });
+});
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button === 2) {
     dragging = true;
@@ -221,7 +284,13 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   if (e.button !== 0) return;
-  const { entity, cell } = pick(e.clientX, e.clientY);
+  const { entity, cell, item } = pick(e.clientX, e.clientY);
+  if (item && !entity) {
+    // Gegenstand aufheben: Die Figur läuft hin, falls sie nicht daneben steht
+    target = null;
+    net.send({ t: 'pickup', id: item.item.id });
+    return;
+  }
   if (entity && entity.state.kind === 'dummy') {
     target = entity.id;
     if (hud.armed) {
@@ -257,9 +326,10 @@ canvas.addEventListener('pointermove', (e) => {
     lastX = e.clientX;
     return;
   }
-  const { entity } = pick(e.clientX, e.clientY);
-  document.body.classList.toggle('over-target', entity !== null);
+  const { entity, item } = pick(e.clientX, e.clientY);
+  document.body.classList.toggle('over-target', entity !== null || item !== null);
   hovered = entity?.id ?? null;
+  hoveredItem = entity ? null : item;
 });
 canvas.addEventListener('pointerup', (e) => {
   if (e.button === 2) dragging = false;
@@ -280,19 +350,32 @@ canvas.addEventListener(
 );
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !character || e.target instanceof HTMLInputElement) return;
-  const byKey = Object.values(SKILLS).find((s) => s.key === e.key);
-  if (byKey) useSkill(byKey.id);
+  if (options.busy) return;
+  const slot = skillbar.slotForKey(e.key);
+  if (slot >= 0) {
+    e.preventDefault();
+    skillbar.trigger(slot);
+  }
   else if (e.key === 'x' || e.key === 'X') net.send({ t: 'sit' });
   else if (e.key === 'a' || e.key === 'A') hud.toggleStats();
-  else if (e.key === 'e' || e.key === 'E') equip.toggle();
+  else if (e.key === 'i' || e.key === 'I' || e.key === 'e' || e.key === 'E') inventory.toggle();
+  else if (e.key === 's' || e.key === 'S') skillbook.toggle();
+  else if (e.key === 'o' || e.key === 'O') options.toggle();
   else if (e.key === 'Escape') {
     hud.setArmedSkill(null);
     hud.toggleStats(false);
-    equip.toggle(false);
+    inventory.toggle(false);
+    skillbook.toggle(false);
+    options.toggle(false);
   }
 });
 
 let hovered: number | null = null;
+let hoveredItem: GroundView | null = null;
+const itemLabel = document.createElement('div');
+itemLabel.className = 'name-label item-label';
+itemLabel.hidden = true;
+overlay.append(itemLabel);
 
 /** Fähigkeit: auf das aktuelle Ziel anwenden oder auf den nächsten Klick warten. */
 function useSkill(id: string): void {
@@ -363,6 +446,14 @@ function frame(now: number): void {
   followPointer(now);
   camUp.setFromMatrixColumn(camera.matrixWorld, 1);
   world?.update(now);
+  for (const g of ground.values()) g.update(now);
+  if (hoveredItem && ground.has(hoveredItem.item.id)) {
+    const p = project(hoveredItem.sprite.position.clone().addScaledVector(camUp, 0.7));
+    itemLabel.textContent = hoveredItem.name;
+    itemLabel.hidden = !p.visible;
+    itemLabel.style.left = `${p.x}px`;
+    itemLabel.style.top = `${p.y}px`;
+  } else itemLabel.hidden = true;
   for (const e of entities.values()) {
     e.update(now, serverNow, cam.yaw);
     // Namen bei Ziel, Maus und eigener Figur; HP-Balken bei Puppen und eigener Figur
@@ -395,5 +486,5 @@ void createCharacter(loadCharacter()).then((c) => {
 
 // Nur im Entwicklungsmodus: Zugriff für automatische Tests und die Browser-Konsole
 if (import.meta.env.DEV) {
-  (window as unknown as { swift: unknown }).swift = { net, entities, cam, useSkill, get myId() { return myId; } };
+  (window as unknown as { swift: unknown }).swift = { net, entities, ground, cam, camera, useSkill, get myId() { return myId; } };
 }

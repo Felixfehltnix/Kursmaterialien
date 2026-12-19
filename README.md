@@ -19,7 +19,7 @@ Port 7400, Vite leitet `/ws` dorthin. Mehrere Browser-Tabs sind mehrere Spieler.
 **Steuerung:** Linksklick auf den Boden zum Laufen, auf eine Übungspuppe zum Angreifen.
 Linke Maustaste gedrückt halten: Die Figur folgt dem Mauszeiger. Im Sitzen oder mit gedrückter
 Shift-Taste dreht ein Klick nur die Blickrichtung: erst den Kopf, beim nächsten Klick den Körper.
-`1` Wuchtschlag, `2` Erste Hilfe, `X` hinsetzen, `A` Werte, `E` Probeausrüstung (Waffe, Schild, Kopfschmuck),
+`1`–`9` Skillleiste (Tasten änderbar), `X` hinsetzen, `A` Werte, `I` Inventar, `S` Skillbuch, `O` Optionen,
 rechte Maustaste Kamera drehen, Mausrad Zoom.
 
 ## Weitere Befehle

@@ -1,5 +1,6 @@
 // Nachrichten zwischen Client und Server (JSON über WebSocket).
 
+import type { EquipSlot, GroundItem, InvItem } from './items.js';
 import type { Look } from './look.js';
 import type { Derived, StatKey, Stats } from './stats.js';
 
@@ -55,10 +56,15 @@ export interface SelfState {
   jobExp: number;
   jobExpNext: number;
   skillPoints: number;
+  /** Taschen (nicht angelegt) und angelegte Ausrüstung */
+  inventory: InvItem[];
+  equipment: Partial<Record<EquipSlot, InvItem>>;
+  weight: number;
+  maxWeight: number;
 }
 
 export type ServerMessage =
-  | { t: 'welcome'; you: number; mapId: string; seed: number; serverTime: number; entities: EntityState[]; self: SelfState }
+  | { t: 'welcome'; you: number; mapId: string; seed: number; serverTime: number; entities: EntityState[]; self: SelfState; ground: GroundItem[] }
   | { t: 'spawn'; e: EntityState }
   | { t: 'despawn'; id: number }
   | { t: 'walk'; id: number; walk: WalkState }
@@ -73,12 +79,18 @@ export type ServerMessage =
   | { t: 'heal'; id: number; amount: number; hp: number; maxHp: number; skill?: string }
   | { t: 'levelup'; id: number; kind: 'base' | 'job'; level: number }
   | { t: 'exp'; base: number; job: number }
+  | { t: 'groundAdd'; item: GroundItem }
+  | { t: 'groundRemove'; id: number }
   | { t: 'self'; self: SelfState }
   | { t: 'info'; text: string };
 
 export type ClientMessage =
   | { t: 'join'; name: string; look: Look }
-  | { t: 'look'; look: Look }
+  | { t: 'equip'; uid: number }
+  | { t: 'unequip'; slot: EquipSlot }
+  | { t: 'drop'; uid?: number; slot?: EquipSlot; count?: number }
+  | { t: 'pickup'; id: number }
+  | { t: 'useItem'; uid: number }
   | { t: 'move'; x: number; y: number }
   | { t: 'attack'; target: number }
   | { t: 'skill'; skill: string; target: number }

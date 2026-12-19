@@ -1,12 +1,10 @@
-// Oberfläche: Statusfenster, Skillleiste, Werte-Fenster, Meldungen und Schadenszahlen.
+// Oberfläche: Statusfenster, Werte-Fenster, Meldungen und Schadenszahlen. Die Skillleiste steht in skillbar.ts.
 
-import { SKILLS, STAT_KEYS, STAT_LABELS, STAT_MAX, type SelfState, type StatKey, statCost } from '../../shared/src/index.js';
+import { STAT_KEYS, STAT_LABELS, STAT_MAX, type SelfState, type StatKey, statCost } from '../../shared/src/index.js';
 
 const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel) as T;
 
 export interface HudActions {
-  skill(id: string): void;
-  sit(): void;
   raiseStat(stat: StatKey): void;
 }
 
@@ -17,28 +15,6 @@ export class Hud {
   private armedSkill: string | null = null;
 
   constructor(private readonly actions: HudActions) {
-    // Skillleiste
-    const bar = $<HTMLDivElement>('#skillbar');
-    const skills = Object.values(SKILLS)
-      .map((skill) => `
-      <button type="button" class="slot" data-skill="${skill.id}" title="${skill.name}: ${skill.description} (${skill.sp} SP)">
-        <span class="key">${skill.key}</span><span class="icon">${skill.icon}</span><span class="cost">${skill.sp}</span>
-      </button>`)
-      .join('');
-    bar.innerHTML = `${skills}
-      <button type="button" class="slot" data-action="sit" title="Hinsetzen: doppelt so schnelle Erholung">
-        <span class="key">X</span><span class="icon">🪵</span>
-      </button>
-      <button type="button" class="slot" data-action="stats" title="Werte verteilen">
-        <span class="key">A</span><span class="icon">📜</span>
-      </button>`;
-    bar.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
-      if (!b) return;
-      if (b.dataset.skill) actions.skill(b.dataset.skill);
-      if (b.dataset.action === 'sit') actions.sit();
-      if (b.dataset.action === 'stats') this.toggleStats();
-    });
     this.statWindow.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-stat]');
       if (b) actions.raiseStat(b.dataset.stat as StatKey);

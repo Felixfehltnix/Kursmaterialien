@@ -6,6 +6,15 @@ import {
   type Derived,
   type EntityKind,
   type EntityState,
+  type EquipSlot,
+  EQUIP_SLOTS,
+  type GroundItem,
+  ITEMS,
+  type InvItem,
+  isWalkable,
+  maxWeight,
+  slotsFor,
+  TWO_HANDED,
   type Look,
   type MapData,
   type SelfState,
@@ -58,6 +67,12 @@ interface PlayerData {
   derived: Derived;
   target: number | null;
   pendingSkill: string | null;
+  /** Taschen und angelegte Ausrüstung */
+  inventory: InvItem[];
+  equipment: Partial<Record<EquipSlot, InvItem>>;
+  nextUid: number;
+  /** Bodengegenstand, zu dem die Figur läuft, um ihn aufzuheben */
+  pickup: number | null;
   nextActionAt: number;
   lastRepathAt: number;
 }
@@ -92,6 +107,8 @@ const DUMMY_HP = 400;
 const DUMMY_RESET_MS = 6000;
 const DUMMY_REVIVE_MS = 3000;
 const DUMMY_EXP = { base: 14, job: 10 };
+const GROUND_DESPAWN_MS = 120_000;
+const SPOT_RESPAWN_MS = 60_000;
 
 const cheb = (ax: number, ay: number, bx: number, by: number): number => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
@@ -101,6 +118,11 @@ export class Game {
   private readonly entities = new Map<number, Entity>();
   private nextId = 1;
   private lastRegen = 0;
+  /** Gegenstände auf dem Boden */
+  private readonly ground = new Map<number, GroundItem & { despawnAt: number; spot: number | null }>();
+  private nextGroundId = 1;
+  /** Fundstellen: dort liegt zu Beginn etwas, und es kommt nach dem Aufheben wieder */
+  private readonly spots: { x: number; y: number; itemId: string; count: number; respawnAt: number; current: number | null }[] = [];
 
   constructor(
     seed = 1907,
@@ -109,6 +131,8 @@ export class Game {
   ) {
     this.seed = seed;
     this.map = generateForestClearing(seed);
+    this.placeSpots();
+    this.groundTick(this.now());
     for (const [k, s] of this.map.dummySpawns.entries()) {
       this.add({
         kind: 'dummy',
@@ -157,9 +181,19 @@ export class Game {
       derived: derive({ baseLevel: 1, stats, weaponAtk: 12, armorDef: 1 }),
       target: null,
       pendingSkill: null,
+      inventory: [],
+      equipment: {},
+      nextUid: 1,
+      pickup: null,
       nextActionAt: 0,
       lastRepathAt: 0,
     };
+    // Startausrüstung: Holzknüppel, Leinenhemd, Sandalen; dazu ein paar Dinge zum Ausprobieren
+    for (const [id, slot] of [['holzknueppel', 'weapon'], ['leinenhemd', 'armor'], ['sandalen', 'shoes']] as const) {
+      player.equipment[slot] = { uid: player.nextUid++, itemId: id, count: 1 };
+    }
+    for (const id of ['dolch', 'kurzschwert', 'faustschild', 'stirnband', 'wanderhut', 'grashalm']) this.addItem(player, id, 1);
+    this.addItem(player, 'apfel', 5);
     player.sp = player.derived.maxSp;
     const spawn = this.map.playerSpawn;
     const e = this.add({
@@ -173,6 +207,9 @@ export class Game {
       look: sanitizeLook(opts.look),
       player,
     });
+    this.applyGear(e, false);
+    e.hp = e.maxHp;
+    player.sp = player.derived.maxSp;
     conn.send({
       t: 'welcome',
       you: e.id,
@@ -181,6 +218,7 @@ export class Game {
       serverTime: this.now(),
       entities: [...this.entities.values()].map((x) => this.view(x)),
       self: this.selfView(e),
+      ground: [...this.ground.values()].map((g) => this.groundView(g)),
     });
     this.broadcast({ t: 'spawn', e: this.view(e) }, e.id);
     return e.id;
@@ -200,6 +238,7 @@ export class Game {
       case 'move': {
         if (!Number.isInteger(msg.x) || !Number.isInteger(msg.y)) return;
         p.target = null;
+        p.pickup = null;
         p.pendingSkill = null;
         if (e.sitting) this.setSitting(e, false);
         this.walkTo(e, msg.x, msg.y);
@@ -210,6 +249,7 @@ export class Game {
         if (!t || t.id === e.id || t.kind !== 'dummy' || t.dead) return;
         if (e.sitting) this.setSitting(e, false);
         p.target = t.id;
+        p.pickup = null;
         p.pendingSkill = null;
         return;
       }
@@ -251,14 +291,28 @@ export class Game {
         this.broadcast({ t: 'face', id: e.id, dir: e.dir, head: e.headDir });
         return;
       }
-      case 'look': {
-        // Probeausrüstung, solange es noch kein Inventar gibt: Waffe, Schild und Kopfschmuck frei
-        // wählbar. Geschlecht, Körperbau, Frisur und Haarfarbe bleiben wie bei der Erstellung.
-        const next = sanitizeLook({ ...msg.look, sex: e.look?.sex, build: e.look?.build, hair: e.look?.hair, hue: e.look?.hue });
-        e.look = next;
-        this.broadcast({ t: 'look', id: e.id, look: { ...next } });
+      case 'equip':
+        this.equip(e, p, msg.uid);
+        return;
+      case 'unequip':
+        if (EQUIP_SLOTS.includes(msg.slot)) this.unequip(e, p, msg.slot);
+        return;
+      case 'drop':
+        this.drop(e, p, msg);
+        return;
+      case 'pickup': {
+        const g = this.ground.get(msg.id);
+        if (!g) return;
+        p.target = null;
+        p.pendingSkill = null;
+        p.pickup = g.id;
+        if (e.sitting) this.setSitting(e, false);
+        this.tryPickup(e, p);
         return;
       }
+      case 'useItem':
+        this.useItem(e, p, msg.uid);
+        return;
     }
   }
 
@@ -271,6 +325,7 @@ export class Game {
       if (e.player) this.playerTick(e, e.player, now);
       if (e.dummy) this.dummyTick(e, e.dummy, now);
     }
+    this.groundTick(now);
     if (now - this.lastRegen >= REGEN_MS) {
       this.lastRegen = now;
       for (const e of this.entities.values()) if (e.player && !e.dead) this.regen(e, e.player);
@@ -278,6 +333,10 @@ export class Game {
   }
 
   private playerTick(e: Entity, p: PlayerData, now: number): void {
+    if (p.pickup !== null) {
+      this.tryPickup(e, p);
+      return;
+    }
     if (p.target === null) return;
     const t = this.entities.get(p.target);
     if (!t || t.dead) {
@@ -310,6 +369,12 @@ export class Game {
   }
 
   private strike(e: Entity, p: PlayerData, t: Entity, now: number): void {
+    if (this.weightOf(p) >= this.carryLimit(p) * 0.9) {
+      p.target = null;
+      p.pendingSkill = null;
+      p.conn.send({ t: 'info', text: 'Du bist zu schwer beladen, um zu kämpfen.' });
+      return;
+    }
     const skill = p.pendingSkill ? SKILLS[p.pendingSkill] : null;
     if (skill && p.sp < skill.sp) {
       p.pendingSkill = null;
@@ -421,6 +486,7 @@ export class Game {
   }
 
   private regen(e: Entity, p: PlayerData): void {
+    if (this.weightOf(p) >= this.carryLimit(p) * 0.5) return; // schwer beladen: keine natürliche Erholung
     const factor = e.sitting ? 2 : 1;
     const hp = Math.min(e.maxHp, e.hp + p.derived.hpRegen * factor);
     const sp = Math.min(p.derived.maxSp, p.sp + p.derived.spRegen * factor);
@@ -429,6 +495,208 @@ export class Game {
       p.sp = sp;
       this.sendSelf(e);
     }
+  }
+
+  // ------------------------------------------------------------ Gegenstände
+
+  /** Legt einen Gegenstand in die Taschen; Stapelbares kommt auf einen vorhandenen Stapel. */
+  private addItem(p: PlayerData, itemId: string, count: number): InvItem {
+    const def = ITEMS[itemId];
+    const existing = def?.stack ? p.inventory.find((i) => i.itemId === itemId) : undefined;
+    if (existing) {
+      existing.count += count;
+      return existing;
+    }
+    const item = { uid: p.nextUid++, itemId, count };
+    p.inventory.push(item);
+    return item;
+  }
+
+  private weightOf(p: PlayerData): number {
+    let sum = 0;
+    for (const i of [...p.inventory, ...Object.values(p.equipment)]) if (i) sum += (ITEMS[i.itemId]?.weight ?? 0) * i.count;
+    return sum;
+  }
+
+  private carryLimit(p: PlayerData): number {
+    return maxWeight(p.stats.str);
+  }
+
+  /** Ausrüstung auf Werte und Aussehen übertragen. */
+  private applyGear(e: Entity, announce = true): void {
+    const p = e.player!;
+    const eq = p.equipment;
+    p.weaponAtk = eq.weapon ? (ITEMS[eq.weapon.itemId]?.atk ?? 0) : 0;
+    p.armorDef = Object.values(eq).reduce((sum, i) => sum + (i ? (ITEMS[i.itemId]?.def ?? 0) : 0), 0);
+    const icon = <K extends string>(slot: EquipSlot, key: K): string | undefined => {
+      const ic = eq[slot] ? (ITEMS[eq[slot]!.itemId]?.icon as Record<string, string> | undefined) : undefined;
+      return ic?.[key];
+    };
+    e.look = sanitizeLook({
+      ...e.look,
+      weapon: icon('weapon', 'weapon') ?? 'none',
+      shield: icon('shield', 'shield') ?? 'none',
+      top: icon('top', 'top') ?? 'none',
+      mid: icon('mid', 'mid') ?? 'none',
+      low: icon('low', 'low') ?? 'none',
+    });
+    const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 1;
+    const spRatio = p.derived.maxSp > 0 ? p.sp / p.derived.maxSp : 1;
+    p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef });
+    e.maxHp = p.derived.maxHp;
+    e.hp = Math.max(1, Math.round(e.maxHp * hpRatio));
+    p.sp = Math.round(p.derived.maxSp * spRatio);
+    if (announce) {
+      this.broadcast({ t: 'look', id: e.id, look: { ...e.look } });
+      this.sendSelf(e);
+    }
+  }
+
+  private equip(e: Entity, p: PlayerData, uid: number): void {
+    const idx = p.inventory.findIndex((i) => i.uid === uid);
+    if (idx < 0) return;
+    const item = p.inventory[idx];
+    const def = ITEMS[item.itemId];
+    const slots = def ? slotsFor(def) : [];
+    if (slots.length === 0) {
+      p.conn.send({ t: 'info', text: `${def?.name ?? 'Das'} kann man nicht anlegen.` });
+      return;
+    }
+    const slot = slots.find((s) => !p.equipment[s]) ?? slots[0];
+    // Zweihandwaffe und Schild schließen sich aus
+    if (slot === 'weapon' && def.icon && 'weapon' in def.icon && TWO_HANDED.has(def.icon.weapon) && p.equipment.shield) this.toBag(p, 'shield');
+    if (slot === 'shield') {
+      const wpn = p.equipment.weapon ? ITEMS[p.equipment.weapon.itemId] : undefined;
+      if (wpn && 'weapon' in wpn.icon && TWO_HANDED.has(wpn.icon.weapon)) this.toBag(p, 'weapon');
+    }
+    if (p.equipment[slot]) this.toBag(p, slot);
+    p.inventory.splice(idx, 1);
+    p.equipment[slot] = item;
+    this.applyGear(e);
+  }
+
+  private toBag(p: PlayerData, slot: EquipSlot): void {
+    const item = p.equipment[slot];
+    if (!item) return;
+    delete p.equipment[slot];
+    p.inventory.push(item);
+  }
+
+  private unequip(e: Entity, p: PlayerData, slot: EquipSlot): void {
+    if (!p.equipment[slot]) return;
+    this.toBag(p, slot);
+    this.applyGear(e);
+  }
+
+  /** Wirft einen Gegenstand (aus den Taschen oder angelegt) vor sich auf den Boden. */
+  private drop(e: Entity, p: PlayerData, msg: { uid?: number; slot?: EquipSlot; count?: number }): void {
+    let item: InvItem | undefined;
+    let fromSlot: EquipSlot | null = null;
+    if (msg.slot && EQUIP_SLOTS.includes(msg.slot)) {
+      item = p.equipment[msg.slot];
+      fromSlot = msg.slot;
+    } else item = p.inventory.find((i) => i.uid === msg.uid);
+    if (!item) return;
+    const count = Math.max(1, Math.min(item.count, Number.isInteger(msg.count) ? msg.count! : item.count));
+    if (fromSlot) {
+      delete p.equipment[fromSlot];
+    } else if (count >= item.count) {
+      p.inventory.splice(p.inventory.indexOf(item), 1);
+    } else item.count -= count;
+    this.spawnGround(item.itemId, count, e.x, e.y, this.now() + GROUND_DESPAWN_MS, null);
+    if (fromSlot) this.applyGear(e);
+    else this.sendSelf(e);
+  }
+
+  private spawnGround(itemId: string, count: number, x: number, y: number, despawnAt: number, spot: number | null): GroundItem {
+    const g = { id: this.nextGroundId++, itemId, count, x, y, despawnAt, spot };
+    this.ground.set(g.id, g);
+    this.broadcast({ t: 'groundAdd', item: this.groundView(g) });
+    return g;
+  }
+
+  private groundView(g: GroundItem): GroundItem {
+    return { id: g.id, itemId: g.itemId, count: g.count, x: g.x, y: g.y };
+  }
+
+  /** Hinlaufen und aufheben, sobald die Figur daneben steht. */
+  private tryPickup(e: Entity, p: PlayerData): void {
+    const g = p.pickup !== null ? this.ground.get(p.pickup) : undefined;
+    if (!g) {
+      p.pickup = null;
+      return;
+    }
+    if (cheb(e.x, e.y, g.x, g.y) <= 1) {
+      p.pickup = null;
+      if (e.walk) this.stopWalk(e);
+      const extra = (ITEMS[g.itemId]?.weight ?? 0) * g.count;
+      if (this.weightOf(p) + extra > this.carryLimit(p)) {
+        p.conn.send({ t: 'info', text: 'Das ist zu schwer. Du trägst schon zu viel.' });
+        return;
+      }
+      this.addItem(p, g.itemId, g.count);
+      this.ground.delete(g.id);
+      this.broadcast({ t: 'groundRemove', id: g.id });
+      if (g.spot !== null) {
+        const spot = this.spots[g.spot];
+        spot.current = null;
+        spot.respawnAt = this.now() + SPOT_RESPAWN_MS;
+      }
+      p.conn.send({ t: 'info', text: `Aufgehoben: ${ITEMS[g.itemId]?.name ?? g.itemId}${g.count > 1 ? ` × ${g.count}` : ''}` });
+      this.sendSelf(e);
+      return;
+    }
+    const end = e.walk ? e.walk.path[e.walk.path.length - 1] : null;
+    if (!end || cheb(end[0], end[1], g.x, g.y) > 1) this.walkTo(e, g.x, g.y);
+  }
+
+  private useItem(e: Entity, p: PlayerData, uid: number): void {
+    const item = p.inventory.find((i) => i.uid === uid);
+    const def = item ? ITEMS[item.itemId] : undefined;
+    if (!item || !def) return;
+    if (def.kind !== 'usable') {
+      // Ausrüstung per Doppelklick anlegen
+      this.equip(e, p, uid);
+      return;
+    }
+    if (def.heal) {
+      const amount = Math.min(e.maxHp - e.hp, def.heal);
+      e.hp += amount;
+      this.broadcast({ t: 'heal', id: e.id, amount, hp: e.hp, maxHp: e.maxHp });
+    }
+    item.count--;
+    if (item.count <= 0) p.inventory.splice(p.inventory.indexOf(item), 1);
+    this.sendSelf(e);
+  }
+
+  /** Fundstellen rund um den Startpunkt: dort liegt etwas zum Ausprobieren. */
+  private placeSpots(): void {
+    const items = ['zweihaender', 'grosskeule', 'beil', 'streitkolben', 'wanderstab', 'jagdbogen', 'langschild', 'kappe', 'schleife', 'rundbrille', 'augenklappe', 'spitzohren', 'pfeife', 'halstuch', 'apfel'];
+    const s = this.map.playerSpawn;
+    const used = new Set<string>();
+    let k = 0;
+    for (let r = 3; r <= 9 && k < items.length; r++) {
+      for (let a = 0; a < 16 && k < items.length; a += 2) {
+        const ang = (a / 16) * Math.PI * 2 + r;
+        const x = Math.round(s.x + Math.cos(ang) * r), y = Math.round(s.y + Math.sin(ang) * r);
+        if (used.has(`${x},${y}`) || !isWalkable(this.map, x, y)) continue;
+        used.add(`${x},${y}`);
+        this.spots.push({ x, y, itemId: items[k], count: items[k] === 'apfel' ? 3 : 1, respawnAt: 0, current: null });
+        k++;
+      }
+    }
+  }
+
+  private groundTick(now: number): void {
+    for (const g of this.ground.values()) {
+      if (g.spot === null && now >= g.despawnAt) {
+        this.ground.delete(g.id);
+        this.broadcast({ t: 'groundRemove', id: g.id });
+      }
+    }
+    this.spots.forEach((s, i) => {
+      if (s.current === null && now >= s.respawnAt) s.current = this.spawnGround(s.itemId, s.count, s.x, s.y, Infinity, i).id;
+    });
   }
 
   // ------------------------------------------------------------ Laufen
@@ -557,6 +825,10 @@ export class Game {
       jobExp: p.jobExp,
       jobExpNext: jobExpToNext('Novice', p.jobLevel),
       skillPoints: p.skillPoints,
+      inventory: p.inventory.map((i) => ({ ...i })),
+      equipment: Object.fromEntries(Object.entries(p.equipment).map(([k, v]) => [k, { ...v }])),
+      weight: this.weightOf(p),
+      maxWeight: this.carryLimit(p),
     };
   }
 

@@ -134,9 +134,24 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 - **Ausrüstungsplätze:** Waffe, Schild (entfällt bei Zweihandwaffen), Kopf oben, Kopf Mitte,
   Kopf unten, Rüstung, Umhang, Schuhe, zwei Accessoires.
 - Zweihandwaffen (Zweihandschwert, Zweihandknüppel, Bogen) belegen auch den Schildplatz.
+- **Umgang:** Inventar-Fenster (Taste I) mit Ausrüstungsplätzen und Taschen. Ziehen auf einen Platz
+  legt an, in die Taschen legt ab, in die Welt wirft auf den Boden. Gegenstände am Boden zeigen beim
+  Überfahren ihren Namen; ein Klick lässt die Figur hinlaufen und aufheben. Weggeworfenes
+  verschwindet nach zwei Minuten. Doppelklick legt an oder benutzt.
+- Bis es Monster gibt, liegen rund um den Startpunkt Fundstellen mit Ausrüstung zum Ausprobieren;
+  aufgehobene Dinge kommen nach einer Minute wieder.
+- Gegenstands-Symbole entstehen aus demselben Gerüst wie die Figur, also im selben Pixelstil.
 - Ausrüstung kann Sockel für Fundstücke haben und verfeinert werden.
 - Jede Klasse darf nur bestimmte Waffenarten tragen. Waffenarten: Dolch, Einhandschwert,
   Zweihandschwert, Knüppel, Zweihandknüppel, Streitkolben, Axt, Stab, Bogen; weitere folgen mit den Klassen.
+
+## Skillleiste
+
+- Neun frei belegbare Slots. Fertigkeiten kommen per Ziehen aus dem Skillbuch (Taste S),
+  Gegenstände (z. B. Äpfel) aus dem Inventar. Ziehen zwischen Slots tauscht, aus der Leiste
+  herausziehen leert den Slot.
+- Tasten der Slots lassen sich in den Optionen (Taste O) ändern; Standard ist 1–9.
+- Belegung und Tasten speichert vorerst der Browser, später das Konto.
 
 ## Technik
 
@@ -156,7 +171,7 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 | 1 | Waldkarte mit Weg, Lichtung und Weiher; Laufen; Übungspuppen; Novice-Angriffe; Werte verteilen | ✅ |
 | 1b | Neue Spielfigur (Pixel, fünf Richtungen, Ebenen), Charaktererstellung, Schlag mit Comic-Effekten | ✅ |
 | 2 | Erste Monster mit KI, Erfahrung, Base- und Job-Level, Tod und Wiederbelebung | |
-| 3 | Inventar, Beute, Ausrüstung mit sichtbarer Waffe, Schild und Kopfschmuck, Gewicht; eine kleine Siedlung mit Händler | |
+| 3 | Inventar, Beute, Ausrüstung mit sichtbarer Waffe, Schild und Kopfschmuck, Gewicht; eine kleine Siedlung mit Händler | 🟡 Inventar, Ausrüstung, Bodenbeute und Gewicht fertig; Siedlung und Händler offen |
 | 4 | Speichern (Konten, Figuren), mehrere Karten mit Übergängen | |
 | 5 | Erste Klassen (Entwurf + Jobwechsel-Prüfung), Skillbäume | |
 | 6 | Gruppen, Chat, Emotes, Handel zwischen Spielern | |

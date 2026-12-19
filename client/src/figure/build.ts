@@ -3,7 +3,8 @@
 // Koordinaten: y nach oben (Füße bei 0), x zur linken Seite der Figur, z nach vorn.
 // Die Waffenhand ist die rechte Hand (x < 0).
 
-import { type Look, TWO_HANDED, type WeaponKind } from '../../../shared/src/look.js';
+import type { ItemIcon } from '../../../shared/src/items.js';
+import { type Look, TWO_HANDED, type WeaponKind, defaultLook } from '../../../shared/src/look.js';
 import { type Figure, type Fx, type MatSpec, type Material, type Prim, type Vec3, add, clamp, cross, lerp, norm, ramp, rotY, sub } from './render.js';
 
 export type Anim = 'idle' | 'walk' | 'attack' | 'sit';
@@ -37,7 +38,7 @@ function materials(look: Look): Record<string, Material> {
     shieldRed: mk([6, 46, 46], { edge: true }), shieldBlue: mk([214, 40, 44], { edge: true }), string: mk([45, 20, 86]),
     band: mk([354, 56, 52], { edge: true }), capCloth: mk([214, 34, 48], { edge: true }), felt: mk([32, 26, 42], { edge: true }),
     hatband: mk([8, 48, 40], { edge: true }), feather: mk([40, 26, 90], { shine: true }), ribbon: mk([346, 60, 64], { shine: true, edge: true }),
-    patch: mk([24, 14, 22], { edge: true }), scarf: mk([188, 34, 46], { edge: true }), grass: mk([92, 48, 46]),
+    patch: mk([24, 14, 22], { edge: true }), scarf: mk([188, 34, 46], { edge: true }), grass: mk([92, 48, 46]), appleRed: mk([2, 62, 52], { shine: true }), leaf: mk([100, 46, 44]),
   };
 }
 
@@ -611,3 +612,64 @@ const HEAD_LOW: Record<string, ((k: HeadKit) => void) | undefined> = {
   scarf: (k) => { const g = k.G(); k.E(k.Hd(0, 63.2, 0.6), [6.1 * k.HS, 3.9 * k.HS, 6.4 * k.HS], 'scarf', g, (p) => k.local(p)[1] > 64.0); for (const s of [-1, 1]) k.poly([k.Hd(s * 1, 62.6, -6.2), k.Hd(s * 2.8, 59, -7.6), k.Hd(s * 3.4, 55.5, -7)], 1.3, 0.7, 'scarf', g); },
   straw: (k) => { const g = k.G(); k.chain(k.Hd(-1.4, 62.6, 5.5), k.Hd(-6.4, 64.6, 8.4), 0.55, 0.5, 'grass', g); k.S(k.Hd(-6.8, 64.9, 8.6), 0.9, 'grass', g); },
 };
+
+// ---------------------------------------------------------------- Gegenstands-Symbole
+
+/**
+ * Gerüst für ein Gegenstands-Symbol: Waffen und Schilde wie an der Figur, Kopfschmuck ohne Kopf,
+ * dazu ein paar eigene kleine Formen. Gerendert wird es wie eine Figur, also im selben Pixelstil.
+ */
+export function buildIcon(icon: ItemIcon): Figure {
+  const prims: Prim[] = [];
+  const K0 = kit(prims);
+  const mats = materials(defaultLook('m'));
+  const fig: Figure = { prims, eyes: [], mats, anchor: 0, weaponG: new Set(), fx: {} };
+  const c: Vec3 = [0, 40, 0];
+  if ('weapon' in icon) {
+    const W = WEAPONS[icon.weapon];
+    if (W) {
+      const cd = n3(0.68, 0.72, 0.1);
+      W.build(add(c, cd, -W.len * 0.45), cd, { ...K0, g: K0.G() });
+    } else if (icon.weapon === 'bow') {
+      const pts: Vec3[] = [];
+      for (let i = -6; i <= 6; i++) {
+        const t = i / 6;
+        pts.push([c[0] + t * 8, c[1] + t * 8, -3 * t * t]);
+      }
+      const g = K0.G();
+      K0.poly(pts, 0.8, 0.8, 'wood', g);
+      K0.chain(pts[0], pts[12], 0.5, 0.5, 'string', g);
+      K0.chain(add(c, n3(1, 1, 0), -1.4), add(c, n3(1, 1, 0), 1.4), 1.4, 1.4, 'leather', g);
+    }
+  } else if ('shield' in icon) {
+    SHIELDS[icon.shield]?.(c, { ...K0, g: K0.G() });
+  } else if ('shape' in icon) {
+    const g = K0.G();
+    if (icon.shape === 'apple') {
+      K0.S(c, 5, 'appleRed', g);
+      K0.chain(add(c, [0, 1, 0], 4), add(c, [0.4, 1, 0], 7), 0.6, 0.5, 'woodD', K0.G());
+      K0.E(add(c, [2.6, 6, 0], 1), [2.4, 1.0, 1.2], 'leaf', K0.G());
+    } else if (icon.shape === 'shirt') {
+      K0.E(c, [6.5, 7.5, 3.2], 'shirt', g);
+      for (const sx of [-1, 1]) K0.chain(add(c, [sx * 5.5, 5, 0], 1), add(c, [sx * 9.5, 0, 0], 1), 2.6, 2.2, 'shirt', g);
+    } else {
+      for (const sx of [-1, 1]) {
+        const b = add(c, [sx * 4, 0, 0], 1);
+        K0.chain(add(b, [0, 1, 0], 6), b, 2.6, 2.4, 'boots', g);
+        K0.E(add(b, [0, -2.2, 1.8], 1), [2.6, 2.2, 4.4], 'boots', g);
+      }
+    }
+  } else {
+    // Kopfschmuck allein, ohne Kopf: um die Kopfmitte zentriert
+    const HS = PR.HS;
+    const Hd = (x: number, y: number, z: number): Vec3 => [x * HS, 40 + (y - 70) * HS, z * HS];
+    const local = (p: Vec3): Vec3 => [p[0] / HS, 70 + (p[1] - 40) / HS, p[2] / HS];
+    const k: HeadKit = { ...K0, Hd, local, HS, hat: false };
+    if ('top' in icon) HEAD_TOP[icon.top]?.(k);
+    else if ('mid' in icon) {
+      if (icon.mid === 'elf') for (const sx of [-1, 1]) K0.chain(Hd(sx * 4, 67.2, -0.6), Hd(sx * 7.7, 71.6, -2.4), 1.7 * HS, 0.35, 'skin', K0.G());
+      else HEAD_MID[icon.mid]?.(k);
+    } else if ('low' in icon) HEAD_LOW[icon.low]?.(k);
+  }
+  return fig;
+}

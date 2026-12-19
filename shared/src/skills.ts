@@ -17,15 +17,12 @@ export interface SkillDef {
   afterDelay: number;
   /** Heilung bei Fähigkeiten auf sich selbst: fester Teil und Anteil der maximalen HP */
   heal?: { flat: number; ofMax: number };
-  /** Taste in der Skillleiste */
-  key: string;
 }
 
 export const SKILLS: Record<string, SkillDef> = {
   heavyBlow: {
     id: 'heavyBlow',
     kind: 'attack',
-    key: '1',
     name: 'Wuchtschlag',
     icon: '💥',
     description: 'Ein weit ausgeholter Schlag mit 160 % Schaden.',
@@ -38,7 +35,6 @@ export const SKILLS: Record<string, SkillDef> = {
   firstAid: {
     id: 'firstAid',
     kind: 'self',
-    key: '2',
     name: 'Erste Hilfe',
     icon: '🩹',
     description: 'Verbindet kleine Wunden: heilt 5 HP und 4 % der maximalen HP.',
