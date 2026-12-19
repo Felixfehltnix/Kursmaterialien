@@ -73,3 +73,32 @@ describe('Erfahrung', () => {
     expect(jobExpToNext('Novice', 10)).toBe(0);
   });
 });
+
+describe('Umschauen', () => {
+  it('erst der Kopf, dann der Körper', async () => {
+    const { turnToward } = await import('../shared/src/index.js');
+    expect(turnToward(0, 0, 1)).toEqual({ body: 0, head: 1 });
+    expect(turnToward(0, 1, 1)).toEqual({ body: 1, head: 1 });
+    // nach hinten: Kopf höchstens zwei Achtel, dann dreht der Körper
+    expect(turnToward(0, 0, 4)).toEqual({ body: 0, head: 2 });
+    expect(turnToward(0, 2, 4)).toEqual({ body: 4, head: 4 });
+    expect(turnToward(0, 0, 7)).toEqual({ body: 0, head: 7 });
+  });
+
+  it('im Sitzen umschauen, ohne aufzustehen', () => {
+    const { game, inbox, id } = setup();
+    game.handle(id, { t: 'sit' });
+    const body = game.getEntity(id)!.dir;
+    const want = (body + 1) % 8;
+    game.handle(id, { t: 'face', dir: want });
+    let me = game.getEntity(id)!;
+    expect(me.sitting).toBe(true);
+    expect([me.dir, me.headDir]).toEqual([body, want]);
+    game.handle(id, { t: 'face', dir: want });
+    me = game.getEntity(id)!;
+    expect([me.dir, me.headDir]).toEqual([want, want]);
+    expect(inbox.filter((m) => m.t === 'face')).toHaveLength(2);
+    game.handle(id, { t: 'face', dir: 9 });
+    expect(inbox.filter((m) => m.t === 'face')).toHaveLength(2);
+  });
+});

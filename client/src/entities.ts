@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import type { EntityState, Look, WalkState } from '../../shared/src/index.js';
-import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, figureSprite, frameAt, viewForAngle } from './figure/compose.js';
+import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, dir8ForAngle, figureSprite, frameAt } from './figure/compose.js';
 import { FRAME_H, FRAME_W, POSE_FRAMES, type Pose, type SpriteSheet, type View, dummySheet } from './sprites.js';
 import type { World } from './world.js';
 
@@ -52,6 +52,8 @@ export class EntityView {
   private figKey = '';
   /** Blickrichtung in der Welt (x, z); beim Schlag genau zum Ziel */
   private face = new THREE.Vector2(0, 1);
+  /** Blickrichtung des Kopfes 0–7; weicht beim Umschauen vom Körper ab */
+  private headDir = 0;
   private attackSpeed = 1;
   private lastAttackAt = -1e9;
   /** Aktuelle Position (Zellkoordinaten, fließend) */
@@ -119,6 +121,7 @@ export class EntityView {
 
     this.pos.set(state.x + 0.5, state.y + 0.5);
     this.dir = state.dir;
+    this.headDir = state.headDir ?? state.dir;
     this.face.set(...DIR_VEC[state.dir] ?? DIR_VEC[0]).normalize();
     this.walk = state.walk;
     if (state.sitting) this.setPose('sit', 0);
@@ -135,6 +138,7 @@ export class EntityView {
 
   stop(x: number, y: number, dir: number): void {
     this.walk = null;
+    this.headDir = dir;
     this.state.x = x;
     this.state.y = y;
     this.dir = dir;
@@ -145,6 +149,7 @@ export class EntityView {
   /** Schlag: Die Figur bleibt stehen und dreht sich genau zum Ziel. */
   attack(dir: number, now: number, targetPos?: THREE.Vector2): void {
     this.dir = dir;
+    this.headDir = dir;
     if (targetPos && targetPos.distanceTo(this.pos) > 0.05) this.face.copy(targetPos).sub(this.pos).normalize();
     else this.face.set(...DIR_VEC[dir]).normalize();
     // Kommen Schläge schneller als die Animation dauert, wird sie entsprechend gestrafft
@@ -165,6 +170,13 @@ export class EntityView {
     if (!this.state.look) return 140;
     const ms = STYLES[STYLE_OF[this.state.look.weapon]].ms;
     return (ms[0] + ms[1] + ms[2]) * this.attackSpeed;
+  }
+
+  /** Umschauen: Körper- und Kopfrichtung vom Server. */
+  turn(dir: number, head: number): void {
+    this.dir = dir;
+    this.headDir = head;
+    this.face.set(...DIR_VEC[dir]).normalize();
   }
 
   setLook(look: Look): void {
@@ -232,6 +244,7 @@ export class EntityView {
     if (moving) {
       const [dx, dz] = DIR_VEC[this.dir] ?? DIR_VEC[0];
       this.face.set(dx, dz).normalize();
+      this.headDir = this.dir;
     }
     let anim: Anim = 'idle';
     let t = now;
@@ -250,24 +263,18 @@ export class EntityView {
     }
     const f = frameAt(anim, t, look.weapon);
     // Blickrichtung in Kamerakoordinaten: 0 = zur Kamera, +π/2 = nach rechts im Bild
-    const fx = this.face.x, fz = this.face.y;
-    const cx = fx * Math.cos(cameraYaw) - fz * Math.sin(cameraYaw);
-    const cz = fx * Math.sin(cameraYaw) + fz * Math.cos(cameraYaw);
-    const { view, mirror } = viewForAngle(Math.atan2(cx, cz));
-    const key = `${anim}|${f}|${view}|${mirror}`;
+    const screen8 = (fx: number, fz: number): number =>
+      dir8ForAngle(Math.atan2(fx * Math.cos(cameraYaw) - fz * Math.sin(cameraYaw), fx * Math.sin(cameraYaw) + fz * Math.cos(cameraYaw)));
+    const body8 = screen8(this.face.x, this.face.y);
+    // Der Kopf schaut nur im Stehen oder Sitzen eigenständig, beim Laufen und Schlagen mit dem Körper
+    const [hx, hz] = DIR_VEC[this.headDir] ?? DIR_VEC[0];
+    const head8 = anim === 'idle' || anim === 'sit' ? (this.headDir === this.dir ? body8 : screen8(hx, hz)) : body8;
+    const key = `${anim}|${f}|${body8}|${head8}`;
     if (key === this.figKey) return;
     this.figKey = key;
     const g = this.figCanvas!.getContext('2d')!;
     g.clearRect(0, 0, SW, SH);
-    g.save();
-    if (mirror) {
-      g.translate(SW, 0);
-      g.scale(-1, 1);
-      // Spiegeln um den Fußpunkt, nicht um die Bildmitte
-      g.translate(SW - 2 * OX, 0);
-    }
-    g.drawImage(figureSprite(look, anim, f, view), 0, 0);
-    g.restore();
+    g.drawImage(figureSprite(look, anim, f, body8, head8), 0, 0);
     this.tex.needsUpdate = true;
   }
 

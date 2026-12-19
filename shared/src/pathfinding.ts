@@ -126,6 +126,29 @@ export function findPath(map: MapData, sx: number, sy: number, tx: number, ty: n
 }
 
 /** Blickrichtung 0–7 (0 = Süden, im Uhrzeigersinn: 1 = Südwest, 2 = West, …) von a nach b. */
+/** Richtung 0–7 nach dem Winkel zum Ziel (für Blickrichtungen über größere Entfernung). */
+export function directionToward(ax: number, ay: number, bx: number, by: number): number {
+  if (ax === bx && ay === by) return 0;
+  const a = Math.atan2(-(bx - ax), by - ay);
+  return (Math.round(a / (Math.PI / 4)) + 8) % 8;
+}
+
+/**
+ * Kopf und Körper drehen wie im Vorbild nacheinander: Zeigt der Kopf noch nicht in die gewünschte
+ * Richtung, dreht er sich dorthin (höchstens zwei Achtel gegen den Körper). Schaut er schon hin,
+ * folgt der Körper.
+ */
+export function turnToward(body: number, head: number, want: number): { body: number; head: number } {
+  if (head === want) return { body: want, head: want };
+  let delta = ((want - body + 12) % 8) - 4; // -4 … 3, kürzester Weg
+  if (delta === -4) delta = 4;
+  const clamped = Math.max(-2, Math.min(2, delta));
+  const nextHead = (body + clamped + 8) % 8;
+  // Weiter kann der Kopf nicht: beim nächsten Klick dreht sich der ganze Körper
+  if (nextHead === head) return { body: want, head: want };
+  return { body, head: nextHead };
+}
+
 export function directionTo(ax: number, ay: number, bx: number, by: number): number {
   const dx = Math.sign(bx - ax);
   const dy = Math.sign(by - ay);

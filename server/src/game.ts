@@ -19,6 +19,7 @@ import {
   type WalkState,
   derive,
   directionTo,
+  turnToward,
   findPath,
   generateForestClearing,
   physicalAttack,
@@ -75,6 +76,7 @@ interface Entity {
   x: number;
   y: number;
   dir: number;
+  headDir: number;
   hp: number;
   maxHp: number;
   sitting: boolean;
@@ -122,8 +124,8 @@ export class Game {
     }
   }
 
-  private add(e: Omit<Entity, 'id' | 'sitting' | 'dead' | 'walk'>): Entity {
-    const ent: Entity = { ...e, id: this.nextId++, sitting: false, dead: false, walk: null };
+  private add(e: Omit<Entity, 'id' | 'sitting' | 'dead' | 'walk' | 'headDir'>): Entity {
+    const ent: Entity = { ...e, id: this.nextId++, headDir: e.dir, sitting: false, dead: false, walk: null };
     this.entities.set(ent.id, ent);
     return ent;
   }
@@ -239,6 +241,16 @@ export class Game {
         this.raiseStat(e, msg.stat);
         return;
       }
+      case 'face': {
+        // Umschauen im Sitzen oder im Stehen (Shift): erst der Kopf, dann der Körper
+        if (!Number.isInteger(msg.dir) || msg.dir < 0 || msg.dir > 7 || e.walk) return;
+        const next = turnToward(e.dir, e.headDir, msg.dir);
+        if (next.body === e.dir && next.head === e.headDir) return;
+        e.dir = next.body;
+        e.headDir = next.head;
+        this.broadcast({ t: 'face', id: e.id, dir: e.dir, head: e.headDir });
+        return;
+      }
       case 'look': {
         // Probeausrüstung, solange es noch kein Inventar gibt: Waffe, Schild und Kopfschmuck frei
         // wählbar. Geschlecht, Körperbau, Frisur und Haarfarbe bleiben wie bei der Erstellung.
@@ -305,6 +317,7 @@ export class Game {
       return;
     }
     e.dir = directionTo(e.x, e.y, t.x, t.y);
+    e.headDir = e.dir;
     const defense = t.dummy ? { def: t.dummy.def, flee: t.dummy.flee } : { def: 0, flee: 0 };
     const res = physicalAttack(p.derived, defense, this.rand, skill?.multiplier ?? 1);
     if (skill) {
@@ -463,6 +476,7 @@ export class Game {
     while (w.next < w.path.length && now >= w.nextAt) {
       const [nx, ny] = w.path[w.next];
       e.dir = directionTo(e.x, e.y, nx, ny);
+      e.headDir = e.dir;
       e.x = nx;
       e.y = ny;
       w.next++;
@@ -510,6 +524,7 @@ export class Game {
       x: e.x,
       y: e.y,
       dir: e.dir,
+      headDir: e.headDir,
       hp: e.hp,
       maxHp: e.maxHp,
       sitting: e.sitting,

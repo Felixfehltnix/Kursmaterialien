@@ -13,6 +13,8 @@ export interface EntityState {
   y: number;
   /** Blickrichtung 0–7 (0 = Süden, im Uhrzeigersinn) */
   dir: number;
+  /** Blickrichtung des Kopfes 0–7 (kann bis zu zwei Achtel vom Körper abweichen) */
+  headDir: number;
   hp: number;
   maxHp: number;
   sitting: boolean;
@@ -61,6 +63,7 @@ export type ServerMessage =
   | { t: 'despawn'; id: number }
   | { t: 'walk'; id: number; walk: WalkState }
   | { t: 'stop'; id: number; x: number; y: number; dir: number }
+  | { t: 'face'; id: number; dir: number; head: number }
   | { t: 'attack'; id: number; target: number; dir: number; skill?: string }
   | { t: 'hit'; src: number; dst: number; damage: number; crit: boolean; miss: boolean; skill?: string; hp: number; maxHp: number }
   | { t: 'dead'; id: number }
@@ -80,6 +83,7 @@ export type ClientMessage =
   | { t: 'attack'; target: number }
   | { t: 'skill'; skill: string; target: number }
   | { t: 'sit' }
+  | { t: 'face'; dir: number }
   | { t: 'stat'; stat: StatKey };
 
 export const SERVER_PORT = 7400;

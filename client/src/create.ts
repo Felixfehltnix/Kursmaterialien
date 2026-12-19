@@ -154,23 +154,14 @@ export function createCharacter(previous: Character | null): Promise<Character> 
     const t0 = performance.now();
     const draw = (now: number): void => {
       if (now > manualUntil) turn = Math.floor(Math.max(0, now - t0) / 1500) % 8;
-      const i = turn;
-      const view = i <= 4 ? i : 8 - i;
-      const mirror = i > 4;
       pg.clearRect(0, 0, SW, SH);
       pg.fillStyle = 'rgb(60 70 40 / 0.25)';
       for (let dy = -2; dy <= 2; dy++) {
         const w = Math.round(12 * Math.sqrt(1 - (dy / 2.6) ** 2));
         pg.fillRect(OX - w, OY + dy, w * 2, 1);
       }
-      pg.save();
-      if (mirror) {
-        pg.translate(SW, 0);
-        pg.scale(-1, 1);
-      }
       const shown = { ...look, weapon: 'none' as const, shield: 'none' as const, top: 'none' as const, mid: 'none' as const, low: 'none' as const };
-      pg.drawImage(figureSprite(shown, 'idle', frameAt('idle', now, 'none'), view), 0, 0);
-      pg.restore();
+      pg.drawImage(figureSprite(shown, 'idle', frameAt('idle', now, 'none'), turn), 0, 0);
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);

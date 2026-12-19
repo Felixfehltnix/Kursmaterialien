@@ -1,7 +1,7 @@
 // Einstiegspunkt des Clients: Szene, Kamera, Eingabe, Server-Nachrichten und Bildschleife.
 
 import * as THREE from 'three';
-import { type EntityState, SKILLS, type ServerMessage, generateForestClearing } from '../../shared/src/index.js';
+import { type EntityState, SKILLS, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
 import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
 import { EntityView } from './entities.js';
 import { EquipWindow } from './equip.js';
@@ -31,6 +31,8 @@ let world: World | null = null;
 let myId = -1;
 const entities = new Map<number, EntityView>();
 let target: number | null = null;
+/** Sitzt die eigene Figur? Dann dreht ein Klick auf den Boden nur Kopf und Körper. */
+let meSitting = false;
 
 const hud = new Hud({
   skill: (id) => useSkill(id),
@@ -87,6 +89,9 @@ function handle(msg: ServerMessage): void {
     case 'stop':
       entities.get(msg.id)?.stop(msg.x, msg.y, msg.dir);
       return;
+    case 'face':
+      entities.get(msg.id)?.turn(msg.dir, msg.head);
+      return;
     case 'attack': {
       entities.get(msg.id)?.attack(msg.dir, now, entities.get(msg.target)?.pos);
       if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].icon} ${SKILLS[msg.skill].name}!`);
@@ -119,6 +124,7 @@ function handle(msg: ServerMessage): void {
       entities.get(msg.id)?.updateHp(msg.hp, msg.maxHp);
       return;
     case 'sit':
+      if (msg.id === myId) meSitting = msg.sitting;
       entities.get(msg.id)?.setSitting(msg.sitting, now);
       return;
     case 'heal': {
@@ -154,6 +160,7 @@ function handle(msg: ServerMessage): void {
       if (msg.id === myId) equip.setLook(msg.look);
       return;
     case 'self':
+      meSitting = msg.self.sitting;
       hud.setSelf(msg.self);
       entities.get(msg.self.id)?.updateHp(msg.self.hp, msg.self.maxHp);
       return;
@@ -226,6 +233,12 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   hud.setArmedSkill(null);
+  const me = entities.get(myId);
+  if (cell && me && (meSitting || e.shiftKey)) {
+    // Umschauen statt Laufen: erster Klick dreht den Kopf, ein weiterer den Körper
+    net.send({ t: 'face', dir: directionToward(me.state.x, me.state.y, cell[0], cell[1]) });
+    return;
+  }
   if (cell) {
     target = null;
     net.send({ t: 'move', x: cell[0], y: cell[1] });

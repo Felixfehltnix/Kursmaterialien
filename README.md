@@ -17,7 +17,8 @@ Frisur, Haarfarbe); der Browser merkt sie sich für das nächste Mal. Der Spiels
 Port 7400, Vite leitet `/ws` dorthin. Mehrere Browser-Tabs sind mehrere Spieler.
 
 **Steuerung:** Linksklick auf den Boden zum Laufen, auf eine Übungspuppe zum Angreifen.
-Linke Maustaste gedrückt halten: Die Figur folgt dem Mauszeiger.
+Linke Maustaste gedrückt halten: Die Figur folgt dem Mauszeiger. Im Sitzen oder mit gedrückter
+Shift-Taste dreht ein Klick nur die Blickrichtung: erst den Kopf, beim nächsten Klick den Körper.
 `1` Wuchtschlag, `2` Erste Hilfe, `X` hinsetzen, `A` Werte, `E` Probeausrüstung (Waffe, Schild, Kopfschmuck),
 rechte Maustaste Kamera drehen, Mausrad Zoom.
 
