@@ -1,0 +1,142 @@
+# Gegner und Beute – Entwurf für die erste Welt
+
+Stand: Entwurf zum Abnehmen. Umgesetzt ist bisher nur das Dropsystem selbst (mit der
+Übungspuppe als vorläufigem Gegner). Jeder Gegner und jeder neue Gegenstand entsteht einzeln,
+mit Vorschau, wie beim Holzschild.
+
+## Dropsystem
+
+- **Jeder Gegner hat seine eigene, kleine Droptabelle** mit 4 bis 7 Einträgen. Kein Gegner kann
+  „alles“ fallen lassen. Wer einen bestimmten Gegenstand will, muss wissen, wer ihn trägt, und
+  gezielt danach jagen.
+- **Chancen in Zehntausendsteln** (10 000 = sicher, 100 = 1 %, 1 = 0,01 %). So lassen sich auch
+  sehr seltene Funde fein einstellen.
+- **Jeder Eintrag wird einzeln ausgewürfelt.** Ein Gegner kann nichts, einen oder mehrere Dinge
+  fallen lassen. Jeder Fund fliegt in seine eigene Richtung, 0 bis 1,5 m weit (wie beim
+  Fallenlassen).
+- **Aufbau einer Tabelle** – grobe Richtwerte, je Gegner angepasst:
+
+  | Stufe | Was | Chance |
+  | --- | --- | --- |
+  | häufig | Material des Gegners (Schleim, Fell, Stroh …) | 30–70 % |
+  | gelegentlich | Verbrauchsgut (Apfel, Möhre, Honig …) | 5–20 % |
+  | selten | Ausrüstung, die zum Gegner passt | 0,5–5 % |
+  | sehr selten | Fundstück für Sockel, einmalig je Gegnerart | 0,01–0,05 % |
+
+- **Beute gehört kurz dem Sieger:** In den ersten 3 Sekunden kann nur die Figur aufheben, die den
+  meisten Schaden gemacht hat (später: ihre Gruppe). Danach darf jeder. So gibt es kein
+  Wegschnappen, aber auch keine Beute, die ewig gesperrt liegt.
+- **Kein Ausgleich bei Pech** und keine Glücks-Bonusse fürs Erste: Die Chance ist bei jedem Kill
+  gleich. Das fühlt sich ehrlich an und hält seltene Dinge selten.
+- **Monsterbuch (später):** Nach einigen Siegen über eine Gegnerart zeigt ein Buch ihre
+  Beutetabelle – erst die häufigen Einträge, nach mehr Siegen auch die seltenen.
+- **Vorläufig:** Übungspuppen lassen Äpfel (40 %) und den Holzschild (5 %, absichtlich hoch zum
+  Ausprobieren) fallen. Sobald der Strohwicht da ist, verschwindet der Schild aus der Puppentabelle.
+
+## Gegner der ersten Welt
+
+Die erste Welt ist ruhig: Lichtungen, Bachläufe, Wiesen und ein dunklerer Waldteil. Die Gegner
+pendeln zwischen süß und gruselig – tagsüber eher niedlich, im Dickicht und am Abend unheimlicher.
+Alles sind eigene Entwürfe; vom Vorbild übernehmen wir nur die Art der Mischung und die Rollen
+(harmloser Einstieg, Fluchttier, Gruppentier, kleiner Brocken, seltener Zwischengegner).
+
+Werte sind erste Schätzungen für eine Novice-Figur mit Holzknüppel (ATK etwa 20–30).
+
+| Gegner | Lvl | HP | Verhalten | Wirkung |
+| --- | --- | --- | --- | --- |
+| **Glibber** | 1 | 45 | friedlich, hüpft herum | süß |
+| **Puschel** | 2 | 60 | friedlich, flüchtet bei wenig HP | süß |
+| **Knospenraupe** | 3 | 90 | friedlich, langsam, sehr zäh | süß-schräg |
+| **Stäubling** | 5 | 130 | friedlich, stäubt bei Treffern Sporen | schräg |
+| **Summbrumm** | 7 | 150 | hilft Artgenossen in der Nähe | frech |
+| **Strohwicht** | 9 | 260 | greift von selbst an, nur im Dickicht | gruselig |
+| **Wurzelgreis** | 14 | 1 800 | seltener Zwischengegner, einer pro Gebiet | gruselig |
+
+### Glibber
+Ein Tropfen aus grünlichem Gelee mit einem kleinen Blattspross obendrauf. Hüpft gemütlich, wackelt
+bei Treffern nach und zerfließt beim Umfallen. Der klassische erste Gegner: ungefährlich und
+freundlich.
+
+| Beute | Chance |
+| --- | --- |
+| Glibberschleim (Material) | 70 % |
+| Apfel | 15 % |
+| Grashalm (Kopf unten) | 1 % |
+| Glibberkern (Fundstück) | 0,01 % |
+
+### Puschel
+Ein rundes Fellknäuel mit langen Ohren und einem Pusteblumenschwanz. Mümmelt im Gras, schlägt mit
+den Hinterläufen zu und hoppelt davon, wenn es knapp wird.
+
+| Beute | Chance |
+| --- | --- |
+| Puschelfell (Material) | 55 % |
+| Möhre (heilt) | 20 % |
+| Stirnband (Kopf oben) | 2 % |
+| Puschelschwanz (Fundstück) | 0,01 % |
+
+### Knospenraupe
+Eine dicke, blassgrüne Raupe mit einer geschlossenen Blütenknospe auf dem Kopf. Kriecht langsam,
+hält viel aus und richtet sich zum Angriff auf.
+
+| Beute | Chance |
+| --- | --- |
+| Seidenfaden (Material) | 50 % |
+| Knospe (Material) | 25 % |
+| Leinenhemd (Rüstung) | 2 % |
+| Raupenseide (Fundstück) | 0,02 % |
+
+### Stäubling
+Ein wandernder Pilz mit Hut und kleinen Wurzelfüßen. Wenn man ihn trifft, puffen Sporenwolken;
+später sollen sie manchmal schläfrig machen. Halb niedlich, halb unheimlich.
+
+| Beute | Chance |
+| --- | --- |
+| Sporenstaub (Material) | 55 % |
+| Pilzhut (Material) | 30 % |
+| Kappe (Kopf oben) | 1,5 % |
+| Stäublingssporen (Fundstück) | 0,02 % |
+
+### Summbrumm
+Eine dicke, flauschige Hummel mit zu kleinen Flügeln und frechem Blick. Greift nicht von selbst an,
+aber wer eine schlägt, hat bald zwei oder drei am Hals.
+
+| Beute | Chance |
+| --- | --- |
+| Stachel (Material) | 45 % |
+| Honigwabe (heilt SP) | 12 % |
+| Dolch (Waffe) | 1 % |
+| Summbrummflügel (Fundstück) | 0,02 % |
+
+### Strohwicht
+Eine Vogelscheuche aus Stroh und alten Brettern, die sich von den Übungsplätzen davongemacht hat.
+Steht still im Dickicht, bis man zu nahe kommt – dann dreht sich der leere Sackkopf mit zwei
+glimmenden Punkten. Hier lebt der Holzschild.
+
+| Beute | Chance |
+| --- | --- |
+| Strohbündel (Material) | 60 % |
+| Altes Brett (Material) | 25 % |
+| Holzknüppel (Waffe) | 4 % |
+| **Holzschild** (linke Hand) | 2,5 % |
+| Glimmender Knopf (Fundstück) | 0,03 % |
+
+### Wurzelgreis
+Ein gebückter Waldgeist aus knorrigem Wurzelholz, Moos im Bart, Augen wie zwei Glühwürmchen. Taucht
+selten auf, bleibt lange und lässt sich nicht hetzen. Der erste Gegner, für den man sich vorbereiten
+sollte.
+
+| Beute | Chance |
+| --- | --- |
+| Wurzelholz (Material) | 100 %, 2–4 Stück |
+| Waldmoos (heilt) | 50 % |
+| Stab (Waffe) | 8 % |
+| Wanderhut (Kopf oben) | 4 % |
+| Herz des Waldes (Fundstück) | 0,5 % |
+
+## Was noch zu klären ist
+
+- Welche Gegner zuerst? Vorschlag: Glibber (einfach, prüft das ganze Gegner-System), dann der
+  Strohwicht (macht den Holzschild zur echten Jagdbeute).
+- Wie gruselig darf der Wurzelgreis werden?
+- Sollen Gegner nachts anders sein (z. B. Strohwichte greifen nachts überall an)?

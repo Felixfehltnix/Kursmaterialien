@@ -1,4 +1,5 @@
 export * from './combat.js';
+export * from './drops.js';
 export * from './exp.js';
 export * from './items.js';
 export * from './look.js';

@@ -21,6 +21,24 @@ const run = (game: Game, clock: { t: number }, ms: number): void => {
 };
 const added = (inbox: ServerMessage[]): GroundItem[] => inbox.flatMap((m) => (m.t === 'groundAdd' ? [m.item] : []));
 
+describe('Holzschild', () => {
+  it('kommt in die linke Hand, gibt DEF und ist an der Figur zu sehen', () => {
+    const { game, inbox, id, self } = setup();
+    const g = (game as unknown as { tossItem: (i: string, c: number, x: number, y: number) => GroundItem }).tossItem.bind(game);
+    const me = game.getEntity(id)!;
+    const shield = g('holzschild', 1, me.x + 0.5, me.y + 0.5);
+    game.handle(id, { t: 'pickup', id: shield.id });
+    const def = self().derived.def;
+    const uid = self().inventory.find((i) => i.itemId === 'holzschild')!.uid;
+    game.handle(id, { t: 'equip', uid });
+    expect(self().equipment.left?.itemId).toBe('holzschild');
+    expect(self().equipment.right?.itemId).toBe('holzknueppel');
+    expect(self().derived.def).toBe(def + 3);
+    const look = [...inbox].reverse().find((m) => m.t === 'look');
+    expect(look?.t === 'look' && look.look.shield).toBe('round');
+  });
+});
+
 describe('Inventar und Hände', () => {
   it('Start: Holzknüppel in der rechten Hand, Äpfel in den Taschen', () => {
     const { self } = setup();
@@ -85,15 +103,16 @@ describe('Fallenlassen und Aufheben', () => {
     expect(self().inventory.some((i) => i.itemId === 'holzknueppel')).toBe(true);
   });
 
-  it('Übungspuppen werfen manchmal einen Apfel aus', () => {
-    const { game, clock, inbox, id } = setup(() => 0.01); // immer kritisch, Apfel fällt immer
+  it('Übungspuppen werfen Beute nach ihrer Droptabelle aus, jeden Fund für sich', () => {
+    const { game, clock, inbox, id } = setup(() => 0.01); // immer kritisch, jeder Eintrag fällt
     const dummyId = [...Array(10).keys()].map((i) => game.getEntity(i + 1)).find((e) => e?.kind === 'dummy')!.id;
     const d = game.getEntity(dummyId)!;
     for (let k = 0; k < 40 && !game.getEntity(dummyId)!.dead; k++) {
       game.handle(id, { t: 'attack', target: dummyId });
       run(game, clock, 2000);
     }
-    const apple = added(inbox).find((g) => g.toss && g.itemId === 'apfel');
-    expect(apple?.toss).toEqual([d.x + 0.5, d.y + 0.5]);
+    const loot = added(inbox).filter((g) => g.toss);
+    expect(loot.map((g) => g.itemId).sort()).toEqual(['apfel', 'holzschild']);
+    for (const g of loot) expect(g.toss).toEqual([d.x + 0.5, d.y + 0.5]);
   });
 });

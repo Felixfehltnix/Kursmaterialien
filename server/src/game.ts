@@ -34,6 +34,8 @@ import {
   findPath,
   generateForestClearing,
   physicalAttack,
+  DROP_TABLES,
+  rollDrops,
   baseExpToNext,
   jobExpToNext,
   statPointsForLevel,
@@ -110,7 +112,6 @@ const DUMMY_RESET_MS = 6000;
 const DUMMY_REVIVE_MS = 3000;
 const DUMMY_EXP = { base: 14, job: 10 };
 const GROUND_DESPAWN_MS = 120_000;
-const DUMMY_APPLE_CHANCE = 0.4;
 const SPOT_RESPAWN_MS = 60_000;
 
 const cheb = (ax: number, ay: number, bx: number, by: number): number => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -415,8 +416,8 @@ export class Game {
       // Übungspuppen geben fürs Erste etwas Erfahrung, bis es Monster gibt
       if (t.dummy) {
         this.gainExp(e, DUMMY_EXP.base, DUMMY_EXP.job);
-        // Manchmal fällt ein Apfel heraus – so wie später Beute von Gegnern
-        if (this.rand() < DUMMY_APPLE_CHANCE) this.tossItem('apfel', 1, t.x + 0.5, t.y + 0.5);
+        // Beute nach der Droptabelle der Puppe, jeder Fund fliegt in eine eigene Richtung
+        for (const d of rollDrops(DROP_TABLES.uebungspuppe, this.rand)) this.tossItem(d.itemId, d.count, t.x + 0.5, t.y + 0.5);
       }
     }
   }

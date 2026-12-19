@@ -49,6 +49,7 @@ const w = (id: string, name: string, weapon: WeaponKind, atk: number, weight: nu
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
   [
     w('holzknueppel', 'Holzknüppel', 'club', 12, 40, 'Ein knorriger Ast mit gutem Griff. Die erste Waffe jedes Novice.'),
+    { id: 'holzschild', name: 'Holzschild', kind: 'shield', icon: { shield: 'round' }, def: 3, weight: 50, description: 'Runder Schild aus Brettern mit Eisenrand und Buckel. Wird an der linken Hand getragen.' },
     { id: 'apfel', name: 'Apfel', kind: 'usable', icon: { shape: 'apple' }, heal: 16, weight: 2, stack: true, description: 'Knackig und süß. Heilt 16 HP.' },
   ].map((d) => [d.id, d as ItemDef]),
 );

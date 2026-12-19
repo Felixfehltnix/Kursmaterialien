@@ -147,7 +147,11 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 - Gegenstands-Symbole entstehen aus demselben Gerüst wie die Figur, also im selben Pixelstil.
 - **Qualität vor Menge:** Ein Gegenstand kommt erst ins Spiel, wenn er an der Figur, als Symbol, am
   Boden und – bei Waffen – im Schlag (Bewegung und Tempo) sauber ausgearbeitet und abgenommen ist.
-  Neue Gegenstände entstehen einzeln, mit Vorschau. Derzeit im Spiel: Holzknüppel und Apfel.
+  Neue Gegenstände entstehen einzeln, mit Vorschau (`npm run build:vorschau`). Derzeit im Spiel:
+  Holzknüppel, Holzschild und Apfel.
+- **Beute:** Jeder Gegner hat eine eigene, kleine Droptabelle, kein Gegner kann alles fallen lassen.
+  Wer etwas Bestimmtes sucht, muss den richtigen Gegner jagen. Details und erste Gegner:
+  [gegner.md](gegner.md).
 - Jede Waffe bekommt ihr eigenes Angriffstempo: schwere Zweihandwaffen schlagen deutlich langsamer.
 - Ausrüstung kann Sockel für Fundstücke haben und verfeinert werden.
 - Jede Klasse darf nur bestimmte Waffenarten tragen. Waffenarten: Dolch, Einhandschwert,
@@ -191,4 +195,4 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 - Welt und Setting: Wie heißt die Welt, welche Stimmung, welche Geschichte?
 - Die sechs ersten Klassen: Namen, Rollen, Kernfähigkeiten.
 - Wie hart soll es sein? (Erfahrungsverlust beim Tod, Tempo beim Leveln)
-- Monster-Stil: niedlich, unheimlich, beides je nach Gebiet?
+- Monster-Stil: zwischen süß und gruselig (Entwurf in [gegner.md](gegner.md), noch abzunehmen).
