@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Vorschau Glibber</title>
+    <title>Vorschau Glibber-Familie</title>
     <style>
       :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
       @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
@@ -39,12 +39,23 @@
       ul { margin: 0; padding-left: 20px; max-width: 76ch; }
       li { margin: 4px 0; }
       @media (max-width: 600px) { .row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+          table { border-collapse: collapse; width: 100%; font-size: 14px; }
+      th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+      th { color: var(--accent); font-weight: 700; }
+      .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+      #family { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); }
     </style>
   </head>
   <body>
     <div class="band"><div class="wrap">
-      <h1>Vorschau: Glibber</h1>
-      <p class="muted">Der erste Gegner der ersten Welt: ein Tropfen aus grünlichem Gelee mit Blattspross. Friedlich, hüpft gemütlich herum und wehrt sich nur, wenn man ihn angreift. Gerendert mit dem echten Spielcode.</p>
+      <h1>Vorschau: die Glibber-Familie</h1>
+      <p class="muted">Sieben Glibber vom harmlosen Einstieg bis zum seltenen Supergegner. Alle teilen denselben Körper und dieselben Bewegungen; Farbe, Größe, Aufsatz, Haut und Augen machen den Unterschied. Gerendert mit dem echten Spielcode.</p>
+      <h2>Die Familie im Größenvergleich</h2>
+      <p class="muted">Von links: Novice zum Vergleich, dann die Glibber nach Level. Doppelt vergrößert.</p>
+      <canvas id="family" aria-label="Alle Glibber nebeneinander mit einem Novice zum Größenvergleich"></canvas>
+      <div class="tablewrap"><table id="table"></table></div>
+      <h2>Einzeln ansehen</h2>
+      <div class="controls"><div class="group" id="kinds"><span>Art</span></div></div>
       <div class="facts" id="facts"></div>
       <h2>Wabern im Stand, fünf Richtungen</h2>
       <div class="row" id="rowIdle"></div>
@@ -54,15 +65,10 @@
       <p class="muted">Wie bei der Figur: bereit, zurückziehen, vorspringen, Aufprall. Schräg von vorn.</p>
       <div class="row" id="rowAtk" style="--n: 4"></div>
       <h2>Getroffen und Umfallen</h2>
-      <p class="muted">Beim Treffer kneift er die Augen zu und wackelt nach. Beim Umfallen zerfließt er zur Pfütze, das Blatt kippt um, dann verblasst er.</p>
       <div class="row" id="rowHurt" style="--n: 7"></div>
       <h2>In Spielgröße</h2>
-      <p class="muted">Drei Glibber hüpfen über die Wiese, daneben steht ein Novice zum Größenvergleich.</p>
-      <canvas id="scene" aria-label="Drei Glibber hüpfen über die Wiese neben einem Novice"></canvas>
-      <h2>Beute</h2>
-      <div id="loot"></div>
-      <h2>Werte und Verhalten</h2>
-      <ul class="muted" id="notes"></ul>
+      <p class="muted">Ein Novice auf der Lichtung mit Glibbern, Moosglibbern und Bachglibbern – und dem Urglibber, der selten auftaucht.</p>
+      <canvas id="scene" aria-label="Novice auf einer Wiese mit hüpfenden Glibbern und dem großen Urglibber"></canvas>
     </div></div>
     <script type="module" src="/src/vorschau-gegner.ts"></script>
   </body>

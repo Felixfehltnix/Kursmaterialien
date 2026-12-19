@@ -66,6 +66,25 @@ freundlich. Vorschau: `npm run build:vorschau:gegner`.
 | Grashalm (Kopf unten) | 1 % |
 | Glibberkern (Fundstück) | 0,01 % |
 
+### Die Glibber-Familie
+Alle Glibber teilen Körper und Bewegungen; Farbe, Größe, Aufsatz, Haut und Augen unterscheiden
+sie. Die Familie zieht sich durch mehrere Welten – die ersten drei leben in der ersten Welt.
+
+| Glibber | Lvl | HP | Aussehen | Verhalten | Gebiet |
+| --- | --- | --- | --- | --- | --- |
+| Glibber | 1 | 45 | minzgrün, Keimling | friedlich | Wiesen, Lichtungen |
+| Moosglibber | 5 | 140 | moosgrün mit Moosflecken, kleiner Fliegenpilz | friedlich, Gruppe hilft sich | Wald, Dickicht |
+| Bachglibber | 10 | 320 | blau, Seerosenblatt mit Blüte | friedlich, weicht oft aus | Bäche, Weiher |
+| Glutglibber | 18 | 700 | orange-rot, glimmt von innen, Flämmchen | greift an, Treffer brennen | Glutfelder (später) |
+| Frostglibber | 24 | 1 100 | eisblau mit Reif, Eiskristalle | greift an, verlangsamt | Frostkamm (später) |
+| Nebelglibber | 30 | 1 500 | blasslila, schwebt, Schwaden, leuchtende Augen, kein Lächeln | greift an, Geist | Nebelmoor (später) |
+| **Urglibber** | 20 | 9 000 | etwa 1,5 m, große Blätterkrone mit Blüte | seltener Zwischengegner, ruft Glibber herbei, Bauchklatscher trifft alle in der Nähe | Lichtung am Moosbach, etwa alle 2 Stunden |
+
+Beute der Familie (Entwurf): jede Art ihr eigener Schleim (häufig) und ein eigener Kern
+(Fundstück, sehr selten); dazu je ein Verbrauchsgut und ein Ausrüstungsteil – Moosglibber: Kappe 1 %,
+Bachglibber: Faustschild 0,8 %, Urglibber: Blütenkrone (Kopf oben) 3 %. Vorschau:
+`npm run build:vorschau:gegner`.
+
 ### Puschel
 Ein rundes Fellknäuel mit langen Ohren und einem Pusteblumenschwanz. Mümmelt im Gras, schlägt mit
 den Hinterläufen zu und hoppelt davon, wenn es knapp wird.

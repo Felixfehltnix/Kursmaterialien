@@ -10,6 +10,8 @@ export interface MonsterDef {
   /** Bildzeiten je Haltung in Millisekunden */
   ms: Record<MonsterAnim, number[]>;
   build: (anim: MonsterAnim, f: number) => Figure;
+  /** Bildgröße, falls größer als 64 × 100 (Fußpunkt unten mittig) */
+  size?: { w: number; h: number; originX: number };
 }
 
 // ---------------------------------------------------------------- Glibber
@@ -43,19 +45,66 @@ const GLIBBER_POSES: Record<MonsterAnim, Blob[]> = {
   die: [B(1.14, 0.84, 0, 0, 0, 'shut'), B(1.3, 0.6, 0, 0, 0, 'shut', 0.4), B(1.55, 0.38, 0, 0, 0, 'shut', 0.9), B(1.8, 0.2, 0, 0, 0, 'none', 1.3), B(2.0, 0.1, 0, 0, 0, 'none', 1.55)],
 };
 
-const glibberMats = (): Record<string, Material> => ({
-  // minzgrünes Gelee mit kräftigem Glanz; unten ein heller Rand wie durchscheinendes Licht
-  jelly: { r: ramp(152, 40, 64), shine: true },
-  jellyGlow: { r: ramp(140, 46, 78), shine: true },
-  bubble: { r: ramp(140, 40, 86), shine: true },
-  leaf: { r: ramp(96, 52, 50) },
-  stem: { r: ramp(100, 36, 40) },
-  eye: { r: ramp(170, 34, 14) },
-});
+// ---------------------------------------------------------------- Glibber-Familie
 
-/** Glibber: ein Tropfen aus minzgrünem Gelee mit einem Keimling obendrauf, etwa 0,55 m hoch. */
-function buildGlibber(anim: MonsterAnim, f: number): Figure {
+type Topper = 'sprout' | 'mushroom' | 'lily' | 'ember' | 'crystal' | 'wisp' | 'crown';
+
+/** Eine Glibber-Art: Farbe, Größe, Aufsatz, Augen und Haut. */
+export interface GlibberKind {
+  name: string;
+  level: number;
+  /** Farbton, Sättigung, Helligkeit des Gelees */
+  hsl: [number, number, number];
+  /** Farbe des hellen Randes unten (durchscheinendes Licht bzw. Glut) */
+  glow: [number, number, number];
+  scale: number;
+  topper: Topper;
+  /** Muster auf der Haut */
+  skin?: 'moss' | 'frost';
+  /** Schwebt über dem Boden (Nebelglibber) */
+  float?: number;
+  /** Augen: freundlich dunkel oder leuchtend */
+  eyes: 'cute' | 'glow';
+  mouth: boolean;
+}
+
+export const GLIBBER_KINDS: Record<string, GlibberKind> = {
+  glibber: { name: 'Glibber', level: 1, hsl: [152, 40, 64], glow: [140, 46, 78], scale: 1, topper: 'sprout', eyes: 'cute', mouth: true },
+  moosglibber: { name: 'Moosglibber', level: 5, hsl: [92, 34, 50], glow: [84, 40, 66], scale: 1.08, topper: 'mushroom', skin: 'moss', eyes: 'cute', mouth: true },
+  bachglibber: { name: 'Bachglibber', level: 10, hsl: [204, 56, 62], glow: [192, 64, 80], scale: 1.12, topper: 'lily', eyes: 'cute', mouth: true },
+  glutglibber: { name: 'Glutglibber', level: 18, hsl: [14, 66, 54], glow: [40, 92, 64], scale: 1.15, topper: 'ember', eyes: 'cute', mouth: true },
+  frostglibber: { name: 'Frostglibber', level: 24, hsl: [194, 44, 80], glow: [190, 60, 90], scale: 1.18, topper: 'crystal', skin: 'frost', eyes: 'cute', mouth: true },
+  nebelglibber: { name: 'Nebelglibber', level: 30, hsl: [268, 18, 72], glow: [262, 26, 84], scale: 1.12, topper: 'wisp', float: 4, eyes: 'glow', mouth: false },
+  urglibber: { name: 'Urglibber', level: 20, hsl: [150, 42, 60], glow: [138, 48, 76], scale: 2.7, topper: 'crown', eyes: 'cute', mouth: true },
+};
+
+function glibberMats(k: GlibberKind): Record<string, Material> {
+  const [h, s, l] = k.hsl;
+  const glowEyes = (): Material => ({ r: [[255, 238, 150], [255, 226, 120], [255, 214, 96], [255, 230, 140], [255, 244, 190], [255, 252, 224]] });
+  return {
+    jelly: { r: ramp(h, s, l), shine: true },
+    jellyGlow: { r: ramp(...k.glow), shine: true },
+    bubble: { r: ramp(k.glow[0], k.glow[1] - 6, Math.min(90, k.glow[2] + 8)), shine: true },
+    skinMark: { r: ramp(k.skin === 'frost' ? 196 : 84, k.skin === 'frost' ? 30 : 44, k.skin === 'frost' ? 92 : 36), shine: k.skin === 'frost' },
+    leaf: { r: ramp(96, 52, 50) },
+    stem: { r: ramp(100, 36, 40) },
+    stemLight: { r: ramp(40, 28, 84) },
+    cap: { r: ramp(4, 62, 50), shine: true },
+    capDot: { r: ramp(40, 30, 92) },
+    lilyPad: { r: ramp(118, 46, 40), edge: true },
+    petal: { r: ramp(340, 54, 86), shine: true },
+    petalCore: { r: ramp(48, 86, 60) },
+    flame: { r: ramp(28, 96, 58), shine: true },
+    flameCore: { r: ramp(50, 100, 72), shine: true },
+    ice: { r: ramp(188, 60, 86), shine: true },
+    eye: k.eyes === 'glow' ? glowEyes() : { r: ramp(h > 200 && h < 300 ? 230 : 170, 34, 14) },
+  };
+}
+
+/** Ein Glibber der Familie in einer Haltung. */
+function buildGlibber(kind: GlibberKind, anim: MonsterAnim, f: number): Figure {
   const P = GLIBBER_POSES[anim][Math.min(f, GLIBBER_POSES[anim].length - 1)];
+  const K = kind.scale;
   const prims: Prim[] = [];
   let gid = 0;
   const G = (): number => ++gid;
@@ -66,40 +115,125 @@ function buildGlibber(anim: MonsterAnim, f: number): Figure {
     for (let i = 0; i <= n; i++) S([lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n), lerp(a[2], b[2], i / n)], lerp(r1, r2, i / n), m, g);
   };
 
+  // Schweben: Nebelglibber hängen in der Luft und wiegen sich leicht
+  const hover = kind.float ? kind.float + Math.sin(((f + (anim === 'idle' ? 0 : 2)) / 4) * Math.PI * 2) * 1 : 0;
+  const die = anim === 'die';
   // Tropfenform: breiter, aufliegender Bauch, darüber ein schmalerer Kopf mit eingedrehter Spitze
-  const RX = 13.5 * P.sx, RY = 9.5 * P.sy, RZ = 12.5 * P.sx;
-  const base = P.lift;
-  const c: Vec3 = [0, base + RY, P.fwd];
-  const headC: Vec3 = [0, base + RY * 1.75, P.fwd + P.lean * 0.6];
-  const tipA: Vec3 = [0, base + RY * 2.35, P.fwd + P.lean];
-  const tipB: Vec3 = add(tipA, norm([0.25, 0.6 * P.sy + 0.2, -0.75]), 3.2 * P.sy);
-  // Bläschen: an den Seiten und oben hinten, weg vom Gesicht
+  const RX = 13.5 * P.sx * K, RY = 9.5 * P.sy * K, RZ = 12.5 * P.sx * K;
+  const base = P.lift * K + (die ? 0 : hover);
+  const fwd = P.fwd * K, lean = P.lean * K;
+  const c: Vec3 = [0, base + RY, fwd];
+  const headC: Vec3 = [0, base + RY * 1.75, fwd + lean * 0.6];
+  const tipA: Vec3 = [0, base + RY * 2.35, fwd + lean];
+  const tipB: Vec3 = add(tipA, norm([0.25, 0.6 * P.sy + 0.2, -0.75]), 3.2 * P.sy * K);
+  // Bläschen: an den Seiten und oben hinten, weg vom Gesicht (beim Urglibber mehr und größer)
   const bubbles: [Vec3, number][] = [[[-9, 1.2, -4], 1.2], [[8.5, 0.9, -5], 1.0], [[-3, 1.75, -6], 0.9]];
+  if (K > 2) bubbles.push([[6, 1.5, -2], 1.3], [[-7, 0.6, -7], 1.1], [[2, 0.5, -9], 1.4]);
   const body = (p: Vec3): string => {
     for (const [b, r] of bubbles) {
-      const q: Vec3 = [b[0] * P.sx, base + RY * b[1], P.fwd + b[2] * P.sx];
-      if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < r + 1.2) return 'bubble';
+      const q: Vec3 = [b[0] * P.sx * K, base + RY * b[1], fwd + b[2] * P.sx * K];
+      if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < (r + 1.2) * Math.sqrt(K)) return 'bubble';
     }
-    return p[1] < base + 2.2 * P.sy ? 'jellyGlow' : 'jelly';
+    if (kind.skin === 'moss' && Math.sin(p[0] * 0.55 / K + 1) + Math.sin(p[2] * 0.6 / K + p[1] * 0.45 / K) > 1.25) return 'skinMark';
+    if (kind.skin === 'frost' && p[1] > base + RY * 1.1 && Math.sin(p[0] * 1.3 / K) * Math.sin(p[2] * 1.1 / K + p[1] * 0.7 / K) > 0.55) return 'skinMark';
+    return p[1] < base + 2.2 * P.sy * K ? 'jellyGlow' : 'jelly';
   };
   const gB = G();
-  E(c, [RX, RY, RZ], body, gB, (p) => p[1] < base + 0.8 && P.lift === 0);
+  E(c, [RX, RY, RZ], body, gB, (p) => p[1] < base + 0.8 && P.lift === 0 && !kind.float);
   E(headC, [RX * 0.56, RY * 0.78, RZ * 0.56], body, gB);
   // Spitze wird mit dem Körper gestaucht, damit beim Zerfließen nichts stehen bleibt
-  const tipR = 3.2 * Math.sqrt(P.sx * P.sy);
-  chain(tipA, tipB, tipR, Math.min(1.0, tipR * 0.4), 'jelly', gB);
+  const tipR = 3.2 * K * Math.sqrt(P.sx * P.sy);
+  chain(tipA, tipB, tipR, Math.min(1.0 * K, tipR * 0.4), 'jelly', gB);
+  // Nebelglibber: ausfransende Schwaden unter dem Körper statt einer Standfläche
+  if (kind.topper === 'wisp' && !die) {
+    for (const [x, z, len] of [[-5, -3, 6], [3, -5, 8], [6, 2, 5], [-2, 4, 5]]) {
+      const a: Vec3 = [x * P.sx * K, base + 1.5 * K, fwd + z * P.sx * K];
+      chain(a, add(a, norm([x * 0.08, -1, -0.5]), len * K * 0.6), 2.2 * K, 0.5, 'jelly', gB);
+    }
+  }
 
-  // Keimling: dünner Stiel aus der Spitze, zwei runde Blättchen; beim Umfallen kippt er
-  const sproutTop = add(tipB, norm([P.droop * 1.4, 1 - P.droop * 0.3, 0]), 3.2);
-  const gL = G();
-  chain(add(tipB, [0, -0.6, 0], 1), sproutTop, 0.6, 0.5, 'stem', gL);
-  // zwei Blättchen als kleines V, schmal am Stiel, breit in der Mitte, spitz am Ende
-  for (const sd of [-1, 1]) {
-    const up = 0.75 - P.droop * (sd > 0 ? 0.2 : 1.1);
-    const dir = norm([sd * 1, up, 0.15]);
-    const mid = add(sproutTop, dir, 2.0), tip = add(sproutTop, dir, 4.2);
-    chain(sproutTop, mid, 0.5, 1.45, 'leaf', gL);
-    chain(mid, tip, 1.45, 0.45, 'leaf', gL);
+  // Aufsatz auf der Spitze; beim Umfallen kippt er zur Seite
+  const tilt = (v: Vec3): Vec3 => norm([v[0] + P.droop * 1.4, v[1] - P.droop * 0.3, v[2]]);
+  const gT = G();
+  switch (kind.topper) {
+    case 'sprout': {
+      const top = add(tipB, tilt([0, 1, 0]), 3.2 * K);
+      chain(add(tipB, [0, -0.6, 0], 1), top, 0.6 * K, 0.5 * K, 'stem', gT);
+      for (const sd of [-1, 1]) {
+        const dir = norm([sd, 0.75 - P.droop * (sd > 0 ? 0.2 : 1.1), 0.15]);
+        const mid = add(top, dir, 2.0 * K), tip = add(top, dir, 4.2 * K);
+        chain(top, mid, 0.5 * K, 1.45 * K, 'leaf', gT);
+        chain(mid, tip, 1.45 * K, 0.45 * K, 'leaf', gT);
+      }
+      break;
+    }
+    case 'mushroom': {
+      // kleiner Fliegenpilz: heller Stiel, roter Hut mit weißen Tupfen
+      const top = add(tipB, tilt([0.15, 1, 0]), 3.0 * K);
+      chain(add(tipB, [0, -0.8, 0], 1), top, 1.1 * K, 1.0 * K, 'stemLight', gT);
+      const capC = add(top, [0, 0.8 * K, 0], 1);
+      const dots: Vec3[] = [[2.4, 1.2, 1.4], [-2.2, 1.0, 1.8], [0.4, 2.1, -1.2], [-1.4, 1.4, -2.6], [2.8, 0.6, -1.6]];
+      E(capC, [4.6 * K, 2.6 * K, 4.6 * K], (p) => (dots.some((d) => Math.hypot(p[0] - capC[0] - d[0] * K, p[1] - capC[1] - d[1] * K, p[2] - capC[2] - d[2] * K) < 1.05 * K) ? 'capDot' : 'cap'), gT, (p) => p[1] < capC[1] - 0.4 * K);
+      break;
+    }
+    case 'lily': {
+      // Seerosenblatt mit Kerbe, darauf eine Blüte
+      const padC = add(tipB, [0, 0.4 * K, 0], 1);
+      // leicht gewölbt wie ein Schirm, damit es auch von der Seite als Blatt zu erkennen ist
+      E(padC, [6.8 * K, 2.4 * K, 6.2 * K], 'lilyPad', gT, (p) => {
+        const dx = p[0] - padC[0], dz = p[2] - padC[2];
+        return p[1] < padC[1] + 0.6 * K || (dz > 0 && Math.abs(dx) < dz * 0.35); // nur die Kuppe, Kerbe nach vorn
+      });
+      const bloom = add(padC, [-1 * K, 2.8 * K, -1 * K], 1);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        S(add(bloom, [Math.cos(a) * 1.5 * K, 0.4 * K, Math.sin(a) * 1.5 * K], 1), 1.25 * K, 'petal', G());
+      }
+      S(add(bloom, [0, 0.9 * K, 0], 1), 0.9 * K, 'petalCore', gT);
+      break;
+    }
+    case 'ember': {
+      // drei Flämmchen, die von Bild zu Bild leicht flackern
+      const flick = [1, 0.8, 1.15, 0.9, 1.05, 0.85][(f + (anim === 'move' ? 1 : 0)) % 6];
+      const flames: [number, number, number][] = [[0, 6.5, 0], [-2.4, 4.5, 0.5], [2.2, 4.0, -0.6]];
+      flames.forEach(([x, len, z], i) => {
+        const a = add(tipB, [x * K, -0.5 * K, z * K], 1);
+        const b = add(a, tilt([x * 0.08, 1, 0]), len * K * (i === 0 ? flick : 2 - flick));
+        chain(a, b, 1.7 * K, 0.35 * K, 'flame', G());
+        chain(a, add(a, tilt([0, 1, 0]), len * K * 0.45), 1.0 * K, 0.3 * K, 'flameCore', G());
+      });
+      break;
+    }
+    case 'crystal': {
+      // Eiskristalle: ein großer in der Mitte, zwei kleinere schräg
+      const spikes: [Vec3, number][] = [[[0.1, 1, 0], 7], [[-0.75, 0.75, 0.2], 4.5], [[0.7, 0.7, -0.4], 4]];
+      for (const [d, len] of spikes) {
+        const a = add(tipB, [0, -0.8 * K, 0], 1);
+        chain(a, add(a, tilt(d), len * K), 1.6 * K, 0.2 * K, 'ice', G());
+      }
+      break;
+    }
+    case 'crown': {
+      // Blätterkrone: sechs Blätter im Kreis, in der Mitte eine große Blüte
+      // Der Kranz ist für einen Supergegner groß und prächtig: lange Blätter, große Blüte
+      const ring = add(tipB, [0, -1.0 * K, 0], 1);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 + 0.3;
+        const dir = tilt([Math.cos(a) * 0.8, 1, Math.sin(a) * 0.8]);
+        const mid = add(ring, dir, 3.0 * K), tip = add(ring, dir, 6.4 * K);
+        chain(ring, mid, 0.7 * K, 1.7 * K, 'leaf', G());
+        chain(mid, tip, 1.7 * K, 0.5 * K, 'leaf', G());
+      }
+      const bloom = add(ring, [0, 3.4 * K, 0], 1);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        S(add(bloom, [Math.cos(a) * 1.9 * K, 0.2 * K, Math.sin(a) * 1.9 * K], 1), 1.45 * K, 'petal', G());
+      }
+      S(add(bloom, [0, 0.9 * K, 0], 1), 1.2 * K, 'petalCore', gT);
+      break;
+    }
+    case 'wisp':
+      break;
   }
 
   // Augen und Mund vorn auf dem Bauch
@@ -109,23 +243,34 @@ function buildGlibber(anim: MonsterAnim, f: number): Figure {
     return [x, y, c[2] + RZ * lz - 0.3];
   };
   const eyeY = base + RY * 1.25;
-  const eyes = P.eyes === 'none' ? [] : [-1, 1].map((sd) => ({ p: surf(sd * 4.3 * P.sx, eyeY), c }));
+  const eyes = P.eyes === 'none' ? [] : [-1, 1].map((sd) => ({ p: surf(sd * 4.3 * P.sx * K, eyeY), c }));
   return {
     prims,
     eyes,
-    mats: glibberMats(),
+    mats: glibberMats(kind),
     anchor: 0,
     weaponG: new Set(),
     fx: P.star ? { star: [0, base + RY * 0.9, c[2] + RZ + 2] } : {},
     eyeStyle: P.eyes,
+    eyeScale: K > 2 ? 2 : 1,
     eyeMat: 'jelly',
-    mouth: P.eyes === 'big' ? { p: surf(0, base + RY * 0.82), c } : undefined,
+    mouth: P.eyes === 'big' && kind.mouth ? { p: surf(0, base + RY * 0.82), c } : undefined,
   };
 }
 
-export const MONSTERS: Record<string, MonsterDef> = {
-  glibber: {
-    ms: { idle: [300, 300, 300, 300], move: [110, 90, 110, 110, 90, 120], attack: [200, 260, 70, 380], hurt: [120, 180], die: [150, 150, 200, 250, 600] },
-    build: buildGlibber,
-  },
-};
+/** Bildzeiten des Glibbers; große Arten bewegen sich etwas gemächlicher. */
+const GLIBBER_MS: Record<MonsterAnim, number[]> = { idle: [300, 300, 300, 300], move: [110, 90, 110, 110, 90, 120], attack: [200, 260, 70, 380], hurt: [120, 180], die: [150, 150, 200, 250, 600] };
+const slower = (f: number): Record<MonsterAnim, number[]> =>
+  Object.fromEntries(Object.entries(GLIBBER_MS).map(([k, v]) => [k, v.map((ms) => Math.round(ms * f))])) as Record<MonsterAnim, number[]>;
+
+export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(
+  Object.entries(GLIBBER_KINDS).map(([id, kind]) => [
+    id,
+    {
+      ms: kind.scale > 2 ? slower(1.45) : GLIBBER_MS,
+      build: (anim: MonsterAnim, f: number) => buildGlibber(kind, anim, f),
+      // große Gegner brauchen ein größeres Bild
+      size: kind.scale > 2 ? { w: 112, h: 120, originX: 56 } : undefined,
+    },
+  ]),
+);

@@ -90,6 +90,8 @@ export interface Figure {
   eyeStyle?: 'stroke' | 'big' | 'shut' | 'none';
   /** Material, auf dem Augen sitzen dürfen (Standard: Haut) */
   eyeMat?: string;
+  /** Augen und Mund in doppelter Größe (große Gegner) */
+  eyeScale?: number;
   /** Kleiner Mund bei Gegnern: Punkt auf der Oberfläche und Mittelpunkt für die Blickrichtung */
   mouth?: { p: Vec3; c: Vec3 };
 }
@@ -102,17 +104,29 @@ const norm3 = (x: number, y: number, z: number): Vec3 => norm([x, y, z]);
 const LIGHTS: Vec3[] = [norm3(-0.5, 0.72, 0.55), norm3(0.1, 0.7, 0.7), norm3(0.42, 0.68, 0.6), norm3(-0.2, 0.75, 0.6), norm3(-0.5, 0.72, 0.55)];
 
 /** Rendert eine Figur in Ansicht 0–4 (vorn, schräg vorn, Seite, schräg hinten, hinten; alle nach rechts gewandt). */
-export function renderSprite(fig: Figure, view: number, opts: { zoom?: number; originY?: number } = {}): SpriteCanvas {
+export interface RenderOpts {
+  /** Bildpixel je Figurenpixel (Symbole) */
+  zoom?: number;
+  /** Fußpunkt y im Bild (Standard 95) */
+  originY?: number;
+  /** Bildgröße und Fußpunkt x – für große Gegner (Standard 64 × 100, Fußpunkt 32) */
+  w?: number;
+  h?: number;
+  originX?: number;
+}
+
+export function renderSprite(fig: Figure, view: number, opts: RenderOpts = {}): SpriteCanvas {
+  const W = opts.w ?? SW, H = opts.h ?? SH, OXL = opts.originX ?? OX;
   // Zoom: wie viele Bildpixel ein Figurenpixel bekommt. Für Symbole wird direkt in Zielgröße
   // gerendert statt nachträglich hochskaliert – so bleibt jedes Pixel scharf.
   const Z = opts.zoom ?? 1;
-  const OYZ = opts.originY ?? OY;
+  const OYZ = opts.originY ?? (opts.h ? H - (SH - OY) : OY);
   const a = (view * Math.PI) / 4, ca = Math.cos(a), sa = Math.sin(a);
   const rot = (p: Vec3): Vec3 => [p[0] * ca + p[2] * sa, p[1], -p[0] * sa + p[2] * ca];
   const inv = (p: Vec3): Vec3 => [p[0] * ca - p[2] * sa, p[1], p[0] * sa + p[2] * ca];
   view = clamp(Math.round(view), 0, 4);
   const LIGHT = LIGHTS[view];
-  const N = SW * SH;
+  const N = W * H;
   const depth = new Float32Array(N).fill(-1e9);
   const lam = new Float32Array(N);
   const mat = new Int16Array(N).fill(-1);
@@ -130,14 +144,14 @@ export function renderSprite(fig: Figure, view: number, opts: { zoom?: number; o
 
   for (const P of fig.prims) {
     if (P.t === 's') {
-      const v = rot(P.c), r = P.r, cx = OX + v[0] * Z, cy = OYZ - v[1] * Z, rp = r * Z;
+      const v = rot(P.c), r = P.r, cx = OXL + v[0] * Z, cy = OYZ - v[1] * Z, rp = r * Z;
       for (let j = Math.floor(cy - rp); j <= Math.ceil(cy + rp); j++) {
-        if (j < 0 || j >= SH) continue;
+        if (j < 0 || j >= H) continue;
         for (let i = Math.floor(cx - rp); i <= Math.ceil(cx + rp); i++) {
-          if (i < 0 || i >= SW) continue;
+          if (i < 0 || i >= W) continue;
           const dx = (i + 0.5 - cx) / Z, dy = (cy - (j + 0.5)) / Z, d2 = dx * dx + dy * dy;
           if (d2 > r * r) continue;
-          const dz = Math.sqrt(r * r - d2), z = v[2] + dz, k = j * SW + i;
+          const dz = Math.sqrt(r * r - d2), z = v[2] + dz, k = j * W + i;
           if (z <= depth[k]) continue;
           const key = typeof P.m === 'function' ? P.m(inv([v[0] + dx, v[1] + dy, z])) : P.m;
           depth[k] = z;
@@ -147,23 +161,23 @@ export function renderSprite(fig: Figure, view: number, opts: { zoom?: number; o
         }
       }
     } else {
-      const v = rot(P.c), R = P.R, rm = Math.max(R[0], R[1], R[2]) * Z, cx = OX + v[0] * Z, cy = OYZ - v[1] * Z;
+      const v = rot(P.c), R = P.R, rm = Math.max(R[0], R[1], R[2]) * Z, cx = OXL + v[0] * Z, cy = OYZ - v[1] * Z;
       const yaw = P.yaw ?? 0;
       const dL = rotY(dirC, -yaw);
       const e: Vec3 = [dL[0] / R[0], dL[1] / R[1], dL[2] / R[2]];
       const A = e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
       for (let j = Math.floor(cy - rm); j <= Math.ceil(cy + rm); j++) {
-        if (j < 0 || j >= SH) continue;
+        if (j < 0 || j >= H) continue;
         for (let i = Math.floor(cx - rm); i <= Math.ceil(cx + rm); i++) {
-          if (i < 0 || i >= SW) continue;
-          const o = inv([(i + 0.5 - OX) / Z, (OYZ - (j + 0.5)) / Z, 200]);
+          if (i < 0 || i >= W) continue;
+          const o = inv([(i + 0.5 - OXL) / Z, (OYZ - (j + 0.5)) / Z, 200]);
           const oL = rotY(sub(o, P.c), -yaw);
           const q: Vec3 = [oL[0] / R[0], oL[1] / R[1], oL[2] / R[2]];
           const Bq = 2 * (q[0] * e[0] + q[1] * e[1] + q[2] * e[2]);
           const C = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] - 1;
           const disc = Bq * Bq - 4 * A * C;
           if (disc < 0) continue;
-          const t = (-Bq - Math.sqrt(disc)) / (2 * A), z = 200 - t, k = j * SW + i;
+          const t = (-Bq - Math.sqrt(disc)) / (2 * A), z = 200 - t, k = j * W + i;
           if (z <= depth[k]) continue;
           const p = add(o, dirC, t);
           if (P.clip && P.clip(p)) continue;
@@ -186,9 +200,9 @@ export function renderSprite(fig: Figure, view: number, opts: { zoom?: number; o
     d[k * 4 + 2] = c[2];
     d[k * 4 + 3] = 255;
   };
-  for (let j = 0; j < SH; j++)
-    for (let i = 0; i < SW; i++) {
-      const k = j * SW + i;
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) {
+      const k = j * W + i;
       if (mat[k] < 0) continue;
       const m = fig.mats[keys[mat[k]]];
       const z = depth[k], v = lam[k];
@@ -197,15 +211,15 @@ export function renderSprite(fig: Figure, view: number, opts: { zoom?: number; o
       const occ = (di: number, dj: number): boolean => {
         const ii = i + di, jj = j + dj;
         if (ii < 0 || jj < 0) return false;
-        const q = jj * SW + ii;
+        const q = jj * W + ii;
         return mat[q] >= 0 && depth[q] > z + 3;
       };
       if (occ(-1, -1) || occ(-1, -2) || occ(0, -2) || occ(-2, -2)) t = Math.max(1, t - 1);
       let line = false, edge = false;
       for (const [di, dj] of N4) {
         const ii = i + di, jj = j + dj;
-        if (ii < 0 || jj < 0 || ii >= SW || jj >= SH) continue;
-        const q = jj * SW + ii;
+        if (ii < 0 || jj < 0 || ii >= W || jj >= H) continue;
+        const q = jj * W + ii;
         if (mat[q] < 0) continue;
         if (grp[q] !== grp[k] && depth[q] > z + 1.6) line = true;
         else if (mat[q] !== mat[k] && m.edge && Math.abs(depth[q] - z) < 2.5) edge = true;
@@ -220,35 +234,43 @@ export function renderSprite(fig: Figure, view: number, opts: { zoom?: number; o
     const cn = rot(sub(e.p, e.c));
     const nz = cn[2] / Math.hypot(cn[0], cn[1], cn[2]);
     if (nz < 0.3) continue;
-    const v = rot(e.p), i = Math.floor(OX + v[0] * Z), j = Math.floor(OYZ - v[1] * Z);
-    const k = j * SW + i;
+    const v = rot(e.p), i = Math.floor(OXL + v[0] * Z), j = Math.floor(OYZ - v[1] * Z);
+    const k = j * W + i;
     if (k < 0 || k >= N || mat[k] < 0 || keys[mat[k]] !== (fig.eyeMat ?? 'skin') || Math.abs(depth[k] - v[2]) > 3) continue;
     const r = fig.mats.eye.r;
     const style = fig.eyeStyle ?? 'stroke';
     if (style === 'none') continue;
+    // Gegner-Augen als kleines Pixelmuster; bei großen Gegnern jedes Pixel als 2 × 2-Block
+    const ES = fig.eyeScale ?? 1;
+    const dot = (dx: number, dy: number, c: RGB): void => {
+      for (let a = 0; a < ES; a++) for (let b = 0; b < ES; b++) {
+        const x = i + dx * ES + a, y = j + dy * ES + b;
+        if (x >= 0 && y >= 0 && x < W && y < H) put(y * W + x, c);
+      }
+    };
     if (style === 'shut') {
       // zugekniffen: kurzer waagerechter Strich
-      put(j * SW + i, r[0]);
-      put(j * SW + i + (v[0] > rot(e.c)[0] ? 1 : -1), r[0]);
+      dot(0, 0, r[0]);
+      dot(v[0] > rot(e.c)[0] ? 1 : -1, 0, r[0]);
       continue;
     }
     if (style === 'big') {
       // große, glänzende Augen: zwei Pixel breit, drei hoch, Lichtpunkt oben zur Lichtseite
       if (nz > 0.55) {
-        const W: RGB = [255, 253, 244];
-        put((j - 1) * SW + i, W);
-        put((j - 1) * SW + i + 1, r[0]);
-        put(j * SW + i, r[0]);
-        put(j * SW + i + 1, r[0]);
-        put((j + 1) * SW + i, r[1]);
-        put((j + 1) * SW + i + 1, r[1]);
-      } else [r[0], r[0], r[1]].forEach((c, ri) => put((j - 1 + ri) * SW + i, c));
+        const WHITE: RGB = [255, 253, 244];
+        dot(0, -1, WHITE);
+        dot(1, -1, r[0]);
+        dot(0, 0, r[0]);
+        dot(1, 0, r[0]);
+        dot(0, 1, r[1]);
+        dot(1, 1, r[1]);
+      } else [r[0], r[0], r[1]].forEach((c, ri) => dot(0, ri - 1, c));
       continue;
     }
-    (nz > 0.55 ? [r[0], r[0], r[1]] : [r[0], r[1]]).forEach((c, ri) => put((j - 1 + ri) * SW + i, c));
+    (nz > 0.55 ? [r[0], r[0], r[1]] : [r[0], r[1]]).forEach((c, ri) => put((j - 1 + ri) * W + i, c));
     if (fig.lash && nz > 0.55) {
       const outer = v[0] > rot(e.c)[0] ? 1 : -1;
-      put((j - 1) * SW + i + outer, r[0]);
+      put((j - 1) * W + i + outer, r[0]);
     }
   }
 
@@ -256,27 +278,27 @@ export function renderSprite(fig: Figure, view: number, opts: { zoom?: number; o
   if (fig.mouth && fig.eyeStyle !== 'none') {
     const cn = rot(sub(fig.mouth.p, fig.mouth.c));
     const nz = cn[2] / Math.hypot(cn[0], cn[1], cn[2]);
-    const v = rot(fig.mouth.p), i = Math.floor(OX + v[0] * Z), j = Math.floor(OYZ - v[1] * Z);
-    const k = j * SW + i;
+    const v = rot(fig.mouth.p), i = Math.floor(OXL + v[0] * Z), j = Math.floor(OYZ - v[1] * Z);
+    const k = j * W + i;
     if (nz > 0.45 && k >= 0 && k < N && mat[k] >= 0 && keys[mat[k]] === (fig.eyeMat ?? 'skin')) {
       const r = fig.mats.eye.r;
-      put(j * SW + i - 1, r[1]);
-      put((j + 1) * SW + i, r[0]);
-      put(j * SW + i + 1, r[1]);
+      const ES = fig.eyeScale ?? 1;
+      for (const [dx, dy, c] of [[-1, 0, r[1]], [0, 1, r[0]], [1, 0, r[1]]] as [number, number, RGB][])
+        for (let a = 0; a < ES; a++) for (let b = 0; b < ES; b++) put((j + dy * ES + b) * W + i + dx * ES + a, c);
     }
   }
 
   // Außenkontur: dunkelste Stufe des Nachbarmaterials, auf der Lichtseite eine Stufe heller
   const out = new Uint8ClampedArray(d);
-  for (let j = 0; j < SH; j++)
-    for (let i = 0; i < SW; i++) {
-      const k = j * SW + i;
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) {
+      const k = j * W + i;
       if (mat[k] >= 0) continue;
       let src = -1, lit = true;
       for (const [di, dj] of N4) {
         const ii = i + di, jj = j + dj;
-        if (ii < 0 || jj < 0 || ii >= SW || jj >= SH) continue;
-        const q = jj * SW + ii;
+        if (ii < 0 || jj < 0 || ii >= W || jj >= H) continue;
+        const q = jj * W + ii;
         if (mat[q] < 0) continue;
         if (src < 0) src = q;
         if (di < 0 || dj < 0) lit = false;
@@ -288,10 +310,10 @@ export function renderSprite(fig: Figure, view: number, opts: { zoom?: number; o
       out[k * 4 + 2] = c[2];
       out[k * 4 + 3] = 255;
     }
-  const cv = canvas(SW, SH) as SpriteCanvas;
-  cv.getContext('2d')!.putImageData(new ImageData(out, SW, SH), 0, 0);
+  const cv = canvas(W, H) as SpriteCanvas;
+  cv.getContext('2d')!.putImageData(new ImageData(out, W, H), 0, 0);
   if (fig.fx.smear || fig.fx.streaks || fig.fx.star) {
-    cv.fx = renderFx(fig, rot, (k) => mat[k] >= 0 && fig.weaponG.has(grp[k]));
+    cv.fx = renderFx(fig, rot, (k) => mat[k] >= 0 && fig.weaponG.has(grp[k]), W, H, OXL, OYZ);
   }
   return cv;
 }
@@ -306,13 +328,13 @@ export function canvas(w: number, h: number): HTMLCanvasElement {
 // ---------------------------------------------------------------- Comic-Effekte
 
 /** Helle Wischspur mit Speedlines, Trefferstern und Stich- bzw. Pfeil-Linien als eigene Ebene. */
-function renderFx(fig: Figure, rot: (p: Vec3) => Vec3, isWeapon: (k: number) => boolean): HTMLCanvasElement {
-  const d = new Uint8ClampedArray(SW * SH * 4);
+function renderFx(fig: Figure, rot: (p: Vec3) => Vec3, isWeapon: (k: number) => boolean, W: number, H: number, OXL: number, OYL: number): HTMLCanvasElement {
+  const d = new Uint8ClampedArray(W * H * 4);
   const pr = (p: Vec3): [number, number] => {
     const v = rot(p);
-    return [OX + v[0], OY - v[1]];
+    return [OXL + v[0], OYL - v[1]];
   };
-  const mask = new Uint8Array(SW * SH);
+  const mask = new Uint8Array(W * H);
   const inPoly = (x: number, y: number, P: [number, number][]): boolean => {
     let c = false;
     for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
@@ -322,9 +344,9 @@ function renderFx(fig: Figure, rot: (p: Vec3) => Vec3, isWeapon: (k: number) => 
   };
   const fillPoly = (P: [number, number][]): void => {
     const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]);
-    for (let j = Math.max(0, Math.floor(Math.min(...ys))); j <= Math.min(SH - 1, Math.ceil(Math.max(...ys))); j++)
-      for (let i = Math.max(0, Math.floor(Math.min(...xs))); i <= Math.min(SW - 1, Math.ceil(Math.max(...xs))); i++)
-        if (inPoly(i + 0.5, j + 0.5, P)) mask[j * SW + i] = 1;
+    for (let j = Math.max(0, Math.floor(Math.min(...ys))); j <= Math.min(H - 1, Math.ceil(Math.max(...ys))); j++)
+      for (let i = Math.max(0, Math.floor(Math.min(...xs))); i <= Math.min(W - 1, Math.ceil(Math.max(...xs))); i++)
+        if (inPoly(i + 0.5, j + 0.5, P)) mask[j * W + i] = 1;
   };
   const line = (a: [number, number], b: [number, number], cb: (x: number, y: number, n: number) => void): void => {
     let x0 = Math.floor(a[0]), y0 = Math.floor(a[1]);
@@ -346,8 +368,8 @@ function renderFx(fig: Figure, rot: (p: Vec3) => Vec3, isWeapon: (k: number) => 
     }
   };
   const put = (i: number, j: number, c: RGB): void => {
-    if (i < 0 || j < 0 || i >= SW || j >= SH) return;
-    const k = j * SW + i;
+    if (i < 0 || j < 0 || i >= W || j >= H) return;
+    const k = j * W + i;
     if (isWeapon(k)) return;
     d[k * 4] = c[0];
     d[k * 4 + 1] = c[1];
@@ -374,13 +396,13 @@ function renderFx(fig: Figure, rot: (p: Vec3) => Vec3, isWeapon: (k: number) => 
       return [t[0] + nx * w, t[1] + ny * w];
     });
     fillPoly([...tip, ...inner.slice().reverse()]);
-    for (let j = 0; j < SH; j++)
-      for (let i = 0; i < SW; i++) {
-        if (!mask[j * SW + i]) continue;
+    for (let j = 0; j < H; j++)
+      for (let i = 0; i < W; i++) {
+        if (!mask[j * W + i]) continue;
         let border = false;
         for (const [di, dj] of N4) {
           const ii = i + di, jj = j + dj;
-          if (ii < 0 || jj < 0 || ii >= SW || jj >= SH || !mask[jj * SW + ii]) border = true;
+          if (ii < 0 || jj < 0 || ii >= W || jj >= H || !mask[jj * W + ii]) border = true;
         }
         put(i, j, border ? [168, 206, 240] : [255, 252, 240]);
       }
@@ -406,7 +428,7 @@ function renderFx(fig: Figure, rot: (p: Vec3) => Vec3, isWeapon: (k: number) => 
         if (c % gap !== gap - 1) put(x, y, off === 0 ? [255, 252, 240] : [200, 226, 250]);
       });
   }
-  const c = canvas(SW, SH);
-  c.getContext('2d')!.putImageData(new ImageData(d, SW, SH), 0, 0);
+  const c = canvas(W, H);
+  c.getContext('2d')!.putImageData(new ImageData(d, W, H), 0, 0);
   return c;
 }
