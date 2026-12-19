@@ -131,16 +131,24 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
   natürliche Erholung mehr, ab 90 % kein Angriff mehr.
 - Gegenstandsarten: Verbrauchsgüter (Tränke, Essen), Ausrüstung, Fundstücke für Sockel,
   Handwerks- und Questgegenstände.
-- **Ausrüstungsplätze:** Waffe, Schild (entfällt bei Zweihandwaffen), Kopf oben, Kopf Mitte,
-  Kopf unten, Rüstung, Umhang, Schuhe, zwei Accessoires.
-- Zweihandwaffen (Zweihandschwert, Zweihandknüppel, Bogen) belegen auch den Schildplatz.
+- **Ausrüstungsplätze:** rechte Hand, linke Hand, Kopf oben, Kopf Mitte, Kopf unten, Rüstung, Umhang,
+  Schuhe, zwei Accessoires.
+- **Zwei Hände statt Waffe und Schild:** Rechts liegt die Hauptwaffe, links ein Schild oder – bei
+  Klassen, die das können – eine zweite Einhandwaffe. Zweihandwaffen belegen beide Hände.
 - **Umgang:** Inventar-Fenster (Taste I) mit Ausrüstungsplätzen und Taschen. Ziehen auf einen Platz
-  legt an, in die Taschen legt ab, in die Welt wirft auf den Boden. Gegenstände am Boden zeigen beim
-  Überfahren ihren Namen; ein Klick lässt die Figur hinlaufen und aufheben. Weggeworfenes
-  verschwindet nach zwei Minuten. Doppelklick legt an oder benutzt.
-- Bis es Monster gibt, liegen rund um den Startpunkt Fundstellen mit Ausrüstung zum Ausprobieren;
-  aufgehobene Dinge kommen nach einer Minute wieder.
+  legt an, in die Taschen legt ab, in die Welt wirft auf den Boden. Doppelklick legt an oder benutzt.
+- **Fallenlassen und Beute:** Gegenstände werden ein Stück hochgeworfen und landen 0 bis 1,5 m
+  entfernt in zufälliger Richtung – beim Wegwerfen von der Figur aus, bei Beute vom Gegner aus.
+  Sie liegen maßstabsgetreu am Boden: flache Dinge (Waffen, Schilde) flach und zufällig gedreht,
+  runde Dinge (Äpfel) aufrecht. Beim Überfahren erscheint der Name; ein Klick lässt die Figur
+  hinlaufen und aufheben. Weggeworfenes verschwindet nach zwei Minuten.
+- Bis es Monster gibt, werfen Übungspuppen beim Umfallen manchmal einen Apfel aus, und rund um den
+  Start liegen ein paar Äpfel, die nach dem Aufheben wiederkommen.
 - Gegenstands-Symbole entstehen aus demselben Gerüst wie die Figur, also im selben Pixelstil.
+- **Qualität vor Menge:** Ein Gegenstand kommt erst ins Spiel, wenn er an der Figur, als Symbol, am
+  Boden und – bei Waffen – im Schlag (Bewegung und Tempo) sauber ausgearbeitet und abgenommen ist.
+  Neue Gegenstände entstehen einzeln, mit Vorschau. Derzeit im Spiel: Holzknüppel und Apfel.
+- Jede Waffe bekommt ihr eigenes Angriffstempo: schwere Zweihandwaffen schlagen deutlich langsamer.
 - Ausrüstung kann Sockel für Fundstücke haben und verfeinert werden.
 - Jede Klasse darf nur bestimmte Waffenarten tragen. Waffenarten: Dolch, Einhandschwert,
   Zweihandschwert, Knüppel, Zweihandknüppel, Streitkolben, Axt, Stab, Bogen; weitere folgen mit den Klassen.

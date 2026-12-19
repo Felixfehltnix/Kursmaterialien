@@ -236,7 +236,7 @@ function pick(clientX: number, clientY: number): { entity: EntityView | null; ce
   const sprites = [...entities.values()].filter((e) => e.id !== myId && !e.state.dead).map((e) => e.sprite);
   const hitSprite = raycaster.intersectObjects(sprites, false)[0];
   const entity = hitSprite ? (entities.get(hitSprite.object.userData.entityId as number) ?? null) : null;
-  const hitItem = raycaster.intersectObjects([...ground.values()].map((g) => g.sprite), false)[0];
+  const hitItem = raycaster.intersectObjects([...ground.values()].map((g) => g.pick), false)[0];
   const item = hitItem ? (ground.get(hitItem.object.userData.groundId as number) ?? null) : null;
   let cell: [number, number] | null = null;
   if (world) {
@@ -448,7 +448,7 @@ function frame(now: number): void {
   world?.update(now);
   for (const g of ground.values()) g.update(now);
   if (hoveredItem && ground.has(hoveredItem.item.id)) {
-    const p = project(hoveredItem.sprite.position.clone().addScaledVector(camUp, 0.7));
+    const p = project(hoveredItem.position.clone().addScaledVector(camUp, 0.45));
     itemLabel.textContent = hoveredItem.name;
     itemLabel.hidden = !p.visible;
     itemLabel.style.left = `${p.x}px`;

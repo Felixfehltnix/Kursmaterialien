@@ -645,20 +645,10 @@ export function buildIcon(icon: ItemIcon): Figure {
     SHIELDS[icon.shield]?.(c, { ...K0, g: K0.G() });
   } else if ('shape' in icon) {
     const g = K0.G();
-    if (icon.shape === 'apple') {
-      K0.S(c, 5, 'appleRed', g);
-      K0.chain(add(c, [0, 1, 0], 4), add(c, [0.4, 1, 0], 7), 0.6, 0.5, 'woodD', K0.G());
-      K0.E(add(c, [2.6, 6, 0], 1), [2.4, 1.0, 1.2], 'leaf', K0.G());
-    } else if (icon.shape === 'shirt') {
-      K0.E(c, [6.5, 7.5, 3.2], 'shirt', g);
-      for (const sx of [-1, 1]) K0.chain(add(c, [sx * 5.5, 5, 0], 1), add(c, [sx * 9.5, 0, 0], 1), 2.6, 2.2, 'shirt', g);
-    } else {
-      for (const sx of [-1, 1]) {
-        const b = add(c, [sx * 4, 0, 0], 1);
-        K0.chain(add(b, [0, 1, 0], 6), b, 2.6, 2.4, 'boots', g);
-        K0.E(add(b, [0, -2.2, 1.8], 1), [2.6, 2.2, 4.4], 'boots', g);
-      }
-    }
+    // Apfel: rot glänzend, mit Stiel und Blatt
+    K0.S(c, 5, 'appleRed', g);
+    K0.chain(add(c, [0, 1, 0], 4), add(c, [0.4, 1, 0], 7), 0.6, 0.5, 'woodD', K0.G());
+    K0.E(add(c, [2.6, 6, 0], 1), [2.4, 1.0, 1.2], 'leaf', K0.G());
   } else {
     // Kopfschmuck allein, ohne Kopf: um die Kopfmitte zentriert
     const HS = PR.HS;

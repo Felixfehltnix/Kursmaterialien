@@ -2,7 +2,7 @@
 // Taschen → Ausrüstungsplatz: anlegen · Ausrüstung → Taschen: ablegen · in die Welt: auf den Boden werfen.
 // Doppelklick: anlegen, ablegen oder benutzen.
 
-import { EQUIP_SLOTS, type EquipSlot, ITEMS, type InvItem, SLOT_LABELS, type SelfState, slotsFor } from '../../shared/src/index.js';
+import { type EquipSlot, ITEMS, type InvItem, SLOT_LABELS, type SelfState, isTwoHanded, slotsFor } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
 import { DRAG } from './skillbar.js';
 
@@ -20,6 +20,8 @@ export interface ItemDrag {
 }
 
 const BAG_CELLS = 24;
+/** Anordnung der Plätze in zwei Spalten; die Hände stehen nebeneinander, null ist eine Lücke. */
+const LAYOUT: (EquipSlot | null)[] = ['top', 'mid', 'low', null, 'right', 'left', 'armor', 'garment', 'shoes', null, 'acc1', 'acc2'];
 
 function tooltip(it: InvItem): string {
   const d = ITEMS[it.itemId];
@@ -107,13 +109,24 @@ export class InventoryWindow {
     // Ausrüstungsplätze
     const eq = this.el.querySelector<HTMLElement>('.equip-grid')!;
     eq.innerHTML = '';
-    for (const slot of EQUIP_SLOTS) {
+    const twoHanded = s.equipment.right ? isTwoHanded(s.equipment.right.itemId) : false;
+    for (const slot of LAYOUT) {
+      if (!slot) {
+        eq.append(document.createElement('div'));
+        continue;
+      }
       const it = s.equipment[slot];
       const wrap = document.createElement('div');
       wrap.className = `equip-slot slot-${slot}`;
       const cell = this.cell(it, it ? { itemId: it.itemId, slot } : null);
       cell.classList.add('equip-cell');
       if (!it) cell.title = `${SLOT_LABELS[slot]}: leer`;
+      if (slot === 'left' && !it && twoHanded) {
+        // Zweihandwaffe: linke Hand zeigt blass dieselbe Waffe
+        cell.classList.add('blocked');
+        cell.append(iconCanvas(s.equipment.right!.itemId, 'item-icon'));
+        cell.title = 'Linke Hand: belegt durch die Zweihandwaffe';
+      }
       cell.addEventListener('dblclick', () => it && this.actions.unequip(slot));
       cell.addEventListener('keydown', (e) => {
         if (it && e.key === 'Enter') this.actions.unequip(slot);

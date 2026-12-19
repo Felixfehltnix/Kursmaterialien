@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { type SelfState, type ServerMessage } from '../shared/src/index.js';
+import { type GroundItem, type SelfState, type ServerMessage, TOSS_RANGE, groundCell, isWalkable } from '../shared/src/index.js';
 import { Game } from '../server/src/game.js';
 
-function setup(): { game: Game; clock: { t: number }; inbox: ServerMessage[]; id: number; self: () => SelfState } {
+function setup(rand = (): number => 0.5): { game: Game; clock: { t: number }; inbox: ServerMessage[]; id: number; self: () => SelfState } {
   const clock = { t: 1000 };
-  const game = new Game(1907, () => clock.t, () => 0.5);
+  const game = new Game(1907, () => clock.t, rand);
   const inbox: ServerMessage[] = [];
   const id = game.join({ send: (m) => inbox.push(m) }, { name: 'Test' });
   const self = (): SelfState => {
@@ -19,69 +19,81 @@ const run = (game: Game, clock: { t: number }, ms: number): void => {
     game.tick();
   }
 };
+const added = (inbox: ServerMessage[]): GroundItem[] => inbox.flatMap((m) => (m.t === 'groundAdd' ? [m.item] : []));
 
-describe('Inventar und Ausrüstung', () => {
-  it('Startausrüstung, Anlegen tauscht, Aussehen und ATK folgen', () => {
+describe('Inventar und Hände', () => {
+  it('Start: Holzknüppel in der rechten Hand, Äpfel in den Taschen', () => {
+    const { self } = setup();
+    expect(self().equipment.right?.itemId).toBe('holzknueppel');
+    expect(self().equipment.left).toBeUndefined();
+    expect(self().inventory.find((i) => i.itemId === 'apfel')?.count).toBe(5);
+  });
+
+  it('Ablegen und wieder anlegen ändern ATK und Aussehen', () => {
     const { game, inbox, id, self } = setup();
-    expect(self().equipment.weapon?.itemId).toBe('holzknueppel');
-    const atkBefore = self().derived.atk;
-    const sword = self().inventory.find((i) => i.itemId === 'kurzschwert')!;
-    game.handle(id, { t: 'equip', uid: sword.uid });
-    expect(self().equipment.weapon?.itemId).toBe('kurzschwert');
-    expect(self().inventory.some((i) => i.itemId === 'holzknueppel')).toBe(true);
-    expect(self().derived.atk).toBeGreaterThan(atkBefore);
-    const look = [...inbox].reverse().find((m) => m.t === 'look');
-    expect(look?.t === 'look' && look.look.weapon).toBe('sword');
+    const atk = self().derived.atk;
+    game.handle(id, { t: 'unequip', slot: 'right' });
+    expect(self().derived.atk).toBeLessThan(atk);
+    const lookOff = [...inbox].reverse().find((m) => m.t === 'look');
+    expect(lookOff?.t === 'look' && lookOff.look.weapon).toBe('none');
+    game.handle(id, { t: 'equip', uid: self().inventory.find((i) => i.itemId === 'holzknueppel')!.uid });
+    expect(self().equipment.right?.itemId).toBe('holzknueppel');
+    expect(self().derived.atk).toBe(atk);
   });
 
-  it('Zweihandwaffe nimmt den Schild ab', () => {
-    const { game, id, self } = setup();
-    game.handle(id, { t: 'equip', uid: self().inventory.find((i) => i.itemId === 'faustschild')!.uid });
-    expect(self().equipment.shield?.itemId).toBe('faustschild');
-    // Zweihänder liegt an einer Fundstelle; zum Testen direkt aufheben lassen
-    const g = (game as unknown as { ground: Map<number, { id: number; itemId: string; x: number; y: number }> }).ground;
-    const big = [...g.values()].find((x) => x.itemId === 'zweihaender')!;
-    const me = game.getEntity(id) as { x: number; y: number };
-    me.x = big.x;
-    me.y = big.y;
-    game.handle(id, { t: 'pickup', id: big.id });
-    game.handle(id, { t: 'equip', uid: self().inventory.find((i) => i.itemId === 'zweihaender')!.uid });
-    expect(self().equipment.weapon?.itemId).toBe('zweihaender');
-    expect(self().equipment.shield).toBeUndefined();
-  });
-
-  it('Wegwerfen legt auf den Boden, Anklicken hebt wieder auf (mit Hinlaufen)', () => {
-    const { game, clock, inbox, id, self } = setup();
-    game.handle(id, { t: 'drop', slot: 'weapon' });
-    expect(self().equipment.weapon).toBeUndefined();
-    const added = inbox.find((m) => m.t === 'groundAdd' && m.item.itemId === 'holzknueppel');
-    expect(added?.t).toBe('groundAdd');
-    if (added?.t !== 'groundAdd') return;
-    // wegleufen, dann aufheben lassen
-    const s = game.map.playerSpawn;
-    game.handle(id, { t: 'move', x: s.x, y: s.y - 4 });
-    run(game, clock, 2000);
-    game.handle(id, { t: 'pickup', id: added.item.id });
-    run(game, clock, 3000);
-    expect(inbox.some((m) => m.t === 'groundRemove' && m.id === added.item.id)).toBe(true);
-    expect(self().inventory.some((i) => i.itemId === 'holzknueppel')).toBe(true);
-  });
-
-  it('Äpfel stapeln sich und heilen', () => {
+  it('Äpfel kann man nicht anlegen, aber essen', () => {
     const { game, id, self } = setup();
     const apple = self().inventory.find((i) => i.itemId === 'apfel')!;
-    expect(apple.count).toBe(5);
+    game.handle(id, { t: 'equip', uid: apple.uid });
+    expect(self().inventory.find((i) => i.itemId === 'apfel')!.count).toBe(5);
     (game.getEntity(id) as { hp: number }).hp = 10;
     game.handle(id, { t: 'useItem', uid: apple.uid });
     expect(self().hp).toBe(26);
     expect(self().inventory.find((i) => i.itemId === 'apfel')!.count).toBe(4);
-    game.handle(id, { t: 'drop', uid: apple.uid, count: 2 });
-    expect(self().inventory.find((i) => i.itemId === 'apfel')!.count).toBe(2);
+  });
+});
+
+describe('Fallenlassen und Aufheben', () => {
+  it('Fallengelassenes fliegt 0–1,5 m weit auf eine begehbare Stelle', () => {
+    let k = 0;
+    const seq = [0.1, 0.9, 0.35, 0.6, 0.8, 0.2, 0.55, 0.05];
+    const { game, inbox, id, self } = setup(() => seq[k++ % seq.length]);
+    const me = game.getEntity(id)!;
+    const apple = self().inventory.find((i) => i.itemId === 'apfel')!;
+    for (let n = 0; n < 3; n++) game.handle(id, { t: 'drop', uid: apple.uid, count: 1 });
+    const drops = added(inbox).filter((g) => g.toss);
+    expect(drops).toHaveLength(3);
+    for (const g of drops) {
+      expect(g.toss).toEqual([me.x + 0.5, me.y + 0.5]);
+      expect(Math.hypot(g.x - g.toss![0], g.y - g.toss![1])).toBeLessThanOrEqual(TOSS_RANGE + 1e-9);
+      expect(isWalkable(game.map, ...groundCell(g))).toBe(true);
+    }
+    // nicht alle an derselben Stelle
+    expect(new Set(drops.map((g) => `${g.x.toFixed(2)},${g.y.toFixed(2)}`)).size).toBeGreaterThan(1);
   });
 
-  it('Fundstellen liegen bereit und das Gewicht wird gezählt', () => {
-    const { self } = setup();
-    expect(self().weight).toBeGreaterThan(0);
-    expect(self().maxWeight).toBe(800 + 5 * 30);
+  it('Anklicken hebt auf, auch aus der Entfernung (mit Hinlaufen)', () => {
+    const { game, clock, inbox, id, self } = setup();
+    game.handle(id, { t: 'drop', slot: 'right' });
+    const club = added(inbox).find((g) => g.itemId === 'holzknueppel')!;
+    const s = game.map.playerSpawn;
+    game.handle(id, { t: 'move', x: s.x, y: s.y - 5 });
+    run(game, clock, 2500);
+    game.handle(id, { t: 'pickup', id: club.id });
+    run(game, clock, 3000);
+    expect(inbox.some((m) => m.t === 'groundRemove' && m.id === club.id)).toBe(true);
+    expect(self().inventory.some((i) => i.itemId === 'holzknueppel')).toBe(true);
+  });
+
+  it('Übungspuppen werfen manchmal einen Apfel aus', () => {
+    const { game, clock, inbox, id } = setup(() => 0.01); // immer kritisch, Apfel fällt immer
+    const dummyId = [...Array(10).keys()].map((i) => game.getEntity(i + 1)).find((e) => e?.kind === 'dummy')!.id;
+    const d = game.getEntity(dummyId)!;
+    for (let k = 0; k < 40 && !game.getEntity(dummyId)!.dead; k++) {
+      game.handle(id, { t: 'attack', target: dummyId });
+      run(game, clock, 2000);
+    }
+    const apple = added(inbox).find((g) => g.toss && g.itemId === 'apfel');
+    expect(apple?.toss).toEqual([d.x + 0.5, d.y + 0.5]);
   });
 });

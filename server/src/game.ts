@@ -9,12 +9,14 @@ import {
   type EquipSlot,
   EQUIP_SLOTS,
   type GroundItem,
+  TOSS_RANGE,
+  groundCell,
   ITEMS,
   type InvItem,
+  isTwoHanded,
   isWalkable,
   maxWeight,
   slotsFor,
-  TWO_HANDED,
   type Look,
   type MapData,
   type SelfState,
@@ -108,6 +110,7 @@ const DUMMY_RESET_MS = 6000;
 const DUMMY_REVIVE_MS = 3000;
 const DUMMY_EXP = { base: 14, job: 10 };
 const GROUND_DESPAWN_MS = 120_000;
+const DUMMY_APPLE_CHANCE = 0.4;
 const SPOT_RESPAWN_MS = 60_000;
 
 const cheb = (ax: number, ay: number, bx: number, by: number): number => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -188,11 +191,8 @@ export class Game {
       nextActionAt: 0,
       lastRepathAt: 0,
     };
-    // Startausrüstung: Holzknüppel, Leinenhemd, Sandalen; dazu ein paar Dinge zum Ausprobieren
-    for (const [id, slot] of [['holzknueppel', 'weapon'], ['leinenhemd', 'armor'], ['sandalen', 'shoes']] as const) {
-      player.equipment[slot] = { uid: player.nextUid++, itemId: id, count: 1 };
-    }
-    for (const id of ['dolch', 'kurzschwert', 'faustschild', 'stirnband', 'wanderhut', 'grashalm']) this.addItem(player, id, 1);
+    // Startausrüstung: Holzknüppel in der rechten Hand und ein paar Äpfel
+    player.equipment.right = { uid: player.nextUid++, itemId: 'holzknueppel', count: 1 };
     this.addItem(player, 'apfel', 5);
     player.sp = player.derived.maxSp;
     const spawn = this.map.playerSpawn;
@@ -413,7 +413,11 @@ export class Game {
       this.broadcast({ t: 'dead', id: t.id });
       p.target = null;
       // Übungspuppen geben fürs Erste etwas Erfahrung, bis es Monster gibt
-      if (t.dummy) this.gainExp(e, DUMMY_EXP.base, DUMMY_EXP.job);
+      if (t.dummy) {
+        this.gainExp(e, DUMMY_EXP.base, DUMMY_EXP.job);
+        // Manchmal fällt ein Apfel heraus – so wie später Beute von Gegnern
+        if (this.rand() < DUMMY_APPLE_CHANCE) this.tossItem('apfel', 1, t.x + 0.5, t.y + 0.5);
+      }
     }
   }
 
@@ -526,7 +530,7 @@ export class Game {
   private applyGear(e: Entity, announce = true): void {
     const p = e.player!;
     const eq = p.equipment;
-    p.weaponAtk = eq.weapon ? (ITEMS[eq.weapon.itemId]?.atk ?? 0) : 0;
+    p.weaponAtk = eq.right ? (ITEMS[eq.right.itemId]?.atk ?? 0) : 0;
     p.armorDef = Object.values(eq).reduce((sum, i) => sum + (i ? (ITEMS[i.itemId]?.def ?? 0) : 0), 0);
     const icon = <K extends string>(slot: EquipSlot, key: K): string | undefined => {
       const ic = eq[slot] ? (ITEMS[eq[slot]!.itemId]?.icon as Record<string, string> | undefined) : undefined;
@@ -534,8 +538,8 @@ export class Game {
     };
     e.look = sanitizeLook({
       ...e.look,
-      weapon: icon('weapon', 'weapon') ?? 'none',
-      shield: icon('shield', 'shield') ?? 'none',
+      weapon: icon('right', 'weapon') ?? 'none',
+      shield: icon('left', 'shield') ?? 'none',
       top: icon('top', 'top') ?? 'none',
       mid: icon('mid', 'mid') ?? 'none',
       low: icon('low', 'low') ?? 'none',
@@ -563,12 +567,9 @@ export class Game {
       return;
     }
     const slot = slots.find((s) => !p.equipment[s]) ?? slots[0];
-    // Zweihandwaffe und Schild schließen sich aus
-    if (slot === 'weapon' && def.icon && 'weapon' in def.icon && TWO_HANDED.has(def.icon.weapon) && p.equipment.shield) this.toBag(p, 'shield');
-    if (slot === 'shield') {
-      const wpn = p.equipment.weapon ? ITEMS[p.equipment.weapon.itemId] : undefined;
-      if (wpn && 'weapon' in wpn.icon && TWO_HANDED.has(wpn.icon.weapon)) this.toBag(p, 'weapon');
-    }
+    // Zweihandwaffen belegen beide Hände: was links liegt, kommt in die Taschen und umgekehrt
+    if (slot === 'right' && isTwoHanded(def.id) && p.equipment.left) this.toBag(p, 'left');
+    if (slot === 'left' && p.equipment.right && isTwoHanded(p.equipment.right.itemId)) this.toBag(p, 'right');
     if (p.equipment[slot]) this.toBag(p, slot);
     p.inventory.splice(idx, 1);
     p.equipment[slot] = item;
@@ -603,15 +604,33 @@ export class Game {
     } else if (count >= item.count) {
       p.inventory.splice(p.inventory.indexOf(item), 1);
     } else item.count -= count;
-    this.spawnGround(item.itemId, count, e.x, e.y, this.now() + GROUND_DESPAWN_MS, null);
+    this.tossItem(item.itemId, count, e.x + 0.5, e.y + 0.5);
     if (fromSlot) this.applyGear(e);
     else this.sendSelf(e);
   }
 
-  private spawnGround(itemId: string, count: number, x: number, y: number, despawnAt: number, spot: number | null): GroundItem {
+  /**
+   * Wirft einen Gegenstand von einem Punkt aus (Figur oder Gegner) in eine zufällige Richtung,
+   * 0 bis 1,5 Meter weit, auf eine begehbare Stelle. Der Client zeigt den Bogen.
+   */
+  tossItem(itemId: string, count: number, ox: number, oy: number): GroundItem {
+    let x = ox, y = oy;
+    for (let tries = 0; tries < 8; tries++) {
+      const a = this.rand() * Math.PI * 2, d = this.rand() * TOSS_RANGE;
+      const tx = ox + Math.cos(a) * d, ty = oy + Math.sin(a) * d;
+      if (isWalkable(this.map, Math.floor(tx), Math.floor(ty))) {
+        x = tx;
+        y = ty;
+        break;
+      }
+    }
+    return this.spawnGround(itemId, count, x, y, this.now() + GROUND_DESPAWN_MS, null, [ox, oy]);
+  }
+
+  private spawnGround(itemId: string, count: number, x: number, y: number, despawnAt: number, spot: number | null, toss?: [number, number]): GroundItem {
     const g = { id: this.nextGroundId++, itemId, count, x, y, despawnAt, spot };
     this.ground.set(g.id, g);
-    this.broadcast({ t: 'groundAdd', item: this.groundView(g) });
+    this.broadcast({ t: 'groundAdd', item: { ...this.groundView(g), ...(toss ? { toss } : {}) } });
     return g;
   }
 
@@ -626,7 +645,8 @@ export class Game {
       p.pickup = null;
       return;
     }
-    if (cheb(e.x, e.y, g.x, g.y) <= 1) {
+    const [gx, gy] = groundCell(g);
+    if (cheb(e.x, e.y, gx, gy) <= 1) {
       p.pickup = null;
       if (e.walk) this.stopWalk(e);
       const extra = (ITEMS[g.itemId]?.weight ?? 0) * g.count;
@@ -647,7 +667,7 @@ export class Game {
       return;
     }
     const end = e.walk ? e.walk.path[e.walk.path.length - 1] : null;
-    if (!end || cheb(end[0], end[1], g.x, g.y) > 1) this.walkTo(e, g.x, g.y);
+    if (!end || cheb(end[0], end[1], gx, gy) > 1) this.walkTo(e, gx, gy);
   }
 
   private useItem(e: Entity, p: PlayerData, uid: number): void {
@@ -671,7 +691,8 @@ export class Game {
 
   /** Fundstellen rund um den Startpunkt: dort liegt etwas zum Ausprobieren. */
   private placeSpots(): void {
-    const items = ['zweihaender', 'grosskeule', 'beil', 'streitkolben', 'wanderstab', 'jagdbogen', 'langschild', 'kappe', 'schleife', 'rundbrille', 'augenklappe', 'spitzohren', 'pfeife', 'halstuch', 'apfel'];
+    // Bis es Monster gibt: ein paar Äpfel rund um den Start
+    const items = ['apfel', 'apfel', 'apfel'];
     const s = this.map.playerSpawn;
     const used = new Set<string>();
     let k = 0;
@@ -681,7 +702,7 @@ export class Game {
         const x = Math.round(s.x + Math.cos(ang) * r), y = Math.round(s.y + Math.sin(ang) * r);
         if (used.has(`${x},${y}`) || !isWalkable(this.map, x, y)) continue;
         used.add(`${x},${y}`);
-        this.spots.push({ x, y, itemId: items[k], count: items[k] === 'apfel' ? 3 : 1, respawnAt: 0, current: null });
+        this.spots.push({ x: x + 0.3 + ((k * 0.37) % 0.4), y: y + 0.3 + ((k * 0.61) % 0.4), itemId: items[k], count: 2, respawnAt: 0, current: null });
         k++;
       }
     }

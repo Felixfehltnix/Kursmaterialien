@@ -6,6 +6,12 @@ import { SH, SW, canvas, renderSprite } from './render.js';
 
 export const ICON = 32;
 const cache = new Map<string, HTMLCanvasElement>();
+/** Vergrößerung je Symbol: so viele Symbolpixel pro Figurenpixel */
+const scales = new Map<string, number>();
+/** Unterkante des Gegenstands im Symbolbild (Pixel von oben) */
+const bottoms = new Map<string, number>();
+/** Meter pro Figurenpixel (die Figur ist etwa 82 Pixel und 1,75 m groß) */
+export const METERS_PER_PIXEL = 1.75 / 82;
 
 /** 32 × 32 Pixel großes Symbol eines Gegenstands. */
 export function itemIcon(itemId: string): HTMLCanvasElement {
@@ -29,14 +35,29 @@ export function itemIcon(itemId: string): HTMLCanvasElement {
       const w = x1 - x0 + 1, h = y1 - y0 + 1, size = Math.max(w, h);
       // kleine Dinge ganzzahlig vergrößern, große bei Bedarf verkleinern
       const scale = size <= 30 ? Math.max(1, Math.floor(30 / size)) : 30 / size;
+      scales.set(itemId, scale);
       const g = c.getContext('2d')!;
       g.imageSmoothingEnabled = scale < 1;
       const dw = w * scale, dh = h * scale;
-      g.drawImage(src, x0, y0, w, h, Math.round((ICON - dw) / 2), Math.round((ICON - dh) / 2), dw, dh);
+      const top = Math.round((ICON - dh) / 2);
+      g.drawImage(src, x0, y0, w, h, Math.round((ICON - dw) / 2), top, dw, dh);
+      bottoms.set(itemId, top + dh);
     }
   }
   cache.set(itemId, c);
   return c;
+}
+
+/** Wie groß das ganze Symbolbild in der Welt ist (Meter), damit Gegenstände maßstabsgetreu liegen. */
+export function iconWorldSize(itemId: string): number {
+  itemIcon(itemId);
+  return (ICON / (scales.get(itemId) ?? 1)) * METERS_PER_PIXEL;
+}
+
+/** Anteil des Symbolbilds unterhalb des Gegenstands (0 = Gegenstand reicht bis zum unteren Rand). */
+export function iconBottomGap(itemId: string): number {
+  itemIcon(itemId);
+  return 1 - (bottoms.get(itemId) ?? ICON) / ICON;
 }
 
 /** Eine eigene Leinwand mit dem Symbol (für mehrere Stellen in der Oberfläche). */
