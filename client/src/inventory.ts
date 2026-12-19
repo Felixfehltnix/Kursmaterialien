@@ -4,6 +4,7 @@
 
 import { type EquipSlot, ITEMS, type InvItem, SLOT_LABELS, type SelfState, isTwoHanded, slotsFor } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
+import { coinCanvas, gambilaAmount } from './gambila.js';
 import { DRAG } from './skillbar.js';
 
 export interface InvActions {
@@ -45,7 +46,7 @@ export class InventoryWindow {
     el.hidden = true;
     el.setAttribute('aria-label', 'Inventar und Ausrüstung');
     el.innerHTML = `<div class="win-head">Inventar <span class="muted">I</span><button type="button" class="close" aria-label="Schließen">×</button></div>
-      <div class="inv-body"><div class="equip-grid"></div><div class="bag-side"><div class="bag-grid"></div><div class="weight"><div class="weight-bar"><div class="fill"></div></div><span class="weight-text"></span></div></div></div>
+      <div class="inv-body"><div class="equip-grid"></div><div class="bag-side"><div class="bag-grid"></div><div class="weight"><div class="weight-bar"><div class="fill"></div></div><span class="weight-text"></span></div><div class="purse"></div></div></div>
       <p class="muted inv-hint">Ziehen: auf einen Platz zum Anlegen, in die Taschen zum Ablegen, in die Welt zum Wegwerfen. Doppelklick: anlegen oder benutzen.</p>`;
     el.querySelector('.close')!.addEventListener('click', () => (el.hidden = true));
     document.body.append(el);
@@ -173,5 +174,7 @@ export class InventoryWindow {
     fill.style.width = `${pct}%`;
     fill.className = `fill${pct >= 90 ? ' over90' : pct >= 50 ? ' over50' : ''}`;
     this.el.querySelector('.weight-text')!.textContent = `Gewicht ${s.weight} / ${s.maxWeight}${pct >= 90 ? ' – zu schwer zum Kämpfen' : pct >= 50 ? ' – keine Erholung' : ''}`;
+    // Geldbörse: Münze und Betrag
+    this.el.querySelector('.purse')!.replaceChildren(coinCanvas(), gambilaAmount(s.gambila));
   }
 }

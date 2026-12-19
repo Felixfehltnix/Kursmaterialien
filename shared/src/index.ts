@@ -10,3 +10,4 @@ export * from './protocol.js';
 export * from './rng.js';
 export * from './skills.js';
 export * from './stats.js';
+export * from './shop.js';

@@ -4,7 +4,7 @@ import type { EquipSlot, GroundItem, InvItem } from './items.js';
 import type { Look } from './look.js';
 import type { Derived, StatKey, Stats } from './stats.js';
 
-export type EntityKind = 'player' | 'dummy' | 'monster';
+export type EntityKind = 'player' | 'dummy' | 'monster' | 'npc';
 
 export interface EntityState {
   id: number;
@@ -24,6 +24,8 @@ export interface EntityState {
   look: Look | null;
   /** Art eines Gegners (siehe MONSTER_DEFS) */
   monster?: string;
+  /** Händlerin: welcher Laden (siehe SHOPS) */
+  shop?: string;
   /** Laufender Weg, falls die Figur sich bewegt */
   walk: WalkState | null;
 }
@@ -63,6 +65,8 @@ export interface SelfState {
   equipment: Partial<Record<EquipSlot, InvItem>>;
   weight: number;
   maxWeight: number;
+  /** Geld in der Börse */
+  gambila: number;
 }
 
 export type ServerMessage =
@@ -84,7 +88,9 @@ export type ServerMessage =
   | { t: 'groundAdd'; item: GroundItem }
   | { t: 'groundRemove'; id: number }
   | { t: 'self'; self: SelfState }
-  | { t: 'info'; text: string };
+  | { t: 'info'; text: string }
+  /** Ladenfenster öffnen: die Figur steht jetzt bei der Händlerin */
+  | { t: 'shop'; shop: string; npc: number };
 
 export type ClientMessage =
   | { t: 'join'; name: string; look: Look }
@@ -93,6 +99,10 @@ export type ClientMessage =
   | { t: 'drop'; uid?: number; slot?: EquipSlot; count?: number }
   | { t: 'pickup'; id: number }
   | { t: 'useItem'; uid: number }
+  /** Händlerin ansprechen: hinlaufen und das Ladenfenster öffnen */
+  | { t: 'talk'; id: number }
+  | { t: 'sell'; items: { uid: number; count: number }[] }
+  | { t: 'buy'; items: { itemId: string; count: number }[] }
   | { t: 'move'; x: number; y: number }
   | { t: 'attack'; target: number }
   | { t: 'skill'; skill: string; target: number }

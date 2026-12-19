@@ -176,6 +176,16 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
   Seed wird übertragen.
 - Läuft vorerst nur lokal. Ein späterer Server braucht wenig Leistung, solange es kein lokales LLM gibt.
 
+## Währung und Händler
+
+- **Gambila** ist die Währung. Das Zeichen ist ein G mit zwei Strichen in der Mitte. Gambila
+  stehen als Betrag unten im Inventar, sind kein Gegenstand und wiegen nichts.
+- Händler kaufen alles aus den Taschen, wofür sie einen Preis haben, aber nie angelegte
+  Ausrüstung. Was sie verkaufen, kostet mehr, als sie dafür zahlen.
+- **Marlas Obststand** steht am Nordende des Wegs. Marla kauft Glibberschleim (3), Äpfel (6),
+  den Holzknüppel (25) und den Holzschild (60) und verkauft Äpfel (15). Man spricht sie per
+  Klick an; die Figur läuft hin, und das Ladenfenster öffnet sich. Wer weggeht, schließt es.
+
 ## Fahrplan
 
 | Meilenstein | Inhalt | Stand |
@@ -183,7 +193,7 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 | 1 | Waldkarte mit Weg, Lichtung und Weiher; Laufen; Übungspuppen; Novice-Angriffe; Werte verteilen | ✅ |
 | 1b | Neue Spielfigur (Pixel, fünf Richtungen, Ebenen), Charaktererstellung, Schlag mit Comic-Effekten | ✅ |
 | 2 | Erste Monster mit KI, Erfahrung, Base- und Job-Level, Tod und Wiederbelebung | 🟡 Glibber-Familie (4 Arten, Zwischengegner), Erfahrung, Level, Umfallen und Aufstehen fertig; weitere Gegner offen |
-| 3 | Inventar, Beute, Ausrüstung mit sichtbarer Waffe, Schild und Kopfschmuck, Gewicht; eine kleine Siedlung mit Händler | 🟡 Inventar, Ausrüstung, Bodenbeute und Gewicht fertig; Siedlung und Händler offen |
+| 3 | Inventar, Beute, Ausrüstung mit sichtbarer Waffe, Schild und Kopfschmuck, Gewicht; eine kleine Siedlung mit Händler | 🟡 Inventar, Ausrüstung, Bodenbeute, Gewicht, Gambila und Marlas Obststand fertig; Siedlung offen |
 | 4 | Speichern (Konten, Figuren), mehrere Karten mit Übergängen | |
 | 5 | Erste Klassen (Entwurf + Jobwechsel-Prüfung), Skillbäume | |
 | 6 | Gruppen, Chat, Emotes, Handel zwischen Spielern | |
@@ -194,5 +204,5 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 
 - Welt und Setting: Wie heißt die Welt, welche Stimmung, welche Geschichte?
 - Die sechs ersten Klassen: Namen, Rollen, Kernfähigkeiten.
-- Wie hart soll es sein? (Erfahrungsverlust beim Tod, Tempo beim Leveln)
+- Wie hart soll es sein? (Tempo beim Leveln; Umfallen kostet 1 % EXP zum nächsten Level)
 - Monster-Stil: zwischen süß und gruselig (Entwurf in [gegner.md](gegner.md), noch abzunehmen).

@@ -48,7 +48,7 @@ export const MONSTER_DEFS: Record<string, MonsterDef> = {
     id: 'glibber', name: 'Glibber', level: 1, hp: 45, atk: [7, 10], def: 0, flee: 2, hit: 8,
     attackDelay: 1800, range: 1, msPerCell: 360, behaviour: 'passive', leash: 10,
     exp: { base: 6, job: 4 },
-    drops: [{ itemId: 'glibberschleim', chance: p(70) }, { itemId: 'apfel', chance: p(15) }, { itemId: 'grashalm', chance: p(1) }, { itemId: 'glibberkern', chance: 1 }],
+    drops: [{ itemId: 'glibberschleim', chance: p(90) }, { itemId: 'apfel', chance: p(15) }, { itemId: 'grashalm', chance: p(1) }, { itemId: 'glibberkern', chance: 1 }],
     habitat: 'meadow', count: 8, respawnMs: 30_000,
   },
   moosglibber: {

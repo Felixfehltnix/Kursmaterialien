@@ -30,6 +30,8 @@ export interface Look {
   top: HeadTop;
   mid: HeadMid;
   low: HeadLow;
+  /** Nur für Händler und andere Figuren der Welt: Schürze über der Kleidung */
+  apron?: boolean;
 }
 
 /** Waffen, die beide Hände brauchen: dann gibt es keinen Schild. */

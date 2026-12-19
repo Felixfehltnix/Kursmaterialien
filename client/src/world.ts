@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
+import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
 
 const PX = 16; // Texturpixel pro Zelle
 
@@ -33,6 +34,13 @@ export class World {
     this.buildTrees();
     this.buildDecorations();
     this.water = this.buildWater();
+    if (map.shop) {
+      // Obststand: Mitte der Zelle, etwas nach Süden versetzt
+      const stand = buildFruitStand();
+      const x = map.shop.x + 0.5, z = map.shop.y + 0.5 + STAND_OFFSET_Z;
+      stand.position.set(x, heightAt(map, x, z), z);
+      this.group.add(stand);
+    }
 
     // Licht: weicher Himmel, warme tiefstehende Sonne mit Schatten
     const hemi = new THREE.HemisphereLight(0xdcebff, 0x5a6a44, 1.0);

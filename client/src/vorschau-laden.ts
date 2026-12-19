@@ -1,12 +1,12 @@
-// Vorschau: Glibberschleim, Taler und der Obststand mit Ladenfenster – mit dem echten Spielcode.
+// Vorschau: Glibberschleim, Gambila und der Obststand mit Ladenfenster – mit dem echten Spielcode.
 // Gebaut mit: npm run build:vorschau:laden
 
 import * as THREE from 'three';
-import { type EntityState, type ItemIcon, defaultLook, generateForestClearing, placeFruitStand } from '../../shared/src/index.js';
+import { type EntityState, type ItemIcon, defaultLook, generateForestClearing } from '../../shared/src/index.js';
 import { EntityView } from './entities.js';
 import { iconFor } from './figure/icons.js';
 import { GroundView } from './ground.js';
-import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
+import { STAND_OFFSET_Z } from './stand.js';
 import { World } from './world.js';
 
 // ---------------------------------------------------------------- Neue Gegenstände (noch Vorschau)
@@ -14,7 +14,7 @@ import { World } from './world.js';
 const SLIME: ItemIcon = { shape: 'slime' };
 const COIN: ItemIcon = { shape: 'coin' };
 const slimeIcon = (): HTMLCanvasElement => iconFor('vorschau:glibberschleim', SLIME);
-const coinIcon = (): HTMLCanvasElement => iconFor('vorschau:taler', COIN);
+const coinIcon = (): HTMLCanvasElement => iconFor('gambila', COIN);
 const appleIcon = (): HTMLCanvasElement => iconFor('apfel', { shape: 'apple' });
 
 /** Ein Symbol in beliebiger Vergrößerung (scharfe Pixel). */
@@ -51,11 +51,11 @@ function slot(icon: HTMLCanvasElement, n?: number): HTMLElement {
 
 const fmt = (n: number): string => n.toLocaleString('de-DE');
 function purse(el: HTMLElement, amount: number): void {
-  el.replaceChildren(scaled(coinIcon(), 1), document.createTextNode(`${fmt(amount)} Taler`));
+  el.replaceChildren(scaled(coinIcon(), 1), document.createTextNode(`${fmt(amount)} Gambila`));
 }
 
 // Glibberschleim
-for (const [k, v] of [['Gewicht', '1'], ['Stapelbar', 'ja'], ['Verkauf', '3 Taler'], ['Beute', 'Glibber 90 % · Urglibber sicher 5–10']]) {
+for (const [k, v] of [['Gewicht', '1'], ['Stapelbar', 'ja'], ['Verkauf', '3 Gambila'], ['Beute', 'Glibber 90 % · Urglibber sicher 5–10']]) {
   const d = document.createElement('div');
   d.className = 'fact';
   d.innerHTML = `${k}: <b>${v}</b>`;
@@ -67,7 +67,7 @@ figure(si, slot(appleIcon(), 4), 'Apfel zum Vergleich');
 figure(si, scaled(slimeIcon(), 4), 'Vierfach');
 figure(si, scaled(appleIcon(), 4), 'Apfel, vierfach');
 
-// Taler
+// Gambila
 const ci = document.getElementById('coinIcons')!;
 figure(ci, scaled(coinIcon(), 1), 'Originalgröße');
 figure(ci, scaled(coinIcon(), 4), 'Vierfach');
@@ -88,19 +88,17 @@ scene.fog = new THREE.Fog(FOG, 26, 62);
 const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 300);
 
 const map = generateForestClearing(1907);
-const spot = placeFruitStand(map);
+const spot = map.shop!;
+// Der Stand kommt mit der Karte
 const world = new World(map, scene);
-const stand = buildFruitStand();
 const sx = spot.x + 0.5, sz = spot.y + 0.5 + STAND_OFFSET_Z;
-stand.position.set(sx, world.heightAt(sx, sz), sz);
-scene.add(stand);
 
 const hidden = document.createElement('div');
 hidden.hidden = true;
 document.body.append(hidden);
 const ent = (id: number, name: string, x: number, y: number, extra: Partial<EntityState>): EntityView =>
   new EntityView({ id, kind: 'player', name, x, y, dir: 0, headDir: 0, hp: 1, maxHp: 1, sitting: false, dead: false, look: null, walk: null, ...extra }, world, scene, hidden);
-const marla = ent(1, 'Marla', spot.npc.x, spot.npc.y, { look: { ...defaultLook('f'), hair: 'bun', hue: 14, weapon: 'none', top: 'band' } });
+const marla = ent(1, 'Marla', spot.npc.x, spot.npc.y, { look: { ...defaultLook('f'), hair: 'bun', hue: 14, weapon: 'none', top: 'band', apron: true } });
 const novice = ent(2, 'Novice', spot.x + 1, spot.y + 2, { look: defaultLook('m'), dir: 4, headDir: 4 });
 const glibber = ent(3, 'Glibber', spot.x - 1, spot.y + 3, { kind: 'monster', monster: 'glibber', dir: 1 });
 const views = [marla, novice, glibber];
@@ -238,10 +236,10 @@ function renderShop(): void {
       .map(
         (r) => `<li data-key="${r.key}"><span class="slot"></span><span class="nm">${r.name}<small>${shop.tab === 'sell' ? `${r.have} in den Taschen · ` : ''}${r.note}</small></span>
         <span class="qty"><button type="button" data-d="-1" aria-label="weniger">−</button><output>${qty.get(shop.tab + r.key) ?? 0}</output><button type="button" data-d="1" aria-label="mehr">+</button><button type="button" data-d="all" style="width:auto;padding:0 6px">Alle</button></span>
-        <span class="price">${r.price} T</span></li>`,
+        <span class="price">${r.price} G</span></li>`,
       )
       .join('')}</ul>
-    <footer><span class="sum">${shop.tab === 'sell' ? 'Du bekommst' : 'Du zahlst'} <canvas></canvas> ${fmt(total)} Taler</span><button type="button" id="deal" ${total === 0 || canBuy ? 'disabled' : ''}>${shop.tab === 'sell' ? 'Verkaufen' : 'Kaufen'}</button></footer>`;
+    <footer><span class="sum">${shop.tab === 'sell' ? 'Du bekommst' : 'Du zahlst'} <canvas></canvas> ${fmt(total)} Gambila</span><button type="button" id="deal" ${total === 0 || canBuy ? 'disabled' : ''}>${shop.tab === 'sell' ? 'Verkaufen' : 'Kaufen'}</button></footer>`;
   purse(el.querySelector('#shopPurse')!, shop.taler);
   el.querySelector('.sum canvas')!.replaceWith(scaled(coinIcon(), 1));
   el.querySelectorAll('li').forEach((li) => {

@@ -48,6 +48,11 @@ import {
   sanitizeLook,
   sanitizeName,
   statCost,
+  SHOPS,
+  SHOP_RANGE,
+  MAX_GAMBILA,
+  CURRENCY,
+  formatGambila,
 } from '../../shared/src/index.js';
 
 export interface Connection {
@@ -84,6 +89,10 @@ interface PlayerData {
   nextUid: number;
   /** Bodengegenstand, zu dem die Figur läuft, um ihn aufzuheben */
   pickup: number | null;
+  /** Händlerin, zu der die Figur gerade läuft, um den Laden zu öffnen */
+  talk: number | null;
+  /** Geld in der Börse */
+  gambila: number;
   nextActionAt: number;
   lastRepathAt: number;
 }
@@ -112,6 +121,8 @@ interface Entity {
   player?: PlayerData;
   dummy?: DummyData;
   mon?: MonsterData;
+  /** Händlerin: welcher Laden */
+  npc?: { shop: string };
 }
 
 interface MonsterData {
@@ -190,6 +201,21 @@ export class Game {
         dummy: { lastHitAt: 0, reviveAt: 0, def: 3, flee: 5 },
       });
     }
+    // Marla am Obststand
+    if (this.map.shop) {
+      const n = this.map.shop.npc;
+      this.add({
+        kind: 'npc',
+        name: SHOPS.obststand.npc,
+        x: n.x,
+        y: n.y,
+        dir: 0,
+        hp: 1,
+        maxHp: 1,
+        look: { sex: 'f', build: 'slim', hair: 'bun', hue: 14, weapon: 'none', shield: 'none', top: 'band', mid: 'none', low: 'none', apron: true },
+        npc: { shop: 'obststand' },
+      });
+    }
     this.findHabitats();
     for (const def of Object.values(MONSTER_DEFS)) for (let i = 0; i < def.count; i++) this.spawnMonster(def.id);
   }
@@ -231,6 +257,8 @@ export class Game {
       equipment: {},
       nextUid: 1,
       pickup: null,
+      talk: null,
+      gambila: 0,
       nextActionAt: 0,
       lastRepathAt: 0,
     };
@@ -284,6 +312,7 @@ export class Game {
     switch (msg.t) {
       case 'move': {
         if (!Number.isInteger(msg.x) || !Number.isInteger(msg.y)) return;
+        p.talk = null;
         p.target = null;
         p.pickup = null;
         p.pendingSkill = null;
@@ -297,6 +326,7 @@ export class Game {
         if (e.sitting) this.setSitting(e, false);
         p.target = t.id;
         p.pickup = null;
+        p.talk = null;
         p.pendingSkill = null;
         p.protectedUntil = 0;
         return;
@@ -355,12 +385,30 @@ export class Game {
         p.target = null;
         p.pendingSkill = null;
         p.pickup = g.id;
+        p.talk = null;
         if (e.sitting) this.setSitting(e, false);
         this.tryPickup(e, p);
         return;
       }
       case 'useItem':
         this.useItem(e, p, msg.uid);
+        return;
+      case 'talk': {
+        const n = this.entities.get(msg.id);
+        if (!n?.npc) return;
+        p.target = null;
+        p.pickup = null;
+        p.pendingSkill = null;
+        p.talk = n.id;
+        if (e.sitting) this.setSitting(e, false);
+        this.tryTalk(e, p);
+        return;
+      }
+      case 'sell':
+        this.sell(e, p, msg.items);
+        return;
+      case 'buy':
+        this.buy(e, p, msg.items);
         return;
     }
   }
@@ -391,6 +439,10 @@ export class Game {
   private playerTick(e: Entity, p: PlayerData, now: number): void {
     if (p.pickup !== null) {
       this.tryPickup(e, p);
+      return;
+    }
+    if (p.talk !== null) {
+      this.tryTalk(e, p);
       return;
     }
     if (p.target === null) return;
@@ -567,6 +619,9 @@ export class Game {
     const m = this.map, s = m.playerSpawn;
     const meadow: [number, number][] = [], forest: [number, number][] = [], water: [number, number][] = [], clearing: [number, number][] = [];
     const nearDummy = (x: number, y: number): boolean => m.dummySpawns.some((d) => cheb(d.x, d.y, x, y) <= 2);
+    // Rund um den Obststand ist Ruhe
+    // Gegner hüpfen bis zu 4 Felder um ihren Platz; so bleiben sie mindestens 6 Felder weg
+    const nearShop = (x: number, y: number): boolean => !!m.shop && cheb(m.shop.x, m.shop.y, x, y) <= 10;
     const nearWater = (x: number, y: number): boolean => {
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
         const xx = x + dx, yy = y + dy;
@@ -576,7 +631,7 @@ export class Game {
     };
     for (let y = 1; y < m.height - 1; y++)
       for (let x = 1; x < m.width - 1; x++) {
-        if (!isWalkable(m, x, y) || cheb(s.x, s.y, x, y) < 5 || nearDummy(x, y)) continue;
+        if (!isWalkable(m, x, y) || cheb(s.x, s.y, x, y) < 5 || nearDummy(x, y) || nearShop(x, y)) continue;
         const g = m.ground[y * m.width + x];
         if (nearWater(x, y)) water.push([x, y]);
         else if (g === Ground.Forest || g === Ground.Moss) forest.push([x, y]);
@@ -973,6 +1028,95 @@ export class Game {
     if (!end || cheb(end[0], end[1], gx, gy) > 1) this.walkTo(e, gx, gy);
   }
 
+  // ------------------------------------------------------------ Laden
+
+  /** Hinlaufen und den Laden öffnen, sobald die Figur nah genug bei der Händlerin steht. */
+  private tryTalk(e: Entity, p: PlayerData): void {
+    const n = p.talk !== null ? this.entities.get(p.talk) : undefined;
+    if (!n?.npc) {
+      p.talk = null;
+      return;
+    }
+    if (cheb(e.x, e.y, n.x, n.y) <= SHOP_RANGE) {
+      p.talk = null;
+      if (e.walk) this.stopWalk(e);
+      e.dir = directionTo(e.x, e.y, n.x, n.y);
+      e.headDir = e.dir;
+      this.broadcast({ t: 'face', id: e.id, dir: e.dir, head: e.headDir });
+      p.conn.send({ t: 'shop', shop: n.npc.shop, npc: n.id });
+      return;
+    }
+    // Zur nächsten freien Zelle neben der Händlerin laufen (auf ihr selbst kann niemand stehen)
+    const end = e.walk ? e.walk.path[e.walk.path.length - 1] : null;
+    if (end && cheb(end[0], end[1], n.x, n.y) <= 1) return;
+    let best: [number, number] | null = null, bd = Infinity;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const x = n.x + dx, y = n.y + dy;
+        if ((dx || dy) && isWalkable(this.map, x, y) && Math.hypot(x - e.x, y - e.y) < bd) {
+          bd = Math.hypot(x - e.x, y - e.y);
+          best = [x, y];
+        }
+      }
+    if (best) this.walkTo(e, best[0], best[1]);
+    else p.talk = null;
+  }
+
+  /** Der Laden, bei dem die Figur gerade steht (oder keiner). */
+  private shopNear(e: Entity): string | null {
+    for (const n of this.entities.values()) if (n.npc && cheb(e.x, e.y, n.x, n.y) <= SHOP_RANGE + 1) return n.npc.shop;
+    return null;
+  }
+
+  /** Verkaufen: nur aus den Taschen (nie angelegte Ausrüstung) und nur, was der Händler nimmt. */
+  private sell(e: Entity, p: PlayerData, items: unknown): void {
+    if (!this.shopNear(e) || !Array.isArray(items)) return;
+    let total = 0, pieces = 0;
+    for (const raw of items.slice(0, 100) as { uid?: unknown; count?: unknown }[]) {
+      const item = p.inventory.find((i) => i.uid === raw?.uid);
+      const price = item ? ITEMS[item.itemId]?.sell : undefined;
+      const count = Number(raw?.count);
+      if (!item || !price || !Number.isInteger(count) || count < 1) continue;
+      const n = Math.min(count, item.count);
+      item.count -= n;
+      if (item.count <= 0) p.inventory.splice(p.inventory.indexOf(item), 1);
+      total += n * price;
+      pieces += n;
+    }
+    if (!pieces) return;
+    p.gambila = Math.min(MAX_GAMBILA, p.gambila + total);
+    p.conn.send({ t: 'info', text: `Verkauft: ${pieces} ${pieces === 1 ? 'Stück' : 'Stücke'} für ${formatGambila(total)} ${CURRENCY}.` });
+    this.sendSelf(e);
+  }
+
+  /** Kaufen: nur, was der Laden anbietet, wenn Geld und Tragkraft reichen. */
+  private buy(e: Entity, p: PlayerData, items: unknown): void {
+    const shop = this.shopNear(e);
+    if (!shop || !Array.isArray(items)) return;
+    const offer = SHOPS[shop].sells;
+    const wanted: { itemId: string; count: number; price: number }[] = [];
+    for (const raw of items.slice(0, 20) as { itemId?: unknown; count?: unknown }[]) {
+      const o = offer.find((x) => x.itemId === raw?.itemId);
+      const count = Number(raw?.count);
+      if (o && Number.isInteger(count) && count >= 1 && count <= 999) wanted.push({ itemId: o.itemId, count, price: o.price });
+    }
+    if (!wanted.length) return;
+    const cost = wanted.reduce((a, w) => a + w.count * w.price, 0);
+    const weight = wanted.reduce((a, w) => a + w.count * (ITEMS[w.itemId]?.weight ?? 0), 0);
+    if (cost > p.gambila) {
+      p.conn.send({ t: 'info', text: `Dafür reichen deine ${CURRENCY} nicht.` });
+      return;
+    }
+    if (this.weightOf(p) + weight > this.carryLimit(p)) {
+      p.conn.send({ t: 'info', text: 'Das kannst du nicht mehr tragen.' });
+      return;
+    }
+    p.gambila -= cost;
+    for (const w of wanted) this.addItem(p, w.itemId, w.count);
+    p.conn.send({ t: 'info', text: `Gekauft für ${formatGambila(cost)} ${CURRENCY}.` });
+    this.sendSelf(e);
+  }
+
   private useItem(e: Entity, p: PlayerData, uid: number): void {
     const item = p.inventory.find((i) => i.uid === uid);
     const def = item ? ITEMS[item.itemId] : undefined;
@@ -1128,6 +1272,7 @@ export class Game {
       dead: e.dead,
       look: e.look ? { ...e.look } : null,
       ...(e.mon ? { monster: e.mon.def.id } : {}),
+      ...(e.npc ? { shop: e.npc.shop } : {}),
       walk: e.walk
         ? { from: e.walk.from, path: e.walk.path, msPerCell: e.walk.msPerCell, startedAt: e.walk.startedAt }
         : null,
@@ -1159,6 +1304,7 @@ export class Game {
       equipment: Object.fromEntries(Object.entries(p.equipment).map(([k, v]) => [k, { ...v }])),
       weight: this.weightOf(p),
       maxWeight: this.carryLimit(p),
+      gambila: p.gambila,
     };
   }
 

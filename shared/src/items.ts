@@ -38,6 +38,8 @@ export interface ItemDef {
   heal?: number;
   /** Gleiche Gegenstände stapeln sich in einem Feld */
   stack?: boolean;
+  /** Was ein Händler dafür zahlt (Gambila je Stück); fehlt der Wert, kauft ihn niemand */
+  sell?: number;
 }
 
 const w = (id: string, name: string, weapon: WeaponKind, atk: number, weight: number, description: string): ItemDef => ({ id, name, kind: 'weapon', icon: { weapon }, atk, weight, description });
@@ -48,9 +50,10 @@ const w = (id: string, name: string, weapon: WeaponKind, atk: number, weight: nu
  */
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
   [
-    w('holzknueppel', 'Holzknüppel', 'club', 12, 40, 'Ein knorriger Ast mit gutem Griff. Die erste Waffe jedes Novice.'),
-    { id: 'holzschild', name: 'Holzschild', kind: 'shield', icon: { shield: 'round' }, def: 3, weight: 50, description: 'Runder Schild aus Brettern mit Eisenrand und Buckel. Wird an der linken Hand getragen.' },
-    { id: 'apfel', name: 'Apfel', kind: 'usable', icon: { shape: 'apple' }, heal: 16, weight: 2, stack: true, description: 'Knackig und süß. Heilt 16 HP.' },
+    { ...w('holzknueppel', 'Holzknüppel', 'club', 12, 40, 'Ein knorriger Ast mit gutem Griff. Die erste Waffe jedes Novice.'), sell: 25 },
+    { id: 'holzschild', name: 'Holzschild', kind: 'shield', icon: { shield: 'round' }, def: 3, weight: 50, sell: 60, description: 'Runder Schild aus Brettern mit Eisenrand und Buckel. Wird an der linken Hand getragen.' },
+    { id: 'apfel', name: 'Apfel', kind: 'usable', icon: { shape: 'apple' }, heal: 16, weight: 2, stack: true, sell: 6, description: 'Knackig und süß. Heilt 16 HP.' },
+    { id: 'glibberschleim', name: 'Glibberschleim', kind: 'etc', icon: { shape: 'slime' }, weight: 1, stack: true, sell: 3, description: 'Weiches, minzgrünes Gelee von einem Glibber. Händler nehmen es gern.' },
   ].map((d) => [d.id, d as ItemDef]),
 );
 

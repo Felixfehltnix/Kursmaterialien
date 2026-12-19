@@ -52,6 +52,8 @@ export interface MapData {
   playerSpawn: SpawnPoint;
   dummySpawns: SpawnPoint[];
   waterLevel: number;
+  /** Obststand mit Händlerin (falls die Karte einen hat) */
+  shop?: ShopSpot;
 }
 
 export function idx(map: { width: number }, x: number, y: number): number {
@@ -247,6 +249,7 @@ export function generateForestClearing(seed = 1907): MapData {
     map.decorations.push({ x: x + 0.5, y: y + 0.5, kind, scale: rng.range(0.7, 1.3), rot: rng.range(0, Math.PI * 2) });
     if (kind === 'rock' || kind === 'stump' || kind === 'log') walkable[i] = 0;
   }
+  map.shop = placeFruitStand(map);
   return map;
 }
 

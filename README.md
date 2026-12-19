@@ -16,7 +16,8 @@ Dann http://localhost:5173 öffnen. Zuerst erstellst du eine Figur (Name, Geschl
 Frisur, Haarfarbe); der Browser merkt sie sich für das nächste Mal. Der Spielserver läuft auf
 Port 7400, Vite leitet `/ws` dorthin. Mehrere Browser-Tabs sind mehrere Spieler.
 
-**Steuerung:** Linksklick auf den Boden zum Laufen, auf einen Gegner oder eine Übungspuppe zum Angreifen.
+**Steuerung:** Linksklick auf den Boden zum Laufen, auf einen Gegner oder eine Übungspuppe zum Angreifen,
+auf Marla am Obststand (Nordende des Wegs) zum Handeln.
 Linke Maustaste gedrückt halten: Die Figur folgt dem Mauszeiger. Im Sitzen oder mit gedrückter
 Shift-Taste dreht ein Klick nur die Blickrichtung: erst den Kopf, beim nächsten Klick den Körper.
 `1`–`9` Skillleiste (Tasten änderbar), `X` hinsetzen, `A` Werte, `I` Inventar, `S` Skillbuch, `O` Optionen,

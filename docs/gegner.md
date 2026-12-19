@@ -61,7 +61,7 @@ freundlich. Vorschau: `npm run build:vorschau:gegner`.
 
 | Beute | Chance |
 | --- | --- |
-| Glibberschleim (Material) | 70 % |
+| Glibberschleim (Material, bringt 3 Gambila) | 90 % |
 | Apfel | 15 % |
 | Grashalm (Kopf unten) | 1 % |
 | Glibberkern (Fundstück) | 0,01 % |
@@ -96,12 +96,13 @@ sie. Die Familie zieht sich durch mehrere Welten – die ersten drei leben in de
 - Wer sich zu weit vom Heimatplatz entfernt, wird nicht weiter verfolgt.
 - Erfahrung wird nach Schadensanteil verteilt, die Beute gehört 3 Sekunden lang dem, der am
   meisten Schaden gemacht hat.
-- Gegenstände, die es noch nicht gibt (Glibberschleim, Grashalm, Kerne, Kappe, Faustschild,
-  Großer Apfel, Blütenkrone), stehen schon in den Tabellen, fallen aber erst, wenn sie fertig sind.
+- Glibberschleim ist im Spiel und lässt sich bei Marla am Obststand verkaufen. Gegenstände, die
+  es noch nicht gibt (Grashalm, Kerne, Kappe, Faustschild, Großer Apfel, Blütenkrone), stehen schon
+  in den Tabellen, fallen aber erst, wenn sie fertig sind.
 - **Umfallen:** Gegner können die Figur umhauen. Sie bleibt liegen, bis man „Am Startpunkt
   aufstehen“ wählt, und steht dort mit halben HP und SP wieder auf. Danach übersehen
-  angriffslustige Gegner sie 5 Sekunden lang (bis zum ersten eigenen Angriff). Vorerst gibt es
-  keinen Erfahrungsverlust.
+  angriffslustige Gegner sie 5 Sekunden lang (bis zum ersten eigenen Angriff). Umfallen kostet
+  1 % der Erfahrung, die zum nächsten Level fehlt (Base und Job); ein Level geht dabei nie verloren.
 
 Beute der Familie (Entwurf): jede Art ihr eigener Schleim (häufig) und ein eigener Kern
 (Fundstück, sehr selten); dazu je ein Verbrauchsgut und ein Ausrüstungsteil – Moosglibber: Kappe 1 %,
@@ -182,6 +183,6 @@ sollte.
 
 - ~~Welche Gegner zuerst?~~ Glibber sind im Spiel; als Nächstes der Strohwicht (macht den
   Holzschild zur echten Jagdbeute).
-- Erfahrungsverlust beim Umfallen: ja oder nein, und wie viel?
+- ~~Erfahrungsverlust beim Umfallen?~~ Entschieden: 1 % der Erfahrung zum nächsten Level.
 - Wie gruselig darf der Wurzelgreis werden?
 - ~~Sollen Gegner nachts anders sein?~~ Entschieden: Nein, Gegner verhalten sich tags und nachts gleich.

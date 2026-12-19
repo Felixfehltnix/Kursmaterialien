@@ -121,7 +121,8 @@ describe('Kampf und Folgen', () => {
     expect(g.dead).toBe(true);
     expect(self().baseExp).toBe(exp + MONSTER_DEFS.glibber.exp.base);
     const loot = inbox.flatMap((m) => (m.t === 'groundAdd' && m.item.toss?.[0] === g.x + 0.5 && m.item.toss?.[1] === g.y + 0.5 ? [m.item] : []));
-    expect(loot.map((l) => l.itemId)).toContain('apfel'); // Glibberschleim gibt es noch nicht und fällt deshalb nicht
+    // Zufall steht fest auf 0,5: Glibberschleim (90 %) und Apfel (15 % → nein) – also nur der Schleim
+    expect(loot.map((l) => l.itemId)).toContain('glibberschleim');
     // zweite Figur darf in den ersten 3 Sekunden nicht aufheben
     const other: ServerMessage[] = [];
     const id2 = game.join({ send: (m) => other.push(m) }, { name: 'Zweiter' });

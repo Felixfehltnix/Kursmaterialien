@@ -1,7 +1,7 @@
 // Einstiegspunkt des Clients: Szene, Kamera, Eingabe, Server-Nachrichten und Bildschleife.
 
 import * as THREE from 'three';
-import { type EntityState, type GroundItem, MONSTER_DEFS, SKILLS, type SelfState, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
+import { type EntityState, type GroundItem, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
 import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
 import { EntityView } from './entities.js';
 import { GroundView } from './ground.js';
@@ -9,6 +9,7 @@ import { Hud } from './hud.js';
 import { InventoryWindow, type ItemDrag } from './inventory.js';
 import { LocalNet } from './localnet.js';
 import { Net } from './net.js';
+import { ShopWindow } from './shop.js';
 import { DRAG, OptionsWindow, SkillBook, Skillbar } from './skillbar.js';
 import { World } from './world.js';
 
@@ -68,6 +69,10 @@ const skillbar = new Skillbar({
     else options.toggle();
   },
 });
+const shop = new ShopWindow({
+  sell: (items) => net.send({ t: 'sell', items }),
+  buy: (items) => net.send({ t: 'buy', items }),
+});
 const skillbook = new SkillBook((id) => useSkill(id));
 const options = new OptionsWindow(skillbar);
 const inventory = new InventoryWindow({
@@ -81,6 +86,7 @@ function setSelf(s: SelfState): void {
   meSitting = s.sitting;
   hud.setSelf(s);
   inventory.setSelf(s);
+  shop.setSelf(s);
   skillbar.refreshCounts();
 }
 
@@ -226,6 +232,9 @@ function handle(msg: ServerMessage): void {
     case 'info':
       hud.info(msg.text);
       return;
+    case 'shop':
+      shop.show(msg.shop, msg.npc);
+      return;
   }
 }
 
@@ -239,6 +248,7 @@ function addEntity(e: EntityState): void {
     view.label.classList.add(def.boss ? 'boss' : 'monster');
   }
   if (e.id === myId) respawnBox.hidden = !e.dead;
+  if (e.kind === 'npc') view.label.classList.add('npc');
   entities.set(e.id, view);
 }
 
@@ -307,6 +317,13 @@ canvas.addEventListener('pointerdown', (e) => {
     // Gegenstand aufheben: Die Figur läuft hin, falls sie nicht daneben steht
     target = null;
     net.send({ t: 'pickup', id: item.item.id });
+    return;
+  }
+  if (entity && entity.state.kind === 'npc') {
+    // Händlerin ansprechen: Die Figur läuft hin, dann öffnet sich der Laden
+    target = null;
+    hud.setArmedSkill(null);
+    net.send({ t: 'talk', id: entity.id });
     return;
   }
   if (entity && (entity.state.kind === 'dummy' || entity.state.kind === 'monster')) {
@@ -385,6 +402,7 @@ window.addEventListener('keydown', (e) => {
     inventory.toggle(false);
     skillbook.toggle(false);
     options.toggle(false);
+    shop.close();
   }
 });
 
@@ -472,6 +490,11 @@ function frame(now: number): void {
     itemLabel.style.left = `${p.x}px`;
     itemLabel.style.top = `${p.y}px`;
   } else itemLabel.hidden = true;
+  // Wer vom Stand weggeht, schließt den Laden
+  if (shop.open && shop.npc !== null) {
+    const n = entities.get(shop.npc), me = entities.get(myId);
+    if (!n || !me || Math.max(Math.abs(n.state.x - me.state.x), Math.abs(n.state.y - me.state.y)) > SHOP_RANGE + 1) shop.close();
+  }
   for (const e of entities.values()) {
     e.update(now, serverNow, cam.yaw);
     // Namen bei Ziel, Maus und eigener Figur; HP-Balken bei verletzten Puppen und Gegnern, dem Ziel und der eigenen Figur

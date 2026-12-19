@@ -45,6 +45,8 @@ function materials(look: Look): Record<string, Material> {
     // Glibberschleim: dasselbe Gelee wie der Glibber, unten heller (durchscheinend)
     slime: mk([154, 50, 54], { shine: true, edge: true }), slimeGlow: mk([146, 52, 70], { shine: true }), slimeBubble: mk([140, 46, 86], { shine: true }),
     // Taler: warmes Messing mit geprägtem Stern
+    // Schürze der Händlerin: blaues Leinen, Band und Tasche etwas dunkler
+    apron: mk([208, 28, 62], { edge: true }), apronBand: mk([212, 30, 44], { edge: true }), apronPocket: mk([206, 24, 54], { edge: true }),
     coin: mk([40, 66, 56], { shine: true, edge: true }), coinRelief: mk([44, 74, 70], { shine: true }), coinRim: mk([34, 60, 44], { edge: true }),
   };
 }
@@ -287,6 +289,15 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
   if (look.sex === 'f') {
     // Rock des weiblichen Novice-Gewands, unten mit Borte
     E(Lw(0, 35.2, 0.2), [B.pel[0] * 1.24, 6.6, B.pel[2] * 1.34], (p) => (p[1] - lift < 31 ? 'trim' : 'vest'), G(), (p) => p[1] - lift < 29.2 || p[1] - lift > 41.4);
+  }
+  if (look.apron) {
+    // Schürze: Rockteil vorn bis übers Knie, Latz über dem Bauch, Band um die Hüfte, Träger zum Hals
+    const ga = G();
+    // hohe, flache Form: hängt fast senkrecht herab statt sich zu wölben
+    E(Lw(0, 38, 0.3), [B.pel[0] * 1.16, 16, B.pel[2] * 1.38], (p) => (p[1] - lift < 34 && p[1] - lift > 30 && Math.abs(p[0] - 2.4) < 1.9 ? 'apronPocket' : 'apron'), ga, (p) => p[2] < 1.2 || p[1] - lift < 26.6 || p[1] - lift > 42);
+    E(U(0, 46.6, 0.5), [B.abd[0] * 0.92, 6.4, B.chest[2] * 1.1], 'apron', ga, (p) => rotY(p, -tw)[2] < 1.2 || p[1] - lift - br > 51.6 || p[1] - lift - br < 41.5, tw);
+    E(Lw(0, 42.4, 0), [B.pel[0] * 1.06, 1.15, B.pel[2] * 1.12], 'apronBand', G());
+    for (const sx of [-1, 1]) K0.chain(U(sx * 2.6, 51.2, B.chest[2] * 0.7), U(sx * 2.2, 56.2, 0.2), 0.55, 0.5, 'apronBand', G());
   }
 
   // Arme: aus Winkeln oder per zweigelenkiger IK zu einem Griffpunkt
@@ -677,17 +688,20 @@ const SHAPES: Record<'apple' | 'slime' | 'coin', (c: Vec3, K: Kit) => void> = {
     K.E(add(c, [5.4, -3.1, 3.4], 1), [1.15, 0.7, 1.05], 'slime', K.G());
     K.E(add(c, [-5.4, -3.3, 1.2], 1), [0.8, 0.5, 0.75], 'slime', K.G());
   },
-  // Taler: Messingmünze mit dunklem Rand und geprägtem fünfzackigem Stern
+  // Gambila: Messingmünze mit dunklem Rand und geprägtem Zeichen – ein G mit zwei Strichen in der Mitte
   coin: (c, K) => {
     const g = K.G();
     K.E(c, [5.6, 5.6, 0.9], 'coinRim', g);
     K.E(add(c, [0, 0, 1], 0.25), [4.7, 4.7, 0.9], 'coin', g);
     const rg = K.G();
-    const mid: Vec3 = [c[0], c[1], c[2] + 1.0];
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      K.chain(mid, [c[0] + Math.sin(a) * 2.9, c[1] + Math.cos(a) * 2.9, c[2] + 1.0], 0.9, 0.35, 'coinRelief', rg);
-    }
+    const z = c[2] + 1.0;
+    const at = (x: number, y: number): Vec3 => [c[0] + x, c[1] + y, z];
+    // Bogen des G: oben rechts offen, unten rechts endet er
+    const arc: Vec3[] = [];
+    for (let a = 48; a <= 330; a += 18) arc.push(at(Math.cos((a * Math.PI) / 180) * 2.9, Math.sin((a * Math.PI) / 180) * 2.9));
+    K.poly(arc, 0.6, 0.6, 'coinRelief', rg);
+    // die beiden Striche durch die Mitte
+    for (const y of [0.75, -0.75]) K.chain(at(-0.6, y), at(3.1, y), 0.5, 0.5, 'coinRelief', rg);
   },
 };
 
