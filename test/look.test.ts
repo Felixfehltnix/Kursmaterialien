@@ -5,16 +5,17 @@ import { Game } from '../server/src/game.js';
 
 describe('Aussehen und Namen', () => {
   it('übernimmt gültige Werte und ersetzt ungültige', () => {
-    const look = sanitizeLook({ sex: 'f', build: 'strong', hair: 'twin', hue: 725, weapon: 'axe', shield: 'kite', top: 'hat', mid: 'quatsch', low: 'pipe' });
-    expect(look).toEqual({ sex: 'f', build: 'strong', hair: 'twin', hue: 5, weapon: 'axe', shield: 'kite', top: 'hat', mid: 'none', low: 'pipe' });
+    const look = sanitizeLook({ sex: 'f', build: 'strong', hair: 'twin', hue: 725, weapon: 'axe', shield: 'round', top: 'hat', mid: 'quatsch', low: 'pipe' });
+    expect(look).toEqual({ sex: 'f', build: 'strong', hair: 'twin', hue: 5, weapon: 'axe', shield: 'round', top: 'hat', mid: 'none', low: 'pipe' });
     expect(sanitizeLook(null)).toEqual(defaultLook('m'));
     expect(sanitizeLook({ sex: 'f' }).hair).toBe('long');
   });
 
   it('Zweihandwaffen lassen keinen Schild zu', () => {
-    expect(sanitizeLook({ weapon: 'greatsword', shield: 'buckler' }).shield).toBe('none');
-    expect(sanitizeLook({ weapon: 'bow', shield: 'kite' }).shield).toBe('none');
-    expect(sanitizeLook({ weapon: 'sword', shield: 'kite' }).shield).toBe('kite');
+    expect(sanitizeLook({ weapon: 'greatsword', shield: 'round' }).shield).toBe('none');
+    expect(sanitizeLook({ weapon: 'bow', shield: 'round' }).shield).toBe('none');
+    expect(sanitizeLook({ weapon: 'sword', shield: 'kite' }).shield).toBe('none'); // unbekannte Art
+    expect(sanitizeLook({ weapon: 'sword', shield: 'round' }).shield).toBe('round');
   });
 
   it('prüft Namen', () => {
