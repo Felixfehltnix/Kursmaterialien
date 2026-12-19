@@ -374,7 +374,16 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     // Schild sitzt außen auf dem Unterarm und dreht mit dem Oberkörper
     const yaw = SHIELD_YAW + tw;
     // etwas nach außen versetzt, damit er neben dem Körper sitzt und nicht vor dem Bauch
-    shield(add(add(mid, rotY([1, 0, 0], yaw), 2.2), rotY([0, 0, -1], yaw), 2.0), yaw, { ...K0, g: G() });
+    const n = rotY([1, 0, 0], yaw);
+    let c = add(add(mid, n, 2.2), rotY([0, 0, -1], yaw), 2.0);
+    // Unterarm und Hand halten den Schild von hinten am Riemen: Nichts davon darf durch die
+    // Vorderseite ragen. Notfalls rückt der Schild so weit vor, dass alles hinter der Rückseite liegt.
+    const back = -(SHIELD_THICK + 0.4);
+    for (const [q, r] of [[A.el, B.armR * 0.82], [mid, B.armR * 0.76], [A.wr, B.armR * 0.7], [A.hand, B.armR * 0.85]] as [Vec3, number][]) {
+      const d = (q[0] - c[0]) * n[0] + (q[1] - c[1]) * n[1] + (q[2] - c[2]) * n[2];
+      if (d + r > back) c = add(c, n, d + r - back);
+    }
+    shield(c, yaw, { ...K0, g: G() });
   }
 
   // Schulterumhang mit Kapuze, Schließe (Mann) oder Schleife (Frau), Hals
@@ -448,6 +457,8 @@ type ShieldBuild = (c: Vec3, yaw: number, k: WeaponKit) => void;
 
 /** Holzschild: rund, etwa 0,4 m, Bretter mit Fugen, Eisenrand mit Nieten, Buckel in der Mitte. */
 const SHIELD_R = 9.2;
+/** Halbe Dicke des Schilds (Holz mit Rand) */
+const SHIELD_THICK = 1.4;
 const roundShield: ShieldBuild = (c, yaw, k) => {
   const R = SHIELD_R;
   const mat = (p: Vec3): string => {
@@ -463,7 +474,7 @@ const roundShield: ShieldBuild = (c, yaw, k) => {
     const u = (l[2] + R) / 3.3;
     return u - Math.floor(u) < 0.2 ? 'shieldSeam' : 'shieldWood';
   };
-  k.E(c, [1.4, R, R], mat, k.g, null, yaw);
+  k.E(c, [SHIELD_THICK, R, R], mat, k.g, null, yaw);
   // Buckel: gewölbte Eisenkappe vorn in der Mitte
   k.S(add(c, rotY([1, 0, 0], yaw), 1.1), 2.6, 'iron', k.g);
 };
