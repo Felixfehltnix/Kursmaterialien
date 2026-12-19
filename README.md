@@ -30,6 +30,7 @@ rechte Maustaste Kamera drehen, Mausrad Zoom.
 | `npm run lint` / `npm run typecheck` | Prüfungen |
 | `npm run build` und `npm start` | Produktionsbau: ein Server liefert Spiel und Seite auf Port 7400 |
 | `npm run build:vorschau:gegner` | Vorschauseite der Gegner (Glibber-Familie) |
+| `npm run build:vorschau:laden` | Vorschauseite für Glibberschleim, Taler und den Obststand |
 | `npm run build:offline` | Einzelspieler-Testversion ohne Server: `dist/offline/swift-tuttle.html` (der Spielserver läuft im Browser) |
 
 ## Aufbau

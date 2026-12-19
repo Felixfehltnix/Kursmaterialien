@@ -26,8 +26,8 @@ export function iconFor(key: string, spec: ItemIcon | null): HTMLCanvasElement {
   if (c) return c;
   c = canvas(ICON, ICON);
   if (spec) {
-    // Waffen und Schilde von vorn, alles andere leicht schräg, damit es räumlich wirkt
-    const view = 'weapon' in spec || 'shield' in spec ? 0 : 1;
+    // Waffen, Schilde und Münzen von vorn, alles andere leicht schräg, damit es räumlich wirkt
+    const view = 'weapon' in spec || 'shield' in spec || ('shape' in spec && spec.shape === 'coin') ? 0 : 1;
     const fig = buildIcon(spec);
     // Erst in Figurengröße messen, dann so gezoomt neu rendern, dass das Symbol das Feld gut füllt
     const bounds = (src: HTMLCanvasElement): [number, number, number, number] | null => {

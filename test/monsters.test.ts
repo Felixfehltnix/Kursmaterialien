@@ -143,11 +143,18 @@ describe('Kampf und Folgen', () => {
     hold(g);
     placeNext(game, id, g);
     (game.getEntity(id) as unknown as Ent).hp = 1;
+    const before = self();
+    const pd = (game.getEntity(id) as unknown as { player: { baseExp: number; jobExp: number } }).player;
+    pd.baseExp = before.baseExpNext - 1;
+    pd.jobExp = 0;
     game.handle(id, { t: 'attack', target: g.id });
     for (let k = 0; k < 20 && !(game.getEntity(id) as unknown as Ent).dead; k++) run(game, clock, 1000);
     expect((game.getEntity(id) as unknown as Ent).dead).toBe(true);
     expect(inbox.some((m) => m.t === 'dead' && m.id === id)).toBe(true);
     expect(g.mon!.target).toBeNull();
+    // 1 % der Erfahrung zum nächsten Level geht verloren, aber nie unter 0
+    expect(self().baseExp).toBe(before.baseExpNext - 1 - Math.ceil(before.baseExpNext * 0.01));
+    expect(self().jobExp).toBe(0);
     // Angreifen geht nicht mehr, Wiederbeleben schon
     game.handle(id, { t: 'attack', target: g.id });
     game.handle(id, { t: 'respawn' });

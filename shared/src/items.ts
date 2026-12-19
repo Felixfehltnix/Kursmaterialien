@@ -22,7 +22,7 @@ export type ItemIcon =
   | { top: HeadTop }
   | { mid: HeadMid }
   | { low: HeadLow }
-  | { shape: 'apple' };
+  | { shape: 'apple' | 'slime' | 'coin' };
 
 export interface ItemDef {
   id: string;

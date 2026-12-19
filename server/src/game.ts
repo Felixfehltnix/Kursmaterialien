@@ -145,6 +145,8 @@ const MONSTER_CORPSE_MS = 2500;
 const ASSIST_RANGE = 7;
 /** Wiederbelebung am Startpunkt mit diesem Anteil an HP und SP */
 const RESPAWN_SHARE = 0.5;
+/** Anteil der Erfahrung zum nächsten Level, der beim Umfallen verloren geht. */
+export const DEATH_EXP_SHARE = 0.01;
 /** So lange übersehen angriffslustige Gegner eine gerade aufgestandene Figur. */
 export const RESPAWN_PROTECT_MS = 5000;
 
@@ -765,8 +767,15 @@ export class Game {
     p.pickup = null;
     p.pendingSkill = null;
     for (const o of this.entities.values()) if (o.mon?.target === e.id) o.mon.target = null;
+    // Umfallen kostet 1 % der Erfahrung, die zum nächsten Level fehlt; ein Level geht dabei nie verloren
+    const lose = (need: number, have: number): number => (need > 0 ? Math.min(have, Math.ceil(need * DEATH_EXP_SHARE)) : 0);
+    const lostBase = lose(baseExpToNext(p.baseLevel), p.baseExp);
+    const lostJob = lose(jobExpToNext('Novice', p.jobLevel), p.jobExp);
+    p.baseExp -= lostBase;
+    p.jobExp -= lostJob;
     this.broadcast({ t: 'dead', id: e.id });
-    p.conn.send({ t: 'info', text: 'Du bist umgefallen.' });
+    const lost = lostBase || lostJob ? ` Verloren: ${lostBase} Base-EXP · ${lostJob} Job-EXP.` : '';
+    p.conn.send({ t: 'info', text: `Du bist umgefallen.${lost}` });
     this.sendSelf(e);
   }
 

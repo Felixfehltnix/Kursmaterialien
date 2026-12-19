@@ -42,6 +42,10 @@ function materials(look: Look): Record<string, Material> {
     band: mk([354, 56, 52], { edge: true }), capCloth: mk([214, 34, 48], { edge: true }), felt: mk([32, 26, 42], { edge: true }),
     hatband: mk([8, 48, 40], { edge: true }), feather: mk([40, 26, 90], { shine: true }), ribbon: mk([346, 60, 64], { shine: true, edge: true }),
     patch: mk([24, 14, 22], { edge: true }), scarf: mk([188, 34, 46], { edge: true }), grass: mk([92, 48, 46]), appleRed: mk([2, 62, 52], { shine: true }), leaf: mk([100, 46, 44]),
+    // Glibberschleim: dasselbe Gelee wie der Glibber, unten heller (durchscheinend)
+    slime: mk([154, 50, 54], { shine: true, edge: true }), slimeGlow: mk([146, 52, 70], { shine: true }), slimeBubble: mk([140, 46, 86], { shine: true }),
+    // Taler: warmes Messing mit geprägtem Stern
+    coin: mk([40, 66, 56], { shine: true, edge: true }), coinRelief: mk([44, 74, 70], { shine: true }), coinRim: mk([34, 60, 44], { edge: true }),
   };
 }
 
@@ -652,6 +656,41 @@ const HEAD_LOW: Record<string, ((k: HeadKit) => void) | undefined> = {
 
 // ---------------------------------------------------------------- Gegenstands-Symbole
 
+/** Eigene kleine Formen für Gegenstände, die nicht an der Figur getragen werden. */
+const SHAPES: Record<'apple' | 'slime' | 'coin', (c: Vec3, K: Kit) => void> = {
+  // Apfel: rot glänzend, mit Stiel und Blatt
+  apple: (c, K) => {
+    K.S(c, 5, 'appleRed', K.G());
+    K.chain(add(c, [0, 1, 0], 4), add(c, [0.4, 1, 0], 7), 0.6, 0.5, 'woodD', K.G());
+    K.E(add(c, [2.6, 6, 0], 1), [2.4, 1.0, 1.2], 'leaf', K.G());
+  },
+  // Glibberschleim: ein weicher Klecks mit eingedrehter Spitze wie beim Glibber, zwei Bläschen
+  // und zwei abgetropfte Tröpfchen daneben
+  slime: (c, K) => {
+    const g = K.G();
+    // unten durchscheinend heller, wie beim Glibber
+    K.E(add(c, [0, -0.6, 0], 1), [4.9, 3.1, 4.4], (p) => (p[1] < c[1] - 2.7 ? 'slimeGlow' : 'slime'), g);
+    K.S(add(c, [-0.3, 2.1, 0.1], 1), 1.9, 'slime', g);
+    K.poly([add(c, [-0.4, 3.4, 0.1], 1), add(c, [0.3, 4.4, 0.1], 1), add(c, [1.3, 4.6, 0], 1), add(c, [1.8, 4.0, 0], 1)], 1.05, 0.5, 'slime', g);
+    K.S(add(c, [1.8, -0.6, 3.7], 1), 0.75, 'slimeBubble', K.G());
+    K.S(add(c, [-1.6, 0.9, 3.3], 1), 0.45, 'slimeBubble', K.G());
+    K.E(add(c, [5.4, -3.1, 3.4], 1), [1.15, 0.7, 1.05], 'slime', K.G());
+    K.E(add(c, [-5.4, -3.3, 1.2], 1), [0.8, 0.5, 0.75], 'slime', K.G());
+  },
+  // Taler: Messingmünze mit dunklem Rand und geprägtem fünfzackigem Stern
+  coin: (c, K) => {
+    const g = K.G();
+    K.E(c, [5.6, 5.6, 0.9], 'coinRim', g);
+    K.E(add(c, [0, 0, 1], 0.25), [4.7, 4.7, 0.9], 'coin', g);
+    const rg = K.G();
+    const mid: Vec3 = [c[0], c[1], c[2] + 1.0];
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      K.chain(mid, [c[0] + Math.sin(a) * 2.9, c[1] + Math.cos(a) * 2.9, c[2] + 1.0], 0.9, 0.35, 'coinRelief', rg);
+    }
+  },
+};
+
 /**
  * Gerüst für ein Gegenstands-Symbol: Waffen und Schilde wie an der Figur, Kopfschmuck ohne Kopf,
  * dazu ein paar eigene kleine Formen. Gerendert wird es wie eine Figur, also im selben Pixelstil.
@@ -682,11 +721,7 @@ export function buildIcon(icon: ItemIcon): Figure {
     // fast von vorn, leicht gedreht, damit Rand und Wölbung zu sehen sind
     SHIELDS[icon.shield]?.(c, -Math.PI / 2 + 0.35, { ...K0, g: K0.G() });
   } else if ('shape' in icon) {
-    const g = K0.G();
-    // Apfel: rot glänzend, mit Stiel und Blatt
-    K0.S(c, 5, 'appleRed', g);
-    K0.chain(add(c, [0, 1, 0], 4), add(c, [0.4, 1, 0], 7), 0.6, 0.5, 'woodD', K0.G());
-    K0.E(add(c, [2.6, 6, 0], 1), [2.4, 1.0, 1.2], 'leaf', K0.G());
+    SHAPES[icon.shape](c, K0);
   } else {
     // Kopfschmuck allein, ohne Kopf: um die Kopfmitte zentriert
     const HS = PR.HS;

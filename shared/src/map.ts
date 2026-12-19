@@ -249,3 +249,65 @@ export function generateForestClearing(seed = 1907): MapData {
   }
   return map;
 }
+
+/** Ein Laden auf der Karte: Mitte der Theke (Zelle), Ausrichtung nach Süden. */
+export interface ShopSpot {
+  /** Zelle in der Mitte des Stands */
+  x: number;
+  y: number;
+  /** Wo die Händlerin steht: vor der Ecke des Stands, auf der Seite zum Weg */
+  npc: { x: number; y: number };
+}
+
+/**
+ * Platz für den Obststand am oberen (nördlichen) Ende des Wegs: neben dem Weg, nach Süden
+ * offen. Räumt Bäume und Deko weg, ebnet den Boden, tritt einen kleinen Platz aus Erde fest und
+ * sperrt die Zellen unter Stand und Fass.
+ */
+export function placeFruitStand(map: MapData): ShopSpot {
+  const row = 8;
+  const pathX = [...Array(map.width).keys()].filter((x) => map.ground[idx(map, x, row)] === Ground.Path);
+  const mid = pathX.length ? pathX[Math.floor(pathX.length / 2)] : Math.floor(map.width / 2);
+  // Östlich des Wegs, falls dort Platz ist, sonst westlich
+  const east = mid + 4 + 3 < map.width - 2;
+  const sx = east ? mid + 4 : mid - 5;
+  const spot: ShopSpot = { x: sx, y: row - 1, npc: { x: east ? sx - 2 : sx + 3, y: row } };
+  const cx = spot.x + 0.5, cy = spot.y + 1;
+  // Weggeräumte Bäume und Steine geben ihre Zelle wieder frei
+  const free = (o: { x: number; y: number }, r: number): boolean => {
+    if (Math.hypot(o.x - cx, o.y - cy) > r) return true;
+    const i = idx(map, Math.floor(o.x), Math.floor(o.y));
+    if (map.ground[i] !== Ground.Water) map.walkable[i] = 1;
+    return false;
+  };
+  map.trees = map.trees.filter((t) => free(t, 3.6));
+  map.decorations = map.decorations.filter((d) => free(d, 3.4));
+  // Boden ebnen (Höhen an den Eckpunkten), damit der Stand nicht schief steht
+  const W1 = map.width + 1;
+  const near: number[] = [];
+  for (let y = spot.y - 3; y <= spot.y + 4; y++)
+    for (let x = spot.x - 4; x <= spot.x + 5; x++) if (x >= 0 && y >= 0 && x <= map.width && y <= map.height) near.push(y * W1 + x);
+  const level = near.reduce((a, i) => a + map.heights[i], 0) / Math.max(1, near.length);
+  for (const i of near) {
+    const x = i % W1, y = Math.floor(i / W1);
+    const d = Math.hypot(x - cx, y - cy);
+    const k = Math.max(0, Math.min(1, (4.2 - d) / 1.6));
+    map.heights[i] = map.heights[i] * (1 - k) + level * k;
+  }
+  // Festgetretener Platz vor dem Stand und hinüber zum Weg
+  for (let y = spot.y - 1; y <= spot.y + 3; y++) {
+    for (let x = Math.min(spot.x, mid) - 2; x <= Math.max(spot.x, mid) + 3; x++) {
+      if (!inBounds(map, x, y)) continue;
+      const toStand = Math.hypot(x + 0.5 - cx, (y + 0.5 - cy) * 1.3);
+      const between = y >= spot.y + 1 && y <= spot.y + 2 && x >= Math.min(spot.x, mid) && x <= Math.max(spot.x, mid);
+      if (toStand < 2.9 || between) {
+        map.ground[idx(map, x, y)] = Ground.Path;
+        map.walkable[idx(map, x, y)] = 1;
+      }
+    }
+  }
+  // Unter Stand und Fass kann niemand stehen
+  for (let x = spot.x - 1; x <= spot.x + 2; x++) map.walkable[idx(map, x, spot.y)] = 0;
+  map.walkable[idx(map, spot.npc.x, spot.npc.y)] = 0;
+  return spot;
+}

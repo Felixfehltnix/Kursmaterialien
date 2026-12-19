@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Obststand und Taler</title>
+    <style>
+      :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; --paper: #fbf5e6; --paper-ink: #3a2e20; --paper-line: #d8c8a4; }
+      @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
+      :root[data-theme='dark'] { --bg: #26352b; }
+      * { box-sizing: border-box; min-width: 0; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, 'Segoe UI', sans-serif; overflow-x: clip; }
+      .band { padding: 28px max(16px, 5vw); }
+      .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+      h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; }
+      h2 { margin: 18px 0 0; font-size: 22px; }
+      h3 { margin: 6px 0 0; font-size: 16px; color: var(--accent); }
+      p { margin: 0; max-width: 74ch; }
+      .muted { color: var(--muted); }
+      .facts { display: flex; flex-wrap: wrap; gap: 8px; }
+      .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; }
+      .fact b { color: var(--accent); }
+      .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      button { font: 600 14px system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 9px; min-height: 40px; padding: 0 12px; cursor: pointer; }
+      button[aria-pressed='true'] { background: var(--accent); color: #2b1e0c; border-color: var(--accent); }
+      button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      .icons { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-end; background: var(--grass); border-radius: 12px; padding: 16px; border: 1px solid var(--line); }
+      .icons figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      .icons figcaption { font-size: 12px; font-weight: 700; color: #26301f; text-align: center; }
+      .icons canvas { image-rendering: pixelated; }
+      .slot { width: 40px; height: 40px; display: grid; place-items: center; position: relative; background: #f8f0dc; border: 1px solid #c9b48d; border-radius: 6px; }
+      .slot .n { position: absolute; right: 3px; bottom: 0; font-size: 10px; font-weight: 700; color: #3a2e20; text-shadow: 0 0 2px #fff; }
+      .stage { position: relative; }
+      #scene { display: block; width: 100%; height: clamp(320px, 62vh, 620px); border-radius: 12px; border: 1px solid var(--line); touch-action: none; cursor: grab; }
+      #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: 12px; }
+      .lbl { position: absolute; transform: translate(-50%, -100%); font: 700 12px system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; }
+      .lbl.npc { color: #ffe7a8; }
+      .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+      @media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
+      /* Ladenfenster im Stil der Spieloberfläche (Papier) */
+      .win { background: var(--paper); color: var(--paper-ink); border: 1px solid var(--paper-line); border-radius: 10px; box-shadow: 0 8px 22px rgb(0 0 0 / 0.35); max-width: 440px; width: 100%; font-size: 14px; }
+      .win header { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px 6px; border-bottom: 1px solid var(--paper-line); }
+      .win header b { font-size: 15px; }
+      .win header span { font-size: 12px; color: #7a6a50; }
+      .win .say { padding: 8px 14px; font-style: italic; color: #5a4a34; border-bottom: 1px solid var(--paper-line); }
+      .win .tabs { display: flex; gap: 6px; padding: 8px 14px 0; }
+      .win .tabs button { min-height: 32px; font-size: 13px; color: var(--paper-ink); background: #efe3c6; border-color: var(--paper-line); }
+      .win .tabs button[aria-pressed='true'] { background: #e2bd74; border-color: #b8934c; }
+      .win ul { list-style: none; margin: 0; padding: 8px 14px; display: flex; flex-direction: column; gap: 4px; }
+      .win li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 3px 4px; border-radius: 6px; }
+      .win li:hover { background: #f3e8cd; }
+      .win li .nm { font-weight: 600; }
+      .win li .nm small { display: block; font-weight: 400; color: #7a6a50; font-size: 12px; }
+      .win li .price { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+      .qty { display: flex; align-items: center; gap: 4px; }
+      .qty button { min-height: 28px; width: 28px; padding: 0; color: var(--paper-ink); background: #efe3c6; border-color: var(--paper-line); }
+      .qty output { width: 26px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; }
+      .win footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px 12px; border-top: 1px solid var(--paper-line); }
+      .win footer .sum { font-weight: 700; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+      .win footer button { color: #2b1e0c; background: #e2bd74; border-color: #b8934c; }
+      .win footer button:disabled { opacity: 0.5; cursor: default; }
+      .purse { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .purse canvas, .sum canvas { image-rendering: pixelated; width: 16px; height: 16px; }
+      .invfoot { background: var(--paper); color: var(--paper-ink); border: 1px solid var(--paper-line); border-radius: 10px; padding: 10px 14px; max-width: 440px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+      table { border-collapse: collapse; width: 100%; font-size: 14px; }
+      th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+      th { color: var(--accent); }
+      td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+      .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+      ul.notes { margin: 0; padding-left: 20px; max-width: 78ch; }
+      ul.notes li { margin: 4px 0; }
+    </style>
+  </head>
+  <body>
+    <div class="band"><div class="wrap">
+      <h1>Vorschau: Glibberschleim, Taler und der Obststand</h1>
+      <p class="muted">Drei Dinge, die zusammengehören: Glibber lassen fast immer Glibberschleim fallen, den man am Obststand am oberen Ende der Karte gegen Taler verkaufen kann. Alles mit dem echten Spielcode gerendert.</p>
+
+      <h2>Glibberschleim</h2>
+      <p class="muted">Ein Klecks aus demselben minzgrünen Gelee wie der Glibber, mit der eingedrehten Spitze, einem Bläschen und zwei abgetropften Tröpfchen. Klein und leicht, stapelbar.</p>
+      <div class="facts" id="slimeFacts"></div>
+      <div class="icons" id="slimeIcons"></div>
+
+      <h2>Taler</h2>
+      <p class="muted">Die Währung: eine Messingmünze mit geprägtem Stern. Taler sind kein Gegenstand im Inventar, sondern ein Betrag, der unten im Inventar steht und nichts wiegt.</p>
+      <div class="icons" id="coinIcons"></div>
+      <div class="invfoot"><span>Gewicht 142 / 830</span><span class="purse" id="purse"></span></div>
+
+      <h2>Der Obststand</h2>
+      <p class="muted">Ein kleiner Holzstand mit gestreiftem Sonnendach, drei Obstkisten (Äpfel, Birnen, Pflaumen), einem bemalten Schild und einem Apfelfass. Dahinter steht Marla, die Obsthändlerin. Ziehen zum Drehen, Mausrad zum Zoomen – wie im Spiel.</p>
+      <div class="controls" id="camBtns"></div>
+      <div class="stage"><canvas id="scene" aria-label="Der Obststand am Weg im Norden der Karte mit Händlerin, Novice, Glibber und Beute am Boden"></canvas><div id="labels"></div></div>
+
+      <h2>Das Ladenfenster</h2>
+      <div class="split">
+        <div class="win" id="shop" aria-label="Ladenfenster des Obststands"></div>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <h3>So funktioniert es</h3>
+          <ul class="notes">
+            <li>Marla anklicken öffnet das Fenster, wenn man vor dem Stand steht (sonst läuft die Figur erst hin).</li>
+            <li><b>Verkaufen:</b> Alles aus den Taschen, was nicht angelegt ist. Menge mit − / + oder „Alle“, dann „Verkaufen“.</li>
+            <li><b>Kaufen:</b> Marla verkauft Äpfel. Ein Apfel kostet beim Kauf mehr, als sie beim Ankauf zahlt – wie bei jedem Händler.</li>
+            <li>Angelegte Ausrüstung taucht in der Verkaufsliste nicht auf, damit man nicht aus Versehen seine Waffe verkauft.</li>
+            <li>Probier es aus: Das Fenster hier rechnet schon mit.</li>
+          </ul>
+          <h3>Preise (Vorschlag)</h3>
+          <div class="tablewrap"><table id="prices"></table></div>
+        </div>
+      </div>
+
+      <h2>Wo der Stand steht</h2>
+      <p class="muted">Am oberen, nördlichen Ende des Wegs, kurz vor dem Kartenrand, auf einem kleinen festgetretenen Platz östlich des Wegs. Vom Start aus geht man einmal quer durch die Lichtung nach oben. Der Knopf „Übersicht“ oben zeigt die Lage auf der Karte.</p>
+    </div></div>
+    <script type="module" src="/src/vorschau-laden.ts"></script>
+  </body>
+</html>
