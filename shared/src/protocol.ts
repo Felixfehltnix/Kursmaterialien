@@ -47,6 +47,12 @@ export interface SelfState {
   statPoints: number;
   derived: Derived;
   sitting: boolean;
+  /** Erfahrung im aktuellen Level und bis zum nächsten (0 = Höchststufe) */
+  baseExp: number;
+  baseExpNext: number;
+  jobExp: number;
+  jobExpNext: number;
+  skillPoints: number;
 }
 
 export type ServerMessage =
@@ -61,6 +67,9 @@ export type ServerMessage =
   | { t: 'revive'; id: number; hp: number; maxHp: number }
   | { t: 'sit'; id: number; sitting: boolean }
   | { t: 'look'; id: number; look: Look }
+  | { t: 'heal'; id: number; amount: number; hp: number; maxHp: number; skill?: string }
+  | { t: 'levelup'; id: number; kind: 'base' | 'job'; level: number }
+  | { t: 'exp'; base: number; job: number }
   | { t: 'self'; self: SelfState }
   | { t: 'info'; text: string };
 
@@ -75,4 +84,5 @@ export type ClientMessage =
 
 export const SERVER_PORT = 7400;
 export const TICK_MS = 50;
-export const WALK_MS_PER_CELL = 150;
+/** Ruhiges Lauftempo: Millisekunden pro gerader Zelle */
+export const WALK_MS_PER_CELL = 210;

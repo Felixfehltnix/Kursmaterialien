@@ -22,6 +22,10 @@ import {
   findPath,
   generateForestClearing,
   physicalAttack,
+  baseExpToNext,
+  jobExpToNext,
+  statPointsForLevel,
+  MAX_BASE_LEVEL,
   sanitizeLook,
   sanitizeName,
   statCost,
@@ -42,6 +46,9 @@ interface PlayerData {
   conn: Connection;
   baseLevel: number;
   jobLevel: number;
+  baseExp: number;
+  jobExp: number;
+  skillPoints: number;
   stats: Stats;
   statPoints: number;
   sp: number;
@@ -82,6 +89,7 @@ const REGEN_MS = 4000;
 const DUMMY_HP = 400;
 const DUMMY_RESET_MS = 6000;
 const DUMMY_REVIVE_MS = 3000;
+const DUMMY_EXP = { base: 14, job: 10 };
 
 const cheb = (ax: number, ay: number, bx: number, by: number): number => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
@@ -136,6 +144,9 @@ export class Game {
       conn,
       baseLevel: 1,
       jobLevel: 1,
+      baseExp: 0,
+      jobExp: 0,
+      skillPoints: 0,
       stats,
       statPoints: 30,
       sp: 0,
@@ -202,8 +213,12 @@ export class Game {
       }
       case 'skill': {
         const skill = SKILLS[msg.skill];
+        if (skill?.kind === 'self') {
+          this.selfSkill(e, p, skill.id);
+          return;
+        }
         const t = this.entities.get(msg.target);
-        if (!skill || !t || t.kind !== 'dummy' || t.dead) return;
+        if (!skill || skill.kind !== 'attack' || !t || t.kind !== 'dummy' || t.dead) return;
         if (p.sp < skill.sp) {
           p.conn.send({ t: 'info', text: 'Nicht genug SP.' });
           return;
@@ -270,8 +285,9 @@ export class Game {
     const stale = !end || cheb(end[0], end[1], t.x, t.y) > range;
     if (stale && now - p.lastRepathAt > 300) {
       p.lastRepathAt = now;
-      const path = findPath(this.map, e.x, e.y, t.x, t.y);
-      if (!path || path.length === 0) {
+      const [ox, oy] = this.walkOrigin(e);
+      const path = findPath(this.map, ox, oy, t.x, t.y);
+      if (!path || (path.length === 0 && !e.walk)) {
         p.target = null;
         return;
       }
@@ -318,7 +334,66 @@ export class Game {
       if (t.dummy) t.dummy.reviveAt = now + DUMMY_REVIVE_MS;
       this.broadcast({ t: 'dead', id: t.id });
       p.target = null;
+      // Übungspuppen geben fürs Erste etwas Erfahrung, bis es Monster gibt
+      if (t.dummy) this.gainExp(e, DUMMY_EXP.base, DUMMY_EXP.job);
     }
+  }
+
+  /** Fähigkeit auf sich selbst, z. B. Erste Hilfe. */
+  private selfSkill(e: Entity, p: PlayerData, id: string): void {
+    const skill = SKILLS[id];
+    const now = this.now();
+    if (now < p.nextActionAt) return;
+    if (p.sp < skill.sp) {
+      p.conn.send({ t: 'info', text: 'Nicht genug SP.' });
+      return;
+    }
+    if (skill.heal && e.hp >= e.maxHp) {
+      p.conn.send({ t: 'info', text: 'Du bist unverletzt.' });
+      return;
+    }
+    p.sp -= skill.sp;
+    p.nextActionAt = now + skill.afterDelay;
+    if (skill.heal) {
+      const amount = Math.min(e.maxHp - e.hp, skill.heal.flat + Math.floor(e.maxHp * skill.heal.ofMax));
+      e.hp += amount;
+      this.broadcast({ t: 'heal', id: e.id, amount, hp: e.hp, maxHp: e.maxHp, skill: skill.id });
+    }
+    this.sendSelf(e);
+  }
+
+  /** Erfahrung gutschreiben, Stufenaufstiege auslösen. */
+  gainExp(e: Entity, base: number, job: number): void {
+    const p = e.player;
+    if (!p) return;
+    p.conn.send({ t: 'exp', base, job });
+    let baseUp = false;
+    p.baseExp += base;
+    for (let need = baseExpToNext(p.baseLevel); need > 0 && p.baseExp >= need; need = baseExpToNext(p.baseLevel)) {
+      p.baseExp -= need;
+      p.baseLevel++;
+      p.statPoints += statPointsForLevel(p.baseLevel);
+      baseUp = true;
+      this.broadcast({ t: 'levelup', id: e.id, kind: 'base', level: p.baseLevel });
+    }
+    if (p.baseLevel >= MAX_BASE_LEVEL) p.baseExp = 0;
+    p.jobExp += job;
+    for (let need = jobExpToNext('Novice', p.jobLevel); need > 0 && p.jobExp >= need; need = jobExpToNext('Novice', p.jobLevel)) {
+      p.jobExp -= need;
+      p.jobLevel++;
+      p.skillPoints++;
+      this.broadcast({ t: 'levelup', id: e.id, kind: 'job', level: p.jobLevel });
+    }
+    if (jobExpToNext('Novice', p.jobLevel) === 0) p.jobExp = 0;
+    if (baseUp) {
+      // Neues Level: Werte neu berechnen und vollständig erholen
+      p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef });
+      e.maxHp = p.derived.maxHp;
+      e.hp = e.maxHp;
+      p.sp = p.derived.maxSp;
+      this.broadcast({ t: 'heal', id: e.id, amount: 0, hp: e.hp, maxHp: e.maxHp });
+    }
+    this.sendSelf(e);
   }
 
   private dummyTick(e: Entity, d: DummyData, now: number): void {
@@ -346,20 +421,41 @@ export class Game {
   // ------------------------------------------------------------ Laufen
 
   private walkTo(e: Entity, x: number, y: number): void {
-    const path = findPath(this.map, e.x, e.y, x, y);
-    if (!path || path.length === 0) return;
+    const [ox, oy] = this.walkOrigin(e);
+    const path = findPath(this.map, ox, oy, x, y);
+    if (!path) return;
     this.startWalk(e, path, this.now());
   }
 
+  /**
+   * Von wo aus ein neuer Weg geplant wird: Ist die Figur gerade zwischen zwei Zellen,
+   * läuft sie den angefangenen Schritt zu Ende. So gibt es beim Richtungswechsel keinen Ruck zurück.
+   */
+  private walkOrigin(e: Entity): [number, number] {
+    const w = e.walk;
+    return w && w.next < w.path.length ? w.path[w.next] : [e.x, e.y];
+  }
+
+  /** Startet einen Weg, der an walkOrigin(e) beginnt. */
   private startWalk(e: Entity, path: [number, number][], now: number): void {
-    if (path.length === 0) {
-      if (e.walk) this.stopWalk(e);
-      return;
+    const w = e.walk;
+    let walk: Walk;
+    if (w && w.next < w.path.length) {
+      // angefangenen Schritt beibehalten: gleicher Startzeitpunkt, gleiche Ankunft
+      const step = w.path[w.next];
+      const full: [number, number][] = [step, ...path];
+      const startedAt = w.nextAt - stepCost([e.x, e.y], step, w.msPerCell);
+      walk = { from: [e.x, e.y], path: full, msPerCell: WALK_MS_PER_CELL, startedAt, next: 0, nextAt: w.nextAt };
+    } else {
+      if (path.length === 0) {
+        if (w) this.stopWalk(e);
+        return;
+      }
+      walk = { from: [e.x, e.y], path, msPerCell: WALK_MS_PER_CELL, startedAt: now, next: 0, nextAt: 0 };
+      walk.nextAt = now + stepCost(walk.from, path[0], walk.msPerCell);
     }
-    const walk: Walk = { from: [e.x, e.y], path, msPerCell: WALK_MS_PER_CELL, startedAt: now, next: 0, nextAt: 0 };
-    walk.nextAt = now + stepCost(walk.from, path[0], walk.msPerCell);
     e.walk = walk;
-    this.broadcast({ t: 'walk', id: e.id, walk: { from: walk.from, path, msPerCell: walk.msPerCell, startedAt: now } });
+    this.broadcast({ t: 'walk', id: e.id, walk: { from: walk.from, path: walk.path, msPerCell: walk.msPerCell, startedAt: walk.startedAt } });
   }
 
   private advanceWalk(e: Entity, now: number): void {
@@ -441,6 +537,11 @@ export class Game {
       statPoints: p.statPoints,
       derived: { ...p.derived },
       sitting: e.sitting,
+      baseExp: p.baseExp,
+      baseExpNext: baseExpToNext(p.baseLevel),
+      jobExp: p.jobExp,
+      jobExpNext: jobExpToNext('Novice', p.jobLevel),
+      skillPoints: p.skillPoints,
     };
   }
 

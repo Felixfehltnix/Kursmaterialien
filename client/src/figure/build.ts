@@ -55,7 +55,7 @@ const BODY: Record<string, BodyShape> = {
 // ---------------------------------------------------------------- Animationen
 
 export const FRAMES: Record<Anim, number> = { idle: 4, walk: 8, attack: 4, sit: 1 };
-const FRAME_MS: Record<Exclude<Anim, 'attack'>, number[]> = { idle: [420, 420, 420, 420], walk: Array(8).fill(105), sit: [1000] };
+const FRAME_MS: Record<Exclude<Anim, 'attack'>, number[]> = { idle: [420, 420, 420, 420], walk: Array(8).fill(130), sit: [1000] };
 
 type Stance = (sx: number) => number[];
 const STANCE: Record<string, Stance> = {

@@ -92,7 +92,9 @@ Wesen und einen eigenen Stil.
 | Erste Klasse | 1–50 | ab Job-Level 40 Wechsel möglich |
 | Zweite Klasse | 1–50 | Ende des Klassenwegs |
 
-- Base-Level bis 99, getrennt vom Job-Level.
+- Base-Level bis 99, getrennt vom Job-Level. Zwei schmale Erfahrungsbalken im Figurenfenster,
+  genaue Zahlen im Tooltip. Pro Base-Level gibt es `3 + floor(Level / 5)` Statuspunkte.
+- Bis es Monster gibt, geben Übungspuppen beim Umfallen etwas Erfahrung (14 Base, 10 Job).
 - Ein Skillpunkt pro Job-Level, Skillbäume mit Voraussetzungen.
 - Jobwechsel über Prüfungen (Quests), nicht per Knopfdruck.
 - Die ersten Klassen und ihre Zweige werden noch entworfen (eigene Namen und Fähigkeiten).
@@ -117,7 +119,9 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 - Klicken zum Angreifen, danach automatische Schläge im Takt des Angriffstempos.
 - Trefferchance aus HIT gegen FLEE (5–95 %), kritische Treffer ignorieren die Verteidigung.
 - Schaden schwankt um ±10 %, Verteidigung wird abgezogen, mindestens 1.
-- Novice-Fähigkeit **Wuchtschlag**: 160 % Schaden für 6 SP.
+- Novice-Fähigkeiten: **Wuchtschlag** (160 % Schaden für 6 SP) und **Erste Hilfe** (heilt 5 HP und
+  4 % der maximalen HP für 3 SP) – die eigene Fertigkeit des Novice, damit er ohne Tränke im Wald
+  überlebt.
 - Hinsetzen verdoppelt die Erholung.
 - Geplant: Elemente, Größen, Rassen, Statuseffekte, Fundstücke in Sockeln.
 

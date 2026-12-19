@@ -19,11 +19,13 @@ export class Hud {
   constructor(private readonly actions: HudActions) {
     // Skillleiste
     const bar = $<HTMLDivElement>('#skillbar');
-    const skill = SKILLS.heavyBlow;
-    bar.innerHTML = `
+    const skills = Object.values(SKILLS)
+      .map((skill) => `
       <button type="button" class="slot" data-skill="${skill.id}" title="${skill.name}: ${skill.description} (${skill.sp} SP)">
-        <span class="key">1</span><span class="icon">${skill.icon}</span><span class="cost">${skill.sp}</span>
-      </button>
+        <span class="key">${skill.key}</span><span class="icon">${skill.icon}</span><span class="cost">${skill.sp}</span>
+      </button>`)
+      .join('');
+    bar.innerHTML = `${skills}
       <button type="button" class="slot" data-action="sit" title="Hinsetzen: doppelt so schnelle Erholung">
         <span class="key">X</span><span class="icon">🪵</span>
       </button>
@@ -56,6 +58,8 @@ export class Hud {
     $('#char-levels').textContent = `Base ${s.baseLevel} · Job ${s.jobLevel}`;
     this.bar('#hp', s.hp, s.maxHp);
     this.bar('#sp', s.sp, s.maxSp);
+    this.exp('#base-exp', 'Base', s.baseLevel, s.baseExp, s.baseExpNext);
+    this.exp('#job-exp', 'Job', s.jobLevel, s.jobExp, s.jobExpNext);
     $('#sit-hint').hidden = !s.sitting;
     if (!this.statWindow.hidden) this.renderStats();
   }
@@ -64,6 +68,30 @@ export class Hud {
     const el = $<HTMLDivElement>(sel);
     (el.querySelector('.fill') as HTMLDivElement).style.width = `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
     (el.querySelector('.text') as HTMLSpanElement).textContent = `${v} / ${max}`;
+  }
+
+  /** Erfahrungsbalken: schmal, die genauen Zahlen stehen im Tooltip beim Überfahren. */
+  private exp(sel: string, name: string, level: number, v: number, next: number): void {
+    const el = $<HTMLDivElement>(sel);
+    const pct = next > 0 ? (v / next) * 100 : 100;
+    (el.querySelector('.fill') as HTMLDivElement).style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    const text =
+      next > 0
+        ? `${name}-Level ${level}: ${v.toLocaleString('de-DE')} / ${next.toLocaleString('de-DE')} EXP (${pct.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %)`
+        : `${name}-Level ${level}: Höchststufe erreicht`;
+    (el.querySelector('.xp-tip') as HTMLSpanElement).textContent = text;
+    el.setAttribute('aria-label', text);
+  }
+
+  /** Großer Schriftzug über einer Figur, z. B. beim Stufenaufstieg. */
+  banner(x: number, y: number, text: string, kind: 'level' | 'job'): void {
+    const el = document.createElement('div');
+    el.className = `banner ${kind}`;
+    el.textContent = text;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    $('#overlay').append(el);
+    setTimeout(() => el.remove(), 2200);
   }
 
   setArmedSkill(id: string | null): void {
@@ -120,7 +148,7 @@ export class Hud {
   }
 
   /** Schadenszahl über einem Ziel: springt hoch und fällt im Bogen. */
-  damageNumber(x: number, y: number, text: string, kind: 'normal' | 'crit' | 'miss' | 'skill'): void {
+  damageNumber(x: number, y: number, text: string, kind: 'normal' | 'crit' | 'miss' | 'skill' | 'heal'): void {
     const el = document.createElement('div');
     el.className = `dmg ${kind}`;
     el.textContent = text;

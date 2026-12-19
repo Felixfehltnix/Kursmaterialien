@@ -149,3 +149,35 @@ body.over-target #game { cursor: pointer; }
 .equip-options { display: flex; flex-wrap: wrap; gap: 4px; }
 #equip-window button { min-height: 26px; font-size: 12px; padding: 0 7px; }
 #equip-window button:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------- Erfahrung ---------- */
+.exp-bars { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+.xp { position: relative; display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 6px; cursor: default; outline: none; }
+.xp-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.xp-track { height: 6px; background: #e7dcc2; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.xp .fill { height: 100%; background: linear-gradient(#f2d27a, #d9a73e); transition: width 0.4s; }
+#job-exp .fill { background: linear-gradient(#b9de8e, #7fb058); }
+.xp-tip {
+  position: absolute; left: 36px; top: 12px; z-index: 5; white-space: nowrap; pointer-events: none;
+  background: rgb(40 34 26 / 0.9); color: #f6efdd; font-size: 11px; padding: 3px 7px; border-radius: 4px;
+  opacity: 0; transform: translateY(-2px); transition: opacity 0.12s, transform 0.12s;
+}
+.xp:hover .xp-tip, .xp:focus-visible .xp-tip { opacity: 1; transform: none; }
+.xp:focus-visible .xp-track { outline: 2px solid var(--wood); outline-offset: 1px; }
+
+.dmg.heal { color: #8fe38a; font-size: 20px; }
+.banner {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+  font-weight: 800; font-size: 26px; letter-spacing: 0.02em; color: #ffe08a;
+  text-shadow: 0 2px 0 #8a5a1c, 0 0 10px rgb(255 220 120 / 0.8);
+  animation: banner 2.2s ease-out forwards;
+}
+.banner.job { color: #c9f29a; text-shadow: 0 2px 0 #4f7a2a, 0 0 10px rgb(200 240 150 / 0.8); }
+@keyframes banner {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  25% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -110%); }
+}
+@media (prefers-reduced-motion: reduce) { .banner { animation-duration: 1.2s; } }

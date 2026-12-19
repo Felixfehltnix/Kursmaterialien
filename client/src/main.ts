@@ -121,6 +121,34 @@ function handle(msg: ServerMessage): void {
     case 'sit':
       entities.get(msg.id)?.setSitting(msg.sitting, now);
       return;
+    case 'heal': {
+      const t = entities.get(msg.id);
+      if (!t) return;
+      t.updateHp(msg.hp, msg.maxHp);
+      if (msg.amount > 0) {
+        const p = project(t.headPosition(camUp));
+        hud.damageNumber(p.x, p.y, `+${msg.amount}`, 'heal');
+      }
+      if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].icon} ${SKILLS[msg.skill].name}: +${msg.amount} HP`);
+      return;
+    }
+    case 'levelup': {
+      const t = entities.get(msg.id);
+      if (!t) return;
+      // Base oben, Job etwas darunter und kurz danach, damit sich beide nicht überdecken
+      const show = (): void => {
+        const p = project(t.headPosition(camUp));
+        if (msg.kind === 'base') hud.banner(p.x, p.y - 22, 'Level Up!', 'level');
+        else hud.banner(p.x, p.y + 10, 'Job Level Up!', 'job');
+      };
+      if (msg.kind === 'base') show();
+      else setTimeout(show, 350);
+      if (msg.id === myId) hud.info(msg.kind === 'base' ? `Du bist jetzt Base-Level ${msg.level}. Neue Statuspunkte!` : `Du bist jetzt Job-Level ${msg.level}.`);
+      return;
+    }
+    case 'exp':
+      hud.info(`+${msg.base} Base-EXP · +${msg.job} Job-EXP`);
+      return;
     case 'look':
       entities.get(msg.id)?.setLook(msg.look);
       if (msg.id === myId) equip.setLook(msg.look);
@@ -164,6 +192,19 @@ function pick(clientX: number, clientY: number): { entity: EntityView | null; ce
 
 let dragging = false;
 let lastX = 0;
+// Linke Maustaste gedrückt halten: Die Figur folgt laufend dem Mauszeiger
+const hold = { active: false, x: 0, y: 0, cell: '', sentAt: 0 };
+const HOLD_RESEND_MS = 160;
+function followPointer(now: number): void {
+  if (!hold.active || now - hold.sentAt < HOLD_RESEND_MS) return;
+  const { cell } = pick(hold.x, hold.y);
+  if (!cell) return;
+  const key = `${cell[0]},${cell[1]}`;
+  if (key === hold.cell) return;
+  hold.cell = key;
+  hold.sentAt = now;
+  net.send({ t: 'move', x: cell[0], y: cell[1] });
+}
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button === 2) {
@@ -189,9 +230,15 @@ canvas.addEventListener('pointerdown', (e) => {
     target = null;
     net.send({ t: 'move', x: cell[0], y: cell[1] });
     showMarker(cell);
+    Object.assign(hold, { active: true, x: e.clientX, y: e.clientY, cell: `${cell[0]},${cell[1]}`, sentAt: performance.now() });
+    canvas.setPointerCapture(e.pointerId);
   }
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (hold.active) {
+    hold.x = e.clientX;
+    hold.y = e.clientY;
+  }
   if (dragging) {
     cam.yaw -= (e.clientX - lastX) * 0.008;
     lastX = e.clientX;
@@ -203,7 +250,13 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerup', (e) => {
   if (e.button === 2) dragging = false;
+  if (e.button === 0) hold.active = false;
 });
+canvas.addEventListener('lostpointercapture', () => {
+  hold.active = false;
+  dragging = false;
+});
+window.addEventListener('blur', () => (hold.active = false));
 canvas.addEventListener(
   'wheel',
   (e) => {
@@ -214,7 +267,8 @@ canvas.addEventListener(
 );
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !character || e.target instanceof HTMLInputElement) return;
-  if (e.key === '1') useSkill('heavyBlow');
+  const byKey = Object.values(SKILLS).find((s) => s.key === e.key);
+  if (byKey) useSkill(byKey.id);
   else if (e.key === 'x' || e.key === 'X') net.send({ t: 'sit' });
   else if (e.key === 'a' || e.key === 'A') hud.toggleStats();
   else if (e.key === 'e' || e.key === 'E') equip.toggle();
@@ -229,6 +283,10 @@ let hovered: number | null = null;
 
 /** Fähigkeit: auf das aktuelle Ziel anwenden oder auf den nächsten Klick warten. */
 function useSkill(id: string): void {
+  if (SKILLS[id]?.kind === 'self') {
+    net.send({ t: 'skill', skill: id, target: myId });
+    return;
+  }
   if (target !== null && entities.get(target) && !entities.get(target)!.state.dead) {
     net.send({ t: 'skill', skill: id, target });
   } else {
@@ -289,6 +347,7 @@ function frame(now: number): void {
   camera.lookAt(cam.target.x, cam.target.y + 0.6, cam.target.z);
 
   camera.updateMatrixWorld();
+  followPointer(now);
   camUp.setFromMatrixColumn(camera.matrixWorld, 1);
   world?.update(now);
   for (const e of entities.values()) {
