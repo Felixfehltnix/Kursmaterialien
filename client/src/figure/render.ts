@@ -22,6 +22,11 @@ export const rotY = (p: Vec3, a: number): Vec3 => {
   const c = Math.cos(a), s = Math.sin(a);
   return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
 };
+/** Drehung um die z-Achse (Rollen um die Längsachse). */
+export const rotZ = (p: Vec3, a: number): Vec3 => {
+  const c = Math.cos(a), si = Math.sin(a);
+  return [p[0] * c - p[1] * si, p[0] * si + p[1] * c, p[2]];
+};
 
 // ---------------------------------------------------------------- Farben
 
@@ -67,7 +72,7 @@ export type MatSpec = string | ((p: Vec3) => string);
 
 export type Prim =
   | { t: 's'; c: Vec3; r: number; m: MatSpec; g: number }
-  | { t: 'e'; c: Vec3; R: Vec3; m: MatSpec; g: number; clip?: ((p: Vec3) => boolean) | null; yaw?: number };
+  | { t: 'e'; c: Vec3; R: Vec3; m: MatSpec; g: number; clip?: ((p: Vec3) => boolean) | null; yaw?: number; roll?: number };
 
 export interface Fx {
   smear?: { samples: { hand: Vec3; cd: Vec3 }[]; len: number } | null;
@@ -162,8 +167,11 @@ export function renderSprite(fig: Figure, view: number, opts: RenderOpts = {}): 
       }
     } else {
       const v = rot(P.c), R = P.R, rm = Math.max(R[0], R[1], R[2]) * Z, cx = OXL + v[0] * Z, cy = OYZ - v[1] * Z;
-      const yaw = P.yaw ?? 0;
-      const dL = rotY(dirC, -yaw);
+      // Lage des Ellipsoids: erst um die Längsachse (z) gerollt, dann um die Hochachse gedreht
+      const yaw = P.yaw ?? 0, roll = P.roll ?? 0;
+      const toL = (v: Vec3): Vec3 => (roll ? rotZ(rotY(v, -yaw), -roll) : rotY(v, -yaw));
+      const toW = (v: Vec3): Vec3 => (roll ? rotY(rotZ(v, roll), yaw) : rotY(v, yaw));
+      const dL = toL(dirC);
       const e: Vec3 = [dL[0] / R[0], dL[1] / R[1], dL[2] / R[2]];
       const A = e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
       for (let j = Math.floor(cy - rm); j <= Math.ceil(cy + rm); j++) {
@@ -171,7 +179,7 @@ export function renderSprite(fig: Figure, view: number, opts: RenderOpts = {}): 
         for (let i = Math.floor(cx - rm); i <= Math.ceil(cx + rm); i++) {
           if (i < 0 || i >= W) continue;
           const o = inv([(i + 0.5 - OXL) / Z, (OYZ - (j + 0.5)) / Z, 200]);
-          const oL = rotY(sub(o, P.c), -yaw);
+          const oL = toL(sub(o, P.c));
           const q: Vec3 = [oL[0] / R[0], oL[1] / R[1], oL[2] / R[2]];
           const Bq = 2 * (q[0] * e[0] + q[1] * e[1] + q[2] * e[2]);
           const C = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] - 1;
@@ -182,7 +190,7 @@ export function renderSprite(fig: Figure, view: number, opts: RenderOpts = {}): 
           const p = add(o, dirC, t);
           if (P.clip && P.clip(p)) continue;
           const pl = add(oL, dL, t);
-          const n = rot(norm(rotY([pl[0] / (R[0] * R[0]), pl[1] / (R[1] * R[1]), pl[2] / (R[2] * R[2])], yaw)));
+          const n = rot(norm(toW([pl[0] / (R[0] * R[0]), pl[1] / (R[1] * R[1]), pl[2] / (R[2] * R[2])])));
           const key = typeof P.m === 'function' ? P.m(p) : P.m;
           depth[k] = z;
           lam[k] = n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2];

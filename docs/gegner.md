@@ -55,7 +55,7 @@ Werte sind erste Schätzungen für eine Novice-Figur mit Holzknüppel (ATK etwa 
 | --- | --- | --- | --- | --- |
 | **Glibber** | 1 | 45 | friedlich, hüpft herum | süß |
 | **Puschel** | 2 | 60 | friedlich, flüchtet bei wenig HP | süß |
-| **Knospenraupe** | 3 | 90 | friedlich, langsam, sehr zäh | süß-schräg |
+| **Raupen-Familie** | 2–9 | 60–260 | friedlich; Raupe → Kokon → Falter | süß |
 | **Stäubling** | 5 | 130 | friedlich, stäubt bei Treffern Sporen | schräg |
 | **Summbrumm** | 7 | 150 | hilft Artgenossen in der Nähe | frech |
 | **Strohwicht** | 9 | 260 | greift von selbst an, nur im Dickicht | gruselig |
@@ -130,16 +130,23 @@ den Hinterläufen zu und hoppelt davon, wenn es knapp wird.
 | Stirnband (Kopf oben) | 2 % |
 | Puschelschwanz (Fundstück) | 0,01 % |
 
-### Knospenraupe
-Eine dicke, blassgrüne Raupe mit einer geschlossenen Blütenknospe auf dem Kopf. Kriecht langsam,
-hält viel aus und richtet sich zum Angriff auf.
+### Die Raupen-Familie (Vorschau, noch nicht im Spiel)
+Noch eine harmlose Familie vor den düstereren Gegnern: kleine stachelige Raupen in drei Farben,
+ein Seidenkokon und – selten – der Dämmerfalter. Vorschau: `npm run build:vorschau:raupen`.
 
-| Beute | Chance |
-| --- | --- |
-| Seidenfaden (Material) | 50 % |
-| Knospe (Material) | 25 % |
-| Leinenhemd (Rüstung) | 2 % |
-| Raupenseide (Fundstück) | 0,02 % |
+| Art | Lvl | HP | Aussehen | Verhalten | Gebiet |
+| --- | --- | --- | --- | --- | --- |
+| Stachelraupe | 2 | 60 | grün mit gelben Tupfen, kurze helle Stacheln | friedlich, kriecht gemächlich | Wiesen |
+| Distelraupe | 4 | 110 | gedämpftes Violett, lila Stacheln | friedlich | Wiesen am Waldrand |
+| Rostraupe | 7 | 230 | rostrot, lange dunkle Stacheln | friedlich, zäh | Waldrand, Dickicht |
+| Seidenkokon | 5 | 200 | aufrechter Kokon aus heller Seide | steht nur da und pulsiert, wehrt sich nie; sehr hohe Verteidigung, viel Job-EXP | zwischen Büschen |
+| Dämmerfalter | 9 | 260 | gedämpftes Altrosa-Grau, ockerfarbene Augenflecken | friedlich, flattert, weicht oft aus | nur aus geschlüpften Kokons |
+
+**Verwandlung:** Selten richtet sich eine Raupe auf und spinnt sich ein. Der neue Kokon pulsiert
+fünf Minuten; dann reißt er oben auf und ein Dämmerfalter schlüpft, wenn ihn vorher niemand
+erledigt. Kokons, die von Anfang an auf der Karte stehen, schlüpfen nicht. Höchstens zwei Falter
+gleichzeitig. Beute (Entwurf): Borsten der jeweiligen Raupe, Seidenfaden, Kokonhülle,
+Falterstaub und Flügelschuppen; dazu je ein seltenes Ausrüstungsteil und ein Kern.
 
 ### Stäubling
 Ein wandernder Pilz mit Hut und kleinen Wurzelfüßen. Wenn man ihn trifft, puffen Sporenwolken;

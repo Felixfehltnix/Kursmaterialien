@@ -32,6 +32,7 @@ rechte Maustaste Kamera drehen (Doppelklick rechts: zurück zur Startansicht), M
 | `npm run build` und `npm start` | Produktionsbau: ein Server liefert Spiel und Seite auf Port 7400 |
 | `SWIFT_LOGIN=1 npm run dev` | Mit Anmeldung und Figurenauswahl (Konten in `data/accounts.json`, Ordner über `DATA_DIR`) |
 | `npm run build:vorschau:gegner` | Vorschauseite der Gegner (Glibber-Familie) |
+| `npm run build:vorschau:raupen` | Vorschauseite der Raupen-Familie (Raupen, Kokon, Falter, Verwandlung) |
 | `npm run build:vorschau:laden` | Vorschauseite für Glibberschleim, Taler und den Obststand |
 | `npm run build:offline` | Einzelspieler-Testversion ohne Server: `dist/offline/swift-tuttle.html` (der Spielserver läuft im Browser) |
 
