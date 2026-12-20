@@ -23,9 +23,15 @@ Gegenstand entsteht einzeln, mit Vorschau, wie beim Holzschild.
   | selten | Ausrüstung, die zum Gegner passt | 0,5–5 % |
   | sehr selten | Fundstück für Sockel, einmalig je Gegnerart | 0,01–0,05 % |
 
-- **Beute gehört kurz dem Sieger:** In den ersten 3 Sekunden kann nur die Figur aufheben, die den
-  meisten Schaden gemacht hat (später: ihre Gruppe). Danach darf jeder. So gibt es kein
-  Wegschnappen, aber auch keine Beute, die ewig gesperrt liegt.
+- **Kein Vorrecht:** Beute gehört dem, der sie zuerst aufhebt.
+- **Liegezeit:** Was fällt oder weggeworfen wird, liegt eine Stunde. Jeder auf der Karte sieht
+  dasselbe, auch wer weggeht und wiederkommt. Als Sicherheitsgrenze trägt eine Karte bis zu
+  20 000 Gegenstände; darüber verschwindet das Älteste zuerst (die festen Fundstellen nie).
+- **Sammler:** Glibber heben auf, was in ihrer Nähe liegt (bis 5 Felder, nicht zu weit von
+  zu Hause). Frisch Gefallenes lassen sie 10 Sekunden in Ruhe, die festen Fundstellen ganz.
+  Verschlucktes verdauen sie langsam (kleine Glibber in 20 Minuten, Bachglibber in 30, der
+  Urglibber in 2 Stunden); was noch nicht verdaut ist, fällt beim Umfallen wieder heraus. Wie
+  viel ein Glibber im Bauch hat, sieht man ihm nicht an.
 - **Kein Ausgleich bei Pech** und keine Glücks-Bonusse fürs Erste: Die Chance ist bei jedem Kill
   gleich. Das fühlt sich ehrlich an und hält seltene Dinge selten.
 - **Monsterbuch (später):** Nach einigen Siegen über eine Gegnerart zeigt ein Buch ihre
@@ -94,8 +100,7 @@ sie. Die Familie zieht sich durch mehrere Welten – die ersten drei leben in de
   ruft bei 70 % und 35 % HP je 2–4 Glibber herbei und klatscht etwa alle 9 Sekunden auf alle
   Figuren im Umkreis von 2 Feldern (1,5-facher Schaden).
 - Wer sich zu weit vom Heimatplatz entfernt, wird nicht weiter verfolgt.
-- Erfahrung wird nach Schadensanteil verteilt, die Beute gehört 3 Sekunden lang dem, der am
-  meisten Schaden gemacht hat.
+- Erfahrung wird nach Schadensanteil verteilt; die Beute darf jeder aufheben.
 - Glibberschleim ist im Spiel und lässt sich bei Marla am Obststand verkaufen. Gegenstände, die
   es noch nicht gibt (Grashalm, Kerne, Kappe, Faustschild, Großer Apfel, Blütenkrone), stehen schon
   in den Tabellen, fallen aber erst, wenn sie fertig sind.

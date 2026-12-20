@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { type EntityState, type GroundItem, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
 import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
 import { EntityView } from './entities.js';
-import { GroundView } from './ground.js';
+import { GroundLayer } from './ground.js';
 import { Hud } from './hud.js';
 import { InventoryWindow, type ItemDrag } from './inventory.js';
 import { LocalNet } from './localnet.js';
@@ -37,7 +37,7 @@ let target: number | null = null;
 /** Sitzt die eigene Figur? Dann dreht ein Klick auf den Boden nur Kopf und Körper. */
 let meSitting = false;
 
-const ground = new Map<number, GroundView>();
+let ground: GroundLayer | null = null;
 let selfState: SelfState | null = null;
 
 // Umgefallen: Hinweis mit Knopf, um am Startpunkt wieder aufzustehen
@@ -91,8 +91,7 @@ function setSelf(s: SelfState): void {
 }
 
 function addGround(g: GroundItem): void {
-  if (!world || ground.has(g.id)) return;
-  ground.set(g.id, new GroundView(g, world, scene));
+  ground?.add(g);
 }
 
 let character: Character | null = null;
@@ -118,7 +117,7 @@ function handle(msg: ServerMessage): void {
       myId = msg.you;
       for (const e of msg.entities) addEntity(e);
       setSelf(msg.self);
-      for (const g of ground.values()) g.dispose();
+      if (!ground) ground = new GroundLayer(world, scene);
       ground.clear();
       for (const g of msg.ground) addGround(g);
       const me = entities.get(myId);
@@ -222,8 +221,7 @@ function handle(msg: ServerMessage): void {
       addGround(msg.item);
       return;
     case 'groundRemove':
-      ground.get(msg.id)?.dispose();
-      ground.delete(msg.id);
+      ground?.remove(msg.id);
       return;
     case 'self':
       setSelf(msg.self);
@@ -257,15 +255,14 @@ function addEntity(e: EntityState): void {
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
-function pick(clientX: number, clientY: number): { entity: EntityView | null; cell: [number, number] | null; item: GroundView | null } {
+function pick(clientX: number, clientY: number): { entity: EntityView | null; cell: [number, number] | null; item: number | null } {
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
   const sprites = [...entities.values()].filter((e) => e.id !== myId && !e.state.dead).map((e) => e.sprite);
   const hitSprite = raycaster.intersectObjects(sprites, false)[0];
   const entity = hitSprite ? (entities.get(hitSprite.object.userData.entityId as number) ?? null) : null;
-  const hitItem = raycaster.intersectObjects([...ground.values()].map((g) => g.pick), false)[0];
-  const item = hitItem ? (ground.get(hitItem.object.userData.groundId as number) ?? null) : null;
+  const item = ground ? ground.pickAt(clientX - r.left, clientY - r.top, camera, r.width, r.height) : null;
   let cell: [number, number] | null = null;
   if (world) {
     const hit = raycaster.intersectObject(world.terrain, false)[0];
@@ -313,10 +310,10 @@ canvas.addEventListener('pointerdown', (e) => {
   }
   if (e.button !== 0) return;
   const { entity, cell, item } = pick(e.clientX, e.clientY);
-  if (item && !entity) {
+  if (item !== null && !entity) {
     // Gegenstand aufheben: Die Figur läuft hin, falls sie nicht daneben steht
     target = null;
-    net.send({ t: 'pickup', id: item.item.id });
+    net.send({ t: 'pickup', id: item });
     return;
   }
   if (entity && entity.state.kind === 'npc') {
@@ -407,7 +404,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 let hovered: number | null = null;
-let hoveredItem: GroundView | null = null;
+let hoveredItem: number | null = null;
 const itemLabel = document.createElement('div');
 itemLabel.className = 'name-label item-label';
 itemLabel.hidden = true;
@@ -482,10 +479,11 @@ function frame(now: number): void {
   followPointer(now);
   camUp.setFromMatrixColumn(camera.matrixWorld, 1);
   world?.update(now);
-  for (const g of ground.values()) g.update(now);
-  if (hoveredItem && ground.has(hoveredItem.item.id)) {
-    const p = project(hoveredItem.position.clone().addScaledVector(camUp, 0.45));
-    itemLabel.textContent = hoveredItem.name;
+  ground?.update(now);
+  const hoverPos = hoveredItem !== null ? ground?.positionOf(hoveredItem) : null;
+  if (hoveredItem !== null && hoverPos) {
+    const p = project(hoverPos.addScaledVector(camUp, 0.45));
+    itemLabel.textContent = ground!.nameOf(hoveredItem);
     itemLabel.hidden = !p.visible;
     itemLabel.style.left = `${p.x}px`;
     itemLabel.style.top = `${p.y}px`;
@@ -527,5 +525,5 @@ void createCharacter(loadCharacter()).then((c) => {
 
 // Nur im Entwicklungsmodus: Zugriff für automatische Tests und die Browser-Konsole
 if (import.meta.env.DEV) {
-  (window as unknown as { swift: unknown }).swift = { net, entities, ground, cam, camera, useSkill, get myId() { return myId; } };
+  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, useSkill, get myId() { return myId; } };
 }

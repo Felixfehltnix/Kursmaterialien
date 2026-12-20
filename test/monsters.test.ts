@@ -108,7 +108,7 @@ describe('Verhalten', () => {
 });
 
 describe('Kampf und Folgen', () => {
-  it('Umfallen gibt Erfahrung, wirft Beute mit Vorrecht aus und der Gegner kommt wieder', () => {
+  it('Umfallen gibt Erfahrung, wirft Beute aus und der Gegner kommt wieder', () => {
     const { game, clock, inbox, id, ents, self } = setup(() => 0.01); // trifft immer kritisch, Beute fällt immer
     const g = ents().find((e) => e.mon?.def.id === 'glibber')!;
     hold(g);
@@ -123,15 +123,15 @@ describe('Kampf und Folgen', () => {
     const loot = inbox.flatMap((m) => (m.t === 'groundAdd' && m.item.toss?.[0] === g.x + 0.5 && m.item.toss?.[1] === g.y + 0.5 ? [m.item] : []));
     // Zufall steht fest auf 0,5: Glibberschleim (90 %) und Apfel (15 % → nein) – also nur der Schleim
     expect(loot.map((l) => l.itemId)).toContain('glibberschleim');
-    // zweite Figur darf in den ersten 3 Sekunden nicht aufheben
+    // Kein Vorrecht: eine zweite Figur darf die Beute sofort aufheben
     const other: ServerMessage[] = [];
     const id2 = game.join({ send: (m) => other.push(m) }, { name: 'Zweiter' });
     const me2 = game.getEntity(id2) as unknown as Ent;
-    const apple = loot.find((l) => l.itemId === 'apfel')!;
-    me2.x = Math.floor(apple.x);
-    me2.y = Math.floor(apple.y);
-    game.handle(id2, { t: 'pickup', id: apple.id });
-    expect(other.some((m) => m.t === 'info' && m.text.includes('Sieger'))).toBe(true);
+    const slime = loot.find((l) => l.itemId === 'glibberschleim')!;
+    me2.x = Math.floor(slime.x);
+    me2.y = Math.floor(slime.y);
+    game.handle(id2, { t: 'pickup', id: slime.id });
+    expect(other.some((m) => m.t === 'groundRemove' && m.id === slime.id)).toBe(true);
     run(game, clock, 3200);
     expect(inbox.some((m) => m.t === 'despawn' && m.id === g.id)).toBe(true);
     run(game, clock, MONSTER_DEFS.glibber.respawnMs + 500);

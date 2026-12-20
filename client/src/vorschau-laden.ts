@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { type EntityState, type ItemIcon, defaultLook, generateForestClearing } from '../../shared/src/index.js';
 import { EntityView } from './entities.js';
 import { iconFor } from './figure/icons.js';
-import { GroundView } from './ground.js';
+import { GroundLayer } from './ground.js';
 import { STAND_OFFSET_Z } from './stand.js';
 import { World } from './world.js';
 
@@ -102,11 +102,13 @@ const marla = ent(1, 'Marla', spot.npc.x, spot.npc.y, { look: { ...defaultLook('
 const novice = ent(2, 'Novice', spot.x + 1, spot.y + 2, { look: defaultLook('m'), dir: 4, headDir: 4 });
 const glibber = ent(3, 'Glibber', spot.x - 1, spot.y + 3, { kind: 'monster', monster: 'glibber', dir: 1 });
 const views = [marla, novice, glibber];
-const items = [
-  new GroundView({ id: 1, itemId: 'vorschau:glibberschleim', count: 1, x: spot.x + 0.2, y: spot.y + 3.6 }, world, scene),
-  new GroundView({ id: 2, itemId: 'vorschau:glibberschleim', count: 1, x: spot.x - 0.4, y: spot.y + 4.1 }, world, scene),
-  new GroundView({ id: 3, itemId: 'apfel', count: 1, x: spot.x + 0.5, y: spot.y + 4.5 }, world, scene),
-];
+const items = new GroundLayer(world, scene);
+for (const it of [
+  { id: 1, itemId: 'glibberschleim', count: 1, x: spot.x + 0.2, y: spot.y + 3.6 },
+  { id: 2, itemId: 'glibberschleim', count: 1, x: spot.x - 0.4, y: spot.y + 4.1 },
+  { id: 3, itemId: 'apfel', count: 1, x: spot.x + 0.5, y: spot.y + 4.5 },
+])
+  items.add(it);
 
 const label = (text: string, cls = ''): HTMLDivElement => {
   const d = document.createElement('div');
@@ -186,7 +188,7 @@ function frame(now: number): void {
   (scene.fog as THREE.Fog).near = cam.dist > 40 ? 900 : 26;
   world.update(now);
   for (const v of views) v.update(now, now, cam.yaw);
-  for (const g of items) g.update(now);
+  items.update(now);
   const showTags = cam.dist < 40;
   for (const [v, el] of tags) {
     const p = v.headPosition(camUp).project(camera);

@@ -36,6 +36,11 @@ export interface MonsterDef {
   count: number;
   /** Wiederkehr nach dem Umfallen in ms */
   respawnMs: number;
+  /**
+   * Sammler: hebt auf, was in der Nähe am Boden liegt, und verdaut es langsam. Was noch nicht
+   * verdaut ist, fällt beim Umfallen wieder heraus. Im Spiel wird nichts davon angezeigt.
+   */
+  looter?: { digestMs: number; capacity: number };
   /** Fähigkeiten von Zwischengegnern */
   boss?: { summon: string; summonCount: [number, number]; slam: { everyMs: number; radius: number; factor: number } };
 }
@@ -50,6 +55,7 @@ export const MONSTER_DEFS: Record<string, MonsterDef> = {
     exp: { base: 6, job: 4 },
     drops: [{ itemId: 'glibberschleim', chance: p(90) }, { itemId: 'apfel', chance: p(15) }, { itemId: 'grashalm', chance: p(1) }, { itemId: 'glibberkern', chance: 1 }],
     habitat: 'meadow', count: 8, respawnMs: 30_000,
+    looter: { digestMs: 20 * 60_000, capacity: 40 },
   },
   moosglibber: {
     id: 'moosglibber', name: 'Moosglibber', level: 5, hp: 140, atk: [16, 22], def: 3, flee: 8, hit: 22,
@@ -57,6 +63,7 @@ export const MONSTER_DEFS: Record<string, MonsterDef> = {
     exp: { base: 24, job: 16 },
     drops: [{ itemId: 'moosschleim', chance: p(60) }, { itemId: 'pilzhut', chance: p(20) }, { itemId: 'apfel', chance: p(10) }, { itemId: 'kappe', chance: p(1) }, { itemId: 'mooskern', chance: 1 }],
     habitat: 'forest', count: 6, respawnMs: 40_000,
+    looter: { digestMs: 20 * 60_000, capacity: 40 },
   },
   bachglibber: {
     id: 'bachglibber', name: 'Bachglibber', level: 10, hp: 320, atk: [30, 40], def: 6, flee: 40, hit: 38,
@@ -64,6 +71,7 @@ export const MONSTER_DEFS: Record<string, MonsterDef> = {
     exp: { base: 70, job: 48 },
     drops: [{ itemId: 'wasserschleim', chance: p(60) }, { itemId: 'seerosenbluete', chance: p(12) }, { itemId: 'apfel', chance: p(10) }, { itemId: 'faustschild', chance: p(0.8) }, { itemId: 'bachkern', chance: 2 }],
     habitat: 'water', count: 4, respawnMs: 60_000,
+    looter: { digestMs: 30 * 60_000, capacity: 60 },
   },
   urglibber: {
     id: 'urglibber', name: 'Urglibber', level: 20, hp: 9000, atk: [60, 85], def: 12, flee: 10, hit: 60,
@@ -71,11 +79,15 @@ export const MONSTER_DEFS: Record<string, MonsterDef> = {
     exp: { base: 1400, job: 900 },
     drops: [{ itemId: 'glibberschleim', chance: p(100), min: 5, max: 10 }, { itemId: 'apfel', chance: p(100), min: 3, max: 5 }, { itemId: 'grosser-apfel', chance: p(50) }, { itemId: 'bluetenkrone', chance: p(3) }, { itemId: 'urkern', chance: p(0.5) }],
     habitat: 'clearing', count: 1, respawnMs: 2 * 60 * 60_000,
+    looter: { digestMs: 2 * 60 * 60_000, capacity: 300 },
     boss: { summon: 'glibber', summonCount: [2, 4], slam: { everyMs: 9000, radius: 2, factor: 1.5 } },
   },
 };
 
-/** Wie lange Beute nur dem Sieger gehört. */
-export const LOOT_PRIORITY_MS = 3000;
+/** So weit (Zellen) sieht ein Sammler Gegenstände am Boden. */
+export const LOOT_SIGHT = 5;
+/** Frisch Gefallenes lässt ein Sammler so lange in Ruhe – Zeit für Spieler, es selbst aufzuheben. */
+export const LOOT_GRACE_MS = 10_000;
+
 /** Ab dieser Entfernung (Zellen) bemerken angriffslustige Gegner eine Figur. */
 export const AGGRO_RANGE = 5;

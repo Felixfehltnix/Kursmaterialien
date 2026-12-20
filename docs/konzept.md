@@ -141,7 +141,7 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
   entfernt in zufälliger Richtung – beim Wegwerfen von der Figur aus, bei Beute vom Gegner aus.
   Sie liegen maßstabsgetreu am Boden: flache Dinge (Waffen, Schilde) flach und zufällig gedreht,
   runde Dinge (Äpfel) aufrecht. Beim Überfahren erscheint der Name; ein Klick lässt die Figur
-  hinlaufen und aufheben. Weggeworfenes verschwindet nach zwei Minuten.
+  hinlaufen und aufheben. Weggeworfenes und Beute liegen eine Stunde (Glibber sammeln manches vorher ein).
 - Bis es Monster gibt, werfen Übungspuppen beim Umfallen manchmal einen Apfel aus, und rund um den
   Start liegen ein paar Äpfel, die nach dem Aufheben wiederkommen.
 - Gegenstands-Symbole entstehen aus demselben Gerüst wie die Figur, also im selben Pixelstil.

@@ -35,8 +35,9 @@ import {
   generateForestClearing,
   physicalAttack,
   AGGRO_RANGE,
+  LOOT_SIGHT,
+  LOOT_GRACE_MS,
   Ground,
-  LOOT_PRIORITY_MS,
   MONSTER_DEFS,
   type MonsterDef,
   DROP_TABLES,
@@ -141,6 +142,11 @@ interface MonsterData {
   summoned: number;
   /** Von einem Zwischengegner gerufen: kommt nach dem Umfallen nicht wieder */
   minion: boolean;
+  /** Sammler: Verschlucktes, jeweils mit Zeitpunkt, zu dem es verdaut ist */
+  stomach: { itemId: string; count: number; digestAt: number }[];
+  /** Gegenstand am Boden, zu dem der Sammler gerade hüpft */
+  lootTarget: number | null;
+  nextLootScanAt: number;
 }
 
 const REGEN_MS = 4000;
@@ -148,7 +154,10 @@ const DUMMY_HP = 400;
 const DUMMY_RESET_MS = 6000;
 const DUMMY_REVIVE_MS = 3000;
 const DUMMY_EXP = { base: 14, job: 10 };
-const GROUND_DESPAWN_MS = 120_000;
+/** So lange bleibt Fallengelassenes liegen (eine Stunde) */
+export const GROUND_DESPAWN_MS = 60 * 60_000;
+/** Sicherheitsgrenze je Karte: darüber verschwindet das Älteste zuerst */
+export const MAX_GROUND_ITEMS = 20_000;
 const SPOT_RESPAWN_MS = 60_000;
 /** So lange liegt ein umgefallener Gegner, bevor er verschwindet (Zerfließen) */
 const MONSTER_CORPSE_MS = 2500;
@@ -170,7 +179,7 @@ export class Game {
   private nextId = 1;
   private lastRegen = 0;
   /** Gegenstände auf dem Boden */
-  private readonly ground = new Map<number, GroundItem & { despawnAt: number; spot: number | null; owner: number | null; ownerUntil: number }>();
+  private readonly ground = new Map<number, GroundItem & { despawnAt: number; spot: number | null; bornAt: number }>();
   private nextGroundId = 1;
   /** Fundstellen: dort liegt zu Beginn etwas, und es kommt nach dem Aufheben wieder */
   private readonly spots: { x: number; y: number; itemId: string; count: number; respawnAt: number; current: number | null }[] = [];
@@ -665,6 +674,7 @@ export class Game {
       mon: {
         def, home: [pos[0], pos[1]], target: null, nextMoveAt: now + 1000 + this.rand() * 4000, nextAttackAt: 0, lastRepathAt: 0,
         damage: new Map(), removeAt: 0, slamAt: 0, summoned: 0, minion,
+        stomach: [], lootTarget: null, nextLootScanAt: 0,
       },
     });
   }
@@ -720,6 +730,7 @@ export class Game {
       }
       return;
     }
+    if (m.def.looter && this.lootTick(e, m, m.def.looter, now)) return;
     // Herumhüpfen rund um das Zuhause, mit Pausen
     if (!e.walk && now >= m.nextMoveAt) {
       m.nextMoveAt = now + 2500 + this.rand() * 4500;
@@ -731,6 +742,65 @@ export class Game {
         }
       }
     }
+  }
+
+  /**
+   * Sammler: verdaut langsam, sucht ab und zu nach Gegenständen in der Nähe, hüpft hin und
+   * verschluckt sie. Gibt true zurück, solange er damit beschäftigt ist (dann kein Herumhüpfen).
+   */
+  private lootTick(e: Entity, m: MonsterData, L: { digestMs: number; capacity: number }, now: number): boolean {
+    if (m.stomach.length && m.stomach[0].digestAt <= now) m.stomach = m.stomach.filter((s) => s.digestAt > now);
+    if (m.lootTarget !== null) {
+      const g = this.ground.get(m.lootTarget);
+      if (!g) {
+        m.lootTarget = null;
+        return false;
+      }
+      const [gx, gy] = groundCell(g);
+      if (e.x === gx && e.y === gy) {
+        if (e.walk) return true;
+        // verschlucken: verschwindet vom Boden und bleibt bis zum Verdauen im Bauch
+        this.ground.delete(g.id);
+        this.broadcast({ t: 'groundRemove', id: g.id });
+        const same = m.stomach.find((s) => s.itemId === g.itemId);
+        if (same) {
+          same.count += g.count;
+          same.digestAt = now + L.digestMs;
+        } else m.stomach.push({ itemId: g.itemId, count: g.count, digestAt: now + L.digestMs });
+        m.stomach.sort((a, b) => a.digestAt - b.digestAt);
+        m.lootTarget = null;
+        m.nextMoveAt = now + 1500 + this.rand() * 2000;
+        return true;
+      }
+      const end = e.walk ? e.walk.path[e.walk.path.length - 1] : null;
+      if (!end || end[0] !== gx || end[1] !== gy) {
+        const [ox, oy] = this.walkOrigin(e);
+        const path = findPath(this.map, ox, oy, gx, gy);
+        if (!path) {
+          m.lootTarget = null;
+          return false;
+        }
+        this.startWalk(e, path, now);
+      }
+      return true;
+    }
+    if (now < m.nextLootScanAt || m.stomach.length >= L.capacity) return false;
+    m.nextLootScanAt = now + 1200 + this.rand() * 1200;
+    // nächster Gegenstand in Sichtweite, nicht zu weit von zu Hause und nicht schon von einem anderen Sammler gewählt
+    const taken = new Set<number>();
+    for (const o of this.entities.values()) if (o.mon?.lootTarget != null) taken.add(o.mon.lootTarget);
+    let best: number | null = null, bd = Infinity;
+    for (const g of this.ground.values()) {
+      if (g.spot !== null || now - g.bornAt < LOOT_GRACE_MS || taken.has(g.id)) continue;
+      const [gx, gy] = groundCell(g);
+      const d = cheb(e.x, e.y, gx, gy);
+      if (d > LOOT_SIGHT || d >= bd || cheb(m.home[0], m.home[1], gx, gy) > m.def.leash) continue;
+      bd = d;
+      best = g.id;
+    }
+    if (best === null) return false;
+    m.lootTarget = best;
+    return true;
   }
 
   /** Angriff eines Gegners auf eine Figur. */
@@ -792,25 +862,24 @@ export class Game {
     }
   }
 
-  /** Gegner fällt um: Erfahrung nach Schadensanteil, Beute mit kurzem Vorrecht für den Sieger. */
+  /** Gegner fällt um: Erfahrung nach Schadensanteil, Beute fliegt in alle Richtungen – wer zuerst kommt. */
   private monsterDie(t: Entity, m: MonsterData, now: number): void {
     if (t.walk) t.walk = null;
     m.target = null;
     m.removeAt = now + MONSTER_CORPSE_MS;
     const total = [...m.damage.values()].reduce((a, b) => a + b, 0) || 1;
-    let top: number | null = null, topDmg = -1;
     for (const [pid, dmg] of m.damage) {
       const pe = this.entities.get(pid);
-      if (dmg > topDmg) {
-        topDmg = dmg;
-        top = pid;
-      }
       if (pe?.player && !pe.dead) {
         const share = dmg / total;
         this.gainExp(pe, Math.max(1, Math.round(m.def.exp.base * share)), Math.max(1, Math.round(m.def.exp.job * share)));
       }
     }
-    for (const d of rollDrops(m.def.drops, this.rand)) this.tossItem(d.itemId, d.count, t.x + 0.5, t.y + 0.5, top);
+    for (const d of rollDrops(m.def.drops, this.rand)) this.tossItem(d.itemId, d.count, t.x + 0.5, t.y + 0.5);
+    // Sammler: alles noch nicht Verdaute fällt wieder heraus
+    for (const s of m.stomach) if (s.digestAt > now) this.tossItem(s.itemId, s.count, t.x + 0.5, t.y + 0.5);
+    m.stomach = [];
+    m.lootTarget = null;
   }
 
   /** Figur fällt um: Gegner lassen ab, Wiederbelebung am Startpunkt auf Wunsch. */
@@ -961,7 +1030,7 @@ export class Game {
    * Wirft einen Gegenstand von einem Punkt aus (Figur oder Gegner) in eine zufällige Richtung,
    * 0 bis 1,5 Meter weit, auf eine begehbare Stelle. Der Client zeigt den Bogen.
    */
-  tossItem(itemId: string, count: number, ox: number, oy: number, owner: number | null = null): GroundItem {
+  tossItem(itemId: string, count: number, ox: number, oy: number): GroundItem {
     let x = ox, y = oy;
     for (let tries = 0; tries < 8; tries++) {
       const a = this.rand() * Math.PI * 2, d = this.rand() * TOSS_RANGE;
@@ -972,20 +1041,26 @@ export class Game {
         break;
       }
     }
-    const g = this.spawnGround(itemId, count, x, y, this.now() + GROUND_DESPAWN_MS, null, [ox, oy]);
-    if (owner !== null) {
-      const stored = this.ground.get(g.id)!;
-      stored.owner = owner;
-      stored.ownerUntil = this.now() + LOOT_PRIORITY_MS;
-    }
-    return g;
+    return this.spawnGround(itemId, count, x, y, this.now() + GROUND_DESPAWN_MS, null, [ox, oy]);
   }
 
   private spawnGround(itemId: string, count: number, x: number, y: number, despawnAt: number, spot: number | null, toss?: [number, number]): GroundItem {
-    const g = { id: this.nextGroundId++, itemId, count, x, y, despawnAt, spot, owner: null, ownerUntil: 0 };
+    // auf Zentimeter gerundet: reicht für die Lage und hält die Nachrichten klein
+    const g = { id: this.nextGroundId++, itemId, count, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, despawnAt, spot, bornAt: this.now() };
     this.ground.set(g.id, g);
+    if (this.ground.size > MAX_GROUND_ITEMS) this.trimGround();
     this.broadcast({ t: 'groundAdd', item: { ...this.groundView(g), ...(toss ? { toss } : {}) } });
     return g;
+  }
+
+  /** Zu viel auf der Karte: das Älteste (nicht die festen Fundstellen) verschwindet zuerst. */
+  private trimGround(): void {
+    for (const old of this.ground.values()) {
+      if (this.ground.size <= MAX_GROUND_ITEMS) break;
+      if (old.spot !== null) continue;
+      this.ground.delete(old.id);
+      this.broadcast({ t: 'groundRemove', id: old.id });
+    }
   }
 
   private groundView(g: GroundItem): GroundItem {
@@ -1002,10 +1077,6 @@ export class Game {
     const [gx, gy] = groundCell(g);
     if (cheb(e.x, e.y, gx, gy) <= 1) {
       p.pickup = null;
-      if (g.owner !== null && g.owner !== e.id && this.now() < g.ownerUntil) {
-        p.conn.send({ t: 'info', text: 'Das gehört noch einen Moment dem Sieger.' });
-        return;
-      }
       if (e.walk) this.stopWalk(e);
       const extra = (ITEMS[g.itemId]?.weight ?? 0) * g.count;
       if (this.weightOf(p) + extra > this.carryLimit(p)) {
