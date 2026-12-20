@@ -9,6 +9,8 @@ import { FRAME_H, FRAME_W, POSE_FRAMES, type Pose, type SpriteSheet, type View, 
 import type { World } from './world.js';
 
 const SPRITE_HEIGHT = 1.75; // Welteinheiten (Puppen)
+/** Spielraum beim Anklicken in Bildpixeln rund um die sichtbare Figur */
+const HIT_TOLERANCE_PX = 3;
 /** Spielfiguren: die Person ist etwa 82 von 100 Pixeln hoch und soll gut 1,75 Einheiten messen. */
 const FIGURE_SCALE = 1.75 / 82;
 /** Gegnerleichen verblassen zum Schluss (der Server entfernt sie nach 2,5 s). */
@@ -383,6 +385,30 @@ export class EntityView {
   headPosition(cameraUp: THREE.Vector3): THREE.Vector3 {
     const up = this.monster ? monsterHeightPx(this.monster) * FIGURE_SCALE + 0.12 : this.figCanvas ? (this.state.dead ? 0.6 : 1.84) : SPRITE_HEIGHT * 0.92;
     return this.sprite.position.clone().addScaledVector(cameraUp, up);
+  }
+
+  /**
+   * Trifft ein Klick an dieser Stelle des Bildes (Bildkoordinaten 0–1 vom Strahl) die Figur selbst?
+   * Nur sichtbare Pixel zählen, mit etwas Spielraum, damit kleine Ziele gut zu treffen bleiben.
+   */
+  hitTest(uv: THREE.Vector2, tolerance = HIT_TOLERANCE_PX): boolean {
+    let canvas: HTMLCanvasElement;
+    let u = uv.x, v = uv.y;
+    if (this.monCanvas) canvas = this.monCanvas;
+    else if (this.figCanvas) canvas = this.figCanvas;
+    else {
+      // Bildbogen der Puppen: Ausschnitt und Spiegelung wie beim Zeichnen
+      canvas = this.sheet!.canvas;
+      u = u * this.tex.repeat.x + this.tex.offset.x;
+      v = v * this.tex.repeat.y + this.tex.offset.y;
+    }
+    const x = Math.floor(u * canvas.width), y = Math.floor((1 - v) * canvas.height);
+    const r = tolerance, x0 = Math.max(0, x - r), y0 = Math.max(0, y - r);
+    const w = Math.min(canvas.width, x + r + 1) - x0, h = Math.min(canvas.height, y + r + 1) - y0;
+    if (w <= 0 || h <= 0) return false;
+    const data = canvas.getContext('2d')!.getImageData(x0, y0, w, h).data;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 64) return true;
+    return false;
   }
 
   footPosition(): THREE.Vector3 {

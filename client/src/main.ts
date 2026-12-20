@@ -260,8 +260,15 @@ function pick(clientX: number, clientY: number): { entity: EntityView | null; ce
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
   const sprites = [...entities.values()].filter((e) => e.id !== myId && !e.state.dead).map((e) => e.sprite);
-  const hitSprite = raycaster.intersectObjects(sprites, false)[0];
-  const entity = hitSprite ? (entities.get(hitSprite.object.userData.entityId as number) ?? null) : null;
+  // Nur sichtbare Pixel zählen: Der Strahl trifft das ganze Bildrechteck, geprüft wird das Pixel darunter
+  let entity: EntityView | null = null;
+  for (const hit of raycaster.intersectObjects(sprites, false)) {
+    const ev = entities.get(hit.object.userData.entityId as number);
+    if (ev && hit.uv && ev.hitTest(hit.uv)) {
+      entity = ev;
+      break;
+    }
+  }
   const item = ground ? ground.pickAt(clientX - r.left, clientY - r.top, camera, r.width, r.height) : null;
   let cell: [number, number] | null = null;
   if (world) {
