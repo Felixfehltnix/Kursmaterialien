@@ -37,6 +37,7 @@ import {
   AGGRO_RANGE,
   LOOT_SIGHT,
   LOOT_SCAN_MS,
+  TICK_MS,
   EMERGE_MS,
   Ground,
   MONSTER_DEFS,
@@ -81,6 +82,12 @@ interface PlayerData {
   sp: number;
   /** Nach dem Aufstehen kurz unbemerkt von angriffslustigen Gegnern (endet mit dem ersten eigenen Angriff) */
   protectedUntil?: number;
+  /** Seidenspucke: so lange langsamer */
+  slowUntil?: number;
+  slowFactor?: number;
+  /** Flügelstaub: so lange schlechter treffen */
+  blindUntil?: number;
+  hitPenalty?: number;
   weaponAtk: number;
   armorDef: number;
   derived: Derived;
@@ -151,6 +158,14 @@ interface MonsterData {
   nextLootScanAt: number;
   /** Erst ab hier handelt der Gegner (vorher fließt er noch zusammen) */
   activeAt: number;
+  bornAt: number;
+  /** Kokon aus einer Verwandlung: schlüpft zu diesem Zeitpunkt */
+  hatchAt: number;
+  /** Laufende Verwandlung (Einspinnen oder Schlüpfen) */
+  transform: { at: number; into: string } | null;
+  /** Nächste Seidenspucke und nächster Flügelstaub */
+  spitAt: number;
+  dustAt: number;
 }
 
 const REGEN_MS = 4000;
@@ -545,7 +560,12 @@ export class Game {
     e.dir = directionTo(e.x, e.y, t.x, t.y);
     e.headDir = e.dir;
     const defense = t.dummy ? { def: t.dummy.def, flee: t.dummy.flee } : t.mon ? { def: t.mon.def.def, flee: t.mon.def.flee } : { def: 0, flee: 0 };
-    const res = physicalAttack(p.derived, defense, this.rand, skill?.multiplier ?? 1);
+    // Flügelstaub in den Augen: schlechter treffen
+    const blind = (p.blindUntil ?? 0) > now;
+    const res = physicalAttack(blind ? { ...p.derived, hit: p.derived.hit - (p.hitPenalty ?? 0) } : p.derived, defense, this.rand, skill?.multiplier ?? 1);
+    // Während einer Verwandlung geht jeder Schlag ins Leere; der Riesenkokon nimmt kaum Schaden
+    if (t.mon?.transform) Object.assign(res, { damage: 0, miss: true, crit: false });
+    else if (!res.miss && t.mon?.def.damageTaken !== undefined) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.damageTaken));
     if (skill) {
       p.sp -= skill.sp;
       p.pendingSkill = null;
@@ -556,6 +576,12 @@ export class Game {
     }
     this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: skill?.id });
     if (!res.miss) t.hp = Math.max(0, t.hp - res.damage);
+    // Gestaltwechsel bei einem HP-Anteil (die erste Gestalt eines Bosses fällt nicht um)
+    const ph = t.mon?.def.phase;
+    if (t.mon && ph?.atShare !== undefined && !t.mon.transform && t.hp <= t.maxHp * ph.atShare) {
+      t.hp = Math.max(1, t.hp);
+      this.startTransform(t, t.mon, ph.into, ph.kind, ph.ms, now);
+    }
     if (t.dummy) t.dummy.lastHitAt = now;
     if (t.mon && !res.miss) this.monsterHurt(t, t.mon, e, res.damage, now);
     else if (t.mon) this.monsterProvoked(t, t.mon, e);
@@ -671,6 +697,15 @@ export class Game {
   private findHabitats(): void {
     const m = this.map, s = m.playerSpawn;
     const meadow: [number, number][] = [], forest: [number, number][] = [], water: [number, number][] = [], clearing: [number, number][] = [];
+    const edge: [number, number][] = [], edgeFar: [number, number][] = [];
+    // Waldrand: Wiese, an die in höchstens 3 Feldern Wald grenzt
+    const nearForest = (x: number, y: number): boolean => {
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < m.width && yy < m.height && m.ground[yy * m.width + xx] === Ground.Forest) return true;
+      }
+      return false;
+    };
     const nearDummy = (x: number, y: number): boolean => m.dummySpawns.some((d) => cheb(d.x, d.y, x, y) <= 2);
     // Rund um den Obststand ist Ruhe
     // Gegner hüpfen bis zu 4 Felder um ihren Platz; so bleiben sie mindestens 6 Felder weg
@@ -692,15 +727,21 @@ export class Game {
           meadow.push([x, y]);
           const d = cheb(s.x, s.y, x, y);
           if (d >= 12 && d <= 24) clearing.push([x, y]);
+          if (nearForest(x, y)) {
+            edge.push([x, y]);
+            if (d >= 26) edgeFar.push([x, y]);
+          }
         }
       }
     this.habitats.set('meadow', meadow);
     this.habitats.set('forest', forest.length ? forest : meadow);
     this.habitats.set('water', water.length ? water : meadow);
     this.habitats.set('clearing', clearing.length ? clearing : meadow);
+    this.habitats.set('edge', edge.length ? edge : meadow);
+    this.habitats.set('edgeFar', edgeFar.length ? edgeFar : edge.length ? edge : meadow);
   }
 
-  private spawnMonster(defId: string, at?: [number, number], minion = false): Entity | null {
+  private spawnMonster(defId: string, at?: [number, number], minion = false, quiet = false, init?: (e: Entity) => void): Entity | null {
     const def = MONSTER_DEFS[defId];
     const cells = this.habitats.get(def.habitat) ?? [];
     const pos = at ?? cells[Math.floor(this.rand() * cells.length)];
@@ -718,12 +759,87 @@ export class Game {
       mon: {
         def, home: [pos[0], pos[1]], target: null, nextMoveAt: now + 1000 + this.rand() * 4000, nextAttackAt: 0, lastRepathAt: 0,
         damage: new Map(), removeAt: 0, slamAt: 0, summoned: 0, minion,
-        stomach: [], lootTarget: null, nextLootScanAt: 0, activeAt: now + EMERGE_MS,
+        stomach: [], lootTarget: null, nextLootScanAt: 0, activeAt: quiet ? now : now + EMERGE_MS,
+        bornAt: now, hatchAt: 0, transform: null, spitAt: 0, dustAt: 0,
       },
     });
-    // allen zeigen (beim Serverstart ist noch niemand da); der Client lässt ihn zusammenfließen
-    this.broadcast({ t: 'spawn', e: this.view(ent) });
+    init?.(ent);
+    // allen zeigen (beim Serverstart ist noch niemand da); der Client lässt ihn zusammenfließen,
+    // außer er entsteht aus einer Verwandlung – dann ist er sofort da
+    this.broadcast({ t: 'spawn', e: this.view(ent), ...(quiet ? { quiet: true } : {}) });
+    if (def.onEnterSummon) this.summonAround(ent, def.onEnterSummon.ids, def.onEnterSummon.count, ent.mon!.target);
     return ent;
+  }
+
+  /** Helfer im Kreis um einen Gegner rufen; sie greifen gleich das Ziel an. */
+  private summonAround(e: Entity, ids: string[], count: [number, number], target: number | null): void {
+    const n = count[0] + Math.floor(this.rand() * (count[1] - count[0] + 1));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, x = e.x + Math.round(Math.cos(a) * 2), y = e.y + Math.round(Math.sin(a) * 2);
+      const minion = this.spawnMonster(ids[i % ids.length], isWalkable(this.map, x, y) ? [x, y] : [e.x, e.y], true);
+      if (minion?.mon && target !== null) minion.mon.target = target;
+    }
+  }
+
+  // ------------------------------------------------------------ Verwandlungen
+
+  /** Verwandlung beginnen: Der Client zeigt Einspinnen oder Schlüpfen, der Gegner hält still. */
+  private startTransform(e: Entity, m: MonsterData, into: string, kind: 'spin' | 'hatch', ms: number, now: number): void {
+    if (m.transform) return;
+    if (e.walk) this.stopWalk(e);
+    m.transform = { at: now + ms, into };
+    this.broadcast({ t: 'transform', id: e.id, kind, ms });
+  }
+
+  /** Verwandlung abschließen: neue Gestalt an derselben Stelle, die alte verschwindet. */
+  private finishTransform(e: Entity, m: MonsterData, now: number): void {
+    const into = m.transform!.into;
+    // Bossgestalten teilen HP, Schaden und Ziel; eine Raupe wird einfach zum Kokon
+    const chain = !!m.def.phase;
+    const next = this.spawnMonster(into, [e.x, e.y], true, true, (ne) => {
+      const n = ne.mon!;
+      n.home = m.home;
+      if (chain) {
+        ne.hp = e.hp;
+        ne.maxHp = e.maxHp;
+        n.damage = m.damage;
+        n.target = m.target;
+        n.summoned = m.summoned;
+      } else if (n.def.hatch) n.hatchAt = now + n.def.hatch.afterMs;
+    });
+    this.entities.delete(e.id);
+    this.broadcast({ t: 'despawn', id: e.id });
+    if (!next?.mon) return;
+    // eine Raupe, die sich eingesponnen hat, wächst an anderer Stelle nach
+    if (!chain && !m.minion) this.respawns.push({ defId: m.def.id, at: now + m.def.respawnMs });
+    // wer die alte Gestalt angegriffen hat, greift die neue an
+    for (const o of this.entities.values()) if (o.player?.target === e.id) o.player.target = next.id;
+  }
+
+  /** Zeitgesteuertes: Verwandlung abschließen, Schlüpfen, Phasenwechsel nach Zeit, selten einspinnen. */
+  private transformTick(e: Entity, m: MonsterData, now: number): boolean {
+    if (m.transform) {
+      if (now >= m.transform.at) this.finishTransform(e, m, now);
+      return true;
+    }
+    const d = m.def;
+    if (d.phase?.afterMs && now - m.bornAt >= d.phase.afterMs) {
+      this.startTransform(e, m, d.phase.into, d.phase.kind, d.phase.ms, now);
+      return true;
+    }
+    if (d.hatch && m.hatchAt && now >= m.hatchAt) {
+      const alive = [...this.entities.values()].filter((o) => o.mon?.def.id === d.hatch!.into && !o.dead).length;
+      if (alive < d.hatch.maxAlive) {
+        this.startTransform(e, m, d.hatch.into, 'hatch', d.hatch.ms, now);
+        return true;
+      }
+      m.hatchAt = now + 60_000; // später noch einmal versuchen
+    }
+    if (d.metamorph && m.target === null && !e.walk && this.rand() < (d.metamorph.chancePerMin * TICK_MS) / 60_000) {
+      this.startTransform(e, m, d.metamorph.into, 'spin', d.metamorph.ms, now);
+      return true;
+    }
+    return false;
   }
 
   private monsterTick(e: Entity, m: MonsterData, now: number): void {
@@ -732,12 +848,17 @@ export class Game {
       if (now >= m.removeAt) {
         this.entities.delete(e.id);
         this.broadcast({ t: 'despawn', id: e.id });
-        if (!m.minion) this.respawns.push({ defId: m.def.id, at: now + m.def.respawnMs });
+        // die letzte Gestalt eines Bosses lässt die erste wiederkehren
+        const back = m.def.respawnAs ?? (m.minion ? null : m.def.id);
+        if (back) this.respawns.push({ defId: back, at: now + m.def.respawnMs });
       }
       return;
     }
     // fließt noch zusammen
     if (now < m.activeAt) return;
+    if (this.transformTick(e, m, now)) return;
+    // Kokons bewegen sich nicht und wehren sich nicht
+    if (m.def.behaviour === 'stationary') return;
     // Angriffslustige bemerken Figuren in der Nähe
     if (m.target === null && m.def.behaviour === 'aggressive') {
       let best: Entity | null = null, bd = AGGRO_RANGE + 1;
@@ -762,6 +883,7 @@ export class Game {
         return;
       }
       if (m.def.boss) this.bossTick(e, m, t, now);
+      this.abilityTick(e, m, t, now);
       if (cheb(e.x, e.y, t.x, t.y) <= m.def.range) {
         if (e.walk) this.stopWalk(e);
         if (now >= m.nextAttackAt) this.monsterStrike(e, m, t, now);
@@ -876,21 +998,53 @@ export class Game {
   /** Zwischengegner: Bauchklatscher gegen alle in der Nähe, Helfer rufen bei wenig HP. */
   private bossTick(e: Entity, m: MonsterData, t: Entity, now: number): void {
     const b = m.def.boss!;
-    if (m.slamAt === 0) m.slamAt = now + b.slam.everyMs;
-    if (now >= m.slamAt && cheb(e.x, e.y, t.x, t.y) <= b.slam.radius) {
-      m.slamAt = now + b.slam.everyMs;
+    const slam = b.slam;
+    if (slam && m.slamAt === 0) m.slamAt = now + slam.everyMs;
+    if (slam && now >= m.slamAt && cheb(e.x, e.y, t.x, t.y) <= slam.radius) {
+      m.slamAt = now + slam.everyMs;
       for (const o of [...this.entities.values()]) {
-        if (o.player && !o.dead && cheb(e.x, e.y, o.x, o.y) <= b.slam.radius) this.monsterStrike(e, m, o, now, b.slam.factor, 'bauchklatscher');
+        if (o.player && !o.dead && cheb(e.x, e.y, o.x, o.y) <= slam.radius) this.monsterStrike(e, m, o, now, slam.factor, 'bauchklatscher');
       }
     }
     const share = e.hp / e.maxHp;
     if ((m.summoned === 0 && share < 0.7) || (m.summoned === 1 && share < 0.35)) {
       m.summoned++;
-      const n = b.summonCount[0] + Math.floor(this.rand() * (b.summonCount[1] - b.summonCount[0] + 1));
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2, x = e.x + Math.round(Math.cos(a) * 2), y = e.y + Math.round(Math.sin(a) * 2);
-        const minion = this.spawnMonster(b.summon, isWalkable(this.map, x, y) ? [x, y] : [e.x, e.y], true);
-        if (minion?.mon) minion.mon.target = t.id;
+      this.summonAround(e, [b.summon], b.summonCount, t.id);
+    }
+  }
+
+  /** Seidenspucke und Flügelstaub. */
+  private abilityTick(e: Entity, m: MonsterData, t: Entity, now: number): void {
+    const { spit, dust } = m.def;
+    if (spit) {
+      if (m.spitAt === 0) m.spitAt = now + spit.everyMs * 0.5;
+      const p = t.player;
+      if (p && now >= m.spitAt && cheb(e.x, e.y, t.x, t.y) <= spit.range) {
+        m.spitAt = now + spit.everyMs;
+        p.slowUntil = now + spit.slowMs;
+        p.slowFactor = spit.slowFactor;
+        e.dir = directionTo(e.x, e.y, t.x, t.y);
+        this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'seidenspucke' });
+        this.broadcast({ t: 'effect', kind: 'silk', x: t.x + 0.5, y: t.y + 0.5, ms: spit.slowMs });
+        p.conn.send({ t: 'info', text: 'Klebrige Seide! Du bist kurz langsamer.' });
+        // ein laufender Weg geht gleich langsamer weiter
+        if (t.walk) {
+          const end = t.walk.path[t.walk.path.length - 1];
+          if (end) this.walkTo(t, end[0], end[1]);
+        }
+      }
+    }
+    if (dust) {
+      if (m.dustAt === 0) m.dustAt = now + dust.everyMs * 0.5;
+      if (now >= m.dustAt) {
+        m.dustAt = now + dust.everyMs;
+        this.broadcast({ t: 'effect', kind: 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: dust.ms });
+        for (const o of this.entities.values()) {
+          if (!o.player || o.dead || cheb(e.x, e.y, o.x, o.y) > dust.radius) continue;
+          o.player.blindUntil = now + dust.ms;
+          o.player.hitPenalty = dust.hitPenalty;
+          o.player.conn.send({ t: 'info', text: 'Flügelstaub in den Augen – du triffst schlechter.' });
+        }
       }
     }
   }
@@ -1308,6 +1462,8 @@ export class Game {
 
   /** Lauftempo: Figuren einheitlich, Gegner je nach Art. */
   private walkSpeed(e: Entity): number {
+    const p = e.player;
+    if (p && (p.slowUntil ?? 0) > this.now()) return Math.round(WALK_MS_PER_CELL * (p.slowFactor ?? 1));
     return e.mon ? e.mon.def.msPerCell : WALK_MS_PER_CELL;
   }
 

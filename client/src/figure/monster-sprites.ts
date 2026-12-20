@@ -1,7 +1,7 @@
 // Fertige Gegnerbilder für die Welt: Haltung, Bild und Bildrichtung, gespiegelt und mit Effekten.
 
 import { MONSTERS, type MonsterAnim } from './monsters.js';
-import { OX, OY, SH, SW, renderSprite } from './render.js';
+import { type Figure, OX, OY, SH, SW, renderSprite } from './render.js';
 
 const cache = new Map<string, HTMLCanvasElement>();
 
@@ -13,22 +13,34 @@ export function monsterFrame(id: string): { w: number; h: number; footX: number;
 
 /** Bild eines Gegners in Bildrichtung 0–7 (0 = zur Kamera, 2 = nach rechts). */
 export function monsterSprite(id: string, anim: MonsterAnim, f: number, dir8: number): HTMLCanvasElement {
+  return render(`${id}|${anim}|${f}`, id, () => MONSTERS[id].build(anim, f), dir8);
+}
+
+/** Bild einer Verwandlung (Einspinnen oder Schlüpfen) bei Fortschritt 0–1, auf Zehntel gerundet. */
+export function transformSprite(id: string, kind: 'spin' | 'hatch', t: number, dir8: number): HTMLCanvasElement | null {
+  const make = MONSTERS[id]?.[kind];
+  if (!make) return null;
+  const q = Math.round(Math.max(0, Math.min(1, t)) * 10) / 10;
+  return render(`${id}|${kind}|${q}`, id, () => make(q), dir8);
+}
+
+function render(base: string, id: string, make: () => Figure, dir8: number): HTMLCanvasElement {
   const i = ((dir8 % 8) + 8) % 8, view = i <= 4 ? i : 8 - i, mirror = i > 4;
-  const key = `${id}|${anim}|${f}|${i}`;
+  const key = `${base}|${i}`;
   let c = cache.get(key);
   if (c) return c;
   const M = MONSTERS[id];
-  const base = renderSprite(M.build(anim, f), view, M.size ?? {});
+  const fig = renderSprite(make(), view, M.size ?? {});
   c = document.createElement('canvas');
-  c.width = base.width;
-  c.height = base.height;
+  c.width = fig.width;
+  c.height = fig.height;
   const g = c.getContext('2d')!;
   if (mirror) {
     g.translate(c.width, 0);
     g.scale(-1, 1);
   }
-  g.drawImage(base, 0, 0);
-  if (base.fx) g.drawImage(base.fx, 0, 0);
+  g.drawImage(fig, 0, 0);
+  if (fig.fx) g.drawImage(fig.fx, 0, 0);
   cache.set(key, c);
   return c;
 }

@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { EMERGE_MS, type EntityState, type Look, type WalkState } from '../../shared/src/index.js';
 import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, dir8ForAngle, figureSprite, frameAt } from './figure/compose.js';
-import { GLIBBER_KINDS, type MonsterAnim } from './figure/monsters.js';
-import { monsterAnimMs, monsterFrame, monsterFrameAt, monsterHeightPx, monsterImpactMs, monsterSprite } from './figure/monster-sprites.js';
+import { GLIBBER_KINDS, MONSTERS, type MonsterAnim } from './figure/monsters.js';
+import { monsterAnimMs, monsterFrame, monsterFrameAt, monsterHeightPx, monsterImpactMs, monsterSprite, transformSprite } from './figure/monster-sprites.js';
 import { FRAME_H, FRAME_W, POSE_FRAMES, type Pose, type SpriteSheet, type View, dummySheet } from './sprites.js';
 import type { World } from './world.js';
 
@@ -68,6 +68,8 @@ export class EntityView {
   private lastAttackAt = -1e9;
   /** Gegner: Beginn des Zusammenfließens beim Erscheinen (oder -1) */
   private emergeAt = -1;
+  /** Gegner: laufende Verwandlung */
+  private transforming: { kind: 'spin' | 'hatch'; at: number; ms: number } | null = null;
   /** Aktuelle Position (Zellkoordinaten, fließend) */
   pos = new THREE.Vector2();
   private walk: WalkState | null = null;
@@ -127,7 +129,7 @@ export class EntityView {
       new THREE.CircleGeometry(0.32, 16).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x1a2416, transparent: true, opacity: 0.32, depthWrite: false }),
     );
-    if (this.monster) this.shadow.scale.setScalar(0.85 * (GLIBBER_KINDS[this.monster]?.scale ?? 1));
+    if (this.monster) this.shadow.scale.setScalar(0.85 * (MONSTERS[this.monster]?.shadow ?? GLIBBER_KINDS[this.monster]?.scale ?? 1));
     scene.add(this.shadow);
 
     this.label = document.createElement('div');
@@ -205,6 +207,11 @@ export class EntityView {
   setLook(look: Look): void {
     this.state.look = look;
     this.figKey = '';
+  }
+
+  /** Gegner verwandelt sich (Einspinnen oder Schlüpfen); danach ersetzt ihn die neue Gestalt. */
+  transform(kind: 'spin' | 'hatch', ms: number, now: number): void {
+    if (this.monster) this.transforming = { kind, at: now, ms };
   }
 
   /** Gegner taucht auf: fließt aus einer Pfütze zusammen (Zerfließen rückwärts). */
@@ -320,6 +327,21 @@ export class EntityView {
     }
     // Leiche verblasst zum Schluss
     const mat = this.sprite.material as THREE.SpriteMaterial;
+    // Verwandlung: Bildfolge über die angekündigte Dauer, die letzte Stufe bleibt stehen
+    if (this.transforming && !this.state.dead) {
+      const tr = this.transforming;
+      const img = transformSprite(id, tr.kind, Math.min(1, (now - tr.at) / tr.ms), this.screen8(this.face.x, this.face.y, cameraYaw));
+      if (img) {
+        mat.opacity = 1;
+        const c = this.monCanvas!;
+        const g = c.getContext('2d')!;
+        g.clearRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0);
+        this.figKey = '';
+        this.tex.needsUpdate = true;
+        return;
+      }
+    }
     const fade = this.state.dead ? Math.max(0, Math.min(1, (elapsed - CORPSE_FADE_FROM) / CORPSE_FADE_MS)) : 0;
     mat.opacity = (1 - fade) * fadeIn;
     (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.32 * (1 - fade) * fadeIn;

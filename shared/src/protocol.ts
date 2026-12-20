@@ -72,7 +72,8 @@ export interface SelfState {
 
 export type ServerMessage =
   | { t: 'welcome'; you: number; mapId: string; seed: number; serverTime: number; entities: EntityState[]; self: SelfState; ground: GroundItem[] }
-  | { t: 'spawn'; e: EntityState }
+  /** `quiet`: entsteht aus einer Verwandlung, ohne Zusammenfließen */
+  | { t: 'spawn'; e: EntityState; quiet?: boolean }
   | { t: 'despawn'; id: number }
   | { t: 'walk'; id: number; walk: WalkState }
   | { t: 'stop'; id: number; x: number; y: number; dir: number }
@@ -94,6 +95,10 @@ export type ServerMessage =
   | { t: 'shop'; shop: string; npc: number }
   /** Erste Nachricht nach dem Verbinden: Ist eine Anmeldung nötig? */
   | { t: 'hello'; login: boolean }
+  /** Ein Gegner verwandelt sich (Einspinnen oder Schlüpfen); danach kommt die neue Gestalt */
+  | { t: 'transform'; id: number; kind: 'spin' | 'hatch'; ms: number }
+  /** Sichtbare Wirkung am Boden: Seidenfleck oder Flügelstaub */
+  | { t: 'effect'; kind: 'silk' | 'dust'; x: number; y: number; ms: number }
   /** Angemeldet: Konto, Schlüssel zum Wiederverbinden und die Figuren */
   | { t: 'auth'; account: string; token: string; characters: CharacterSummary[] }
   | { t: 'authError'; text: string }

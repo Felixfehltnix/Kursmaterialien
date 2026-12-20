@@ -443,11 +443,13 @@ const slower = (ms: Record<MonsterAnim, number[]>, k = 1.45): Record<MonsterAnim
 
 /** Die Familie in derselben Form wie die Glibber (für Vorschau und später das Spiel). */
 export const INSECT_MONSTERS: Record<string, MonsterDef> = {
-  ...Object.fromEntries(Object.entries(RAUPE_KINDS).map(([id, k]) => [id, { ms: RAUPE_MS, build: (a: MonsterAnim, f: number) => buildRaupe(k, a, f) }])),
-  seidenkokon: { ms: KOKON_MS, build: (a, f) => buildKokon(a, f) },
-  daemmerfalter: { ms: FALTER_MS, build: (a, f) => buildFalter(a, f) },
+  ...Object.fromEntries(
+    Object.entries(RAUPE_KINDS).map(([id, k]) => [id, { ms: RAUPE_MS, build: (a: MonsterAnim, f: number) => buildRaupe(k, a, f), shadow: 0.55 * k.scale, spin: (t: number) => buildRaupe(k, 'idle', 0, t) }]),
+  ),
+  seidenkokon: { ms: KOKON_MS, build: (a, f) => buildKokon(a, f), shadow: 0.9, hatch: (t) => buildKokon('idle', 0, t) },
+  daemmerfalter: { ms: FALTER_MS, build: (a, f) => buildFalter(a, f), shadow: 0.6 },
   // Familienboss in drei Gestalten; große Bilder, gemächlichere Bewegungen
-  borstenmutter: { ms: slower(RAUPE_MS), build: (a, f) => buildBorstenmutter(a, f), size: BOSS_SIZE },
-  riesenkokon: { ms: slower(KOKON_MS), build: (a, f) => buildRiesenkokon(a, f), size: BOSS_SIZE },
-  daemmerkoenigin: { ms: slower(FALTER_MS, 1.25), build: (a, f) => buildDaemmerkoenigin(a, f), size: BOSS_SIZE },
+  borstenmutter: { ms: slower(RAUPE_MS), build: (a, f) => buildBorstenmutter(a, f), size: BOSS_SIZE, shadow: 3, spin: (t) => buildBorstenmutter('idle', 0, t) },
+  riesenkokon: { ms: slower(KOKON_MS), build: (a, f) => buildRiesenkokon(a, f), size: BOSS_SIZE, shadow: 2.2, hatch: (t) => buildRiesenkokon('idle', 0, t) },
+  daemmerkoenigin: { ms: slower(FALTER_MS, 1.25), build: (a, f) => buildDaemmerkoenigin(a, f), size: BOSS_SIZE, shadow: 1.6 },
 };

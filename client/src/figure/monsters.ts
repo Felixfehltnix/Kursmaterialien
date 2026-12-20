@@ -2,6 +2,7 @@
 // in Pixel gerendert. Jede Haltung ist eine Folge von Schlüsselbildern mit Stauchen und Strecken.
 // Koordinaten wie bei der Figur: y nach oben (Boden bei 0), z nach vorn.
 
+import { INSECT_MONSTERS } from './insects.js';
 import { type Figure, type MatSpec, type Material, type Prim, type Vec3, add, lerp, norm, ramp } from './render.js';
 
 export type MonsterAnim = 'idle' | 'move' | 'attack' | 'hurt' | 'die';
@@ -12,6 +13,11 @@ export interface MonsterDef {
   build: (anim: MonsterAnim, f: number) => Figure;
   /** Bildgröße, falls größer als 64 × 100 (Fußpunkt unten mittig) */
   size?: { w: number; h: number; originX: number };
+  /** Größe des Schattens (1 = Glibber) */
+  shadow?: number;
+  /** Verwandlungen: Bild bei Fortschritt 0–1 (Einspinnen bzw. Schlüpfen) */
+  spin?: (t: number) => Figure;
+  hatch?: (t: number) => Figure;
 }
 
 // ---------------------------------------------------------------- Glibber
@@ -263,7 +269,8 @@ const GLIBBER_MS: Record<MonsterAnim, number[]> = { idle: [300, 300, 300, 300], 
 const slower = (f: number): Record<MonsterAnim, number[]> =>
   Object.fromEntries(Object.entries(GLIBBER_MS).map(([k, v]) => [k, v.map((ms) => Math.round(ms * f))])) as Record<MonsterAnim, number[]>;
 
-export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(
+export const MONSTERS: Record<string, MonsterDef> = {
+  ...Object.fromEntries(
   Object.entries(GLIBBER_KINDS).map(([id, kind]) => [
     id,
     {
@@ -273,4 +280,7 @@ export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(
       size: kind.scale > 2 ? { w: 112, h: 120, originX: 56 } : undefined,
     },
   ]),
-);
+),
+  // Raupen-Familie samt Familienboss
+  ...INSECT_MONSTERS,
+};

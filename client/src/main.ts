@@ -6,6 +6,7 @@ import { AccountScreens } from './account.js';
 import { Music } from './music.js';
 import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
 import { EntityView } from './entities.js';
+import { Effects } from './effects.js';
 import { GroundLayer } from './ground.js';
 import { Hud } from './hud.js';
 import { InventoryWindow, type ItemDrag } from './inventory.js';
@@ -45,6 +46,7 @@ let target: number | null = null;
 let meSitting = false;
 
 let ground: GroundLayer | null = null;
+let effects: Effects | null = null;
 let selfState: SelfState | null = null;
 
 // Umgefallen: Hinweis mit Knopf, um am Startpunkt wieder aufzustehen
@@ -133,6 +135,13 @@ function joinWithoutLogin(): void {
 function handle(msg: ServerMessage): void {
   const now = performance.now();
   switch (msg.t) {
+    case 'transform':
+      entities.get(msg.id)?.transform(msg.kind, msg.ms, now);
+      return;
+    case 'effect':
+      if (msg.kind === 'silk') effects?.silk(msg.x, msg.y, msg.ms, now);
+      else effects?.dust(msg.x, msg.y, msg.ms, now);
+      return;
     case 'hello':
       // Bei jeder (Wieder-)Verbindung: entweder direkt hinein oder anmelden
       if (msg.login) accounts.start();
@@ -158,6 +167,7 @@ function handle(msg: ServerMessage): void {
       for (const e of msg.entities) addEntity(e);
       setSelf(msg.self);
       if (!ground) ground = new GroundLayer(world, scene);
+      effects ??= new Effects(world, scene);
       ground.clear();
       for (const g of msg.ground) addGround(g);
       const me = entities.get(myId);
@@ -167,8 +177,8 @@ function handle(msg: ServerMessage): void {
     }
     case 'spawn':
       addEntity(msg.e);
-      // neue Gegner fließen zusammen statt aufzuploppen
-      if (msg.e.monster) entities.get(msg.e.id)?.emerge(now);
+      // neue Gegner fließen zusammen statt aufzuploppen – außer sie entstehen aus einer Verwandlung
+      if (msg.e.monster && !msg.quiet) entities.get(msg.e.id)?.emerge(now);
       return;
     case 'despawn':
       entities.get(msg.id)?.dispose(scene);
@@ -286,7 +296,7 @@ function addEntity(e: EntityState): void {
   const def = e.monster ? MONSTER_DEFS[e.monster] : undefined;
   if (def) {
     view.label.textContent = `${def.name} · Lv ${def.level}`;
-    view.label.classList.add(def.boss ? 'boss' : 'monster');
+    view.label.classList.add(def.boss || def.phase || def.respawnAs ? 'boss' : 'monster');
   }
   if (e.id === myId) respawnBox.hidden = !e.dead;
   if (e.kind === 'npc') view.label.classList.add('npc');
@@ -547,6 +557,7 @@ function frame(now: number): void {
   camUp.setFromMatrixColumn(camera.matrixWorld, 1);
   world?.update(now);
   ground?.update(now);
+  effects?.update(now);
   const hoverPos = hoveredItem !== null ? ground?.positionOf(hoveredItem) : null;
   if (hoveredItem !== null && hoverPos) {
     const p = project(hoverPos.addScaledVector(camUp, 0.45));

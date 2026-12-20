@@ -3,10 +3,12 @@
 
 import type { DropEntry } from './drops.js';
 
-export type Behaviour = 'passive' | 'aggressive';
+/** passive: wehrt sich nur; aggressive: greift von selbst an; stationary: bewegt sich nie und wehrt sich nie (Kokon). */
+export type Behaviour = 'passive' | 'aggressive' | 'stationary';
 
 /** Wo eine Art auf der Karte auftaucht. */
-export type Habitat = 'meadow' | 'forest' | 'water' | 'clearing';
+/** edge: Wiese am Waldrand; edgeFar: Waldrand weit weg vom Start (Lichtung des Raupenbosses). */
+export type Habitat = 'meadow' | 'forest' | 'water' | 'clearing' | 'edge' | 'edgeFar';
 
 export interface MonsterDef {
   id: string;
@@ -42,8 +44,28 @@ export interface MonsterDef {
    */
   looter?: { digestMs: number; capacity: number };
   /** Fähigkeiten von Zwischengegnern */
-  boss?: { summon: string; summonCount: [number, number]; slam: { everyMs: number; radius: number; factor: number } };
+  boss?: { summon: string; summonCount: [number, number]; slam?: { everyMs: number; radius: number; factor: number } };
+  /** Verwandlung von selbst (Raupe → Kokon): Chance pro Minute, nur in Ruhe */
+  metamorph?: { chancePerMin: number; into: string; ms: number };
+  /** Schlüpfen (nur bei Kokons, die aus einer Verwandlung entstanden sind) */
+  hatch?: { afterMs: number; into: string; ms: number; maxAlive: number };
+  /** Gestaltwechsel im Kampf: bei einem HP-Anteil oder nach einer Zeit; HP und Schaden gehen mit */
+  phase?: { atShare?: number; afterMs?: number; into: string; kind: 'spin' | 'hatch'; ms: number };
+  /** Nimmt nur diesen Anteil des Schadens (Riesenkokon) */
+  damageTaken?: number;
+  /** Beim Erscheinen Helfer rufen (Riesenkokon) */
+  onEnterSummon?: { ids: string[]; count: [number, number] };
+  /** Seidenspucke: klebriger Fleck unter einer Figur in Reichweite, verlangsamt kurz */
+  spit?: { everyMs: number; range: number; slowMs: number; slowFactor: number };
+  /** Flügelstaub: Figuren in der Nähe treffen kurz schlechter */
+  dust?: { everyMs: number; radius: number; hitPenalty: number; ms: number };
+  /** Nach dem Umfallen kehrt stattdessen diese Art wieder (letzte Gestalt eines Bosses) */
+  respawnAs?: string;
 }
+
+/** So lange dauern Einspinnen und Schlüpfen (ms); der Client zeigt die Bildfolge in dieser Zeit. */
+export const SPIN_MS = 2600;
+export const HATCH_MS = 2200;
 
 /** Chance in Zehntausendsteln, z. B. p(15) = 15 %. */
 const p = (percent: number): number => Math.round(percent * 100);
@@ -94,6 +116,76 @@ export const EMERGE_MS = 1800;
 export const LOOT_SIGHT = 5;
 /** Wie oft ein Sammler sich nach Gegenständen umschaut (ms, zufällig dazwischen). Gemächlich. */
 export const LOOT_SCAN_MS: [number, number] = [3000, 6000];
+
+// ---------------------------------------------------------------- Raupen-Familie
+
+const RAUPE_METAMORPH = { chancePerMin: 0.01, into: 'seidenkokon', ms: SPIN_MS };
+
+Object.assign(MONSTER_DEFS, {
+  stachelraupe: {
+    id: 'stachelraupe', name: 'Stachelraupe', level: 2, hp: 60, atk: [8, 11], def: 0, flee: 4, hit: 10,
+    attackDelay: 1900, range: 1, msPerCell: 900, behaviour: 'passive', leash: 8,
+    exp: { base: 9, job: 6 },
+    drops: [{ itemId: 'raupenborste', chance: p(65) }, { itemId: 'apfel', chance: p(12) }, { itemId: 'seidenfaden', chance: p(3) }, { itemId: 'raupenkern', chance: 1 }],
+    habitat: 'meadow', count: 7, respawnMs: 30_000, metamorph: RAUPE_METAMORPH,
+  },
+  distelraupe: {
+    id: 'distelraupe', name: 'Distelraupe', level: 4, hp: 110, atk: [12, 16], def: 2, flee: 6, hit: 16,
+    attackDelay: 1800, range: 1, msPerCell: 860, behaviour: 'passive', leash: 8,
+    exp: { base: 18, job: 13 },
+    drops: [{ itemId: 'distelborste', chance: p(60) }, { itemId: 'distelbluete', chance: p(15) }, { itemId: 'apfel', chance: p(10) }, { itemId: 'seidenfaden', chance: p(4) }, { itemId: 'distelkern', chance: 1 }],
+    habitat: 'edge', count: 5, respawnMs: 40_000, metamorph: RAUPE_METAMORPH,
+  },
+  rostraupe: {
+    id: 'rostraupe', name: 'Rostraupe', level: 7, hp: 230, atk: [22, 30], def: 8, flee: 6, hit: 28,
+    attackDelay: 1900, range: 1, msPerCell: 900, behaviour: 'passive', leash: 8,
+    exp: { base: 38, job: 28 },
+    drops: [{ itemId: 'rostborste', chance: p(60) }, { itemId: 'harzklumpen', chance: p(15) }, { itemId: 'apfel', chance: p(10) }, { itemId: 'stachelhandschuh', chance: p(0.8) }, { itemId: 'rostkern', chance: 1 }],
+    habitat: 'forest', count: 4, respawnMs: 50_000, metamorph: RAUPE_METAMORPH,
+  },
+  seidenkokon: {
+    id: 'seidenkokon', name: 'Seidenkokon', level: 5, hp: 200, atk: [0, 0], def: 40, flee: 0, hit: 0,
+    attackDelay: 60_000, range: 0, msPerCell: 1000, behaviour: 'stationary', leash: 0,
+    exp: { base: 14, job: 26 },
+    drops: [{ itemId: 'seidenfaden', chance: p(55) }, { itemId: 'kokonhuelle', chance: p(20) }, { itemId: 'seidenband', chance: p(1) }, { itemId: 'kokonkern', chance: 1 }],
+    habitat: 'edge', count: 3, respawnMs: 60_000,
+    hatch: { afterMs: 5 * 60_000, into: 'daemmerfalter', ms: HATCH_MS, maxAlive: 2 },
+  },
+  daemmerfalter: {
+    id: 'daemmerfalter', name: 'Dämmerfalter', level: 9, hp: 260, atk: [26, 34], def: 4, flee: 60, hit: 40,
+    attackDelay: 1500, range: 1, msPerCell: 420, behaviour: 'passive', leash: 12,
+    exp: { base: 120, job: 90 },
+    drops: [{ itemId: 'falterstaub', chance: p(60) }, { itemId: 'fluegelschuppe', chance: p(30) }, { itemId: 'daemmerfluegel', chance: p(2) }, { itemId: 'falterkern', chance: 5 }],
+    // entsteht nur durch Schlüpfen, kommt nicht von selbst wieder
+    habitat: 'edge', count: 0, respawnMs: 0,
+  },
+  // Familienboss in drei Gestalten mit gemeinsamen HP
+  borstenmutter: {
+    id: 'borstenmutter', name: 'Borstenmutter', level: 15, hp: 6000, atk: [45, 60], def: 10, flee: 6, hit: 50,
+    attackDelay: 2600, range: 2, msPerCell: 1000, behaviour: 'aggressive', leash: 9,
+    exp: { base: 2400, job: 1600 }, drops: [],
+    habitat: 'edgeFar', count: 1, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'stachelraupe', summonCount: [2, 3] },
+    spit: { everyMs: 7000, range: 5, slowMs: 3000, slowFactor: 1.8 },
+    phase: { atShare: 0.5, into: 'riesenkokon', kind: 'spin', ms: SPIN_MS },
+  },
+  riesenkokon: {
+    id: 'riesenkokon', name: 'Riesenkokon', level: 15, hp: 6000, atk: [0, 0], def: 0, flee: 0, hit: 0,
+    attackDelay: 60_000, range: 0, msPerCell: 1000, behaviour: 'stationary', leash: 0,
+    exp: { base: 2400, job: 1600 }, drops: [],
+    habitat: 'edgeFar', count: 0, respawnMs: 0, damageTaken: 0.1,
+    onEnterSummon: { ids: ['stachelraupe', 'distelraupe'], count: [3, 5] },
+    phase: { afterMs: 20_000, into: 'daemmerkoenigin', kind: 'hatch', ms: HATCH_MS },
+  },
+  daemmerkoenigin: {
+    id: 'daemmerkoenigin', name: 'Dämmerkönigin', level: 15, hp: 6000, atk: [50, 65], def: 6, flee: 90, hit: 70,
+    attackDelay: 1500, range: 1, msPerCell: 380, behaviour: 'aggressive', leash: 10,
+    exp: { base: 2400, job: 1600 },
+    drops: [{ itemId: 'seidenfaden', chance: p(100), min: 5, max: 10 }, { itemId: 'apfel', chance: p(100), min: 3, max: 5 }, { itemId: 'borstenkrone', chance: p(3) }, { itemId: 'koeniginnenfluegel', chance: p(2) }, { itemId: 'mutterkern', chance: p(0.5) }],
+    habitat: 'edgeFar', count: 0, respawnMs: 2 * 60 * 60_000, respawnAs: 'borstenmutter',
+    dust: { everyMs: 8000, radius: 3, hitPenalty: 30, ms: 6000 },
+  },
+} satisfies Record<string, MonsterDef>);
 
 /** Ab dieser Entfernung (Zellen) bemerken angriffslustige Gegner eine Figur. */
 export const AGGRO_RANGE = 5;

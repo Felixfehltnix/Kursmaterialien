@@ -1,7 +1,7 @@
 # Gegner und Beute – Entwurf für die erste Welt
 
-Stand: Das Dropsystem und die Glibber der ersten Welt (Glibber, Moosglibber, Bachglibber,
-Urglibber) sind im Spiel. Die übrigen Gegner sind noch Entwurf. Jeder Gegner und jeder neue
+Stand: Das Dropsystem, die Glibber der ersten Welt (Glibber, Moosglibber, Bachglibber,
+Urglibber) und die Raupen-Familie samt Borstenmutter sind im Spiel. Die übrigen Gegner sind noch Entwurf. Jeder Gegner und jeder neue
 Gegenstand entsteht einzeln, mit Vorschau, wie beim Holzschild.
 
 ## Dropsystem
@@ -130,7 +130,7 @@ den Hinterläufen zu und hoppelt davon, wenn es knapp wird.
 | Stirnband (Kopf oben) | 2 % |
 | Puschelschwanz (Fundstück) | 0,01 % |
 
-### Die Raupen-Familie (Vorschau, noch nicht im Spiel)
+### Die Raupen-Familie (im Spiel)
 Noch eine harmlose Familie vor den düstereren Gegnern: kleine stachelige Raupen in drei Farben,
 ein Seidenkokon und – selten – der Dämmerfalter. Vorschau: `npm run build:vorschau:raupen`.
 
@@ -142,7 +142,12 @@ ein Seidenkokon und – selten – der Dämmerfalter. Vorschau: `npm run build:v
 | Seidenkokon | 5 | 200 | aufrechter Kokon aus heller Seide | steht nur da und pulsiert, wehrt sich nie; sehr hohe Verteidigung, viel Job-EXP | zwischen Büschen |
 | Dämmerfalter | 9 | 260 | gedämpftes Altrosa-Grau, ockerfarbene Augenflecken | friedlich, flattert, weicht oft aus | nur aus geschlüpften Kokons |
 
-**Verwandlung:** Selten richtet sich eine Raupe auf und spinnt sich ein. Der neue Kokon pulsiert
+**Im Spiel:** 7 Stachelraupen auf den Wiesen, 5 Distelraupen und 3 Seidenkokons am Waldrand,
+4 Rostraupen im Wald; die Borstenmutter auf einer Lichtung am Waldrand weit weg vom Start. Raupen
+kriechen gemächlich (0,9 s pro Feld). Gegenstände der Familie gibt es noch nicht – bis dahin fallen
+nur Äpfel.
+
+**Verwandlung:** Selten (etwa 1 % pro Minute und Raupe, nur in Ruhe) richtet sich eine Raupe auf und spinnt sich ein. Der neue Kokon pulsiert
 fünf Minuten; dann reißt er oben auf und ein Dämmerfalter schlüpft, wenn ihn vorher niemand
 erledigt. Kokons, die von Anfang an auf der Karte stehen, schlüpfen nicht. Höchstens zwei Falter
 gleichzeitig. Beute (Entwurf): Borsten der jeweiligen Raupe, Seidenfaden, Kokonhülle,
