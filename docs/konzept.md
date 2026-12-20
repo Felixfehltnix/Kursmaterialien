@@ -215,6 +215,14 @@ rasend schnell) – die Grenze sind die Statuspunkte, nicht die Formeln.
   Eingeschaltet wird die Anmeldepflicht mit `SWIFT_LOGIN=1`; die Konten liegen in
   `DATA_DIR/accounts.json` (Standard `data/`). Der Einzelspieler-Bau fragt nie nach einer Anmeldung.
 
+## Musik
+
+- Zwei ruhige Instrumentalstücke laufen abwechselnd mit kurzer Pause: „The Village at Dawn“ und
+  „The Village Home“ (erstellt mit Suno; vor einer Veröffentlichung die Nutzungsrechte prüfen).
+- Dateien in `client/public/music/` (MP3, 128 kbit/s). Die Musik startet mit der ersten Eingabe
+  (Browser-Vorgabe), blendet sanft ein und ist in den Optionen (O) regelbar und abschaltbar.
+- Später: Musik je Gebiet mit Überblenden beim Wechsel.
+
 ## Fahrplan
 
 | Meilenstein | Inhalt | Stand |

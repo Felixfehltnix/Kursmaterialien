@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { type EntityState, type GroundItem, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
 import { AccountScreens } from './account.js';
+import { Music } from './music.js';
 import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
 import { EntityView } from './entities.js';
 import { GroundLayer } from './ground.js';
@@ -80,7 +81,9 @@ const shop = new ShopWindow({
   buy: (items) => net.send({ t: 'buy', items }),
 });
 const skillbook = new SkillBook((id) => useSkill(id));
-const options = new OptionsWindow(skillbar);
+// Hintergrundmusik (startet mit der ersten Eingabe)
+const music = new Music();
+const options = new OptionsWindow(skillbar, music);
 const inventory = new InventoryWindow({
   equip: (uid) => net.send({ t: 'equip', uid }),
   unequip: (slot) => net.send({ t: 'unequip', slot }),
@@ -586,5 +589,5 @@ net.connect();
 
 // Nur im Entwicklungsmodus: Zugriff für automatische Tests und die Browser-Konsole
 if (import.meta.env.DEV) {
-  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, useSkill, get myId() { return myId; } };
+  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, music, useSkill, get myId() { return myId; } };
 }

@@ -329,3 +329,7 @@ canvas.coin { width: 16px; height: 16px; image-rendering: pixelated; }
 #account button.char-slot.empty { justify-content: center; background: #e6dcc0; border-style: dashed; }
 #account button.char-slot .plus { font-size: 36px; color: var(--muted); line-height: 1; }
 #account button.char-slot[aria-selected='true'] { border-color: var(--wood); box-shadow: 0 0 0 3px var(--accent); }
+
+.opt-music { gap: 8px; }
+.opt-music input[type=range] { flex: 1; min-width: 0; accent-color: var(--wood); }
+.opt-mute { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }

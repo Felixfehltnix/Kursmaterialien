@@ -255,7 +255,10 @@ export class OptionsWindow {
   readonly el = windowEl('options-window', 'Optionen', 'O');
   private capturing: number | null = null;
 
-  constructor(private readonly bar: Skillbar) {
+  constructor(
+    private readonly bar: Skillbar,
+    private readonly music?: { volume: number; muted: boolean; setVolume(v: number): void; setMuted(m: boolean): void },
+  ) {
     window.addEventListener(
       'keydown',
       (e) => {
@@ -329,5 +332,29 @@ export class OptionsWindow {
     note.className = 'opt-note muted';
     note.textContent = keep;
     body.append(list, reset, note);
+    // Musik: Lautstärke und Stummschalten
+    const m = this.music;
+    if (!m) return;
+    const h = document.createElement('h4');
+    h.textContent = 'Musik';
+    const row = document.createElement('div');
+    row.className = 'opt-row opt-music';
+    row.innerHTML = `<label class="opt-mute"><input type="checkbox"> an</label><input type="range" min="0" max="100" aria-label="Lautstärke der Musik"><span class="muted"></span>`;
+    const on = row.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    const vol = row.querySelector<HTMLInputElement>('input[type=range]')!;
+    const val = row.querySelector<HTMLSpanElement>('.muted')!;
+    on.checked = !m.muted;
+    vol.value = String(Math.round(m.volume * 100));
+    val.textContent = `${vol.value} %`;
+    vol.disabled = m.muted;
+    on.addEventListener('change', () => {
+      m.setMuted(!on.checked);
+      vol.disabled = !on.checked;
+    });
+    vol.addEventListener('input', () => {
+      m.setVolume(Number(vol.value) / 100);
+      val.textContent = `${vol.value} %`;
+    });
+    body.append(h, row);
   }
 }
