@@ -157,10 +157,11 @@ function handle(msg: ServerMessage): void {
         t.updateHp(msg.hp, msg.maxHp);
         if (!msg.miss) t.hurt(performance.now());
         const p = project(t.headPosition(camUp));
-        const text = msg.miss ? 'Daneben' : String(msg.damage);
-        // Schaden an der eigenen Figur rot, damit man ihn sofort von eigenen Treffern unterscheidet
+        const text = msg.miss ? 'Miss' : String(msg.damage);
+        // Schaden an der eigenen Figur rot, damit man ihn sofort von eigenen Treffern unterscheidet;
+        // kritische Treffer bekommen zusätzlich den Zackenstern
         const kind = msg.miss ? 'miss' : msg.dst === myId ? 'taken' : msg.crit ? 'crit' : msg.skill ? 'skill' : 'normal';
-        hud.damageNumber(p.x, p.y, text, kind);
+        hud.damageNumber(p.x, p.y, text, kind, !msg.miss && msg.crit);
       }, delay);
       return;
     }
@@ -534,5 +535,5 @@ void createCharacter(loadCharacter()).then((c) => {
 
 // Nur im Entwicklungsmodus: Zugriff für automatische Tests und die Browser-Konsole
 if (import.meta.env.DEV) {
-  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, useSkill, get myId() { return myId; } };
+  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, useSkill, get myId() { return myId; } };
 }

@@ -124,9 +124,9 @@ export class Hud {
   }
 
   /** Schadenszahl über einem Ziel: springt hoch und fällt im Bogen. */
-  damageNumber(x: number, y: number, text: string, kind: 'normal' | 'crit' | 'miss' | 'skill' | 'heal' | 'taken'): void {
+  damageNumber(x: number, y: number, text: string, kind: 'normal' | 'crit' | 'miss' | 'skill' | 'heal' | 'taken', burst = false): void {
     const el = document.createElement('div');
-    el.className = `dmg ${kind}`;
+    el.className = `dmg ${kind}${burst ? ' burst' : ''}`;
     el.textContent = text;
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;

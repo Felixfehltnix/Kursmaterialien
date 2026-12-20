@@ -104,10 +104,32 @@ body.over-target #game { cursor: pointer; }
   transform: translate(-50%, -50%);
   animation: dmg-pop 1.05s ease-out forwards;
 }
-.dmg.crit { color: #ffd34d; font-size: 26px; }
+.dmg.crit { color: #ffe14a; font-size: 28px; }
 .dmg.skill { color: #ffb38a; font-size: 24px; }
-.dmg.miss { color: #a9d4ff; font-size: 16px; }
+/* Miss: klein, kühl, ohne großen Sprung */
+.dmg.miss { color: #b9dcff; font-size: 15px; letter-spacing: 0.5px; animation-name: miss-pop; }
 .dmg.taken { color: #ff6b5a; font-size: 19px; }
+.dmg.taken.burst { font-size: 24px; color: #fff4ec; }
+/* Kritischer Treffer: Zahlen auf einem roten Zackenstern, der kurz aufblitzt */
+.dmg.burst { isolation: isolate; padding: 2px 6px; }
+.dmg.burst::before {
+  content: ''; position: absolute; inset: -14px -16px; z-index: -1;
+  background: radial-gradient(circle, #ffb347 0%, #f2602c 45%, #c42a22 100%);
+  clip-path: polygon(50% 0%, 59% 24%, 82% 8%, 74% 32%, 100% 30%, 80% 48%, 98% 66%, 72% 64%, 78% 92%, 58% 74%, 50% 100%, 42% 74%, 22% 92%, 28% 64%, 2% 66%, 20% 48%, 0% 30%, 26% 32%, 18% 8%, 41% 24%);
+  animation: burst-flash 1.05s ease-out forwards;
+}
+@keyframes burst-flash {
+  0% { transform: scale(0.4) rotate(-12deg); opacity: 1; }
+  18% { transform: scale(1.15) rotate(0deg); opacity: 1; }
+  55% { transform: scale(1) rotate(4deg); opacity: 0.9; }
+  100% { transform: scale(0.9) rotate(8deg); opacity: 0; }
+}
+@keyframes miss-pop {
+  0% { transform: translate(-50%, -50%) scale(0.8); opacity: 1; }
+  25% { transform: translate(-50%, calc(-50% - 20px)) scale(1); }
+  70% { opacity: 1; }
+  100% { transform: translate(-50%, calc(-50% - 30px)); opacity: 0; }
+}
 @keyframes dmg-pop {
   0% { transform: translate(-50%, -50%) scale(0.6); opacity: 1; }
   15% { transform: translate(calc(-50% + var(--drift) * 0.2), calc(-50% - 36px)) scale(1.15); }
