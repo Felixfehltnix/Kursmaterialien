@@ -22,7 +22,7 @@ export interface MonsterDef {
   attackDelay: number;
   /** Reichweite des Angriffs in Zellen */
   range: number;
-  /** Millisekunden pro gerader Zelle beim Hüpfen */
+  /** Millisekunden pro gerader Zelle beim Hüpfen (Figuren: 210 – Glibber sind gemächlich) */
   msPerCell: number;
   behaviour: Behaviour;
   /** Artgenossen in der Nähe helfen, wenn einer angegriffen wird */
@@ -51,7 +51,7 @@ const p = (percent: number): number => Math.round(percent * 100);
 export const MONSTER_DEFS: Record<string, MonsterDef> = {
   glibber: {
     id: 'glibber', name: 'Glibber', level: 1, hp: 45, atk: [7, 10], def: 0, flee: 2, hit: 8,
-    attackDelay: 1800, range: 1, msPerCell: 360, behaviour: 'passive', leash: 10,
+    attackDelay: 1800, range: 1, msPerCell: 720, behaviour: 'passive', leash: 10,
     exp: { base: 6, job: 4 },
     drops: [{ itemId: 'glibberschleim', chance: p(90) }, { itemId: 'apfel', chance: p(15) }, { itemId: 'grashalm', chance: p(1) }, { itemId: 'glibberkern', chance: 1 }],
     habitat: 'meadow', count: 8, respawnMs: 30_000,
@@ -59,7 +59,7 @@ export const MONSTER_DEFS: Record<string, MonsterDef> = {
   },
   moosglibber: {
     id: 'moosglibber', name: 'Moosglibber', level: 5, hp: 140, atk: [16, 22], def: 3, flee: 8, hit: 22,
-    attackDelay: 1700, range: 1, msPerCell: 380, behaviour: 'passive', assist: true, leash: 10,
+    attackDelay: 1700, range: 1, msPerCell: 740, behaviour: 'passive', assist: true, leash: 10,
     exp: { base: 24, job: 16 },
     drops: [{ itemId: 'moosschleim', chance: p(60) }, { itemId: 'pilzhut', chance: p(20) }, { itemId: 'apfel', chance: p(10) }, { itemId: 'kappe', chance: p(1) }, { itemId: 'mooskern', chance: 1 }],
     habitat: 'forest', count: 6, respawnMs: 40_000,
@@ -67,7 +67,7 @@ export const MONSTER_DEFS: Record<string, MonsterDef> = {
   },
   bachglibber: {
     id: 'bachglibber', name: 'Bachglibber', level: 10, hp: 320, atk: [30, 40], def: 6, flee: 40, hit: 38,
-    attackDelay: 1600, range: 1, msPerCell: 340, behaviour: 'passive', leash: 8,
+    attackDelay: 1600, range: 1, msPerCell: 660, behaviour: 'passive', leash: 8,
     exp: { base: 70, job: 48 },
     drops: [{ itemId: 'wasserschleim', chance: p(60) }, { itemId: 'seerosenbluete', chance: p(12) }, { itemId: 'apfel', chance: p(10) }, { itemId: 'faustschild', chance: p(0.8) }, { itemId: 'bachkern', chance: 2 }],
     habitat: 'water', count: 4, respawnMs: 60_000,
@@ -75,7 +75,7 @@ export const MONSTER_DEFS: Record<string, MonsterDef> = {
   },
   urglibber: {
     id: 'urglibber', name: 'Urglibber', level: 20, hp: 9000, atk: [60, 85], def: 12, flee: 10, hit: 60,
-    attackDelay: 2400, range: 2, msPerCell: 520, behaviour: 'aggressive', leash: 9,
+    attackDelay: 2400, range: 2, msPerCell: 900, behaviour: 'aggressive', leash: 9,
     exp: { base: 1400, job: 900 },
     drops: [{ itemId: 'glibberschleim', chance: p(100), min: 5, max: 10 }, { itemId: 'apfel', chance: p(100), min: 3, max: 5 }, { itemId: 'grosser-apfel', chance: p(50) }, { itemId: 'bluetenkrone', chance: p(3) }, { itemId: 'urkern', chance: p(0.5) }],
     habitat: 'clearing', count: 1, respawnMs: 2 * 60 * 60_000,
@@ -86,8 +86,8 @@ export const MONSTER_DEFS: Record<string, MonsterDef> = {
 
 /** So weit (Zellen) sieht ein Sammler Gegenstände am Boden. */
 export const LOOT_SIGHT = 5;
-/** Frisch Gefallenes lässt ein Sammler so lange in Ruhe – Zeit für Spieler, es selbst aufzuheben. */
-export const LOOT_GRACE_MS = 10_000;
+/** Wie oft ein Sammler sich nach Gegenständen umschaut (ms, zufällig dazwischen). Gemächlich. */
+export const LOOT_SCAN_MS: [number, number] = [3000, 6000];
 
 /** Ab dieser Entfernung (Zellen) bemerken angriffslustige Gegner eine Figur. */
 export const AGGRO_RANGE = 5;

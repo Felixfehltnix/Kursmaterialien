@@ -28,7 +28,9 @@ Gegenstand entsteht einzeln, mit Vorschau, wie beim Holzschild.
   dasselbe, auch wer weggeht und wiederkommt. Als Sicherheitsgrenze trägt eine Karte bis zu
   20 000 Gegenstände; darüber verschwindet das Älteste zuerst (die festen Fundstellen nie).
 - **Sammler:** Glibber heben auf, was in ihrer Nähe liegt (bis 5 Felder, nicht zu weit von
-  zu Hause). Frisch Gefallenes lassen sie 10 Sekunden in Ruhe, die festen Fundstellen ganz.
+  zu Hause); die festen Fundstellen lassen sie in Ruhe. Sie schauen sich nur alle paar Sekunden
+  um und hüpfen gemächlich (etwa 0,7 s pro Feld, eine Figur braucht 0,2 s) – wer aufpasst, ist
+  vorher da. Später wird der Nebelglibber der flinke Sammler.
   Verschlucktes verdauen sie langsam (kleine Glibber in 20 Minuten, Bachglibber in 30, der
   Urglibber in 2 Stunden); was noch nicht verdaut ist, fällt beim Umfallen wieder heraus. Wie
   viel ein Glibber im Bauch hat, sieht man ihm nicht an.
@@ -83,7 +85,7 @@ sie. Die Familie zieht sich durch mehrere Welten – die ersten drei leben in de
 | Bachglibber | 10 | 320 | blau, Seerosenblatt mit Blüte | friedlich, weicht oft aus | Bäche, Weiher |
 | Glutglibber | 18 | 700 | orange-rot, glimmt von innen, Flämmchen | greift an, Treffer brennen | Glutfelder (später) |
 | Frostglibber | 24 | 1 100 | eisblau mit Reif, Eiskristalle | greift an, verlangsamt | Frostkamm (später) |
-| Nebelglibber | 30 | 1 500 | blasslila, schwebt, Schwaden, leuchtende Augen, kein Lächeln | greift an, Geist | Nebelmoor (später) |
+| Nebelglibber | 30 | 1 500 | blasslila, schwebt, Schwaden, leuchtende Augen, kein Lächeln | greift an, Geist, flink: schnappt Beute schneller weg als jeder andere Glibber | Nebelmoor (später) |
 | **Urglibber** | 20 | 9 000 | etwa 1,5 m, große Blätterkrone mit Blüte | seltener Zwischengegner, ruft Glibber herbei, Bauchklatscher trifft alle in der Nähe | Lichtung am Moosbach, etwa alle 2 Stunden |
 
 **Im Spiel** (Werte in `shared/src/monsters.ts`):

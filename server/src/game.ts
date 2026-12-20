@@ -36,7 +36,7 @@ import {
   physicalAttack,
   AGGRO_RANGE,
   LOOT_SIGHT,
-  LOOT_GRACE_MS,
+  LOOT_SCAN_MS,
   Ground,
   MONSTER_DEFS,
   type MonsterDef,
@@ -179,7 +179,7 @@ export class Game {
   private nextId = 1;
   private lastRegen = 0;
   /** Gegenstände auf dem Boden */
-  private readonly ground = new Map<number, GroundItem & { despawnAt: number; spot: number | null; bornAt: number }>();
+  private readonly ground = new Map<number, GroundItem & { despawnAt: number; spot: number | null }>();
   private nextGroundId = 1;
   /** Fundstellen: dort liegt zu Beginn etwas, und es kommt nach dem Aufheben wieder */
   private readonly spots: { x: number; y: number; itemId: string; count: number; respawnAt: number; current: number | null }[] = [];
@@ -785,13 +785,13 @@ export class Game {
       return true;
     }
     if (now < m.nextLootScanAt || m.stomach.length >= L.capacity) return false;
-    m.nextLootScanAt = now + 1200 + this.rand() * 1200;
+    m.nextLootScanAt = now + LOOT_SCAN_MS[0] + this.rand() * (LOOT_SCAN_MS[1] - LOOT_SCAN_MS[0]);
     // nächster Gegenstand in Sichtweite, nicht zu weit von zu Hause und nicht schon von einem anderen Sammler gewählt
     const taken = new Set<number>();
     for (const o of this.entities.values()) if (o.mon?.lootTarget != null) taken.add(o.mon.lootTarget);
     let best: number | null = null, bd = Infinity;
     for (const g of this.ground.values()) {
-      if (g.spot !== null || now - g.bornAt < LOOT_GRACE_MS || taken.has(g.id)) continue;
+      if (g.spot !== null || taken.has(g.id)) continue;
       const [gx, gy] = groundCell(g);
       const d = cheb(e.x, e.y, gx, gy);
       if (d > LOOT_SIGHT || d >= bd || cheb(m.home[0], m.home[1], gx, gy) > m.def.leash) continue;
@@ -1046,7 +1046,7 @@ export class Game {
 
   private spawnGround(itemId: string, count: number, x: number, y: number, despawnAt: number, spot: number | null, toss?: [number, number]): GroundItem {
     // auf Zentimeter gerundet: reicht für die Lage und hält die Nachrichten klein
-    const g = { id: this.nextGroundId++, itemId, count, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, despawnAt, spot, bornAt: this.now() };
+    const g = { id: this.nextGroundId++, itemId, count, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, despawnAt, spot };
     this.ground.set(g.id, g);
     if (this.ground.size > MAX_GROUND_ITEMS) this.trimGround();
     this.broadcast({ t: 'groundAdd', item: { ...this.groundView(g), ...(toss ? { toss } : {}) } });
