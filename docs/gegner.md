@@ -148,6 +148,21 @@ erledigt. Kokons, die von Anfang an auf der Karte stehen, schlüpfen nicht. Höc
 gleichzeitig. Beute (Entwurf): Borsten der jeweiligen Raupe, Seidenfaden, Kokonhülle,
 Falterstaub und Flügelschuppen; dazu je ein seltenes Ausrüstungsteil und ein Kern.
 
+**Familienboss: Borstenmutter** (Lvl 15, etwa alle zwei Stunden auf einer Lichtung am Waldrand).
+Ein Kampf in drei Gestalten mit gemeinsamen 6 000 HP:
+
+1. **Borstenmutter:** riesige Raupe, Glieder in den Farben der drei Raupen, Kranz aus langen hellen
+   Stacheln. Kriecht träge, ruft Raupen herbei, **Seidenspucke** – ein klebriger Fleck am Boden,
+   der kurz verlangsamt.
+2. **Riesenkokon:** Bei halber HP spinnt sie sich ein. Etwa 20 Sekunden nimmt der Kokon nur ein
+   Zehntel Schaden, während 3–5 Raupen zu Hilfe eilen.
+3. **Dämmerkönigin:** schlüpft aus dem Kokon – großer Falter in dunklen, gedämpften Tönen mit
+   großen Augenflecken. Schnell, weicht oft aus; **Flügelstaub** lässt Figuren in der Nähe kurz
+   öfter danebenschlagen.
+
+Beute (Entwurf): Seidenfaden sicher (5–10), Borstenkrone (Kopf oben) 3 %, Königinnenflügel
+(Umhang) 2 %, Mutterkern 0,5 %. EXP 2 400 / 1 600.
+
 ### Stäubling
 Ein wandernder Pilz mit Hut und kleinen Wurzelfüßen. Wenn man ihn trifft, puffen Sporenwolken;
 später sollen sie manchmal schläfrig machen. Halb niedlich, halb unheimlich.

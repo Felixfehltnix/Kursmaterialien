@@ -44,6 +44,10 @@ export interface RaupeKind {
   /** Länge der Stacheln (Figurenpixel) */
   spikeLen: number;
   scale: number;
+  /** Familienboss: Glieder abwechselnd in den Farben der drei Raupen */
+  bands?: [HSL, HSL, HSL];
+  /** Familienboss: Kranz aus langen Stacheln am Kopf */
+  crown?: boolean;
 }
 
 export const RAUPE_KINDS: Record<string, RaupeKind> = {
@@ -54,6 +58,18 @@ export const RAUPE_KINDS: Record<string, RaupeKind> = {
   // Rostrot mit dunklen Bändern und längeren dunklen Stacheln – schon etwas wehrhafter
   rostraupe: { name: 'Rostraupe', level: 7, body: [20, 54, 48], spots: [36, 70, 66], belly: [26, 40, 64], spike: [20, 26, 28], spikeTip: [30, 20, 52], spikeLen: 3.6, scale: 1.75 },
 };
+
+/**
+ * Familienboss, Phase 1: die Borstenmutter. Gebaut in Raupengröße und dann mit BOSS_SCALE vergrößert,
+ * damit Einspinnen und Riesenkokon genau zusammenpassen. Ihre Glieder tragen gedämpft die Farben
+ * aller drei Raupen, am Kopf sitzt ein Kranz aus langen hellen Stacheln.
+ */
+export const BORSTENMUTTER: RaupeKind = {
+  name: 'Borstenmutter', level: 15, body: [76, 24, 40], spots: [44, 58, 66], belly: [70, 18, 58], spike: [44, 24, 80], spikeTip: [40, 18, 92], spikeLen: 3.0, scale: 1.45,
+  bands: [[98, 34, 44], [272, 20, 46], [20, 42, 42]], crown: true,
+};
+/** So viel größer als die gewöhnliche Familie sind Borstenmutter, Riesenkokon und Dämmerkönigin. */
+export const BOSS_SCALE = 2.7;
 
 /** Haltung einer Raupe in einem Bild. */
 interface Crawl {
@@ -137,7 +153,8 @@ export function buildRaupe(kind: RaupeKind, anim: MonsterAnim, f: number, spin =
   segs.forEach((c, i) => {
     const head = i === SEGMENTS - 1;
     const rad = head ? headR : r * (0.82 + 0.18 * Math.min(1, i / 2));
-    E(c, [rad, rad * 0.92, rad * 1.02], head ? 'head' : (p) => m(p, c, rad), gB);
+    const band = kind.bands ? `band${i % 3}` : 'body';
+    E(c, [rad, rad * 0.92, rad * 1.02], head ? 'head' : (p) => (m(p, c, rad) === 'body' ? band : m(p, c, rad)), gB);
     // Füßchen unter jedem Glied
     if (!head && P.curl < 0.5 && spin < 0.3) for (const sd of [-1, 1]) S([sd * rad * 0.5, Math.max(0.7, c[1] - rad * 0.9), c[2]], 0.9 * K, 'leg', gB);
   });
@@ -158,6 +175,17 @@ export function buildRaupe(kind: RaupeKind, anim: MonsterAnim, f: number, spin =
   });
   // Kopf: zwei kurze Fühlerstummel
   const hc = segs[SEGMENTS - 1];
+  // Familienboss: Kranz aus langen Stacheln, fächerförmig nach oben und hinten
+  if (kind.crown) {
+    for (let k = 0; k < 7; k++) {
+      const a = ((k - 3) / 3) * 0.95;
+      const d = norm([Math.sin(a) * 0.9, 1, -0.55 - Math.cos(a) * 0.2]);
+      const base = add(hc, d, headR * 0.75), mid = add(base, d, kind.spikeLen * K * 1.3), tip = add(base, d, kind.spikeLen * K * (2.4 - Math.abs(k - 3) * 0.2));
+      const g = G();
+      chain(base, mid, 0.9 * K, 0.6 * K, 'spike', g);
+      chain(mid, tip, 0.6 * K, 0.2 * K, 'spikeTip', g);
+    }
+  }
   for (const sd of [-1, 1]) {
     const a = add(hc, norm([sd * 0.5, 0.8, 0.35]), headR * 0.85);
     chain(a, add(a, norm([sd * 0.35, 1, 0.5]), 2.2 * K), 0.6 * K, 0.4 * K, 'spike', G());
@@ -182,6 +210,7 @@ export function buildRaupe(kind: RaupeKind, anim: MonsterAnim, f: number, spin =
       body: mat(kind.body, { shine: true }), head: mat([kind.body[0], kind.body[1], kind.body[2] + 6], { shine: true }), spot: mat(kind.spots), belly: mat(kind.belly),
       spike: mat(kind.spike), spikeTip: mat(kind.spikeTip), leg: mat([kind.body[0], kind.body[1] * 0.6, kind.body[2] * 0.55]),
       silk: mat([44, 26, 84], { shine: true }), silkLine: mat([40, 20, 70]), eye: mat([250, 22, 14]),
+      ...(kind.bands ? { band0: mat(kind.bands[0], { shine: true }), band1: mat(kind.bands[1], { shine: true }), band2: mat(kind.bands[2], { shine: true }) } : {}),
     },
     anchor: 0,
     weaponG: new Set(),
@@ -302,7 +331,7 @@ const MOTH_POSES: Record<MonsterAnim, Flight[]> = {
   die: [FL(1.2, 15), FL(0.5, 10), FL(0.1, 5), FL(0, 2), FL(-0.05, 1.6, { eyes: false })],
 };
 
-export function buildFalter(anim: MonsterAnim, f: number): Figure {
+export function buildFalter(anim: MonsterAnim, f: number, look: { mats?: Record<string, Material>; spot?: number } = {}): Figure {
   const P = MOTH_POSES[anim][Math.min(f, MOTH_POSES[anim].length - 1)];
   const { prims, G, S, E, chain } = kit();
   const H = P.h, Z = P.fwd;
@@ -338,9 +367,9 @@ export function buildFalter(anim: MonsterAnim, f: number): Figure {
         const rr = Math.hypot(s, t);
         if (rr > 0.9) return 'wingEdge';
         if (w.spot) {
-          const d = Math.hypot(s - 0.3, t - 0.05);
-          if (d < 0.1) return 'wingSpotCore';
-          if (d < 0.24) return 'wingSpot';
+          const d = Math.hypot(s - 0.3, t - 0.05), k = look.spot ?? 1;
+          if (d < 0.1 * k) return 'wingSpotCore';
+          if (d < 0.24 * k) return 'wingSpot';
         }
         return s < -0.42 ? 'wingBase' : 'wing';
       };
@@ -350,7 +379,7 @@ export function buildFalter(anim: MonsterAnim, f: number): Figure {
   return {
     prims,
     eyes: [],
-    mats: MOTH_MATS,
+    mats: look.mats ?? MOTH_MATS,
     anchor: 0,
     weaponG: new Set(),
     fx: P.star ? { star: [0, H, Z + 6] } : {},
@@ -358,15 +387,67 @@ export function buildFalter(anim: MonsterAnim, f: number): Figure {
   };
 }
 
+// ---------------------------------------------------------------- Familienboss
+
+/** Dämmerkönigin: dieselben gedämpften Töne wie der Falter, nur dunkler, mit großen Augenflecken. */
+const QUEEN_MATS: Record<string, Material> = {
+  wing: mat([318, 18, 46]),
+  wingBase: mat([30, 30, 52]),
+  wingEdge: mat([300, 16, 26], { edge: true }),
+  wingSpot: mat([40, 50, 64]),
+  wingSpotCore: mat([290, 26, 16]),
+  mothBody: mat([272, 14, 22], { shine: true }),
+  mothFur: mat([36, 24, 62]),
+  mothEye: mat([350, 26, 22], { shine: true }),
+};
+
+/**
+ * Vergrößert eine fertige Figur maßstabsgetreu – Formen, Muster, Augen und Effekte. Muster und
+ * Ausschnitte rechnen weiter in der Originalgröße, damit alles genau so aussieht, nur größer.
+ */
+export function scaleFigure(fig: Figure, k: number): Figure {
+  const sc = (v: Vec3): Vec3 => [v[0] * k, v[1] * k, v[2] * k];
+  const back = (v: Vec3): Vec3 => [v[0] / k, v[1] / k, v[2] / k];
+  const m = (spec: MatSpec): MatSpec => (typeof spec === 'function' ? (p: Vec3) => spec(back(p)) : spec);
+  return {
+    ...fig,
+    prims: fig.prims.map((p) =>
+      p.t === 's'
+        ? { ...p, c: sc(p.c), r: p.r * k, m: m(p.m) }
+        : { ...p, c: sc(p.c), R: sc(p.R), m: m(p.m), clip: p.clip ? (q: Vec3) => p.clip!(back(q)) : p.clip },
+    ),
+    eyes: fig.eyes.map((e) => ({ p: sc(e.p), c: sc(e.c) })),
+    mouth: fig.mouth ? { p: sc(fig.mouth.p), c: sc(fig.mouth.c) } : undefined,
+    fx: { ...fig.fx, star: fig.fx.star ? sc(fig.fx.star) : fig.fx.star },
+    eyeScale: k >= 2 ? 2 : fig.eyeScale,
+  };
+}
+
+export const buildBorstenmutter = (anim: MonsterAnim, f: number, spin = 0): Figure => scaleFigure(buildRaupe(BORSTENMUTTER, anim, f, spin), BOSS_SCALE);
+export const buildRiesenkokon = (anim: MonsterAnim, f: number, hatch = 0): Figure => {
+  const fig = scaleFigure(buildKokon(anim, f, hatch), BOSS_SCALE);
+  // beim Schlüpfen zeigen sich die dunkleren Flügel der Königin
+  return { ...fig, mats: { ...fig.mats, ...QUEEN_MATS } };
+};
+export const buildDaemmerkoenigin = (anim: MonsterAnim, f: number): Figure => scaleFigure(buildFalter(anim, f, { mats: QUEEN_MATS, spot: 1.45 }), BOSS_SCALE);
+
 // ---------------------------------------------------------------- Bildzeiten
 
 const RAUPE_MS: Record<MonsterAnim, number[]> = { idle: [320, 320, 320, 320], move: [120, 120, 120, 120, 120, 120], attack: [220, 240, 80, 380], hurt: [130, 180], die: [140, 180, 200, 260, 600] };
 const KOKON_MS: Record<MonsterAnim, number[]> = { idle: [520, 420, 620, 420], move: [520, 420, 620, 420], attack: [520, 420, 620, 420], hurt: [120, 200], die: [160, 180, 220, 260, 600] };
 const FALTER_MS: Record<MonsterAnim, number[]> = { idle: [110, 90, 110, 90], move: [80, 70, 80, 70], attack: [160, 200, 70, 360], hurt: [110, 170], die: [140, 170, 200, 240, 600] };
 
+const BOSS_SIZE = { w: 160, h: 140, originX: 80 };
+const slower = (ms: Record<MonsterAnim, number[]>, k = 1.45): Record<MonsterAnim, number[]> =>
+  Object.fromEntries(Object.entries(ms).map(([a, v]) => [a, v.map((x) => Math.round(x * k))])) as Record<MonsterAnim, number[]>;
+
 /** Die Familie in derselben Form wie die Glibber (für Vorschau und später das Spiel). */
 export const INSECT_MONSTERS: Record<string, MonsterDef> = {
   ...Object.fromEntries(Object.entries(RAUPE_KINDS).map(([id, k]) => [id, { ms: RAUPE_MS, build: (a: MonsterAnim, f: number) => buildRaupe(k, a, f) }])),
   seidenkokon: { ms: KOKON_MS, build: (a, f) => buildKokon(a, f) },
   daemmerfalter: { ms: FALTER_MS, build: (a, f) => buildFalter(a, f) },
+  // Familienboss in drei Gestalten; große Bilder, gemächlichere Bewegungen
+  borstenmutter: { ms: slower(RAUPE_MS), build: (a, f) => buildBorstenmutter(a, f), size: BOSS_SIZE },
+  riesenkokon: { ms: slower(KOKON_MS), build: (a, f) => buildRiesenkokon(a, f), size: BOSS_SIZE },
+  daemmerkoenigin: { ms: slower(FALTER_MS, 1.25), build: (a, f) => buildDaemmerkoenigin(a, f), size: BOSS_SIZE },
 };

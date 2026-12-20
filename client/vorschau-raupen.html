@@ -47,6 +47,8 @@
       .meta { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 4px; background: var(--grass); border-radius: 12px; padding: 10px; border: 1px solid var(--line); }
       .meta .cell { width: 118px; } .meta .cell canvas { width: 118px; aspect-ratio: 64 / 70; }
       .arrow { align-self: center; margin-bottom: 30px; font-size: 22px; color: #3d4935; font-weight: 700; }
+      .meta.boss .cell { width: 132px; } .meta.boss .cell canvas { width: 132px; aspect-ratio: 160 / 130; }
+      #boss-scene { display: block; width: 100%; height: clamp(260px, 44vh, 420px); image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); }
       #meta-anim { display: block; width: 100%; max-width: 420px; height: auto; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); }
     </style>
   </head>
@@ -62,6 +64,10 @@
       <p class="muted">Ab und zu – selten – hält eine Raupe inne, richtet sich auf und spinnt sich ein. Der neue Kokon pulsiert eine Weile; nach fünf Minuten reißt er oben auf und ein Dämmerfalter schlüpft, wenn ihn vorher niemand erledigt. Kokons, die von Anfang an auf der Karte stehen, schlüpfen nicht – sie stehen nur da.</p>
       <div class="meta" id="meta"></div>
       <canvas id="meta-anim" aria-label="Die Verwandlung als Endlosschleife: Raupe, Einspinnen, Kokon, Schlüpfen, Falter"></canvas>
+      <h2>Der Familienboss: Borstenmutter</h2>
+      <p class="muted">Ein Kampf in drei Gestalten, wie die Verwandlung der Familie: Die Borstenmutter kriecht träge, ruft Raupen herbei und spuckt klebrige Seide, die kurz verlangsamt. Bei halber HP spinnt sie sich ein – der Riesenkokon nimmt kaum Schaden, während ihm Raupen zu Hilfe eilen. Nach etwa 20 Sekunden reißt er auf und die Dämmerkönigin schlüpft: schnell, schwer zu treffen, und ihr Flügelstaub lässt Figuren in der Nähe kurz öfter danebenschlagen. Taucht etwa alle zwei Stunden auf einer Lichtung am Waldrand auf.</p>
+      <div class="meta boss" id="boss-phases"></div>
+      <canvas id="boss-scene" aria-label="Kampf gegen die Borstenmutter als Endlosschleife: Seidenspucke, Einspinnen mit Helfern, Schlüpfen der Dämmerkönigin und Flügelstaub"></canvas>
       <h2>Einzeln ansehen</h2>
       <div class="controls"><div class="group" id="kinds"><span>Art</span></div></div>
       <div class="facts" id="facts"></div>
