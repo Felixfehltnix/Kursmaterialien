@@ -5,11 +5,18 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { type ClientMessage, SERVER_PORT, type ServerMessage, TICK_MS } from '../../shared/src/index.js';
+import { AccountStore } from './accounts.js';
 import { Game } from './game.js';
+import { Sessions } from './session.js';
 
 const port = Number(process.env.PORT ?? SERVER_PORT);
 const publicDir = resolve(process.env.PUBLIC_DIR ?? 'dist/client');
 const game = new Game(Number(process.env.SEED ?? 1907));
+// Konten liegen in DATA_DIR/accounts.json. Anmeldepflicht nur mit SWIFT_LOGIN=1 –
+// solange wir entwickeln, geht es ohne Anmeldung direkt ins Spiel.
+const store = new AccountStore(join(resolve(process.env.DATA_DIR ?? 'data'), 'accounts.json'));
+const sessions = new Sessions(game, store, process.env.SWIFT_LOGIN === '1');
+const AUTOSAVE_MS = 60_000;
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -40,29 +47,32 @@ const server = createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 wss.on('connection', (ws) => {
-  // Die Figur betritt die Welt erst mit der ersten Nachricht `join` (Name und Aussehen).
-  let id: number | null = null;
-  const conn = {
+  // Erst `hello` (Anmeldung nötig?), dann je nach Modus anmelden und Figur wählen oder direkt `join`.
+  const session = sessions.open({
     send: (msg: ServerMessage) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
     },
-  };
+  });
   ws.on('message', (data) => {
+    let msg: ClientMessage;
     try {
-      const msg = JSON.parse(String(data)) as ClientMessage;
-      if (id === null) {
-        if (msg.t === 'join') id = game.join(conn, { name: msg.name, look: msg.look });
-        return;
-      }
-      game.handle(id, msg);
+      msg = JSON.parse(String(data)) as ClientMessage;
     } catch {
-      // Ungültige Nachricht ignorieren
+      return; // Ungültige Nachricht ignorieren
     }
+    session.handle(msg).catch((err: unknown) => console.error('Fehler in der Sitzung:', err));
   });
-  ws.on('close', () => {
-    if (id !== null) game.leave(id);
-  });
+  ws.on('close', () => session.close());
 });
 
 setInterval(() => game.tick(), TICK_MS);
-server.listen(port, () => console.log(`Swift-Tuttle-Server läuft auf Port ${port}`));
+setInterval(() => sessions.saveAll(), AUTOSAVE_MS);
+// Beim Beenden alles sichern
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(sig, () => {
+    sessions.saveAll();
+    store.flush();
+    process.exit(0);
+  });
+}
+server.listen(port, () => console.log(`Swift-Tuttle-Server läuft auf Port ${port}${sessions.requireLogin ? ' (mit Anmeldung)' : ' (ohne Anmeldung, Entwicklung)'}`));

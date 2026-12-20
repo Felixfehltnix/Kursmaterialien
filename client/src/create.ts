@@ -31,7 +31,10 @@ export function saveCharacter(c: Character): void {
 const HAIR_SWATCHES = [28, 12, 45, 0, 200, 270, 120, 330];
 
 /** Zeigt die Erstellung und liefert die fertige Figur. */
-export function createCharacter(previous: Character | null): Promise<Character> {
+export function createCharacter(previous: Character | null): Promise<Character>;
+/** Mit `cancellable` gibt es einen Knopf „Zurück“; dann kommt null zurück. */
+export function createCharacter(previous: Character | null, cancellable: true, goLabel?: string): Promise<Character | null>;
+export function createCharacter(previous: Character | null, cancellable = false, goLabel = 'Losspielen'): Promise<Character | null> {
   return new Promise((resolve) => {
     const look: Look = previous ? { ...previous.look } : defaultLook('m');
     let hairPicked = previous !== null;
@@ -53,7 +56,7 @@ export function createCharacter(previous: Character | null): Promise<Character> 
           </div>
         </div>
         <p class="create-note muted">Die Kleidung hängt an der Klasse: Am Anfang trägt jede Figur das Novice-Gewand.</p>
-        <div class="create-foot"><span class="create-error" aria-live="polite"></span><button type="button" class="primary" id="create-go">Losspielen</button></div>
+        <div class="create-foot"><span class="create-error" aria-live="polite"></span>${cancellable ? '<button type="button" id="create-back">Zurück</button>' : ''}<button type="button" class="primary" id="create-go">${goLabel}</button></div>
       </div>`;
     document.body.append(root);
 
@@ -179,6 +182,11 @@ export function createCharacter(previous: Character | null): Promise<Character> 
       resolve({ name, look: sanitizeLook(look) });
     };
     root.querySelector('#create-go')!.addEventListener('click', finish);
+    root.querySelector('#create-back')?.addEventListener('click', () => {
+      cancelAnimationFrame(raf);
+      root.remove();
+      resolve(null);
+    });
     nameInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') finish();
     });

@@ -1,5 +1,6 @@
 // Nachrichten zwischen Client und Server (JSON über WebSocket).
 
+import type { CharacterSummary } from './accounts.js';
 import type { EquipSlot, GroundItem, InvItem } from './items.js';
 import type { Look } from './look.js';
 import type { Derived, StatKey, Stats } from './stats.js';
@@ -90,10 +91,26 @@ export type ServerMessage =
   | { t: 'self'; self: SelfState }
   | { t: 'info'; text: string }
   /** Ladenfenster öffnen: die Figur steht jetzt bei der Händlerin */
-  | { t: 'shop'; shop: string; npc: number };
+  | { t: 'shop'; shop: string; npc: number }
+  /** Erste Nachricht nach dem Verbinden: Ist eine Anmeldung nötig? */
+  | { t: 'hello'; login: boolean }
+  /** Angemeldet: Konto, Schlüssel zum Wiederverbinden und die Figuren */
+  | { t: 'auth'; account: string; token: string; characters: CharacterSummary[] }
+  | { t: 'authError'; text: string }
+  /** Neue Figurenliste (nach Erstellen oder Löschen) */
+  | { t: 'chars'; characters: CharacterSummary[] };
 
 export type ClientMessage =
+  /** Ohne Anmeldung (Entwicklung, Einzelspieler): direkt mit Name und Aussehen in die Welt */
   | { t: 'join'; name: string; look: Look }
+  | { t: 'register'; account: string; password: string }
+  | { t: 'login'; account: string; password: string }
+  /** Nach einem Verbindungsabbruch mit dem Schlüssel aus `auth` wieder anmelden */
+  | { t: 'resume'; token: string }
+  | { t: 'createChar'; slot: number; name: string; look: Look }
+  | { t: 'deleteChar'; id: string }
+  /** Mit einer Figur des Kontos die Welt betreten */
+  | { t: 'play'; id: string }
   | { t: 'equip'; uid: number }
   | { t: 'unequip'; slot: EquipSlot }
   | { t: 'drop'; uid?: number; slot?: EquipSlot; count?: number }

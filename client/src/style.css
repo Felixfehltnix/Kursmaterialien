@@ -301,3 +301,31 @@ canvas.coin { width: 16px; height: 16px; image-rendering: pixelated; }
 .shop-deal { font: inherit; font-weight: 700; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--wood); background: var(--accent); color: #2b1e0c; cursor: pointer; }
 .shop-deal:disabled { opacity: 0.5; cursor: default; }
 .name-label.npc { color: #ffe7a8; }
+
+/* ---------- Anmeldung und Figurenauswahl ---------- */
+#account { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(60 74 58 / 0.55); padding: 16px; overflow: auto; z-index: 11; }
+#account[hidden] { display: none; }
+.account-card { position: static; width: min(380px, 100%); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; background: var(--paper-solid); }
+.account-card.chars { width: min(760px, 100%); }
+.account-card h1 { margin: 0; font-size: 22px; color: var(--wood); }
+.account-card p { margin: 0; }
+.account-row { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
+.account-row input { font: inherit; font-size: 15px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fffaf0; color: var(--ink); user-select: text; min-width: 0; }
+.account-error { color: var(--hp); font-weight: 600; min-height: 1.2em; }
+.account-foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
+.account-foot .confirm { margin-right: auto; font-weight: 600; }
+#account button { font: inherit; min-height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: #efe4c9; color: var(--ink); cursor: pointer; }
+#account button.primary { background: var(--wood); color: #fff8ea; border-color: var(--wood); font-weight: 700; min-height: 38px; padding: 0 18px; }
+#account button.danger { background: var(--hp); color: #fff; border-color: #8f3424; font-weight: 700; }
+#account button:focus-visible, #account input:focus-visible { outline: 2px solid var(--wood); outline-offset: 1px; }
+.chars-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.chars-head .muted { margin-right: auto; }
+.char-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 640px) { .char-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+#account button.char-slot { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 8px 4px; min-height: 230px; background: #b6c69a; border-radius: 8px; }
+#account button.char-slot canvas { width: 128px; max-width: 100%; height: auto; aspect-ratio: 64 / 100; image-rendering: pixelated; }
+#account button.char-slot b { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+#account button.char-slot small { color: #3d4935; }
+#account button.char-slot.empty { justify-content: center; background: #e6dcc0; border-style: dashed; }
+#account button.char-slot .plus { font-size: 36px; color: var(--muted); line-height: 1; }
+#account button.char-slot[aria-selected='true'] { border-color: var(--wood); box-shadow: 0 0 0 3px var(--accent); }

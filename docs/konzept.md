@@ -203,6 +203,18 @@ rasend schnell) – die Grenze sind die Statuspunkte, nicht die Formeln.
   den Holzknüppel (25) und den Holzschild (60) und verkauft Äpfel (15). Man spricht sie per
   Klick an; die Figur läuft hin, und das Ladenfenster öffnet sich. Wer weggeht, schließt es.
 
+## Konten
+
+- Jedes Konto hat bis zu **5 Figuren**. Ablauf: anmelden (oder Konto erstellen) → Figur wählen oder
+  in einem freien Platz neu anlegen → spielen. Figurennamen sind weltweit eindeutig.
+- Gespeichert werden Level, Erfahrung, Werte, Punkte, Inventar, Ausrüstung und Gambila – beim
+  Verlassen, jede Minute und beim Beenden des Servers. Man startet immer am Startpunkt.
+- Passwörter liegen nur als scrypt-Hash mit eigenem Salz vor. Nach mehreren Fehlversuchen wird
+  die Anmeldung kurz gesperrt. Jede Figur kann nur einmal gleichzeitig in der Welt sein.
+- **Vorbereitet, aber noch aus:** Solange wir entwickeln, geht es ohne Anmeldung direkt ins Spiel.
+  Eingeschaltet wird die Anmeldepflicht mit `SWIFT_LOGIN=1`; die Konten liegen in
+  `DATA_DIR/accounts.json` (Standard `data/`). Der Einzelspieler-Bau fragt nie nach einer Anmeldung.
+
 ## Fahrplan
 
 | Meilenstein | Inhalt | Stand |
@@ -211,7 +223,7 @@ rasend schnell) – die Grenze sind die Statuspunkte, nicht die Formeln.
 | 1b | Neue Spielfigur (Pixel, fünf Richtungen, Ebenen), Charaktererstellung, Schlag mit Comic-Effekten | ✅ |
 | 2 | Erste Monster mit KI, Erfahrung, Base- und Job-Level, Tod und Wiederbelebung | 🟡 Glibber-Familie (4 Arten, Zwischengegner), Erfahrung, Level, Umfallen und Aufstehen fertig; weitere Gegner offen |
 | 3 | Inventar, Beute, Ausrüstung mit sichtbarer Waffe, Schild und Kopfschmuck, Gewicht; eine kleine Siedlung mit Händler | 🟡 Inventar, Ausrüstung, Bodenbeute, Gewicht, Gambila und Marlas Obststand fertig; Siedlung offen |
-| 4 | Speichern (Konten, Figuren), mehrere Karten mit Übergängen | |
+| 4 | Speichern (Konten, Figuren), mehrere Karten mit Übergängen | 🟡 Konten mit 5 Figuren und Speichern vorbereitet (Anmeldepflicht noch aus); Karten offen |
 | 5 | Erste Klassen (Entwurf + Jobwechsel-Prüfung), Skillbäume | |
 | 6 | Gruppen, Chat, Emotes, Handel zwischen Spielern | |
 | 7 | Musik und Geräusche, Tageszeit und Wetter | |

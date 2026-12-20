@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { type EntityState, type GroundItem, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
+import { AccountScreens } from './account.js';
 import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
 import { EntityView } from './entities.js';
 import { GroundLayer } from './ground.js';
@@ -97,10 +98,26 @@ function addGround(g: GroundItem): void {
 let character: Character | null = null;
 // Einzelspieler-Bau (npm run build:offline) oder ?offline: Server läuft im Browser
 const OFFLINE = import.meta.env.MODE === 'offline' || new URLSearchParams(location.search).has('offline');
-const net = new (OFFLINE ? LocalNet : Net)(handle, (online) => hud.setOnline(online), () => {
-  // Bei jeder (Wieder-)Verbindung betritt die Figur die Welt neu
-  if (character) net.send({ t: 'join', name: character.name, look: character.look });
-});
+const net = new (OFFLINE ? LocalNet : Net)(handle, (online) => hud.setOnline(online));
+// Mit Anmeldepflicht: Anmeldung und Figurenauswahl (sonst bleibt das unsichtbar)
+const accounts = new AccountScreens((m) => net.send(m));
+let creating = false;
+
+/** Ohne Anmeldung (Entwicklung, Einzelspieler): Figur aus dem Browser oder neu erstellen, dann hinein. */
+function joinWithoutLogin(): void {
+  if (character) {
+    net.send({ t: 'join', name: character.name, look: character.look });
+    return;
+  }
+  if (creating) return;
+  creating = true;
+  void createCharacter(loadCharacter()).then((c) => {
+    creating = false;
+    character = c;
+    saveCharacter(c);
+    net.send({ t: 'join', name: c.name, look: c.look });
+  });
+}
 
 
 // ------------------------------------------------------------ Nachrichten
@@ -108,7 +125,22 @@ const net = new (OFFLINE ? LocalNet : Net)(handle, (online) => hud.setOnline(onl
 function handle(msg: ServerMessage): void {
   const now = performance.now();
   switch (msg.t) {
+    case 'hello':
+      // Bei jeder (Wieder-)Verbindung: entweder direkt hinein oder anmelden
+      if (msg.login) accounts.start();
+      else joinWithoutLogin();
+      return;
+    case 'auth':
+      accounts.onAuth(msg.account, msg.token, msg.characters);
+      return;
+    case 'authError':
+      accounts.onError(msg.text);
+      return;
+    case 'chars':
+      accounts.onChars(msg.characters);
+      return;
     case 'welcome': {
+      accounts.onWelcome();
       for (const e of entities.values()) e.dispose(scene);
       entities.clear();
       if (!world) {
@@ -527,11 +559,8 @@ function frame(now: number): void {
 
 requestAnimationFrame(frame);
 // Erst die Figur erstellen (oder die letzte übernehmen), dann verbinden
-void createCharacter(loadCharacter()).then((c) => {
-  character = c;
-  saveCharacter(c);
-  net.connect();
-});
+// Erst verbinden: Der Server sagt mit `hello`, ob eine Anmeldung nötig ist
+net.connect();
 
 // Nur im Entwicklungsmodus: Zugriff für automatische Tests und die Browser-Konsole
 if (import.meta.env.DEV) {

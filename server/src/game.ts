@@ -50,6 +50,7 @@ import {
   sanitizeLook,
   sanitizeName,
   statCost,
+  type CharacterProgress,
   SHOPS,
   SHOP_RANGE,
   MAX_GAMBILA,
@@ -232,6 +233,43 @@ export class Game {
     for (const def of Object.values(MONSTER_DEFS)) for (let i = 0; i < def.count; i++) this.spawnMonster(def.id);
   }
 
+  /** Gespeicherten Fortschritt übernehmen; Unbekanntes (z. B. entfernte Gegenstände) fällt weg. */
+  private restore(p: PlayerData, s: CharacterProgress): void {
+    const int = (v: unknown, lo: number, hi: number, d: number): number => (Number.isInteger(v) ? Math.max(lo, Math.min(hi, v as number)) : d);
+    p.baseLevel = int(s.baseLevel, 1, MAX_BASE_LEVEL, 1);
+    p.jobLevel = int(s.jobLevel, 1, 50, 1);
+    p.baseExp = int(s.baseExp, 0, Number.MAX_SAFE_INTEGER, 0);
+    p.jobExp = int(s.jobExp, 0, Number.MAX_SAFE_INTEGER, 0);
+    p.skillPoints = int(s.skillPoints, 0, 999, 0);
+    p.statPoints = int(s.statPoints, 0, 9999, 0);
+    for (const k of STAT_KEYS) p.stats[k] = int(s.stats?.[k], 1, STAT_MAX, p.stats[k]);
+    p.gambila = int(s.gambila, 0, MAX_GAMBILA, 0);
+    const known = (i: InvItem | undefined): i is InvItem => !!i && !!ITEMS[i.itemId] && Number.isInteger(i.count) && i.count > 0;
+    for (const i of s.inventory ?? []) if (known(i)) p.inventory.push({ uid: p.nextUid++, itemId: i.itemId, count: i.count });
+    for (const slot of EQUIP_SLOTS) {
+      const i = s.equipment?.[slot];
+      if (known(i)) p.equipment[slot] = { uid: p.nextUid++, itemId: i.itemId, count: 1 };
+    }
+  }
+
+  /** Fortschritt einer Figur zum Speichern (null, wenn es sie nicht gibt). */
+  progressOf(id: number): CharacterProgress | null {
+    const p = this.entities.get(id)?.player;
+    if (!p) return null;
+    return {
+      baseLevel: p.baseLevel,
+      jobLevel: p.jobLevel,
+      baseExp: p.baseExp,
+      jobExp: p.jobExp,
+      skillPoints: p.skillPoints,
+      stats: { ...p.stats },
+      statPoints: p.statPoints,
+      inventory: p.inventory.map((i) => ({ ...i })),
+      equipment: Object.fromEntries(Object.entries(p.equipment).map(([k, v]) => [k, { ...v }])),
+      gambila: p.gambila,
+    };
+  }
+
   private add(e: Omit<Entity, 'id' | 'sitting' | 'dead' | 'walk' | 'headDir'>): Entity {
     const ent: Entity = { ...e, id: this.nextId++, headDir: e.dir, sitting: false, dead: false, walk: null };
     this.entities.set(ent.id, ent);
@@ -248,7 +286,7 @@ export class Game {
 
   // ------------------------------------------------------------ Verbindungen
 
-  join(conn: Connection, opts: { name?: unknown; look?: unknown } = {}): number {
+  join(conn: Connection, opts: { name?: unknown; look?: unknown; progress?: CharacterProgress } = {}): number {
     const stats: Stats = { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 };
     const player: PlayerData = {
       conn,
@@ -274,9 +312,12 @@ export class Game {
       nextActionAt: 0,
       lastRepathAt: 0,
     };
-    // Startausrüstung: Holzknüppel in der rechten Hand und ein paar Äpfel
-    player.equipment.right = { uid: player.nextUid++, itemId: 'holzknueppel', count: 1 };
-    this.addItem(player, 'apfel', 5);
+    if (opts.progress) this.restore(player, opts.progress);
+    else {
+      // Startausrüstung: Holzknüppel in der rechten Hand und ein paar Äpfel
+      player.equipment.right = { uid: player.nextUid++, itemId: 'holzknueppel', count: 1 };
+      this.addItem(player, 'apfel', 5);
+    }
     player.sp = player.derived.maxSp;
     const spawn = this.map.playerSpawn;
     const e = this.add({

@@ -24,6 +24,8 @@ export class LocalNet {
     }
     this.onStatus(true);
     this.onOpen();
+    // Einzelspieler: nie eine Anmeldung
+    queueMicrotask(() => this.onMessage({ t: 'hello', login: false }));
   }
 
   serverNow(): number {
