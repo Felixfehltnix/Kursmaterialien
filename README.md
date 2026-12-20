@@ -21,7 +21,7 @@ auf Marla am Obststand (Nordende des Wegs) zum Handeln.
 Linke Maustaste gedrückt halten: Die Figur folgt dem Mauszeiger. Im Sitzen oder mit gedrückter
 Shift-Taste dreht ein Klick nur die Blickrichtung: erst den Kopf, beim nächsten Klick den Körper.
 `1`–`9` Skillleiste (Tasten änderbar), `X` hinsetzen, `A` Werte, `I` Inventar, `S` Skillbuch, `O` Optionen,
-rechte Maustaste Kamera drehen, Mausrad Zoom.
+rechte Maustaste Kamera drehen (Doppelklick rechts: zurück zur Startansicht), Mausrad Zoom.
 
 ## Weitere Befehle
 

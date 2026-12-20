@@ -30,6 +30,11 @@ scene.fog = new THREE.Fog(FOG, 26, 62);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 200);
 const cam = { yaw: 0, pitch: 0.92, dist: 20, target: new THREE.Vector3(36, 0, 60) };
+/** Startansicht der Kamera; Doppel-Rechtsklick fährt sanft dorthin zurück */
+const CAM_START = { yaw: 0, pitch: 0.92, dist: 20 };
+const CAM_RESET_MS = 350;
+let camReset: { at: number; yaw: number; pitch: number; dist: number } | null = null;
+let lastRight = { at: -1e9, x: 0, y: 0 };
 
 let world: World | null = null;
 let myId = -1;
@@ -345,6 +350,14 @@ canvas.addEventListener('drop', (e) => {
 });
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button === 2) {
+    // Doppel-Rechtsklick: Kamera zurück in die Startansicht
+    const now = performance.now();
+    if (now - lastRight.at < 400 && Math.hypot(e.clientX - lastRight.x, e.clientY - lastRight.y) < 10) {
+      // auf dem kürzesten Weg zurückdrehen
+      const yaw = cam.yaw - Math.round((cam.yaw - CAM_START.yaw) / (Math.PI * 2)) * Math.PI * 2;
+      camReset = { at: now, yaw, pitch: cam.pitch, dist: cam.dist };
+      lastRight = { at: -1e9, x: 0, y: 0 };
+    } else lastRight = { at: now, x: e.clientX, y: e.clientY };
     dragging = true;
     lastX = e.clientX;
     canvas.setPointerCapture(e.pointerId);
@@ -396,6 +409,7 @@ canvas.addEventListener('pointermove', (e) => {
     hold.y = e.clientY;
   }
   if (dragging) {
+    if (e.clientX !== lastX) camReset = null; // selbst drehen bricht die Rückfahrt ab
     cam.yaw -= (e.clientX - lastX) * 0.008;
     lastX = e.clientX;
     return;
@@ -418,12 +432,13 @@ canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
+    camReset = null;
     cam.dist = Math.max(9, Math.min(34, cam.dist * Math.exp(e.deltaY * 0.001)));
   },
   { passive: false },
 );
 window.addEventListener('keydown', (e) => {
-  if (e.repeat || !character || e.target instanceof HTMLInputElement) return;
+  if (e.repeat || myId < 0 || e.target instanceof HTMLInputElement) return;
   if (options.busy) return;
   const slot = skillbar.slotForKey(e.key);
   if (slot >= 0) {
@@ -508,6 +523,13 @@ function frame(now: number): void {
     // Kamera folgt weich der eigenen Figur
     cam.target.lerp(new THREE.Vector3(me.pos.x, world.heightAt(me.pos.x, me.pos.y), me.pos.y), 0.12);
     world.follow(cam.target.x, cam.target.z);
+  }
+  if (camReset) {
+    const k = Math.min(1, (now - camReset.at) / CAM_RESET_MS), ease = 1 - (1 - k) ** 3;
+    cam.yaw = THREE.MathUtils.lerp(camReset.yaw, CAM_START.yaw, ease);
+    cam.pitch = THREE.MathUtils.lerp(camReset.pitch, CAM_START.pitch, ease);
+    cam.dist = THREE.MathUtils.lerp(camReset.dist, CAM_START.dist, ease);
+    if (k >= 1) camReset = null;
   }
   const horiz = Math.cos(cam.pitch) * cam.dist;
   camera.position.set(
