@@ -114,11 +114,28 @@ Wesen und einen eigenen Stil.
 
 Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stats.ts`.
 
+**Grundsatz:** Die Mechanik folgt dem klassischen Vorbild. Die einzige feste Grenze ist 99 je Wert;
+sonst gibt es keine Deckel. Wer sich spezialisiert, soll in seiner Richtung absurd stark werden
+können (ein STR-Riese mit Zweihandknüppel trifft selten, aber gewaltig; ein AGI-Wirbel schlägt
+rasend schnell) – die Grenze sind die Statuspunkte, nicht die Formeln.
+
+- **Angriffstempo:** Jede Waffenart hat ein Grundtempo (Dolch flink, Zweihandknüppel träge).
+  Pause = Grundtempo × (1 − AGI/250 − DEX/1000) × 20 ms; Tempo-Boni (später Kerne) kürzen weiter.
+  Anders als im Vorbild gibt es keine Obergrenze beim Tempo (dort ASPD 190).
+- **Schaden:** Status-ATK = STR + (STR/10)² + DEX/5 + LUK/5, dazu der Waffenwurf zwischen der
+  DEX-Untergrenze und dem Waffen-ATK.
+- **Verteidigung:** Rüstungs-DEF zieht Prozent ab, VIT zieht zusätzlich einen gewürfelten Rest ab.
+- **Treffen:** HIT = Level + DEX, FLEE = Level + AGI, Trefferchance 80 + HIT − FLEE (5–95 %).
+  LUK gibt glückliches Ausweichen (1 + LUK/10 %), das auch kritische Treffer abfängt.
+- **Kritisch:** 1 + LUK × 0,3 %. Kritische Treffer treffen immer, würfeln die Waffe voll aus und
+  ignorieren jede Verteidigung.
+
 ## Kampf (Stand Meilenstein 1)
 
 - Klicken zum Angreifen, danach automatische Schläge im Takt des Angriffstempos.
-- Trefferchance aus HIT gegen FLEE (5–95 %), kritische Treffer ignorieren die Verteidigung.
-- Schaden schwankt um ±10 %, Verteidigung wird abgezogen, mindestens 1.
+- Formeln nach klassischem Vorbild (siehe „Werte“), mindestens 1 Schaden.
+- Trefferanzeige: weiße Zahlen, kritische Treffer gelb auf rotem Zackenstern, „Miss“ bei Fehlschlägen,
+  Schaden an der eigenen Figur rot.
 - Novice-Fähigkeiten: **Wuchtschlag** (160 % Schaden für 6 SP) und **Erste Hilfe** (heilt 5 HP und
   4 % der maximalen HP für 3 SP) – die eigene Fertigkeit des Novice, damit er ohne Tränke im Wald
   überlebt.
@@ -152,7 +169,7 @@ Ein Wert kostet `2 + floor((Wert − 1) / 10)` Punkte. Formeln: `shared/src/stat
 - **Beute:** Jeder Gegner hat eine eigene, kleine Droptabelle, kein Gegner kann alles fallen lassen.
   Wer etwas Bestimmtes sucht, muss den richtigen Gegner jagen. Details und erste Gegner:
   [gegner.md](gegner.md).
-- Jede Waffe bekommt ihr eigenes Angriffstempo: schwere Zweihandwaffen schlagen deutlich langsamer.
+- Jede Waffenart hat ihr eigenes Grundtempo: schwere Zweihandwaffen schlagen deutlich langsamer.
 - Ausrüstung kann Sockel für Fundstücke haben und verfeinert werden.
 - Jede Klasse darf nur bestimmte Waffenarten tragen. Waffenarten: Dolch, Einhandschwert,
   Zweihandschwert, Knüppel, Zweihandknüppel, Streitkolben, Axt, Stab, Bogen; weitere folgen mit den Klassen.

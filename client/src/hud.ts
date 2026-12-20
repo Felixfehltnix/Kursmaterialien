@@ -105,11 +105,12 @@ export class Hud {
       <div class="stats-grid">
         <div class="stats-col">${rows}<div class="points">Punkte übrig: <b>${s.statPoints}</b></div></div>
         <div class="stats-col derived">
-          <div><span>ATK</span><b>${d.atk}</b></div>
-          <div><span>DEF</span><b>${d.def}</b></div>
+          <div title="Aus den Werten + Waffe"><span>ATK</span><b>${d.statusAtk} + ${d.weaponAtk}</b></div>
+          <div title="Rüstung (Prozent) + VIT"><span>DEF</span><b>${d.def} + ${d.softDef}</b></div>
           <div><span>HIT</span><b>${d.hit}</b></div>
-          <div><span>FLEE</span><b>${d.flee}</b></div>
+          <div title="Ausweichen + glücklich ausweichen"><span>FLEE</span><b>${d.flee} + ${d.lucky}</b></div>
           <div><span>CRIT</span><b>${d.crit} %</b></div>
+          <div title="Angriffstempo (höher = schneller)"><span>ASPD</span><b>${d.aspd}</b></div>
           <div><span>Schläge/s</span><b>${aps}</b></div>
         </div>
       </div>`;

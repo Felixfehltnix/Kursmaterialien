@@ -592,7 +592,7 @@ export class Game {
     if (jobExpToNext('Novice', p.jobLevel) === 0) p.jobExp = 0;
     if (baseUp) {
       // Neues Level: Werte neu berechnen und vollständig erholen
-      p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef });
+      p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: e.look?.weapon });
       e.maxHp = p.derived.maxHp;
       e.hp = e.maxHp;
       p.sp = p.derived.maxSp;
@@ -818,9 +818,10 @@ export class Game {
     m.nextAttackAt = now + m.def.attackDelay;
     e.dir = directionTo(e.x, e.y, t.x, t.y);
     e.headDir = e.dir;
+    // Gegner würfeln ihre ATK-Spanne; die Figur verteidigt mit Rüstung (Prozent), VIT und Glück
     const [lo, hi] = m.def.atk;
-    const attacker = { atk: (lo + hi) / 2, hit: m.def.hit, crit: 1, maxHp: 0, maxSp: 0, def: 0, flee: 0, attackDelay: m.def.attackDelay, hpRegen: 0, spRegen: 0 };
-    const res = physicalAttack(attacker, { def: p.derived.def, flee: p.derived.flee }, this.rand, factor);
+    const attacker = { statusAtk: 0, weaponAtk: hi, minWeaponAtk: lo, hit: m.def.hit, crit: 1 };
+    const res = physicalAttack(attacker, { def: p.derived.def, flee: p.derived.flee, vit: p.stats.vit, lucky: p.derived.lucky }, this.rand, factor);
     this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill });
     if (!res.miss) {
       t.hp = Math.max(0, t.hp - res.damage);
@@ -971,7 +972,7 @@ export class Game {
     });
     const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 1;
     const spRatio = p.derived.maxSp > 0 ? p.sp / p.derived.maxSp : 1;
-    p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef });
+    p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: e.look?.weapon });
     e.maxHp = p.derived.maxHp;
     e.hp = Math.max(1, Math.round(e.maxHp * hpRatio));
     p.sp = Math.round(p.derived.maxSp * spRatio);
@@ -1327,7 +1328,7 @@ export class Game {
     p.statPoints -= cost;
     const hpRatio = e.hp / e.maxHp;
     const spRatio = p.sp / p.derived.maxSp;
-    p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef });
+    p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: e.look?.weapon });
     e.maxHp = p.derived.maxHp;
     e.hp = Math.round(e.maxHp * hpRatio);
     p.sp = Math.round(p.derived.maxSp * spRatio);

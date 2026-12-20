@@ -100,6 +100,33 @@ describe('Werte und Kampf', () => {
     expect(derive({ ...base, stats: { ...base.stats, vit: 40 } }).maxHp).toBeGreaterThan(d.maxHp);
   });
 
+  it('Waffen bringen ihr Grundtempo mit, AGI und DEX verkürzen die Pause', () => {
+    const slow = derive({ ...base, weapon: 'bigclub' }), quick = derive({ ...base, weapon: 'dagger' });
+    expect(slow.attackDelay).toBeGreaterThan(quick.attackDelay);
+    const agi = derive({ ...base, weapon: 'bigclub', stats: { ...base.stats, agi: 99 } });
+    expect(agi.attackDelay).toBeLessThan(slow.attackDelay * 0.65);
+    expect(derive({ ...base, stats: { ...base.stats, dex: 60 } }).attackDelay).toBeLessThan(derive(base).attackDelay);
+    // keine feste Obergrenze beim Tempo: mit Tempo-Boni (später Kerne) wird es beliebig schnell
+    const wild = derive({ ...base, weapon: 'dagger', stats: { ...base.stats, agi: 99, dex: 99 }, speedBonus: 0.8 });
+    expect(wild.attackDelay).toBeLessThan(150);
+    expect(wild.aspd).toBeGreaterThan(190);
+  });
+
+  it('STR wächst überproportional, DEX hebt den unteren Waffenwurf an', () => {
+    const s99 = derive({ ...base, stats: { ...base.stats, str: 99, dex: 0, luk: 0 } });
+    expect(s99.statusAtk).toBe(99 + 81);
+    expect(derive({ ...base, stats: { ...base.stats, dex: 3 } }).minWeaponAtk).toBe(3);
+    expect(derive({ ...base, stats: { ...base.stats, dex: 50 } }).minWeaponAtk).toBe(base.weaponAtk);
+  });
+
+  it('Rüstung zieht Prozent ab, VIT einen gewürfelten Rest', () => {
+    const d = derive(base);
+    const r = (): number => 0.5;
+    const plain = physicalAttack({ ...d, crit: 0 }, { def: 0, flee: 0 }, r).damage;
+    expect(physicalAttack({ ...d, crit: 0 }, { def: 50, flee: 0 }, r).damage).toBe(Math.round(plain / 2));
+    expect(physicalAttack({ ...d, crit: 0 }, { def: 0, flee: 0, vit: 40 }, r).damage).toBeLessThan(plain);
+  });
+
   it('Trefferchance liegt immer zwischen 5 und 95 %', () => {
     expect(hitChance(0, 500)).toBe(5);
     expect(hitChance(500, 0)).toBe(95);

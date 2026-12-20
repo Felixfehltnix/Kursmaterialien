@@ -1,6 +1,8 @@
 // Werte und abgeleitete Kampfwerte. Eigene Formeln, angelehnt an das klassische Gefühl:
 // sechs frei verteilbare Werte, jeder Punkt wird teurer, je höher der Wert ist.
 
+import type { WeaponKind } from './look.js';
+
 export type StatKey = 'str' | 'agi' | 'vit' | 'int' | 'dex' | 'luk';
 export const STAT_KEYS: readonly StatKey[] = ['str', 'agi', 'vit', 'int', 'dex', 'luk'];
 export type Stats = Record<StatKey, number>;
@@ -21,16 +23,37 @@ export function statCost(value: number): number {
   return 2 + Math.floor((value - 1) / 10);
 }
 
+/**
+ * Grundtempo je Waffenart in ASPD-Einheiten (Pause = Einheiten × 20 ms, wie im klassischen Vorbild).
+ * Leichte Waffen sind flink, schwere Zweihänder träge. AGI und DEX verkürzen die Pause anteilig.
+ */
+export const WEAPON_DELAY: Record<WeaponKind, number> = {
+  none: 50, dagger: 55, sword: 65, club: 65, staff: 65, mace: 70, bow: 75, axe: 80, greatsword: 85, bigclub: 95,
+};
+
 export interface Derived {
   maxHp: number;
   maxSp: number;
-  /** Angriff aus Werten plus Waffe */
+  /** Angriff gesamt (Anzeige) = Status-ATK + Waffen-ATK */
   atk: number;
+  /** Angriff aus den Werten: STR + (STR/10)² + DEX/5 + LUK/5 */
+  statusAtk: number;
+  /** Waffenschaden: gewürfelt zwischen minWeaponAtk und weaponAtk */
+  weaponAtk: number;
+  /** DEX hebt den unteren Wurf der Waffe an (ab DEX ≥ Waffen-ATK immer voller Schaden) */
+  minWeaponAtk: number;
+  /** Rüstungs-DEF in Prozent: so viel Schaden wird abgezogen */
   def: number;
+  /** Verteidigung aus VIT (Anzeigewert; im Kampf wird gewürfelt) */
+  softDef: number;
   hit: number;
   flee: number;
+  /** Glücklich ausgewichen: Chance in Prozent, wirkt auch gegen sichere Treffer */
+  lucky: number;
   /** Chance auf kritische Treffer in Prozent */
   crit: number;
+  /** Angriffstempo im klassischen Maß (höher = schneller); keine feste Obergrenze */
+  aspd: number;
   /** Zeit zwischen zwei Angriffen in ms */
   attackDelay: number;
   /** HP- und SP-Regeneration alle 4 s */
@@ -43,22 +66,38 @@ export interface Combatant {
   stats: Stats;
   weaponAtk: number;
   armorDef: number;
+  /** Waffenart in der rechten Hand (bestimmt das Grundtempo) */
+  weapon?: WeaponKind;
+  /** Tempo-Boni (z. B. später aus Kernen oder Tränken), als Anteil: 0,1 = 10 % kürzere Pause */
+  speedBonus?: number;
 }
 
+/** Werte nach dem klassischen Vorbild. Die einzige feste Grenze ist 99 je Wert. */
 export function derive(c: Combatant): Derived {
   const { str, agi, vit, int, dex, luk } = c.stats;
   const lvl = c.baseLevel;
   const maxHp = Math.floor((40 + lvl * 9) * (1 + vit / 100));
   const maxSp = Math.floor((10 + lvl * 2) * (1 + int / 100));
+  const statusAtk = str + Math.floor(str / 10) ** 2 + Math.floor(dex / 5) + Math.floor(luk / 5);
+  // Pause zwischen Schlägen: Grundtempo der Waffe, AGI kürzt stark, DEX ein wenig
+  const base = WEAPON_DELAY[c.weapon ?? 'none'];
+  const units = base * (1 - agi / 250 - dex / 1000) * (1 - (c.speedBonus ?? 0));
+  const attackDelay = Math.max(1, Math.round(units * 20));
   return {
     maxHp,
     maxSp,
-    atk: c.weaponAtk + str + Math.floor((str * str) / 100) + Math.floor(dex / 5) + Math.floor(luk / 4),
-    def: c.armorDef + Math.floor(vit / 2),
-    hit: lvl + dex + Math.floor(luk / 3),
-    flee: lvl + agi + Math.floor(luk / 5),
+    atk: statusAtk + c.weaponAtk,
+    statusAtk,
+    weaponAtk: c.weaponAtk,
+    minWeaponAtk: Math.min(c.weaponAtk, dex),
+    def: c.armorDef,
+    softDef: Math.floor(vit / 2),
+    hit: lvl + dex,
+    flee: lvl + agi,
+    lucky: 1 + Math.floor(luk / 10),
     crit: Math.round((1 + luk * 0.3) * 10) / 10,
-    attackDelay: Math.max(350, Math.round(1500 - agi * 9 - dex * 2)),
+    aspd: Math.round((200 - units) * 10) / 10,
+    attackDelay,
     hpRegen: Math.max(1, Math.floor(maxHp / 200 + vit / 5)),
     spRegen: Math.max(1, Math.floor(maxSp / 100 + int / 6)),
   };
