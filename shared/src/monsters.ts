@@ -84,6 +84,12 @@ export const MONSTER_DEFS: Record<string, MonsterDef> = {
   },
 };
 
+/**
+ * Erscheinen: Ein Gegner fließt aus einer Pfütze zusammen (Zerfließen rückwärts). So lange
+ * hüpft, sammelt und greift er noch nicht.
+ */
+export const EMERGE_MS = 1800;
+
 /** So weit (Zellen) sieht ein Sammler Gegenstände am Boden. */
 export const LOOT_SIGHT = 5;
 /** Wie oft ein Sammler sich nach Gegenständen umschaut (ms, zufällig dazwischen). Gemächlich. */

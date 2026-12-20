@@ -37,6 +37,7 @@ import {
   AGGRO_RANGE,
   LOOT_SIGHT,
   LOOT_SCAN_MS,
+  EMERGE_MS,
   Ground,
   MONSTER_DEFS,
   type MonsterDef,
@@ -147,6 +148,8 @@ interface MonsterData {
   /** Gegenstand am Boden, zu dem der Sammler gerade hüpft */
   lootTarget: number | null;
   nextLootScanAt: number;
+  /** Erst ab hier handelt der Gegner (vorher fließt er noch zusammen) */
+  activeAt: number;
 }
 
 const REGEN_MS = 4000;
@@ -662,7 +665,7 @@ export class Game {
     const pos = at ?? cells[Math.floor(this.rand() * cells.length)];
     if (!pos) return null;
     const now = this.now();
-    return this.add({
+    const ent = this.add({
       kind: 'monster',
       name: def.name,
       x: pos[0],
@@ -674,9 +677,12 @@ export class Game {
       mon: {
         def, home: [pos[0], pos[1]], target: null, nextMoveAt: now + 1000 + this.rand() * 4000, nextAttackAt: 0, lastRepathAt: 0,
         damage: new Map(), removeAt: 0, slamAt: 0, summoned: 0, minion,
-        stomach: [], lootTarget: null, nextLootScanAt: 0,
+        stomach: [], lootTarget: null, nextLootScanAt: 0, activeAt: now + EMERGE_MS,
       },
     });
+    // allen zeigen (beim Serverstart ist noch niemand da); der Client lässt ihn zusammenfließen
+    this.broadcast({ t: 'spawn', e: this.view(ent) });
+    return ent;
   }
 
   private monsterTick(e: Entity, m: MonsterData, now: number): void {
@@ -689,6 +695,8 @@ export class Game {
       }
       return;
     }
+    // fließt noch zusammen
+    if (now < m.activeAt) return;
     // Angriffslustige bemerken Figuren in der Nähe
     if (m.target === null && m.def.behaviour === 'aggressive') {
       let best: Entity | null = null, bd = AGGRO_RANGE + 1;

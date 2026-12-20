@@ -1,7 +1,7 @@
 // Figuren in der Welt: 2D-Sprites, die immer zur Kamera zeigen, auf der 3D-Karte.
 
 import * as THREE from 'three';
-import type { EntityState, Look, WalkState } from '../../shared/src/index.js';
+import { EMERGE_MS, type EntityState, type Look, type WalkState } from '../../shared/src/index.js';
 import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, dir8ForAngle, figureSprite, frameAt } from './figure/compose.js';
 import { GLIBBER_KINDS, type MonsterAnim } from './figure/monsters.js';
 import { monsterAnimMs, monsterFrame, monsterFrameAt, monsterHeightPx, monsterImpactMs, monsterSprite } from './figure/monster-sprites.js';
@@ -66,6 +66,8 @@ export class EntityView {
   private headDir = 0;
   private attackSpeed = 1;
   private lastAttackAt = -1e9;
+  /** Gegner: Beginn des Zusammenfließens beim Erscheinen (oder -1) */
+  private emergeAt = -1;
   /** Aktuelle Position (Zellkoordinaten, fließend) */
   pos = new THREE.Vector2();
   private walk: WalkState | null = null;
@@ -205,6 +207,11 @@ export class EntityView {
     this.figKey = '';
   }
 
+  /** Gegner taucht auf: fließt aus einer Pfütze zusammen (Zerfließen rückwärts). */
+  emerge(now: number): void {
+    if (this.monster) this.emergeAt = now;
+  }
+
   hurt(now: number): void {
     if (this.pose !== 'dead') this.setPose('hurt', now);
   }
@@ -285,10 +292,18 @@ export class EntityView {
     let anim: MonsterAnim = moving ? 'move' : 'idle';
     let t = now;
     let hold = false;
+    let fadeIn = 1;
+    const sinceEmerge = now - this.emergeAt;
     if (this.state.dead) {
       anim = 'die';
       t = elapsed;
       hold = true;
+    } else if (this.emergeAt >= 0 && sinceEmerge < EMERGE_MS) {
+      // Zerfließen rückwärts, auf die Dauer des Erscheinens gestreckt; die Pfütze blendet sanft ein
+      const total = monsterAnimMs(id, 'die');
+      anim = 'die';
+      t = Math.max(0, total * (1 - sinceEmerge / EMERGE_MS) - 1);
+      fadeIn = Math.min(1, sinceEmerge / (EMERGE_MS * 0.3));
     } else if (this.pose === 'attack') {
       const scaled = elapsed / this.attackSpeed;
       if (scaled >= monsterAnimMs(id, 'attack')) this.pose = 'idle';
@@ -306,8 +321,8 @@ export class EntityView {
     // Leiche verblasst zum Schluss
     const mat = this.sprite.material as THREE.SpriteMaterial;
     const fade = this.state.dead ? Math.max(0, Math.min(1, (elapsed - CORPSE_FADE_FROM) / CORPSE_FADE_MS)) : 0;
-    mat.opacity = 1 - fade;
-    (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.32 * (1 - fade);
+    mat.opacity = (1 - fade) * fadeIn;
+    (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.32 * (1 - fade) * fadeIn;
     const f = monsterFrameAt(id, anim, t, hold);
     const d8 = this.screen8(this.face.x, this.face.y, cameraYaw);
     const key = `${anim}|${f}|${d8}`;

@@ -127,6 +127,8 @@ function handle(msg: ServerMessage): void {
     }
     case 'spawn':
       addEntity(msg.e);
+      // neue Gegner fließen zusammen statt aufzuploppen
+      if (msg.e.monster) entities.get(msg.e.id)?.emerge(now);
       return;
     case 'despawn':
       entities.get(msg.id)?.dispose(scene);

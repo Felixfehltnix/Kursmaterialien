@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Ground, MONSTER_DEFS, type SelfState, type ServerMessage, isWalkable } from '../shared/src/index.js';
+import { EMERGE_MS, Ground, MONSTER_DEFS, type SelfState, type ServerMessage, isWalkable } from '../shared/src/index.js';
 import { Game, RESPAWN_PROTECT_MS } from '../server/src/game.js';
 
 interface Ent { id: number; kind: string; x: number; y: number; hp: number; maxHp: number; dead: boolean; mon?: { def: { id: string }; target: number | null; home: [number, number] } }
@@ -98,7 +98,11 @@ describe('Verhalten', () => {
     // robuste Testfigur: der Urglibber wirft eine frische Figur sonst mit einem Schlag um
     const me = game.getEntity(id) as unknown as Ent;
     me.hp = me.maxHp = 100_000;
+    // solange er noch zusammenfließt, tut er nichts
     run(game, clock, 200);
+    expect(boss.mon!.target).toBeNull();
+    // danach bemerkt er die Figur sofort
+    run(game, clock, EMERGE_MS);
     expect(boss.mon!.target).toBe(id);
     const before = ents().filter((e) => e.mon?.def.id === 'glibber').length;
     boss.hp = Math.floor(boss.maxHp * 0.6);
@@ -112,6 +116,8 @@ describe('Kampf und Folgen', () => {
     const { game, clock, inbox, id, ents, self } = setup(() => 0.01); // trifft immer kritisch, Beute fällt immer
     const g = ents().find((e) => e.mon?.def.id === 'glibber')!;
     hold(g);
+    // andere Sammler sollen die Beute hier nicht wegschlucken
+    for (const o of ents()) if (o.mon) (o.mon as unknown as { nextLootScanAt: number }).nextLootScanAt = Infinity;
     placeNext(game, id, g);
     const exp = self().baseExp;
     for (let k = 0; k < 20 && !g.dead; k++) {
@@ -136,6 +142,9 @@ describe('Kampf und Folgen', () => {
     expect(inbox.some((m) => m.t === 'despawn' && m.id === g.id)).toBe(true);
     run(game, clock, MONSTER_DEFS.glibber.respawnMs + 500);
     expect(ents().filter((e) => e.mon?.def.id === 'glibber' && !e.dead)).toHaveLength(MONSTER_DEFS.glibber.count);
+    // der neue Glibber wird allen gemeldet (sonst bliebe er unsichtbar)
+    const fresh = ents().filter((e) => e.mon?.def.id === 'glibber').sort((a, b) => b.id - a.id)[0];
+    expect(inbox.some((m) => m.t === 'spawn' && m.e.id === fresh.id && m.e.monster === 'glibber')).toBe(true);
   });
 
   it('die Figur kann umfallen und wird am Startpunkt wiederbelebt', () => {

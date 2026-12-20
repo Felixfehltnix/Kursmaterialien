@@ -102,6 +102,9 @@ sie. Die Familie zieht sich durch mehrere Welten – die ersten drei leben in de
   ruft bei 70 % und 35 % HP je 2–4 Glibber herbei und klatscht etwa alle 9 Sekunden auf alle
   Figuren im Umkreis von 2 Feldern (1,5-facher Schaden).
 - Wer sich zu weit vom Heimatplatz entfernt, wird nicht weiter verfolgt.
+- **Erscheinen:** Neue Gegner ploppen nicht auf, sondern fließen aus einer Pfütze zusammen
+  (Zerfließen rückwärts, knapp 2 Sekunden). Erst danach hüpfen, sammeln und kämpfen sie. Das gilt
+  für Wiederkehrer und für die Helfer des Urglibbers. Sie dürfen auch direkt neben Figuren auftauchen.
 - Erfahrung wird nach Schadensanteil verteilt; die Beute darf jeder aufheben.
 - Glibberschleim ist im Spiel und lässt sich bei Marla am Obststand verkaufen. Gegenstände, die
   es noch nicht gibt (Grashalm, Kerne, Kappe, Faustschild, Großer Apfel, Blütenkrone), stehen schon
