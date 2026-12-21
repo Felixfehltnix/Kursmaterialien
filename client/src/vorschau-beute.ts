@@ -17,11 +17,23 @@ const MATS: Mat[] = [
   { id: 'distelbluete', name: 'Distelblüte', shape: 'thistle', weight: 1, sell: 8, note: 'Material' },
   { id: 'harzklumpen', name: 'Harzklumpen', shape: 'resin', weight: 2, sell: 12, note: 'Material' },
   { id: 'seidenfaden', name: 'Seidenfaden', shape: 'silkSkein', weight: 1, sell: 9, note: 'Material' },
-  { id: 'kokonhuelle', name: 'Kokonhülle', shape: 'cocoonShell', weight: 3, sell: 14, note: 'Material' },
   { id: 'falterstaub', name: 'Falterstaub', shape: 'dustVial', weight: 1, sell: 35, note: 'Material, im Fläschchen' },
   { id: 'fluegelschuppe', name: 'Flügelschuppe', shape: 'wingScale', weight: 1, sell: 22, note: 'Material' },
 ];
-const CROWN = { id: 'borstenkrone', name: 'Borstenkrone', icon: { top: 'borstenkrone' } as ItemIcon };
+interface Gear { id: string; name: string; top: 'borstenkrone' | 'kokonkappe'; icon: ItemIcon; desc: string; facts: [string, string][] }
+const chanceOf = (monster: string, item: string): string => formatChance(MONSTER_DEFS[monster].drops.find((d) => d.itemId === item)?.chance ?? 0);
+const GEAR: Gear[] = [
+  {
+    id: 'borstenkrone', name: 'Borstenkrone', top: 'borstenkrone', icon: { top: 'borstenkrone' },
+    desc: 'Olivfarbenes Band mit Goldrändern, vorn drei gefasste Steine in den Farben der Raupen, sieben warme Stacheln mit hellen Spitzen.',
+    facts: [['Platz', 'Kopf oben'], ['DEF', '3'], ['VIT', '+3'], ['Gewicht', '30'], ['Beute', `Dämmerkönigin ${chanceOf('daemmerkoenigin', 'borstenkrone')}`], ['Marla zahlt', '900 G']],
+  },
+  {
+    id: 'kokonhuelle', name: 'Kokonhülle', top: 'kokonkappe', icon: { top: 'kokonkappe' },
+    desc: 'Die leere Hülle eines Seidenkokons als Kappe: helle Seide mit umlaufenden Fäden, unten ein aufgerissener Rand, oben die kleine Spitze.',
+    facts: [['Platz', 'Kopf oben'], ['DEF', '1'], ['Max. HP', '+100'], ['Gewicht', '20'], ['Beute', `Seidenkokon ${chanceOf('seidenkokon', 'kokonhuelle')}`], ['Marla zahlt', '120 G']],
+  },
+];
 
 /** Wer lässt es fallen, mit welcher Chance (aus den Droptabellen). */
 function sources(itemId: string): string {
@@ -117,16 +129,53 @@ function grassCanvas(w: number, h: number): HTMLCanvasElement {
   g.fill();
   g.drawImage(figureSprite(defaultLook('m'), 'idle', 0, 0), 30 - OX, 96 - OY);
   MATS.forEach((m, i) => drawUpright(g, `vorschau:${m.id}`, iconOf(m), 66 + i * 22, i % 2 ? 94 : 86, 1));
-  drawUpright(g, CROWN.id, iconFor(CROWN.id, CROWN.icon), 66 + MATS.length * 22 + 6, 90, 1);
+  GEAR.forEach((h, i) => drawUpright(g, h.id, iconFor(h.id, h.icon), 66 + MATS.length * 22 + 8 + i * 30, i ? 94 : 88, 1));
   c.style.aspectRatio = '300 / 104';
 }
 
 // ---------------------------------------------------------------- Borstenkrone an der Figur
 
-const state = { sex: 'm' as Look['sex'], hair: 'spiky' as Look['hair'], on: true };
-const look = (): Look => ({ ...defaultLook(state.sex), hair: state.hair, top: state.on ? 'borstenkrone' : 'none' });
-document.getElementById('facts')!.innerHTML = [['Platz', 'Kopf oben'], ['DEF', '3'], ['Gewicht', '30'], ['Beute', `Dämmerkönigin ${formatChance(MONSTER_DEFS.daemmerkoenigin.drops.find((d) => d.itemId === 'borstenkrone')?.chance ?? 0)}`], ['Marla zahlt', '900 G']]
-  .map(([k, v]) => `<span class="fact">${k}: <b>${v}</b></span>`).join('');
+const state = { sex: 'm' as Look['sex'], hair: 'spiky' as Look['hair'], on: true, gear: 0 };
+const gear = (): Gear => GEAR[state.gear];
+const look = (): Look => ({ ...defaultLook(state.sex), hair: state.hair, top: state.on ? gear().top : 'none' });
+function showGear(): void {
+  const h = gear();
+  document.getElementById('gearDesc')!.textContent = h.desc;
+  document.getElementById('facts')!.innerHTML = h.facts.map(([k, v]) => `<span class="fact">${k}: <b>${v}</b></span>`).join('');
+  const box = document.getElementById('crownIcons')!;
+  box.innerHTML = '';
+  const fig = (label: string, el: HTMLElement): void => {
+    const f = document.createElement('figure');
+    const cap = document.createElement('figcaption');
+    cap.textContent = label;
+    f.append(el, cap);
+    box.append(f);
+  };
+  const icon = iconFor(h.id, h.icon);
+  const slot = document.createElement('div');
+  slot.className = 'slotbox';
+  slot.append(scaled(icon, 1));
+  fig('Im Inventar', slot);
+  const big = scaled(icon, 4);
+  big.style.width = `${ICON * 4}px`;
+  fig('Symbol, vierfach', big);
+  const gc = grassCanvas(60, 40);
+  drawUpright(gc.getContext('2d')!, h.id, icon, 30, 30, 1);
+  gc.style.width = '240px';
+  gc.style.imageRendering = 'pixelated';
+  fig('Am Boden (4×)', gc);
+}
+{
+  const box = document.getElementById('gears')!;
+  GEAR.forEach((h, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.v = String(i);
+    b.textContent = h.name;
+    b.setAttribute('aria-pressed', String(i === state.gear));
+    box.append(b);
+  });
+}
 
 const VIEWS = ['Vorn', 'Schräg vorn', 'Seite', 'Schräg hinten', 'Hinten'];
 function cells(rowId: string, names: string[]): HTMLCanvasElement[] {
@@ -155,30 +204,6 @@ function draw(c: HTMLCanvasElement, anim: Anim, f: number, v: number): void {
   g.fill();
   g.drawImage(figureSprite(look(), anim, f, v), 0, 0);
 }
-{
-  const box = document.getElementById('crownIcons')!;
-  const fig = (label: string, el: HTMLElement): void => {
-    const f = document.createElement('figure');
-    const cap = document.createElement('figcaption');
-    cap.textContent = label;
-    f.append(el, cap);
-    box.append(f);
-  };
-  const icon = iconFor(CROWN.id, CROWN.icon);
-  const slot = document.createElement('div');
-  slot.className = 'slotbox';
-  slot.append(scaled(icon, 1));
-  fig('Im Inventar', slot);
-  const big = scaled(icon, 4);
-  big.style.width = `${ICON * 4}px`;
-  fig('Symbol, vierfach', big);
-  const gc = grassCanvas(60, 40);
-  drawUpright(gc.getContext('2d')!, CROWN.id, icon, 30, 30, 1);
-  gc.style.width = '240px';
-  gc.style.imageRendering = 'pixelated';
-  fig('Am Boden (4×)', gc);
-}
-
 // Frisuren zur Auswahl
 {
   const box = document.getElementById('hairs')!;
@@ -213,4 +238,9 @@ function bind(id: string, set: (v: string) => void): void {
 bind('sexes', (v) => (state.sex = v as Look['sex']));
 bind('hairs', (v) => (state.hair = v as Look['hair']));
 bind('crownOn', (v) => (state.on = v === 'on'));
+bind('gears', (v) => {
+  state.gear = Number(v);
+  showGear();
+});
+showGear();
 requestAnimationFrame(frame);

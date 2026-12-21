@@ -59,19 +59,20 @@
   <body>
     <div class="band"><div class="wrap">
       <h1>Vorschau: Beute der Raupen-Familie</h1>
-      <p class="muted">Neun Materialien, die man bei Marla verkaufen kann, und die Borstenkrone als seltene Beute der Dämmerkönigin. Gerendert mit dem echten Spielcode. Seidenband, Stachelhandschuh, Dämmerflügel und der Königinnenflügel (Umhang) brauchen eigene Plätze an der Figur und kommen als eigener Schritt; die Kerne kommen mit den Sockeln.</p>
+      <p class="muted">Acht Materialien, die man bei Marla verkaufen kann, und zwei Kopfteile: die Kokonhülle als Kappe mit 100 HP und die Borstenkrone als seltene Beute der Dämmerkönigin. Gerendert mit dem echten Spielcode. Seidenband, Stachelhandschuh, Dämmerflügel und der Königinnenflügel (Umhang) brauchen eigene Plätze an der Figur und kommen als eigener Schritt; die Kerne kommen mit den Sockeln.</p>
       <h2>Materialien</h2>
       <div class="tablewrap"><table id="mats"></table></div>
       <h2>Am Boden, in Spielgröße</h2>
       <p class="muted">So groß wie im Spiel neben dem Novice, für die Ansicht vergrößert.</p>
       <canvas id="ground" aria-label="Alle Materialien liegen im Gras"></canvas>
-      <h2>Borstenkrone</h2>
-      <p class="muted">Ein geflochtenes Band mit einem Kranz langer, heller Stacheln – vorn kürzer, oben und hinten länger. Kopf oben.</p>
+      <h2>Kopfschmuck</h2>
+      <div class="controls"><div class="group" id="gears"><span>Gegenstand</span></div></div>
+      <p class="muted" id="gearDesc"></p>
       <div class="facts" id="facts"></div>
       <div class="controls">
         <div class="group" id="sexes"><span>Geschlecht</span><button type="button" data-v="m" aria-pressed="true">Männlich</button><button type="button" data-v="f" aria-pressed="false">Weiblich</button></div>
         <div class="group" id="hairs"><span>Frisur</span></div>
-        <div class="group" id="crownOn"><span>Krone</span><button type="button" data-v="on" aria-pressed="true">Mit</button><button type="button" data-v="off" aria-pressed="false">Ohne (Vergleich)</button></div>
+        <div class="group" id="crownOn"><span>Aufgesetzt</span><button type="button" data-v="on" aria-pressed="true">Mit</button><button type="button" data-v="off" aria-pressed="false">Ohne (Vergleich)</button></div>
       </div>
       <h2>Stehen, fünf Richtungen</h2>
       <div class="row" id="rowIdle"></div>

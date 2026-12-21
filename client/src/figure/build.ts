@@ -55,6 +55,7 @@ function materials(look: Look): Record<string, Material> {
     thistleBractLight: mk([84, 32, 52]), thistleSpine: mk([78, 30, 62]), thistleLeaf: mk([110, 28, 40], { edge: true }),
     resin: mk([28, 80, 40], { shine: true }), resinLight: mk([40, 92, 62], { shine: true }), glass: mk([196, 18, 82], { shine: true, edge: true }), vialDust: mk([40, 60, 70], { shine: true }), cork: mk([28, 40, 46], { edge: true }),
     scaleWing: mk([330, 18, 68]), scaleSpot: mk([40, 62, 62]), scaleEdge: mk([316, 14, 38], { edge: true }),
+    capSilk: mk([40, 24, 78]), capSilkLine: mk([34, 22, 58]),
     // Borstenkrone: geflochtenes Band, helle lange Stacheln
     crownBand: mk([74, 24, 32], { edge: true }), crownSpike: mk([38, 42, 70], { shine: true }), crownTip: mk([42, 24, 92], { shine: true }),
     crownRing: mk([30, 30, 34]), crownGold: mk([42, 64, 56], { shine: true, edge: true }),
@@ -444,7 +445,7 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
     const ez = 0.5 + 7.1 * Math.sqrt(Math.max(0, 1 - (PR.eyeX / 6.9) ** 2 - ((PR.eyeY - 69.5) / 7.5) ** 2)) - 0.9;
     for (const sx of [-1, 1]) eyes.push({ p: Hd(sx * PR.eyeX, PR.eyeY, ez), c: skullC });
   }
-  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' };
+  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' };
   const hb = HAIR_BUILD[look.hair] ?? HAIR_BUILD.spiky;
   if (part === 'head') {
     hb.front(k);
@@ -658,6 +659,29 @@ const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
   ribbon: (k) => { const g = k.G(); for (const s of [-1, 1]) k.E(k.Hd(s * 3.4 + 2.2, 78.6, -1.6), [3.4 * k.HS, 2.4 * k.HS, 1.7 * k.HS], 'ribbon', g); k.S(k.Hd(2.2, 78.6, -1.2), 1.4 * k.HS, 'ribbon', k.G()); },
   // Borstenkrone: geflochtenes Band um den Kopf, darauf ein Kranz langer heller Stacheln –
   // vorn kürzer, oben und hinten länger, leicht nach außen geneigt
+  // Kokonhülle als Kappe: helle Seide mit schräg umlaufenden Fäden, unten ein aufgerissener Rand
+  // mit losen Fäden, oben die kleine Spitze des Kokons
+  kokonkappe: (k) => {
+    const silk = (p: Vec3): string => {
+      const l = k.local(p);
+      const a = Math.atan2(l[2] + 1.2, l[0]);
+      // kreuz und quer gewickelt: dünne Fäden in beide Richtungen
+      return Math.sin(l[1] * 0.9 + a * 2) > 0.86 || Math.sin(l[1] * 1.2 - a * 3 + 1.3) > 0.9 ? 'capSilkLine' : 'capSilk';
+    };
+    const g = k.G();
+    // hoch und nach oben schmaler wie ein Kokon
+    k.E(k.Hd(0, 74.8, -1.3), [9.0 * k.HS, 7.2 * k.HS, 9.2 * k.HS], silk, g, (p) => k.local(p)[1] < 72.4);
+    k.E(k.Hd(0, 80.2, -1.8), [6.2 * k.HS, 5.6 * k.HS, 6.4 * k.HS], silk, g);
+    // Spitze oben, leicht nach hinten gebogen
+    k.chain(k.Hd(0, 84.4, -2.4), k.Hd(0.6, 86.8, -4.4), 1.5 * k.HS, 0.45 * k.HS, silk, g);
+    // aufgerissener Rand: kleine Zacken und lose Fäden rundherum
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * TAU + 0.2;
+      const x = Math.cos(a) * 8.9, z = -1.3 + Math.sin(a) * 9.1;
+      const len = i % 3 === 0 ? 2.4 : 1.2;
+      k.chain(k.Hd(x, 72.8, z), k.Hd(x * 1.04, 72.8 - len, z * 1.04), 0.55 * k.HS, 0.2 * k.HS, 'capSilk', k.G());
+    }
+  },
   borstenkrone: (k) => {
     // Band in dunklem Oliv mit schmalem Goldrand oben und unten
     const ringAt = (y: number, r: number, m: string): void => {
