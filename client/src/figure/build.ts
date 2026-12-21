@@ -608,6 +608,20 @@ const LOCKS_SIDE = (k: HeadKit, len: number, r = 2.3): void => {
   for (const sx of [-1, 1]) k.poly([k.Hd(sx * 6.5, 70, 1.2), k.Hd(sx * 7.1, 66, 1.8), k.Hd(sx * 6.7, 69.5 - len, 2.2)], r, 1.1, 'hair', k.G());
 };
 
+/** Geflochtener Zopf: versetzte, schräg liegende Glieder, oben und unten ein Band, am Ende ein Pinsel. */
+function braid(k: HeadKit, x: number, y: number, z: number, n: number, s: number): void {
+  const step = 1.75 * s;
+  k.S(k.Hd(x, y + 0.6, z + 0.2), 1.6 * s, 'tie', k.G());
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 ? 1 : -1, taper = 1 - i * 0.055;
+    const c = k.Hd(x + side * 0.65 * s * taper, y - 1.2 - i * step, z - 0.6 - Math.sin(i * 0.4) * 0.8);
+    k.E(c, [2.0 * s * taper, 1.35 * s * taper, 1.6 * s * taper], 'hair', k.G(), null, 0, side * 0.55);
+  }
+  const end = y - 1.2 - n * step;
+  k.S(k.Hd(x, end + 0.4, z - 0.8), 1.0 * s, 'tie', k.G());
+  k.chain(k.Hd(x, end - 0.4, z - 0.8), k.Hd(x, end - 2.6, z - 0.6), 1.1 * s, 0.4 * s, 'hair', k.G());
+}
+
 const HAIR_BUILD: Record<string, { front: (k: HeadKit) => void; back?: (k: HeadKit) => void }> = {
   // große, wilde Zacken mit geradem Pony
   spiky: { front: (k) => spikes(k, hairCap(k).hc, 1, 0.8) },
@@ -616,9 +630,10 @@ const HAIR_BUILD: Record<string, { front: (k: HeadKit) => void; back?: (k: HeadK
   // seitlich gekämmter Pony mit Scheitel, Volumen zur Seite
   parted: { front: (k) => { const { hc } = hairCap(k, FRINGE.swept); puffs(k, hc, [[[0.6, 0.75, 0.1], 1.4], [[0.9, 0.35, 0], 1.2], [[-0.3, 0.9, -0.2], 1.0], [[0, 0.4, -0.95], 1.0]], 2.6); } },
   // Mittelscheitel, glatt nach hinten zum Zopf
+  // Mittelscheitel, glatt nach hinten zu einem geflochtenen Zopf, der tief im Nacken ansetzt
   tail: {
-    front: (k) => { const { hc } = hairCap(k, FRINGE.curtain); puffs(k, hc, SWEPT_BACK, 2.0); k.S(k.Hd(0, 71.1, -8.6), 1.7, 'tie', k.G()); },
-    back: (k) => { const g = k.G(); k.chain(k.Hd(0, 71.5, -8.2), k.Hd(0, 64.5, -10.5), 2.6, 2, 'hair', g); k.chain(k.Hd(0, 64.5, -10.5), k.Hd(0, 58, -9.4), 2, 1.2, 'hair', g); },
+    front: (k) => { const { hc } = hairCap(k, FRINGE.curtain); puffs(k, hc, SWEPT_BACK, 2.0); },
+    back: (k) => braid(k, 0, 68.4, -8.4, 8, 1),
   },
   // hoher Pony, Dutt oben am Hinterkopf
   bun: { front: (k) => { const { hc } = hairCap(k, FRINGE.high); puffs(k, hc, SWEPT_BACK, 1.9); if (!k.hat) { k.S(k.Hd(0, 76.5, -7.4), 3.3 * k.HS, 'hair', k.G()); k.S(k.Hd(0, 74.4, -6.6), 1.4 * k.HS, 'tie', k.G()); } } },
@@ -629,15 +644,37 @@ const HAIR_BUILD: Record<string, { front: (k: HeadKit) => void; back?: (k: HeadK
   },
   // lange, glatte Haare mit Mittelscheitel und Strähnen vor den Schultern
   long: {
-    front: (k) => { const { hc } = hairCap(k, FRINGE.curtain); puffs(k, hc, SWEPT_BACK, 2.1); LOCKS_SIDE(k, 9.5); },
-    back: (k) => k.E(k.Hd(0, 63.5, -5.4), [7.6, 10, 3.6], 'hair', k.G()),
+    // vorn nur kurze Strähnen, die das Gesicht rahmen
+    front: (k) => { const { hc } = hairCap(k, FRINGE.curtain); puffs(k, hc, SWEPT_BACK, 2.1); LOCKS_SIDE(k, 3.5, 2.0); },
+    // hinten eine breite Fläche aus Strähnen bis zu den Schulterblättern, seitlich hinter die Schultern
+    back: (k) => {
+      const g = k.G();
+      k.E(k.Hd(0, 68.5, -5.8), [7.4, 5.2, 3.8], 'hair', g);
+      for (let i = 0; i < 7; i++) {
+        const x = (i - 3) * 1.85, w = Math.sin(i * 1.7) * 0.5;
+        const len = 12.5 - Math.abs(i - 3) * 0.9;
+        // etwas vom Rücken abstehend, damit man sie auch von der Seite sieht
+        k.poly([k.Hd(x * 0.9, 68, -7.0 - Math.abs(x) * 0.05), k.Hd(x * 1.05 + w, 63, -8.4 + Math.abs(x) * 0.25), k.Hd(x * 1.1 - w, 68 - len, -8.2 + Math.abs(x) * 0.45)], 1.9, 0.9, 'hair', g);
+        // Strähnenlinien zwischen den Strähnen
+        if (i > 0) k.chain(k.Hd(x * 0.95 - 0.9, 66, -8.8), k.Hd(x * 1.05 - 0.9, 70 - len, -8.8 + Math.abs(x) * 0.4), 0.28, 0.2, 'hairLine', g);
+      }
+      for (const sx of [-1, 1]) k.poly([k.Hd(sx * 7, 69, -2.4), k.Hd(sx * 7.8, 63, -3.2), k.Hd(sx * 7.4, 58, -3.8)], 2.1, 1.0, 'hair', g);
+    },
   },
   // wilde Mähne: hoher Pony, große Zacken, lange Zacken nach hinten
   mane: {
+    // volle, lockige Mähne: oben und an den Seiten dicke Locken statt Zacken
     front: (k) => {
-      const { hc } = hairCap(k, FRINGE.high, 1.04);
-      spikes(k, hc, 1.15, 0.8);
-      spikes(k, hc, 1, 0.9, [[[-0.85, -0.25, -0.45], 5.5], [[0.85, -0.25, -0.45], 5.5], [[-0.45, -0.35, -0.85], 7], [[0.45, -0.35, -0.85], 7], [[0, -0.45, -0.9], 8]]);
+      const { hc } = hairCap(k, FRINGE.high, 1.06);
+      if (k.hat) return;
+      for (const [d, r] of [[[0.1, 1, 0.25], 2.9], [[-0.6, 0.85, 0.1], 2.7], [[0.65, 0.8, 0], 2.7], [[-0.9, 0.35, -0.1], 2.6], [[0.95, 0.3, -0.1], 2.6], [[0, 0.85, -0.5], 2.8], [[-0.55, 0.55, -0.6], 2.6], [[0.55, 0.55, -0.6], 2.6]] as [Vec3, number][])
+        k.S(add(hc, norm(d), 7.0 * k.HS), r * k.HS, 'hair', k.G());
+    },
+    // hinten fällt sie in Locken bis auf die Schultern
+    back: (k) => {
+      for (const [x, y, z, r] of [[0, 68, -8.2, 3.2], [-3.8, 67, -7.4, 3.0], [3.8, 67, -7.4, 3.0], [-6.6, 65, -4.6, 2.8], [6.6, 65, -4.6, 2.8], [-2, 63.4, -8.6, 2.9], [2, 63.4, -8.6, 2.9],
+        [-5.4, 61.6, -6.4, 2.6], [5.4, 61.6, -6.4, 2.6], [0, 60, -8.4, 2.6], [-7.6, 60.6, -3.2, 2.3], [7.6, 60.6, -3.2, 2.3], [-3, 58.4, -7.8, 2.2], [3, 58.4, -7.8, 2.2]])
+        k.S(k.Hd(x, y, z), r, 'hair', k.G());
     },
   },
 };
