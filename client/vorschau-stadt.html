@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Plan der Hauptstadt</title>
-    <meta name="claude:search" content="Stadtplan einer ummauerten Hauptstadt für ein Browser-Rollenspiel, von oben gesehen, mit dem Waldweg darunter, der zum Stadttor führt. Läden, Baustellen, Marktplatz mit Brunnen und ein Bach sind direkt im Plan beschriftet. Darunter stehen das vorgeschlagene Sortiment von Waffenladen und Kräuterstube und die nächsten Bauschritte." />
+    <title>Perseia über Nacht</title>
+    <meta name="claude:search" content="Bericht über den Bau der Stadt Perseia in einem Browser-Rollenspiel: Bilder aus dem Spiel vom Stadttor, Marktplatz, den Läden und Tränken, dazu der Stadtplan von oben mit beschrifteten Läden und Baustellen, das Sortiment von Waffenladen und Kräuterstube und eine Liste offener Punkte. Wie ein Bautagebuch oder Entwicklungs-Log." />
     <meta name="claude:viewport-fit-sides" content="cover" />
     <style>
       :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --new: #d9694a; --site: #d8b267; }
@@ -46,20 +46,31 @@
       ol.steps li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
       ol.steps li.now { border-color: var(--accent); }
       ol.steps b { display: block; color: var(--accent); }
-      .names { display: flex; flex-wrap: wrap; gap: 8px; }
-      .names span { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
-      .names small { color: var(--muted); }
+      .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+      .gallery figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+      .gallery img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+      .gallery figcaption { padding: 8px 12px 10px; font-size: 15px; }
+      .gallery figcaption b { display: block; }
+      ul.open { margin: 0; padding-left: 20px; max-width: 78ch; display: flex; flex-direction: column; gap: 6px; }
+      .links { display: flex; flex-wrap: wrap; gap: 10px; }
+      .links a { color: #2b1e0c; background: var(--accent); border-radius: 9px; padding: 10px 16px; font-weight: 700; text-decoration: none; }
+      .links a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
     </style>
   </head>
   <body>
     <div class="band"><div class="wrap">
-      <h1>Die Hauptstadt nördlich der Lichtung</h1>
-      <p class="muted">Erster Schritt: der Plan. Die Stadt ist eine eigene Karte von 72 × 72 Feldern, genauso groß wie die Lichtung. Der Waldweg läuft am Nordrand der Lichtung direkt auf das Südtor zu. Unten im Plan siehst du die echte Lichtung mit Marlas Obststand, aus dem Spielcode gezeichnet.</p>
+      <h1>Perseia steht</h1>
+      <p class="muted">Über Nacht gebaut und im Offline-Spiel begehbar: Am Nordende des Waldwegs steht das Südtor, dahinter liegt Perseia mit Marktplatz, Moosbach, Brom und seinem Waffenladen und Selma mit ihrer Kräuterstube. Alle Bilder unten stammen aus dem Spiel.</p>
+      <div class="links"><a href="https://claude.ai/artifact/BnAcE1SCEuxKePVrHLLVEx">Spiel öffnen</a></div>
+      <h2>Im Spiel</h2>
+      <div class="gallery" id="gallery"></div>
+      <h2>Der Plan</h2>
+      <p class="muted">So ist die Stadt angelegt. Die Karte ist 72 × 72 Felder groß, genau wie die Lichtung; unten im Bild der Nordteil der Lichtung aus dem Spielcode.</p>
       <div class="top">
         <div class="planwrap"><canvas id="plan" width="864" height="1080" aria-label="Stadtplan von oben: Mauer mit Südtor, Torgasse zum Marktplatz mit Brunnen, Ratshof im Norden, Bach im Süden, Läden und Baustellen beschriftet; darunter der Nordteil der Lichtung mit dem Waldweg"></canvas></div>
         <div class="side">
           <div class="key">
-            <span><i style="background: var(--new)"></i>kommt zuerst</span>
+            <span><i style="background: var(--new)"></i>im Spiel</span>
             <span><i style="background: var(--site)"></i>Baustelle, später</span>
             <span><i style="background: #8c6a54"></i>Wohnhaus, nicht betretbar</span>
           </div>
@@ -67,8 +78,8 @@
         </div>
       </div>
 
-      <h2>Sortiment, Vorschlag</h2>
-      <p class="muted">Werte und Preise nach dem Vorbild der klassischen Anfängerläden. Jede Waffe und jeder Trank kommt wie immer erst nach eigener Vorschau an der Figur, als Symbol und am Boden ins Spiel.</p>
+      <h2>Sortiment</h2>
+      <p class="muted">So ist es jetzt im Spiel. Werte und Preise nach dem Vorbild der klassischen Anfängerläden; Händler zahlen beim Ankauf die Hälfte.</p>
       <div class="split">
         <div class="tablewrap"><table>
           <caption>Waffenladen</caption>
@@ -82,12 +93,11 @@
         </table></div>
       </div>
 
-      <h2>Die nächsten Schritte</h2>
+      <h2>Schritte</h2>
       <ol class="steps" id="steps"></ol>
 
-      <h2>Wie soll die Stadt heißen?</h2>
-      <p class="muted">Im Plan steht sie noch ohne Namen. Ein paar Vorschläge, du kannst aber auch einen eigenen nehmen:</p>
-      <div class="names" id="names"></div>
+      <h2>Bitte anschauen und noch offen</h2>
+      <ul class="open" id="open"></ul>
     </div></div>
     <script type="module" src="/src/vorschau-stadt.ts"></script>
   </body>

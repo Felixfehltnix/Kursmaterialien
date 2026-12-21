@@ -238,15 +238,15 @@ label('Waldweg', 34.6 * C, top + 5 * C, 13, '#fff7e0', 600);
 
 // --- Liste der Orte
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const tag = (s: Status): string => (s === 'new' ? '<span class="tag new">zuerst</span>' : '<span class="tag site">Baustelle</span>');
+const tag = (s: Status): string => (s === 'new' ? '<span class="tag new">im Spiel</span>' : '<span class="tag site">Baustelle</span>');
 document.querySelector('#places')!.innerHTML =
-  `<div class="place"><b>Südtor und Stadtmauer <span class="tag new">zuerst</span></b><small>Mauer mit Türmen rundum, das Südtor steht offen. Schon von der Lichtung aus sieht man Mauer und Tor am Ende des Waldwegs.</small></div>` +
-  `<div class="place"><b>Marktplatz und Moosbach <span class="tag new">zuerst</span></b><small>Gepflasterter Platz mit Brunnen und Marktständen. Der Bach aus der Lichtung fließt unter der Mauer hindurch durch die Stadt, Brücken an jeder Gasse.</small></div>` +
+  `<div class="place"><b>Südtor und Stadtmauer <span class="tag new">im Spiel</span></b><small>Mauer mit Türmen rundum, das Südtor steht offen. Schon von der Lichtung aus sieht man Mauer und Tor am Ende des Waldwegs.</small></div>` +
+  `<div class="place"><b>Marktplatz und Moosbach <span class="tag new">im Spiel</span></b><small>Gepflasterter Platz mit Brunnen und Marktständen. Der Bach aus der Lichtung fließt unter der Mauer hindurch durch die Stadt, Brücken an jeder Gasse.</small></div>` +
   B.filter((b) => b.name).map((b) => `<div class="place"><b>${esc(b.name!)} ${tag(b.status)}</b><small>${esc(b.info ?? '')}</small></div>`).join('') +
   `<div class="place"><b>West- und Osttor <span class="tag site">später</span></b><small>Bleiben erst einmal zu. Dahinter kommen später neue Karten.</small></div>`;
 
-const W: [string, number, number, number][] = [
-  ['Dolch', 17, 40, 50], ['Kurzschwert', 25, 50, 100], ['Keule', 23, 70, 120], ['Streitkolben', 37, 70, 620], ['Beil', 38, 80, 500], ['Holzstab', 15, 40, 50],
+const W: [string, string, number, number][] = [
+  ['Dolch', '17', 40, 50], ['Kurzschwert', '25', 50, 100], ['Streitkolben', '37', 70, 620], ['Beil', '38', 80, 500], ['Holzschild', 'DEF 3', 50, 120],
 ];
 document.querySelector('#weapons')!.innerHTML = W.map(([n, a, w, p]) => `<tr><td>${n}</td><td class="n">${a}</td><td class="n">${w}</td><td class="n">${p} G</td></tr>`).join('');
 const P: [string, string, number, number][] = [
@@ -256,17 +256,35 @@ const P: [string, string, number, number][] = [
 document.querySelector('#potions')!.innerHTML = P.map(([n, e, w, p]) => `<tr><td>${n}</td><td>${e}</td><td class="n">${w}</td><td class="n">${p} G</td></tr>`).join('');
 
 const S: [string, string][] = [
-  ['1 · Dieser Plan', 'Lage, Wege, Läden und Baustellen festlegen.'],
-  ['2 · Mauer und Tor', 'Vorschau der Mauer, Türme und des Südtors in 3D. Danach sichtbar am Nordrand der Lichtung, mit Übergang auf die neue Karte.'],
-  ['3 · Die Stadt selbst', 'Pflaster, Brunnen, Bach mit Brücken, Häuser als Kulisse, Baustellen mit Gerüsten. Erst als Vorschau, dann begehbar.'],
-  ['4 · Die zwei Läden', 'Waffenladen und Kräuterstube mit Händlern, Waffen und Tränken, jeweils mit eigener Vorschau.'],
+  ['1 · Plan ✓', 'Lage, Wege, Läden und Baustellen. Name: Perseia.'],
+  ['2 · Mauer und Tor ✓', 'Mauer mit Zinnen, Türme mit Schieferdach, Südtor mit Schild. Von der Lichtung aus sichtbar; am Nordrand geht es hinüber.'],
+  ['3 · Die Stadt ✓', 'Pflaster, Brunnen, Bach mit Brücken, Fachwerkhäuser, Ratshof-Terrasse mit Treppe, Baustellen mit Gerüst und Schild.'],
+  ['4 · Zwei Läden ✓', 'Brom mit Waffen und Holzschild, Selma mit drei Heiltränken und einem Manatrank.'],
 ];
-document.querySelector('#steps')!.innerHTML = S.map(([t, d], i) => `<li class="${i === 0 ? 'now' : ''}"><b>${t}</b>${d}</li>`).join('');
+document.querySelector('#steps')!.innerHTML = S.map(([t, d]) => `<li><b>${t}</b>${d}</li>`).join('');
 
-const NAMES: [string, string][] = [
-  ['Perseia', 'nach den Perseiden, den Sternschnuppen des Kometen Swift-Tuttle'],
-  ['Moosbrück', 'nach dem Bach aus der Lichtung'],
-  ['Tuttelburg', 'nach dem Spiel'],
-  ['Lindhall', 'ruhig und alt'],
+const G: [string, string, string][] = [
+  ['1-lichtung', 'Am Nordende des Waldwegs', 'Hinter Marlas Obststand steht jetzt das Südtor von Perseia. Wer weitergeht, wechselt auf die Stadtkarte.'],
+  ['2-tor', 'Ankunft vor dem Tor', 'Mauer mit Zinnen, zwei Tortürme, Schild mit dem Namen. Im Rücken liegt der Wald der Lichtung.'],
+  ['3-bruecke', 'Torgasse und Moosbach', 'Der Bach aus der Lichtung fließt quer durch die Stadt, an jeder Gasse eine Holzbrücke. Links und rechts die Baustellen für Rüstungen und Friseur.'],
+  ['4-laeden', 'Die zwei Läden', 'Brom vor dem Waffenladen (Fass mit Schwertern), Selma vor der Kräuterstube (Kräutertopf). Vordächer und Schilder über den Türen.'],
+  ['5-selma', 'Selmas Kräuterstube', 'Das bekannte Ladenfenster, mit eigenen Sätzen für Kaufen und Verkaufen.'],
+  ['6-traenke', 'Tränke am Boden', 'Rot, Orange, Gelb und Blau als bauchige Flaschen mit Korken. Mira trägt das neue Kurzschwert.'],
+  ['7-markt', 'Marktplatz', 'Brunnen mit Wasser in der Schale, Marktstände in vier Farben, Bäume an den Ecken.'],
+  ['8-ratshof', 'Ratshof', 'Auf einer Terrasse über dem Markt, mit Treppe. Noch eine große Baustelle, später der Ort für Klassenwechsel.'],
+  ['9-park', 'Uferpark', 'Bäume und Wiese am Bach im Südosten, Häuser mit verschiedenen Dächern.'],
+  ['10-uebersicht', 'Von weiter oben', 'Herausgezoomt und gedreht: Markt, Läden, Terrasse und Stände auf einen Blick.'],
 ];
-document.querySelector('#names')!.innerHTML = NAMES.map(([n, d]) => `<span><b>${n}</b> <small>${d}</small></span>`).join('');
+document.querySelector('#gallery')!.innerHTML = G.map(([f, t, d]) => `<figure><img src="log/${f}.jpg" alt="${esc(t)}" loading="lazy"><figcaption><b>${esc(t)}</b>${esc(d)}</figcaption></figure>`).join('');
+
+const OPEN = [
+  'Die Raupen-Beute ist noch nicht im Spiel (8 Materialien, Kokonhülle mit +100 HP, Borstenkrone mit +3 VIT). Dafür braucht es noch Werte-Boni für Ausrüstung.',
+  'Die Waffen bei Brom nutzen die vorhandenen Figurenmodelle (Dolch, Schwert, Kolben, Beil). Sie haben keine eigene Vorschau bekommen; bitte einmal in der Hand anschauen.',
+  'Selmas und Broms Aussehen ist schnell gewählt (Schürze, Frisur, Haarfarbe). Sag gern, wie sie aussehen sollen.',
+  'Die Baustellen sind innen noch leer (Sandfläche mit Gerüst). Der Ratshof ist dadurch eine große, leere Fläche.',
+  'Figuren starten beim Anmelden immer auf der Lichtung; wo man zuletzt war, wird noch nicht gespeichert.',
+  'Die Sonne steht jetzt vorn links statt hinten, damit Fassaden hell sind. Dadurch fallen alle Schatten, auch im Wald, nach hinten.',
+  'Am Kartenrand ist der Übergang ins Umland als feine Linie im Boden zu sehen.',
+  'Musik für die Stadt gibt es noch nicht, es läuft die bisherige.',
+];
+document.querySelector('#open')!.innerHTML = OPEN.map((t) => `<li>${esc(t)}</li>`).join('');
