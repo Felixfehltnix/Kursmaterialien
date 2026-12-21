@@ -147,7 +147,7 @@ Object.assign(MONSTER_DEFS, {
     id: 'seidenkokon', name: 'Seidenkokon', level: 5, hp: 200, atk: [0, 0], def: 40, flee: 0, hit: 0,
     attackDelay: 60_000, range: 0, msPerCell: 1000, behaviour: 'stationary', leash: 0,
     exp: { base: 14, job: 26 },
-    drops: [{ itemId: 'seidenfaden', chance: p(55) }, { itemId: 'kokonhuelle', chance: p(20) }, { itemId: 'seidenband', chance: p(1) }, { itemId: 'kokonkern', chance: 1 }],
+    drops: [{ itemId: 'seidenfaden', chance: p(55) }, { itemId: 'kokonhuelle', chance: p(5) }, { itemId: 'seidenband', chance: p(1) }, { itemId: 'kokonkern', chance: 1 }],
     habitat: 'edge', count: 3, respawnMs: 60_000,
     hatch: { afterMs: 5 * 60_000, into: 'daemmerfalter', ms: HATCH_MS, maxAlive: 2 },
   },
