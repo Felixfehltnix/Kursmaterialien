@@ -230,8 +230,8 @@ rasend schnell) – die Grenze sind die Statuspunkte, nicht die Formeln.
 | 1 | Waldkarte mit Weg, Lichtung und Weiher; Laufen; Übungspuppen; Novice-Angriffe; Werte verteilen | ✅ |
 | 1b | Neue Spielfigur (Pixel, fünf Richtungen, Ebenen), Charaktererstellung, Schlag mit Comic-Effekten | ✅ |
 | 2 | Erste Monster mit KI, Erfahrung, Base- und Job-Level, Tod und Wiederbelebung | 🟡 Glibber-Familie (4 Arten, Zwischengegner), Erfahrung, Level, Umfallen und Aufstehen fertig; weitere Gegner offen |
-| 3 | Inventar, Beute, Ausrüstung mit sichtbarer Waffe, Schild und Kopfschmuck, Gewicht; eine kleine Siedlung mit Händler | 🟡 Inventar, Ausrüstung, Bodenbeute, Gewicht, Gambila und Marlas Obststand fertig; Siedlung offen |
-| 4 | Speichern (Konten, Figuren), mehrere Karten mit Übergängen | 🟡 Konten mit 5 Figuren und Speichern vorbereitet (Anmeldepflicht noch aus); Karten offen |
+| 3 | Inventar, Beute, Ausrüstung mit sichtbarer Waffe, Schild und Kopfschmuck, Gewicht; eine kleine Siedlung mit Händler | ✅ Inventar, Ausrüstung, Bodenbeute, Gewicht, Gambila, Marlas Obststand; Hauptstadt Perseia mit Waffenladen (Brom) und Kräuterstube (Selma), Kräuter- und Manatränke |
+| 4 | Speichern (Konten, Figuren), mehrere Karten mit Übergängen | 🟡 Konten mit 5 Figuren und Speichern vorbereitet (Anmeldepflicht noch aus); zwei Karten (Lichtung, Perseia) mit Übergang am Südtor; gespeichert wird noch nicht, auf welcher Karte man steht |
 | 5 | Erste Klassen (Entwurf + Jobwechsel-Prüfung), Skillbäume | |
 | 6 | Gruppen, Chat, Emotes, Handel zwischen Spielern | |
 | 7 | Musik und Geräusche, Tageszeit und Wetter | |
