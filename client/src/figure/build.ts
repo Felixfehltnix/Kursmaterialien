@@ -3,9 +3,9 @@
 // Koordinaten: y nach oben (Füße bei 0), x zur linken Seite der Figur, z nach vorn.
 // Die Waffenhand ist die rechte Hand (x < 0).
 
-import type { ItemIcon } from '../../../shared/src/items.js';
+import type { ItemIcon, ItemShape } from '../../../shared/src/items.js';
 import { type Look, TWO_HANDED, type WeaponKind, defaultLook } from '../../../shared/src/look.js';
-import { type Figure, type Fx, type MatSpec, type Material, type Prim, type Vec3, add, clamp, cross, lerp, norm, ramp, rotY, sub } from './render.js';
+import { type Figure, type Fx, type MatSpec, type Material, type Prim, type Vec3, add, clamp, cross, lerp, norm, ramp, rotY, rotZ, sub } from './render.js';
 
 export type Anim = 'idle' | 'walk' | 'attack' | 'sit';
 export type Part = 'body' | 'head' | 'hairback';
@@ -47,6 +47,15 @@ function materials(look: Look): Record<string, Material> {
     // Taler: warmes Messing mit geprägtem Stern
     // Schürze der Händlerin: blaues Leinen, Band und Tasche etwas dunkler
     apron: mk([208, 28, 62], { edge: true }), apronBand: mk([212, 30, 44], { edge: true }), apronPocket: mk([206, 24, 54], { edge: true }),
+    // Beute der Raupen-Familie
+    bristleGreenBase: mk([98, 42, 54], { shine: true }), bristleVioletBase: mk([292, 30, 66]), bristleRustBase: mk([20, 26, 30]),
+    bristlePale: mk([46, 34, 82]), bristleVioletTip: mk([300, 24, 86]), bristleRustTip: mk([30, 22, 54]), twine: mk([30, 34, 40], { edge: true }),
+    silk: mk([44, 26, 84], { shine: true }), silkLine: mk([40, 20, 68]), shellInside: mk([36, 24, 52]),
+    thistle: mk([292, 44, 62], { shine: true }), thistleBract: mk([104, 32, 40], { edge: true }),
+    resin: mk([28, 80, 40], { shine: true }), resinLight: mk([40, 92, 62], { shine: true }), glass: mk([196, 18, 82], { shine: true, edge: true }), vialDust: mk([40, 60, 70], { shine: true }), cork: mk([28, 40, 46], { edge: true }),
+    scaleWing: mk([330, 18, 68]), scaleSpot: mk([40, 62, 62]), scaleEdge: mk([316, 14, 38], { edge: true }),
+    // Borstenkrone: geflochtenes Band, helle lange Stacheln
+    crownBand: mk([60, 22, 36], { edge: true }), crownSpike: mk([46, 28, 80]), crownTip: mk([40, 18, 92], { shine: true }),
     coin: mk([40, 66, 56], { shine: true, edge: true }), coinRelief: mk([44, 74, 70], { shine: true }), coinRim: mk([34, 60, 44], { edge: true }),
   };
 }
@@ -207,7 +216,7 @@ function pose(anim: Anim, f: number, look: Look): Pose {
 
 interface Kit {
   S: (c: Vec3, r: number, m: MatSpec, g: number) => void;
-  E: (c: Vec3, R: Vec3, m: MatSpec, g: number, clip?: ((p: Vec3) => boolean) | null, yaw?: number) => void;
+  E: (c: Vec3, R: Vec3, m: MatSpec, g: number, clip?: ((p: Vec3) => boolean) | null, yaw?: number, roll?: number) => void;
   chain: (a: Vec3, b: Vec3, r1: number, r2: number, m: MatSpec, g: number) => void;
   poly: (pts: Vec3[], r1: number, r2: number, m: MatSpec, g: number) => void;
   G: () => number;
@@ -220,7 +229,7 @@ function kit(prims: Prim[]): Kit & { weaponG: Set<number>; WG: () => number } {
   const G = (): number => ++gid;
   const weaponG = new Set<number>();
   const S: Kit['S'] = (c, r, m, g) => void prims.push({ t: 's', c, r, m, g });
-  const E: Kit['E'] = (c, R, m, g, clip, yaw) => void prims.push({ t: 'e', c, R, m, g, clip, yaw });
+  const E: Kit['E'] = (c, R, m, g, clip, yaw, roll) => void prims.push({ t: 'e', c, R, m, g, clip, yaw, roll });
   const chain: Kit['chain'] = (a, b, r1, r2, m, g) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const n = Math.max(2, Math.ceil(len / (Math.min(r1, r2) * 0.4)));
@@ -644,6 +653,22 @@ const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
   cap: (k) => { const g = k.G(); k.E(k.Hd(0, 74.2, -1.4), [8.6 * k.HS, 5.4 * k.HS, 8.8 * k.HS], 'capCloth', g, (p) => k.local(p)[1] < 73.4); k.E(k.Hd(0, 73.6, 6.6), [5.4 * k.HS, 0.9 * k.HS, 3.4 * k.HS], 'capCloth', g); k.S(k.Hd(0, 79.6, -1.4), 1.2 * k.HS, 'band', g); },
   hat: (k) => { const g = k.G(); k.E(k.Hd(0, 74.4, -1), [12.6 * k.HS, 1.0 * k.HS, 12.6 * k.HS], 'felt', g); k.E(k.Hd(0, 77.6, -1.2), [7.4 * k.HS, 4.8 * k.HS, 7.6 * k.HS], (p) => (k.local(p)[1] < 76.4 ? 'hatband' : 'felt'), g, (p) => k.local(p)[1] < 74.6); k.poly([k.Hd(5.6, 77, -4.8), k.Hd(8.4, 81, -6.8), k.Hd(9.4, 86, -8)], 1.4, 0.4, 'feather', k.G()); },
   ribbon: (k) => { const g = k.G(); for (const s of [-1, 1]) k.E(k.Hd(s * 3.4 + 2.2, 78.6, -1.6), [3.4 * k.HS, 2.4 * k.HS, 1.7 * k.HS], 'ribbon', g); k.S(k.Hd(2.2, 78.6, -1.2), 1.4 * k.HS, 'ribbon', k.G()); },
+  // Borstenkrone: geflochtenes Band um den Kopf, darauf ein Kranz langer heller Stacheln –
+  // vorn kürzer, oben und hinten länger, leicht nach außen geneigt
+  borstenkrone: (k) => {
+    ring(k, 74.2, 8.2, 8.4, -1.1, 1.35 * k.HS, 'crownBand');
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI / 2 + ((i - 3) / 3) * Math.PI * 0.85; // um den Kopf, Mitte hinten
+      const x = Math.cos(a), z = Math.sin(a);
+      const len = 8.5 + (3 - Math.abs(i - 3)) * 1.4;
+      const base = k.Hd(-x * 8.1, 74.8, -1.1 - z * 8.3);
+      const dir = norm([-x * 0.38, 1, -z * 0.38]);
+      const mid = add(base, dir, len * 0.55 * k.HS), tip = add(base, dir, len * k.HS);
+      const g = k.G();
+      k.chain(base, mid, 1.05 * k.HS, 0.7 * k.HS, 'crownSpike', g);
+      k.chain(mid, tip, 0.7 * k.HS, 0.22 * k.HS, 'crownTip', g);
+    }
+  },
 };
 const HEAD_MID: Record<string, ((k: HeadKit) => void) | undefined> = {
   glasses: (k) => {
@@ -668,7 +693,78 @@ const HEAD_LOW: Record<string, ((k: HeadKit) => void) | undefined> = {
 // ---------------------------------------------------------------- Gegenstands-Symbole
 
 /** Eigene kleine Formen für Gegenstände, die nicht an der Figur getragen werden. */
-const SHAPES: Record<'apple' | 'slime' | 'coin', (c: Vec3, K: Kit) => void> = {
+/** Bündel aus drei Borsten mit Bindfaden: Grund in der Farbe der Raupe, helle Spitzen. */
+function bristles(c: Vec3, K: Kit, base: string, tip: string): void {
+  const root = add(c, [0, -5.5, 0], 1);
+  for (const [dx, dz, len] of [[-2.2, 0.4, 10], [0.2, -0.6, 12], [2.4, 0.6, 9.5]] as [number, number, number][]) {
+    const d = norm([dx * 0.16, 1, dz * 0.16]);
+    const g = K.G();
+    K.chain(root, add(root, d, len * 0.5), 0.95, 0.75, base, g);
+    K.chain(add(root, d, len * 0.5), add(root, d, len), 0.75, 0.2, tip, g);
+  }
+  K.E(add(root, [0, 1.6, 0], 1), [1.9, 0.8, 1.6], 'twine', K.G());
+}
+
+const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
+  bristleGreen: (c, K) => bristles(c, K, 'bristleGreenBase', 'bristlePale'),
+  bristleViolet: (c, K) => bristles(c, K, 'bristleVioletBase', 'bristleVioletTip'),
+  bristleRust: (c, K) => bristles(c, K, 'bristleRustBase', 'bristleRustTip'),
+  // Seidenfaden: ein gewickelter Knäuel, ein loses Fadenende ringelt sich heraus
+  silkSkein: (c, K) => {
+    K.E(c, [4.6, 4.0, 4.2], (p) => (Math.sin((p[1] - c[1]) * 2.2 + (p[0] - c[0]) * 1.1) > 0.55 ? 'silkLine' : 'silk'), K.G());
+    K.poly([add(c, [3.8, -1.5, 1.8], 1), add(c, [6, -3, 2.4], 1), add(c, [7.4, -2.2, 1], 1), add(c, [8.6, -3.6, 0.4], 1)], 0.42, 0.32, 'silk', K.G());
+  },
+  // Kokonhülle: leere, liegende Hülle, an einem Ende aufgerissen (dunkles Inneres sichtbar)
+  cocoonShell: (c, K) => {
+    // liegt längs zum Betrachter, das offene Ende zeigt nach vorn
+    const g = K.G();
+    K.E(c, [4.4, 4.6, 8.4], (p) => (Math.sin((p[2] - c[2]) * 1.3 + (p[1] - c[1]) * 0.9) > 0.8 ? 'silkLine' : 'silk'), g, (p) => p[2] > c[2] + 4.6);
+    K.E(add(c, [0, 0, 4.6], 1), [3.6, 3.8, 0.5], 'shellInside', g);
+    for (const [x, y] of [[2.8, 1.8], [-2.6, 1.4], [0.4, -3.4], [-1.4, 3.2]]) K.chain(add(c, [x, y, 4.4], 1), add(c, [x * 1.15, y * 1.15, 6.2], 1), 0.5, 0.2, 'silk', K.G());
+  },
+  // Distelblüte: grüner Blütenkelch mit Hüllblättchen, oben ein lila Büschel
+  thistle: (c, K) => {
+    K.chain(add(c, [0, -7, 0], 1), add(c, [0, -2, 0], 1), 0.8, 0.9, 'thistleBract', K.G());
+    K.E(add(c, [0, -1, 0], 1), [3.4, 2.8, 3.4], 'thistleBract', K.G());
+    for (const sd of [-1, 1]) K.chain(add(c, [sd * 2.6, -1.6, 0.6], 1), add(c, [sd * 4.6, -0.2, 1], 1), 0.6, 0.2, 'thistleBract', K.G());
+    const g = K.G();
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const d = norm([Math.cos(a) * 0.45, 1, Math.sin(a) * 0.45]);
+      K.chain(add(c, [0, 1, 0], 1), add(add(c, [0, 1, 0], 1), d, 5), 1.0, 0.35, 'thistle', g);
+    }
+    K.S(add(c, [0, 2.6, 0], 1), 2.4, 'thistle', g);
+  },
+  // Harzklumpen: bernsteinfarben, glänzend, unregelmäßig
+  resin: (c, K) => {
+    // innen leuchtet er heller durch, wie Bernstein
+    const g = K.G();
+    const glow = (p: Vec3): string => (Math.hypot(p[0] - c[0] - 0.8, p[1] - c[1] - 0.6, p[2] - c[2] - 3) < 2.2 ? 'resinLight' : 'resin');
+    K.E(c, [3.6, 2.8, 3.3], glow, g);
+    K.S(add(c, [2.2, 1.6, 0.4], 1), 1.9, glow, g);
+    K.S(add(c, [-2, -1, 1.2], 1), 1.6, glow, g);
+    K.chain(add(c, [-1, -2.6, 0], 1), add(c, [-1.4, -4.6, 0.4], 1), 0.9, 0.4, 'resin', g);
+  },
+  // Falterstaub: kleines Glasfläschchen mit Korken, unten goldener Staub
+  dustVial: (c, K) => {
+    const g = K.G();
+    K.E(c, [2.9, 4.6, 2.9], (p) => (p[1] < c[1] - 0.6 ? 'vialDust' : 'glass'), g);
+    K.chain(add(c, [0, 4, 0], 1), add(c, [0, 5.6, 0], 1), 1.3, 1.3, 'glass', g);
+    K.chain(add(c, [0, 5.8, 0], 1), add(c, [0, 7.2, 0], 1), 1.25, 1.15, 'cork', K.G());
+  },
+  // Flügelschuppe: ein einzelnes, schräg liegendes Stück Falterflügel mit Augenfleck
+  wingScale: (c, K) => {
+    const yaw = 0.3, roll = 0.9;
+    K.E(c, [6.4, 0.5, 4.2], (p) => {
+      // in die Lage der Schuppe zurückrechnen, damit Rand und Fleck mitgedreht sind
+      const l = rotZ(rotY(sub(p, c), -yaw), -roll);
+      const dx = l[0] / 6.4, dz = l[2] / 4.2;
+      const r = Math.hypot(dx, dz * 0.9);
+      if (r > 0.88) return 'scaleEdge';
+      if (Math.hypot(dx - 0.15, dz) < 0.14) return 'scaleEdge';
+      return Math.hypot(dx - 0.15, dz) < 0.42 ? 'scaleSpot' : 'scaleWing';
+    }, K.G(), null, yaw, roll);
+  },
   // Apfel: rot glänzend, mit Stiel und Blatt
   apple: (c, K) => {
     K.S(c, 5, 'appleRed', K.G());

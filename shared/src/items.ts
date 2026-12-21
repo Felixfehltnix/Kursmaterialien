@@ -22,7 +22,13 @@ export type ItemIcon =
   | { top: HeadTop }
   | { mid: HeadMid }
   | { low: HeadLow }
-  | { shape: 'apple' | 'slime' | 'coin' };
+  | { shape: ItemShape };
+
+/** Eigene kleine Formen für Gegenstände, die man nicht trägt (Material, Verbrauchsgut, Münze). */
+export type ItemShape =
+  | 'apple' | 'slime' | 'coin'
+  | 'bristleGreen' | 'bristleViolet' | 'bristleRust'
+  | 'silkSkein' | 'cocoonShell' | 'thistle' | 'resin' | 'dustVial' | 'wingScale';
 
 export interface ItemDef {
   id: string;
