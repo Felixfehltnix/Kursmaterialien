@@ -32,7 +32,8 @@ import {
   directionTo,
   turnToward,
   findPath,
-  generateForestClearing,
+  type MapExit,
+  generateMap,
   physicalAttack,
   AGGRO_RANGE,
   LOOT_SIGHT,
@@ -211,9 +212,10 @@ export class Game {
     seed = 1907,
     private readonly now: () => number = Date.now,
     private readonly rand: () => number = Math.random,
+    mapId = 'lichtung',
   ) {
     this.seed = seed;
-    this.map = generateForestClearing(seed);
+    this.map = generateMap(mapId, seed);
     this.placeSpots();
     this.groundTick(this.now());
     for (const [k, s] of this.map.dummySpawns.entries()) {
@@ -244,8 +246,29 @@ export class Game {
         npc: { shop: 'obststand' },
       });
     }
-    this.findHabitats();
-    for (const def of Object.values(MONSTER_DEFS)) for (let i = 0; i < def.count; i++) this.spawnMonster(def.id);
+    // Händler, die fest auf der Karte stehen
+    for (const s of this.map.npcs) {
+      const shop = SHOPS[s.shop];
+      if (!shop?.look) continue;
+      this.add({ kind: 'npc', name: shop.npc, x: s.x, y: s.y, dir: s.dir, hp: 1, maxHp: 1, look: { ...shop.look }, npc: { shop: shop.id } });
+    }
+    if (this.map.monsters) {
+      this.findHabitats();
+      for (const def of Object.values(MONSTER_DEFS)) for (let i = 0; i < def.count; i++) this.spawnMonster(def.id);
+    }
+  }
+
+  /** Spieler, die gerade einen Kartenausgang betreten haben (holt die Welt nach jedem Takt ab) */
+  readonly transfers: { id: number; exit: MapExit }[] = [];
+
+  /** Nimmt eine Figur aus dieser Karte heraus, um sie auf eine andere zu bringen. */
+  takeOut(id: number): { conn: Connection; name: string; look: Look | null; progress: CharacterProgress; hp: number; sp: number } | null {
+    const e = this.entities.get(id);
+    const progress = this.progressOf(id);
+    if (!e?.player || !progress) return null;
+    const out = { conn: e.player.conn, name: e.name, look: e.look, progress, hp: e.hp, sp: e.player.sp };
+    this.leave(id);
+    return out;
   }
 
   /** Gespeicherten Fortschritt übernehmen; Unbekanntes (z. B. entfernte Gegenstände) fällt weg. */
@@ -301,7 +324,7 @@ export class Game {
 
   // ------------------------------------------------------------ Verbindungen
 
-  join(conn: Connection, opts: { name?: unknown; look?: unknown; progress?: CharacterProgress } = {}): number {
+  join(conn: Connection, opts: { name?: unknown; look?: unknown; progress?: CharacterProgress; at?: { x: number; y: number; dir: number }; hp?: number; sp?: number } = {}): number {
     const stats: Stats = { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 };
     const player: PlayerData = {
       conn,
@@ -334,21 +357,22 @@ export class Game {
       this.addItem(player, 'apfel', 5);
     }
     player.sp = player.derived.maxSp;
-    const spawn = this.map.playerSpawn;
+    const spawn = opts.at && isWalkable(this.map, opts.at.x, opts.at.y) ? opts.at : { ...this.map.playerSpawn, dir: 4 };
     const e = this.add({
       kind: 'player',
       name: sanitizeName(opts.name) ?? `Novice ${this.nextId}`,
       x: spawn.x,
       y: spawn.y,
-      dir: 4,
+      dir: spawn.dir,
       hp: player.derived.maxHp,
       maxHp: player.derived.maxHp,
       look: sanitizeLook(opts.look),
       player,
     });
     this.applyGear(e, false);
-    e.hp = e.maxHp;
-    player.sp = player.derived.maxSp;
+    // Beim Kartenwechsel bleiben HP und SP, wie sie waren
+    e.hp = opts.hp !== undefined ? Math.max(1, Math.min(e.maxHp, Math.round(opts.hp))) : e.maxHp;
+    player.sp = opts.sp !== undefined ? Math.max(0, Math.min(player.derived.maxSp, Math.round(opts.sp))) : player.derived.maxSp;
     conn.send({
       t: 'welcome',
       you: e.id,
@@ -1499,6 +1523,12 @@ export class Game {
       e.y = ny;
       w.next++;
       if (w.next < w.path.length) w.nextAt += stepCost([nx, ny], w.path[w.next], w.msPerCell);
+      // Kartenausgang betreten: stehen bleiben, die Welt bringt die Figur hinüber
+      const exit = e.player && !e.dead ? this.map.exits.find((x) => nx >= x.x0 && nx <= x.x1 && ny >= x.y0 && ny <= x.y1) : undefined;
+      if (exit) {
+        if (!this.transfers.some((t) => t.id === e.id)) this.transfers.push({ id: e.id, exit });
+        w.next = w.path.length;
+      }
     }
     if (w.next >= w.path.length) e.walk = null;
   }

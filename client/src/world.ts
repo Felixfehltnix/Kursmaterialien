@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
+import { buildStructures } from './city.js';
 import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
 
 const PX = 16; // Texturpixel pro Zelle
@@ -15,32 +16,26 @@ const GROUND_COLORS: Record<number, RGB> = {
   [Ground.Forest]: [74, 112, 62],
   [Ground.Path]: [168, 140, 98],
   [Ground.Water]: [70, 98, 92],
+  [Ground.Cobble]: [158, 146, 128],
+  [Ground.Plaza]: [196, 184, 158],
+  [Ground.Stone]: [150, 144, 132],
 };
+
+/** Umland: so viele Zellen rund um die Karte werden als Kulisse gezeichnet */
+const OUT = 40;
+const OUT_PX = 4;
 
 export class World {
   readonly group = new THREE.Group();
-  readonly terrain: THREE.Mesh;
-  private readonly water: THREE.Mesh | null = null;
+  terrain!: THREE.Mesh;
+  private water: THREE.Mesh | null = null;
   private readonly motes: THREE.Points;
   readonly sun: THREE.DirectionalLight;
+  map!: MapData;
 
-  constructor(
-    readonly map: MapData,
-    scene: THREE.Scene,
-  ) {
+  constructor(map: MapData, scene: THREE.Scene) {
     scene.add(this.group);
-    this.terrain = this.buildTerrain();
-    this.group.add(this.terrain);
-    this.buildTrees();
-    this.buildDecorations();
-    this.water = this.buildWater();
-    if (map.shop) {
-      // Obststand: Mitte der Zelle, etwas nach Süden versetzt
-      const stand = buildFruitStand();
-      const x = map.shop.x + 0.5, z = map.shop.y + 0.5 + STAND_OFFSET_Z;
-      stand.position.set(x, heightAt(map, x, z), z);
-      this.group.add(stand);
-    }
+    this.setMap(map);
 
     // Licht: weicher Himmel, warme tiefstehende Sonne mit Schatten
     const hemi = new THREE.HemisphereLight(0xdcebff, 0x5a6a44, 1.0);
@@ -64,9 +59,92 @@ export class World {
     scene.add(this.motes);
   }
 
+  /** Baut die Karte (neu) auf, z. B. beim Wechsel auf eine andere Karte. */
+  setMap(map: MapData): void {
+    for (const o of [...this.group.children]) {
+      this.group.remove(o);
+      o.traverse((x) => {
+        const m = x as THREE.Mesh;
+        m.geometry?.dispose();
+        for (const mat of [m.material ?? []].flat()) {
+          (mat as THREE.MeshLambertMaterial).map?.dispose();
+          mat.dispose();
+        }
+      });
+    }
+    this.map = map;
+    this.terrain = this.buildTerrain();
+    this.group.add(this.terrain);
+    this.group.add(this.buildOutside());
+    this.buildTrees();
+    this.buildDecorations();
+    this.water = this.buildWater();
+    if (map.shop) {
+      // Obststand: Mitte der Zelle, etwas nach Süden versetzt
+      const stand = buildFruitStand();
+      const x = map.shop.x + 0.5, z = map.shop.y + 0.5 + STAND_OFFSET_Z;
+      stand.position.set(x, heightAt(map, x, z), z);
+      this.group.add(stand);
+    }
+    if (map.structures.length) this.group.add(buildStructures(map.structures, (x, y) => heightAt(map, x, y)));
+  }
+
+  /** Umland rund um die Karte: flacher Boden in den Farben des Geländes (nur Kulisse). */
+  private buildOutside(): THREE.Group {
+    const { width: w, height: h, outside } = this.map;
+    const W = w + OUT * 2, H = h + OUT * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = W * OUT_PX;
+    canvas.height = H * OUT_PX;
+    const ctx = canvas.getContext('2d')!;
+    const img = ctx.createImageData(canvas.width, canvas.height);
+    const d = img.data;
+    const groundAt = (x: number, y: number): number => {
+      let g: number = outside.ground;
+      for (const z of outside.zones) if (x >= z.x0 && x < z.x1 && y >= z.y0 && y < z.y1) g = z.ground;
+      return g;
+    };
+    for (let py = 0; py < canvas.height; py++) {
+      for (let px = 0; px < canvas.width; px++) {
+        const wx = px / OUT_PX - OUT, wy = py / OUT_PX - OUT;
+        const jx = (valueNoise(wx * 2.2, wy * 2.2, 7) - 0.5) * 0.9;
+        const [r, g, b] = GROUND_COLORS[groundAt(Math.floor(wx + jx), Math.floor(wy))];
+        const f = 0.9 + valueNoise(wx * 0.35, wy * 0.35, 11) * 0.18 + (hash2(px, py, 3) > 0.9 ? 0.06 : 0);
+        const i = (py * canvas.width + px) * 4;
+        d[i] = Math.min(255, r * f);
+        d[i + 1] = Math.min(255, g * f);
+        d[i + 2] = Math.min(255, b * f);
+        d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    const mat = new THREE.MeshLambertMaterial({ map: tex });
+    // Vier Streifen um die Karte herum (die Karte selbst liegt in der Mitte frei)
+    const g = new THREE.Group();
+    const strip = (x0: number, z0: number, x1: number, z1: number): void => {
+      const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
+      geo.rotateX(-Math.PI / 2);
+      geo.translate((x0 + x1) / 2, -0.01, (z0 + z1) / 2);
+      const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+      const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + OUT) / W, 1 - (pos.getZ(i) + OUT) / H);
+      const m = new THREE.Mesh(geo, mat);
+      m.receiveShadow = true;
+      g.add(m);
+    };
+    strip(-OUT, -OUT, w + OUT, 0);
+    strip(-OUT, h, w + OUT, h + OUT);
+    strip(-OUT, 0, 0, h);
+    strip(w, 0, w + OUT, h);
+    return g;
+  }
+
   /** Sonne und Schattenbereich folgen dem Blickpunkt. */
   follow(x: number, z: number): void {
-    this.sun.position.set(x - 14, 26, z - 10);
+    this.sun.position.set(x - 14, 26, z + 6);
     this.sun.target.position.set(x, 0, z);
     this.motes.position.set(x, 0, z);
   }
@@ -147,6 +225,16 @@ export class World {
         if (n > 0.93) f *= 1.12;
         else if (n < 0.07) f *= 0.86;
         let [r, gg, b] = base;
+        if (g === Ground.Cobble || g === Ground.Plaza || g === Ground.Stone) {
+          // Pflaster: Steine in versetzten Reihen mit dunklen Fugen
+          const size = g === Ground.Plaza ? 8 : g === Ground.Stone ? 8 : 5;
+          const row = Math.floor(py / size);
+          const sx = px + (row % 2) * Math.floor(size / 2);
+          const fuge = py % size === 0 || sx % size === 0;
+          const stone = hash2(Math.floor(sx / size), row, 17);
+          f = fuge ? 0.78 : 0.93 + stone * 0.12 + broad * 0.04;
+          if (!fuge && n > 0.97) f *= 0.94;
+        }
         if (g === Ground.Path) {
           if (n > 0.965) [r, gg, b] = [140, 132, 118]; // Kiesel
           f = 0.92 + broad * 0.12 + (n > 0.9 ? 0.05 : 0);
@@ -333,7 +421,8 @@ export class World {
     );
     const m = new THREE.Matrix4();
     let n = 0;
-    for (let y = minY; y <= maxY && n < 14; y++) {
+    // Seerosen nur im Weiher, nicht im Bach
+    for (let y = minY; y <= maxY && n < 14 && this.map.id !== 'perseia'; y++) {
       for (let x = minX; x <= maxX && n < 14; x++) {
         if (ground[y * w + x] !== Ground.Water || hash2(x, y, 77) < 0.75) continue;
         m.makeRotationY(hash2(x, y, 78) * 6.28);

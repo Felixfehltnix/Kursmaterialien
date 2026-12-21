@@ -4,12 +4,12 @@
 
 import type { ClientMessage, ServerMessage } from '../../shared/src/index.js';
 import { TICK_MS } from '../../shared/src/index.js';
-import { Game } from '../../server/src/game.js';
+import { Realm, type Ticket } from '../../server/src/realm.js';
 
 export class LocalNet {
   clockOffset = 0;
-  private game: Game | null = null;
-  private id: number | null = null;
+  private realm: Realm | null = null;
+  private ticket: Ticket | null = null;
 
   constructor(
     private readonly onMessage: (msg: ServerMessage) => void,
@@ -18,9 +18,9 @@ export class LocalNet {
   ) {}
 
   connect(): void {
-    if (!this.game) {
-      this.game = new Game(1907);
-      setInterval(() => this.game?.tick(), TICK_MS);
+    if (!this.realm) {
+      this.realm = new Realm(1907);
+      setInterval(() => this.realm?.tick(), TICK_MS);
     }
     this.onStatus(true);
     this.onOpen();
@@ -33,17 +33,17 @@ export class LocalNet {
   }
 
   send(msg: ClientMessage): void {
-    const game = this.game;
-    if (!game) return;
+    const realm = this.realm;
+    if (!realm) return;
     // Wie über das Netz: Antworten kommen erst nach der aktuellen Aufgabe an
     const deliver = (m: ServerMessage): void => {
       const copy = JSON.parse(JSON.stringify(m)) as ServerMessage;
       queueMicrotask(() => this.onMessage(copy));
     };
-    if (this.id === null) {
-      if (msg.t === 'join') this.id = game.join({ send: deliver }, { name: msg.name, look: msg.look });
+    if (this.ticket === null) {
+      if (msg.t === 'join') this.ticket = realm.join({ send: deliver }, { name: msg.name, look: msg.look });
       return;
     }
-    game.handle(this.id, JSON.parse(JSON.stringify(msg)) as ClientMessage);
+    this.ticket.game.handle(this.ticket.id, JSON.parse(JSON.stringify(msg)) as ClientMessage);
   }
 }

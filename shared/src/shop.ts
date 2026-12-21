@@ -1,5 +1,7 @@
 // Läden und Währung. Die Währung heißt Gambila; ihr Zeichen ist ein G mit zwei Strichen in der Mitte.
 
+import type { Look } from './look.js';
+
 export const CURRENCY = 'Gambila';
 
 export interface ShopDef {
@@ -11,6 +13,8 @@ export interface ShopDef {
   /** Was die Händlerin beim Öffnen sagt */
   greetSell: string;
   greetBuy: string;
+  /** Aussehen der Händlerfigur (für Händler, die über die Karte aufgestellt werden) */
+  look?: Look;
   /** Was man dort kaufen kann (Gambila je Stück) */
   sells: { itemId: string; price: number }[];
 }

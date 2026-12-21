@@ -1,7 +1,7 @@
 // Einstiegspunkt des Clients: Szene, Kamera, Eingabe, Server-Nachrichten und Bildschleife.
 
 import * as THREE from 'three';
-import { type EntityState, type GroundItem, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateForestClearing } from '../../shared/src/index.js';
+import { type EntityState, type GroundItem, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateMap } from '../../shared/src/index.js';
 import { AccountScreens } from './account.js';
 import { Music } from './music.js';
 import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
@@ -160,9 +160,11 @@ function handle(msg: ServerMessage): void {
       accounts.onWelcome();
       for (const e of entities.values()) e.dispose(scene);
       entities.clear();
-      if (!world) {
-        world = new World(generateForestClearing(msg.seed), scene);
-      }
+      // Erste Karte aufbauen oder auf eine andere Karte wechseln
+      const changed = !world || world.map.id !== msg.mapId;
+      if (!world) world = new World(generateMap(msg.mapId, msg.seed), scene);
+      else if (changed) world.setMap(generateMap(msg.mapId, msg.seed));
+      target = null;
       myId = msg.you;
       for (const e of msg.entities) addEntity(e);
       setSelf(msg.self);
@@ -172,7 +174,7 @@ function handle(msg: ServerMessage): void {
       for (const g of msg.ground) addGround(g);
       const me = entities.get(myId);
       if (me) cam.target.set(me.pos.x, 0, me.pos.y);
-      hud.info('Willkommen auf der Lichtung am Moosbach.');
+      if (changed) hud.info(msg.mapId === 'perseia' ? 'Willkommen in Perseia.' : `Willkommen auf der ${world.map.name}.`);
       return;
     }
     case 'spawn':

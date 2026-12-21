@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type ServerMessage, defaultLook } from '../shared/src/index.js';
 import { AccountStore } from '../server/src/accounts.js';
-import { Game } from '../server/src/game.js';
+import { Realm } from '../server/src/realm.js';
 import { Sessions } from '../server/src/session.js';
 
 function client(sessions: Sessions): { inbox: ServerMessage[]; send: (m: Parameters<ReturnType<Sessions['open']>['handle']>[0]) => Promise<void>; close: () => void; last: <T extends ServerMessage['t']>(t: T) => Extract<ServerMessage, { t: T }> | undefined } {
@@ -61,7 +61,7 @@ describe('Konten', () => {
 
 describe('Sitzungen', () => {
   it('ohne Anmeldepflicht geht es wie bisher direkt ins Spiel', async () => {
-    const sessions = new Sessions(new Game(1907), new AccountStore(null), false);
+    const sessions = new Sessions(new Realm(1907), new AccountStore(null), false);
     const c = client(sessions);
     expect(c.inbox[0]).toEqual({ t: 'hello', login: false });
     await c.send({ t: 'join', name: 'Direkt', look: defaultLook('m') });
@@ -69,8 +69,9 @@ describe('Sitzungen', () => {
   });
 
   it('mit Anmeldepflicht: anmelden, Figur anlegen, spielen; Fortschritt bleibt erhalten', async () => {
-    const game = new Game(1907);
-    const sessions = new Sessions(game, new AccountStore(null), true);
+    const realm = new Realm(1907);
+    const game = realm.start;
+    const sessions = new Sessions(realm, new AccountStore(null), true);
     const c = client(sessions);
     expect(c.inbox[0]).toEqual({ t: 'hello', login: true });
     await c.send({ t: 'join', name: 'Schummler', look: defaultLook('m') });
@@ -95,7 +96,7 @@ describe('Sitzungen', () => {
   });
 
   it('jede Figur nur einmal gleichzeitig in der Welt', async () => {
-    const sessions = new Sessions(new Game(1907), new AccountStore(null), true);
+    const sessions = new Sessions(new Realm(1907), new AccountStore(null), true);
     const a = client(sessions);
     await a.send({ t: 'register', account: 'emil', password: 'geheim1' });
     await a.send({ t: 'createChar', slot: 0, name: 'Emil', look: defaultLook('m') });
@@ -110,7 +111,7 @@ describe('Sitzungen', () => {
 
   it('viele Fehlversuche sperren kurz', async () => {
     let t = 0;
-    const sessions = new Sessions(new Game(1907), new AccountStore(null), true, () => t);
+    const sessions = new Sessions(new Realm(1907), new AccountStore(null), true, () => t);
     const c = client(sessions);
     for (let i = 0; i < 6; i++) await c.send({ t: 'login', account: 'keiner', password: 'falsch!' });
     expect(c.last('authError')?.text).toContain('Zu viele Versuche');

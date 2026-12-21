@@ -10,6 +10,9 @@ export const Ground = {
   Water: 3,
   Meadow: 4, // Wiese mit Blumen
   Moss: 5,
+  Cobble: 6, // Pflaster in Gassen
+  Plaza: 7, // helles Pflaster auf Plätzen
+  Stone: 8, // Mauerwerk, Fundamente
 } as const;
 export type Ground = (typeof Ground)[keyof typeof Ground];
 
@@ -37,6 +40,53 @@ export interface SpawnPoint {
   y: number;
 }
 
+/**
+ * Bauwerk auf der Karte (Mauer, Turm, Haus, Laden, Baustelle …). x, y, w, h in Zellen; bei Türmen
+ * und Brunnen ist (x, y) die Mitte und w der Durchmesser. `face` ist die Richtung der Vorderseite
+ * (0 = Süden, 2 = Westen, 4 = Norden, 6 = Osten). Bauwerke außerhalb der Karte sind nur Kulisse.
+ */
+export interface Structure {
+  kind: 'wall' | 'tower' | 'gate' | 'gateShut' | 'grate' | 'house' | 'shop' | 'site' | 'fountain' | 'stall' | 'bridge' | 'stairs' | 'terrace' | 'road';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  face?: number;
+  /** Farbe, Größe oder Art (je nach Bauwerk) */
+  variant?: number;
+  /** Ladenschild: 'weapon' | 'potion' */
+  sign?: string;
+  /** Aufschrift (z. B. auf dem Schild einer Baustelle oder über dem Tor) */
+  label?: string;
+}
+
+/** Übergang zu einer anderen Karte: Wer eine dieser Zellen betritt, wechselt dorthin. */
+export interface MapExit {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  to: string;
+  /** Ankunft auf der anderen Karte (Zelle) und Blickrichtung */
+  tx: number;
+  ty: number;
+  dir: number;
+}
+
+/** Händler oder andere Figur, die fest auf der Karte steht. */
+export interface NpcSpot {
+  x: number;
+  y: number;
+  dir: number;
+  shop: string;
+}
+
+/** Umland außerhalb der Karte (nur Kulisse): Grundboden und Flächen mit anderem Boden. */
+export interface Outside {
+  ground: Ground;
+  zones: { x0: number; y0: number; x1: number; y1: number; ground: Ground }[];
+}
+
 export interface MapData {
   id: string;
   name: string;
@@ -54,6 +104,13 @@ export interface MapData {
   waterLevel: number;
   /** Obststand mit Händlerin (falls die Karte einen hat) */
   shop?: ShopSpot;
+  /** Bauwerke (Stadt) und Kulisse am Rand */
+  structures: Structure[];
+  exits: MapExit[];
+  npcs: NpcSpot[];
+  /** Gibt es hier Gegner? (in der Stadt nicht) */
+  monsters: boolean;
+  outside: Outside;
 }
 
 export function idx(map: { width: number }, x: number, y: number): number {
@@ -153,7 +210,9 @@ export function generateForestClearing(seed = 1907): MapData {
       else {
         const forest = fbm(px * 0.09, py * 0.09, seed + 1, 3);
         const edge = Math.min(x, y, width - 1 - x, height - 1 - y);
-        if (edge < 3 || forest > 0.47 - Math.max(0, 6 - dPath) * 0.03) g = Ground.Forest;
+        // am Nordrand geht der Wald in die Wiese vor der Stadt über
+        if (y < 3 && x > 6 && x < width - 7) g = fbm(px * 0.15, py * 0.15, seed + 3, 2) > 0.55 ? Ground.Meadow : Ground.Grass;
+        else if (edge < 3 || forest > 0.47 - Math.max(0, 6 - dPath) * 0.03) g = Ground.Forest;
         else g = fbm(px * 0.15, py * 0.15, seed + 3, 2) > 0.58 ? Ground.Meadow : fbm(px * 0.2, py * 0.2, seed + 4, 2) > 0.6 ? Ground.Moss : Ground.Grass;
       }
       ground[i] = g;
@@ -168,7 +227,9 @@ export function generateForestClearing(seed = 1907): MapData {
       const dClear = Math.hypot(x - cx, y - cy);
       const flatten = Math.max(0, 1 - Math.max(0, dClear - clearingR + 2) / 8);
       const p = inPond(x, y);
-      let h = hill * (1 - flatten * 0.85);
+      // zum Kartenrand hin eben, damit das Umland ohne Kante anschließt
+      const border = Math.min(1, Math.min(x, y, width - x, height - y) / 5);
+      let h = hill * (1 - flatten * 0.85) * border;
       if (p < 1.6) h = Math.min(h, -0.6 + Math.max(0, p - 1) * 1.5);
       heights[y * (width + 1) + x] = h;
     }
@@ -186,6 +247,11 @@ export function generateForestClearing(seed = 1907): MapData {
     playerSpawn: { x: 0, y: 0 },
     dummySpawns: [],
     waterLevel: -0.35,
+    structures: [],
+    exits: [],
+    npcs: [],
+    monsters: true,
+    outside: { ground: Ground.Forest, zones: [] },
   };
 
   // Start: auf dem Weg, ein gutes Stück südlich der Lichtung
@@ -250,7 +316,42 @@ export function generateForestClearing(seed = 1907): MapData {
     if (kind === 'rock' || kind === 'stump' || kind === 'log') walkable[i] = 0;
   }
   map.shop = placeFruitStand(map);
+  addCityView(map);
   return map;
+}
+
+/**
+ * Nördlich der Lichtung liegt Perseia: Der Waldweg verlässt die Karte am Nordrand und führt über
+ * eine Wiese zum Südtor. Von der Lichtung aus sieht man Wiese, Weg, Mauer und Tor als Kulisse.
+ */
+/** In der Kulisse steht die Stadtmauer direkt am Nordrand: Der Weg führt genau ins Südtor */
+export const CITY_GAP = 64;
+function addCityView(map: MapData): void {
+  const xs = [...Array(map.width).keys()].filter((x) => map.ground[x] === Ground.Path);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  map.exits.push({ x0, y0: 0, x1, y1: 0, to: 'perseia', tx: 31, ty: 70, dir: 4 });
+  // Wiese vor der Stadt, Weg zum Tor
+  map.outside.zones.push({ x0: -60, y0: -80, x1: map.width + 60, y1: 0, ground: Ground.Grass });
+  for (const s of cityWallsSouth()) map.structures.push({ ...s, y: s.y - CITY_GAP });
+  // Kulisse: Wald rund um die Lichtung (im Norden steht die Stadtmauer)
+  for (let y = 0; y < map.height + 24; y++) for (let x = -24; x < map.width + 24; x++) {
+    if (x >= 0 && x < map.width && y >= 0 && y < map.height) continue;
+    if (hash2(x + 300, y + 300, 77) >= 0.4) continue;
+    map.trees.push({ x: x + 0.5, y: y + 0.5, scale: 0.8 + hash2(x, y, 78) * 0.5, variant: fbm(x * 0.05, y * 0.05, 1937, 2) > 0.56 ? 1 : 0, rot: hash2(x, y, 79) * 6.28 });
+  }
+}
+
+/** Südliche Stadtmauer von Perseia mit Tor und Türmen (Perseia-Koordinaten). */
+export function cityWallsSouth(): Structure[] {
+  return [
+    { kind: 'wall', x: 4, y: 62, w: 26, h: 2 },
+    { kind: 'wall', x: 34, y: 62, w: 34, h: 2 },
+    { kind: 'gate', x: 30, y: 62, w: 4, h: 2, face: 0, label: 'Perseia' },
+    { kind: 'tower', x: 5, y: 63, w: 5.2, h: 5.2 },
+    { kind: 'tower', x: 67, y: 63, w: 5.2, h: 5.2 },
+    { kind: 'tower', x: 28.2, y: 63, w: 3.6, h: 3.6 },
+    { kind: 'tower', x: 35.8, y: 63, w: 3.6, h: 3.6 },
+  ];
 }
 
 /** Ein Laden auf der Karte: Mitte der Theke (Zelle), Ausrichtung nach Süden. */

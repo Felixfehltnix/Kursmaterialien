@@ -6,16 +6,16 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { type ClientMessage, SERVER_PORT, type ServerMessage, TICK_MS } from '../../shared/src/index.js';
 import { AccountStore } from './accounts.js';
-import { Game } from './game.js';
+import { Realm } from './realm.js';
 import { Sessions } from './session.js';
 
 const port = Number(process.env.PORT ?? SERVER_PORT);
 const publicDir = resolve(process.env.PUBLIC_DIR ?? 'dist/client');
-const game = new Game(Number(process.env.SEED ?? 1907));
+const realm = new Realm(Number(process.env.SEED ?? 1907));
 // Konten liegen in DATA_DIR/accounts.json. Anmeldepflicht nur mit SWIFT_LOGIN=1 –
 // solange wir entwickeln, geht es ohne Anmeldung direkt ins Spiel.
 const store = new AccountStore(join(resolve(process.env.DATA_DIR ?? 'data'), 'accounts.json'));
-const sessions = new Sessions(game, store, process.env.SWIFT_LOGIN === '1');
+const sessions = new Sessions(realm, store, process.env.SWIFT_LOGIN === '1');
 const AUTOSAVE_MS = 60_000;
 
 const TYPES: Record<string, string> = {
@@ -31,7 +31,7 @@ const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   if (url.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, entities: game.entityCount }));
+    res.end(JSON.stringify({ ok: true, entities: realm.entityCount }));
     return;
   }
   // Gebaute Client-Dateien (npm run build); im Entwicklungsmodus liefert Vite den Client.
@@ -66,7 +66,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => session.close());
 });
 
-setInterval(() => game.tick(), TICK_MS);
+setInterval(() => realm.tick(), TICK_MS);
 setInterval(() => sessions.saveAll(), AUTOSAVE_MS);
 // Beim Beenden alles sichern
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {

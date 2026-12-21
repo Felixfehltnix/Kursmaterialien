@@ -3,7 +3,7 @@
 
 import type { ClientMessage, ServerMessage } from '../../shared/src/index.js';
 import type { AccountStore } from './accounts.js';
-import type { Game } from './game.js';
+import type { Realm, Ticket } from './realm.js';
 
 interface Conn {
   send(msg: ServerMessage): void;
@@ -17,7 +17,7 @@ export class Sessions {
   private readonly playing = new Map<string, Session>();
 
   constructor(
-    readonly game: Game,
+    readonly realm: Realm,
     readonly store: AccountStore,
     readonly requireLogin: boolean,
     readonly now: () => number = Date.now,
@@ -49,8 +49,8 @@ export class Sessions {
 export class Session {
   private account: string | null = null;
   private charId: string | null = null;
-  /** Figur in der Welt */
-  private id: number | null = null;
+  /** Figur in der Welt (Karte und Kennung, wechselt mit der Karte) */
+  private ticket: Ticket | null = null;
   private busy = false;
   private failures = 0;
   private blockedUntil = 0;
@@ -61,13 +61,13 @@ export class Session {
   ) {}
 
   async handle(msg: ClientMessage): Promise<void> {
-    const { game, store } = this.s;
-    if (this.id !== null) {
-      game.handle(this.id, msg);
+    const { realm, store } = this.s;
+    if (this.ticket !== null) {
+      this.ticket.game.handle(this.ticket.id, msg);
       return;
     }
     if (!this.s.requireLogin) {
-      if (msg.t === 'join') this.id = game.join(this.conn, { name: msg.name, look: msg.look });
+      if (msg.t === 'join') this.ticket = realm.join(this.conn, { name: msg.name, look: msg.look });
       return;
     }
     if (this.busy) return;
@@ -123,7 +123,7 @@ export class Session {
           return;
         }
         this.charId = c.id;
-        this.id = game.join(this.conn, { name: c.name, look: c.look, progress: c.progress ?? undefined });
+        this.ticket = realm.join(this.conn, { name: c.name, look: c.look, progress: c.progress ?? undefined });
         return;
       }
     }
@@ -137,15 +137,15 @@ export class Session {
 
   /** Fortschritt der Figur in der Welt sichern. */
   save(): void {
-    if (this.id === null || !this.account || !this.charId) return;
-    const progress = this.s.game.progressOf(this.id);
+    if (this.ticket === null || !this.account || !this.charId) return;
+    const progress = this.ticket.game.progressOf(this.ticket.id);
     if (progress) this.s.store.saveProgress(this.account, this.charId, progress);
   }
 
   close(): void {
     this.save();
     if (this.charId) this.s.release(this.charId);
-    if (this.id !== null) this.s.game.leave(this.id);
-    this.id = null;
+    if (this.ticket !== null) this.s.realm.leave(this.ticket);
+    this.ticket = null;
   }
 }
