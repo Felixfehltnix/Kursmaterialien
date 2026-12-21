@@ -28,6 +28,35 @@ export const SHOPS: Record<string, ShopDef> = {
     greetBuy: 'Frisch vom Baum hinterm Bach. Einer hält dich auf den Beinen.',
     sells: [{ itemId: 'apfel', price: 15 }],
   },
+  waffenladen: {
+    id: 'waffenladen',
+    title: 'Broms Waffenladen',
+    npc: 'Brom',
+    greetSell: 'Altes Eisen? Ich schau es mir an. Für Glibberschleim hab ich aber keine Verwendung, das bring zu Marla.',
+    greetBuy: 'Alles frisch geschliffen. Für den Anfang reicht ein Dolch, wer kräftig ist, nimmt den Kolben.',
+    look: { sex: 'm', build: 'strong', hair: 'short', hue: 20, weapon: 'none', shield: 'none', top: 'none', mid: 'none', low: 'none', apron: true },
+    sells: [
+      { itemId: 'dolch', price: 50 },
+      { itemId: 'kurzschwert', price: 100 },
+      { itemId: 'streitkolben', price: 620 },
+      { itemId: 'beil', price: 500 },
+      { itemId: 'holzschild', price: 120 },
+    ],
+  },
+  kraeuterstube: {
+    id: 'kraeuterstube',
+    title: 'Selmas Kräuterstube',
+    npc: 'Selma',
+    greetSell: 'Zeig her, was du gesammelt hast. Harz und Disteln kann ich immer brauchen.',
+    greetBuy: 'Rot für unterwegs, Gelb für schwere Tage. Und Blau, wenn dir die Kraft für Fertigkeiten ausgeht.',
+    look: { sex: 'f', build: 'slim', hair: 'long', hue: 8, weapon: 'none', shield: 'none', top: 'ribbon', mid: 'none', low: 'none', apron: true },
+    sells: [
+      { itemId: 'roter_trank', price: 50 },
+      { itemId: 'oranger_trank', price: 200 },
+      { itemId: 'gelber_trank', price: 550 },
+      { itemId: 'blauer_trank', price: 400 },
+    ],
+  },
 };
 
 /** So nah muss man bei der Händlerin stehen (Zellen), um zu handeln. */

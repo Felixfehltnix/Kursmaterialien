@@ -28,7 +28,8 @@ export type ItemIcon =
 export type ItemShape =
   | 'apple' | 'slime' | 'coin'
   | 'bristleGreen' | 'bristleViolet' | 'bristleRust'
-  | 'silkSkein' | 'cocoonShell' | 'thistle' | 'resin' | 'dustVial' | 'wingScale';
+  | 'silkSkein' | 'cocoonShell' | 'thistle' | 'resin' | 'dustVial' | 'wingScale'
+  | 'potionRed' | 'potionOrange' | 'potionYellow' | 'potionBlue';
 
 export interface ItemDef {
   id: string;
@@ -42,6 +43,8 @@ export interface ItemDef {
   def?: number;
   /** Verbrauchsgüter: Heilung */
   heal?: number;
+  /** Verbrauchsgüter: SP zurück */
+  healSp?: number;
   /** Gleiche Gegenstände stapeln sich in einem Feld */
   stack?: boolean;
   /** Was ein Händler dafür zahlt (Gambila je Stück); fehlt der Wert, kauft ihn niemand */
@@ -59,6 +62,16 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { ...w('holzknueppel', 'Holzknüppel', 'club', 12, 40, 'Ein knorriger Ast mit gutem Griff. Die erste Waffe jedes Novice.'), sell: 25 },
     { id: 'holzschild', name: 'Holzschild', kind: 'shield', icon: { shield: 'round' }, def: 3, weight: 50, sell: 60, description: 'Runder Schild aus Brettern mit Eisenrand und Buckel. Wird an der linken Hand getragen.' },
     { id: 'apfel', name: 'Apfel', kind: 'usable', icon: { shape: 'apple' }, heal: 16, weight: 2, stack: true, sell: 6, description: 'Knackig und süß. Heilt 16 HP.' },
+    // Waffenladen in Perseia (Einkaufspreis im Laden, Verkauf an Händler zum halben Preis)
+    { ...w('dolch', 'Dolch', 'dagger', 17, 40, 'Kurze, leichte Klinge. Schnell gezogen und schnell geführt.'), sell: 25 },
+    { ...w('kurzschwert', 'Kurzschwert', 'sword', 25, 50, 'Gerades Einhandschwert mit Messingparierstange. Die Waffe der Stadtwache.'), sell: 50 },
+    { ...w('streitkolben', 'Streitkolben', 'mace', 37, 70, 'Eisenkopf mit Stacheln auf dunklem Holzschaft. Schwer, aber er trifft hart.'), sell: 310 },
+    { ...w('beil', 'Beil', 'axe', 38, 80, 'Breites Blatt an einem kurzen Stiel. Spaltet Holz und Panzer.'), sell: 250 },
+    // Kräuterstube in Perseia
+    { id: 'roter_trank', name: 'Roter Kräutertrank', kind: 'usable', icon: { shape: 'potionRed' }, heal: 45, weight: 7, stack: true, sell: 25, description: 'Aus Hagebutte und Spitzwegerich. Heilt 45 HP.' },
+    { id: 'oranger_trank', name: 'Oranger Kräutertrank', kind: 'usable', icon: { shape: 'potionOrange' }, heal: 105, weight: 10, stack: true, sell: 100, description: 'Mit Ringelblume angesetzt. Heilt 105 HP.' },
+    { id: 'gelber_trank', name: 'Gelber Kräutertrank', kind: 'usable', icon: { shape: 'potionYellow' }, heal: 175, weight: 13, stack: true, sell: 275, description: 'Johanniskraut und Honig, lange gezogen. Heilt 175 HP.' },
+    { id: 'blauer_trank', name: 'Blauer Manatrank', kind: 'usable', icon: { shape: 'potionBlue' }, healSp: 30, weight: 15, stack: true, sell: 200, description: 'Kühl und nach Minze. Gibt 30 SP zurück.' },
     { id: 'glibberschleim', name: 'Glibberschleim', kind: 'etc', icon: { shape: 'slime' }, weight: 1, stack: true, sell: 3, description: 'Weiches, minzgrünes Gelee von einem Glibber. Händler nehmen es gern.' },
   ].map((d) => [d.id, d as ItemDef]),
 );

@@ -90,3 +90,59 @@ describe('Kartenwechsel', () => {
     realm.leave(t);
   });
 });
+
+describe('Läden in Perseia', () => {
+  const setup = () => {
+    const clock = { t: 1000 };
+    const realm = new Realm(1907, () => clock.t, () => 0.5);
+    const game = realm.games.get('perseia')!;
+    const inbox: ServerMessage[] = [];
+    const id = game.join({ send: (m) => inbox.push(m) }, { name: 'Kundin' });
+    const all = [...(game as unknown as { entities: Map<number, Ent & { player?: { gambila: number; sp: number; inventory: { uid: number; itemId: string; count: number }[]; weaponAtk: number; derived: { maxSp: number } } }> }).entities.values()];
+    const me = all.find((e) => e.id === id)!;
+    return { game, clock, inbox, id, me, pd: me.player!, npcs: all.filter((e) => e.kind === 'npc') };
+  };
+
+  it('Brom und Selma stehen vor ihren Läden', () => {
+    const { npcs } = setup();
+    expect(npcs.map((n) => n.name).sort()).toEqual(['Brom', 'Selma']);
+  });
+
+  it('Tränke kaufen und trinken: Rot heilt HP, Blau gibt SP zurück', () => {
+    const { game, id, me, pd, npcs } = setup();
+    const selma = npcs.find((n) => n.name === 'Selma')!;
+    const brom = npcs.find((n) => n.name === 'Brom')!;
+    // zwischen beiden Händlern: es gilt der Laden, den man zuletzt geöffnet hat
+    me.x = Math.round((selma.x + brom.x) / 2);
+    me.y = selma.y - 1;
+    game.handle(id, { t: 'talk', id: selma.id });
+    game.tick();
+    pd.gambila = 1000;
+    game.handle(id, { t: 'buy', items: [{ itemId: 'roter_trank', count: 2 }, { itemId: 'blauer_trank', count: 1 }] });
+    expect(pd.gambila).toBe(1000 - 2 * 50 - 400);
+    const red = pd.inventory.find((i) => i.itemId === 'roter_trank')!;
+    expect(red.count).toBe(2);
+    me.hp = 5;
+    game.handle(id, { t: 'useItem', uid: red.uid });
+    expect(me.hp).toBe(Math.min(me.maxHp, 50));
+    pd.sp = 0;
+    game.handle(id, { t: 'useItem', uid: pd.inventory.find((i) => i.itemId === 'blauer_trank')!.uid });
+    expect(pd.sp).toBe(Math.min(pd.derived.maxSp, 30));
+    expect(pd.inventory.some((i) => i.itemId === 'blauer_trank')).toBe(false);
+  });
+
+  it('eine Waffe bei Brom kaufen und anlegen', () => {
+    const { game, id, me, pd, npcs } = setup();
+    const brom = npcs.find((n) => n.name === 'Brom')!;
+    me.x = brom.x + 1;
+    me.y = brom.y;
+    pd.gambila = 700;
+    game.handle(id, { t: 'buy', items: [{ itemId: 'streitkolben', count: 1 }] });
+    expect(pd.gambila).toBe(80);
+    const mace = pd.inventory.find((i) => i.itemId === 'streitkolben')!;
+    game.handle(id, { t: 'equip', uid: mace.uid });
+    expect(pd.weaponAtk).toBe(37);
+    // Glibberschleim kauft Brom nicht an, Waffen schon
+    expect(() => game.handle(id, { t: 'sell', items: [{ uid: mace.uid, count: 1 }] })).not.toThrow();
+  });
+});

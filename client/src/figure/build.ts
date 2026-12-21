@@ -55,6 +55,7 @@ function materials(look: Look): Record<string, Material> {
     silk: mk([44, 26, 84], { shine: true }), silkLine: mk([40, 20, 68]), shellInside: mk([36, 24, 52]),
     thistle: mk([290, 46, 52], { shine: true }), thistleTip: mk([300, 46, 76]), thistleBract: mk([100, 30, 38], { edge: true }),
     thistleBractLight: mk([84, 32, 52]), thistleSpine: mk([78, 30, 62]), thistleLeaf: mk([110, 28, 40], { edge: true }),
+    potRed: mk([356, 72, 48], { shine: true }), potOrange: mk([24, 86, 54], { shine: true }), potYellow: mk([46, 88, 56], { shine: true }), potBlue: mk([214, 70, 52], { shine: true }),
     resin: mk([28, 80, 40], { shine: true }), resinLight: mk([40, 92, 62], { shine: true }), glass: mk([196, 18, 82], { shine: true, edge: true }), vialDust: mk([40, 60, 70], { shine: true }), cork: mk([28, 40, 46], { edge: true }),
     scaleWing: mk([330, 18, 68]), scaleSpot: mk([40, 62, 62]), scaleEdge: mk([316, 14, 38], { edge: true }),
     capSilk: mk([40, 24, 78]), capSilkLine: mk([34, 22, 58]),
@@ -866,6 +867,13 @@ function bristles(c: Vec3, K: Kit, base: string, tip: string): void {
   K.E(add(root, [0, 1.6, 0], 1), [1.9, 0.8, 1.6], 'twine', K.G());
 }
 
+/** Bauchige Trankflasche: Glas mit Flüssigkeit bis über die Mitte, Hals, Korken */
+function potion(c: Vec3, K: Kit, liquid: string): void {
+  const g = K.G();
+  K.E(c, [4.3, 4.1, 4.3], (p) => (p[1] < c[1] + 1.3 ? liquid : 'glass'), g);
+  K.chain(add(c, [0, 3.4, 0], 1), add(c, [0, 6.0, 0], 1), 1.5, 1.3, 'glass', g);
+  K.chain(add(c, [0, 6.2, 0], 1), add(c, [0, 7.8, 0], 1), 1.55, 1.35, 'cork', K.G());
+}
 const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
   bristleGreen: (c, K) => bristles(c, K, 'bristleGreenBase', 'bristlePale'),
   bristleViolet: (c, K) => bristles(c, K, 'bristleVioletBase', 'bristleVioletTip'),
@@ -941,6 +949,11 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
     K.chain(add(c, [0, 4, 0], 1), add(c, [0, 5.6, 0], 1), 1.3, 1.3, 'glass', g);
     K.chain(add(c, [0, 5.8, 0], 1), add(c, [0, 7.2, 0], 1), 1.25, 1.15, 'cork', K.G());
   },
+  // Kräutertränke: bauchige Flasche, unten der farbige Trank, oben Hals und Korken
+  potionRed: (c, K) => potion(c, K, 'potRed'),
+  potionOrange: (c, K) => potion(c, K, 'potOrange'),
+  potionYellow: (c, K) => potion(c, K, 'potYellow'),
+  potionBlue: (c, K) => potion(c, K, 'potBlue'),
   // Flügelschuppe: ein einzelnes, schräg liegendes Stück Falterflügel mit Augenfleck
   wingScale: (c, K) => {
     const yaw = 0.3, roll = 0.9;

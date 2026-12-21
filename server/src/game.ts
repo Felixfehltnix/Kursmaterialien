@@ -102,6 +102,8 @@ interface PlayerData {
   pickup: number | null;
   /** Händlerin, zu der die Figur gerade läuft, um den Laden zu öffnen */
   talk: number | null;
+  /** Zuletzt geöffneter Laden: Stehen zwei Händler nah beieinander, gilt dieser */
+  shopOpen: string | null;
   /** Geld in der Börse */
   gambila: number;
   nextActionAt: number;
@@ -346,6 +348,7 @@ export class Game {
       nextUid: 1,
       pickup: null,
       talk: null,
+      shopOpen: null,
       gambila: 0,
       nextActionAt: 0,
       lastRepathAt: 0,
@@ -1342,6 +1345,7 @@ export class Game {
       e.dir = directionTo(e.x, e.y, n.x, n.y);
       e.headDir = e.dir;
       this.broadcast({ t: 'face', id: e.id, dir: e.dir, head: e.headDir });
+      p.shopOpen = n.npc.shop;
       p.conn.send({ t: 'shop', shop: n.npc.shop, npc: n.id });
       return;
     }
@@ -1361,10 +1365,15 @@ export class Game {
     else p.talk = null;
   }
 
-  /** Der Laden, bei dem die Figur gerade steht (oder keiner). */
+  /** Der Laden, bei dem die Figur gerade steht (oder keiner); der zuletzt geöffnete hat Vorrang. */
   private shopNear(e: Entity): string | null {
-    for (const n of this.entities.values()) if (n.npc && cheb(e.x, e.y, n.x, n.y) <= SHOP_RANGE + 1) return n.npc.shop;
-    return null;
+    let found: string | null = null;
+    for (const n of this.entities.values()) {
+      if (!n.npc || cheb(e.x, e.y, n.x, n.y) > SHOP_RANGE + 1) continue;
+      if (n.npc.shop === e.player?.shopOpen) return n.npc.shop;
+      found ??= n.npc.shop;
+    }
+    return found;
   }
 
   /** Verkaufen: nur aus den Taschen (nie angelegte Ausrüstung) und nur, was der Händler nimmt. */
@@ -1430,6 +1439,7 @@ export class Game {
       e.hp += amount;
       this.broadcast({ t: 'heal', id: e.id, amount, hp: e.hp, maxHp: e.maxHp });
     }
+    if (def.healSp) p.sp = Math.min(p.derived.maxSp, p.sp + def.healSp);
     item.count--;
     if (item.count <= 0) p.inventory.splice(p.inventory.indexOf(item), 1);
     this.sendSelf(e);

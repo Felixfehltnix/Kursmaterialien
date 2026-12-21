@@ -337,14 +337,14 @@ function house(P: Parts, s: Structure, base: number, shop: boolean): void {
   }
   if (!shop) return;
   // Laden: gestreiftes Vordach über der Tür, Schild an einem Ausleger, ein paar Fässer
-  const a = onSide(s, face, 0.5, i + 0.55);
+  const a = onSide(s, face, 0.5, i + 0.42);
   const across = face === 2 || face === 6;
   for (let k = 0; k < 6; k++) {
     const t = (k - 2.5) * 0.4;
     const x = across ? a.x : a.x + t, z = across ? a.z + t : a.z;
     const tilt = face === 6 ? -0.35 : face === 2 ? 0.35 : 0.35;
-    if (across) P.box(k % 2 ? 'clothLight' : 'cloth0', x, base + 2.05, z, 1.1, 0.05, 0.4, 0, 0, tilt);
-    else P.box(k % 2 ? 'clothLight' : 'cloth0', x, base + 2.05, z, 0.4, 0.05, 1.1, 0, face === 4 ? -0.35 : 0.35);
+    if (across) P.box(k % 2 ? 'clothLight' : 'cloth0', x, base + 2.05, z, 0.85, 0.05, 0.4, 0, 0, tilt);
+    else P.box(k % 2 ? 'clothLight' : 'cloth0', x, base + 2.05, z, 0.4, 0.05, 0.85, 0, face === 4 ? -0.35 : 0.35);
   }
   const arm = onSide(s, face, 0.2, i + 0.5);
   P.box('timber', arm.x, base + 2.35, arm.z, across ? 0.9 : 0.08, 0.08, across ? 0.08 : 0.9, 0);

@@ -79,8 +79,9 @@ export function generatePerseia(seed = 1907): MapData {
     structures: [],
     exits: [{ x0: 30, y0: H - 1, x1: 33, y1: H - 1, to: 'lichtung', tx: 31, ty: 1, dir: 0 }],
     npcs: [
-      { x: 29, y: 39, dir: 6, shop: 'waffenladen' },
-      { x: 34, y: 39, dir: 2, shop: 'kraeuterstube' },
+      // am Rand der Torgasse vor der eigenen Ladentür, nicht unter dem Vordach
+      { x: 30, y: 40, dir: 0, shop: 'waffenladen' },
+      { x: 33, y: 40, dir: 0, shop: 'kraeuterstube' },
     ],
     monsters: false,
     outside: {
