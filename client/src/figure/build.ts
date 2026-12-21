@@ -51,11 +51,14 @@ function materials(look: Look): Record<string, Material> {
     bristleGreenBase: mk([98, 42, 54], { shine: true }), bristleVioletBase: mk([292, 30, 66]), bristleRustBase: mk([20, 26, 30]),
     bristlePale: mk([46, 34, 82]), bristleVioletTip: mk([300, 24, 86]), bristleRustTip: mk([30, 22, 54]), twine: mk([30, 34, 40], { edge: true }),
     silk: mk([44, 26, 84], { shine: true }), silkLine: mk([40, 20, 68]), shellInside: mk([36, 24, 52]),
-    thistle: mk([292, 44, 62], { shine: true }), thistleBract: mk([104, 32, 40], { edge: true }),
+    thistle: mk([290, 46, 52], { shine: true }), thistleTip: mk([300, 46, 76]), thistleBract: mk([100, 30, 38], { edge: true }),
+    thistleBractLight: mk([84, 32, 52]), thistleSpine: mk([78, 30, 62]), thistleLeaf: mk([110, 28, 40], { edge: true }),
     resin: mk([28, 80, 40], { shine: true }), resinLight: mk([40, 92, 62], { shine: true }), glass: mk([196, 18, 82], { shine: true, edge: true }), vialDust: mk([40, 60, 70], { shine: true }), cork: mk([28, 40, 46], { edge: true }),
     scaleWing: mk([330, 18, 68]), scaleSpot: mk([40, 62, 62]), scaleEdge: mk([316, 14, 38], { edge: true }),
     // Borstenkrone: geflochtenes Band, helle lange Stacheln
-    crownBand: mk([60, 22, 36], { edge: true }), crownSpike: mk([46, 28, 80]), crownTip: mk([40, 18, 92], { shine: true }),
+    crownBand: mk([74, 24, 32], { edge: true }), crownSpike: mk([38, 42, 70], { shine: true }), crownTip: mk([42, 24, 92], { shine: true }),
+    crownRing: mk([30, 30, 34]), crownGold: mk([42, 64, 56], { shine: true, edge: true }),
+    gemGreen: mk([110, 52, 50], { shine: true }), gemViolet: mk([280, 40, 56], { shine: true }), gemRust: mk([18, 62, 48], { shine: true }),
     coin: mk([40, 66, 56], { shine: true, edge: true }), coinRelief: mk([44, 74, 70], { shine: true }), coinRim: mk([34, 60, 44], { edge: true }),
   };
 }
@@ -656,17 +659,35 @@ const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
   // Borstenkrone: geflochtenes Band um den Kopf, darauf ein Kranz langer heller Stacheln –
   // vorn kürzer, oben und hinten länger, leicht nach außen geneigt
   borstenkrone: (k) => {
-    ring(k, 74.2, 8.2, 8.4, -1.1, 1.35 * k.HS, 'crownBand');
+    // Band in dunklem Oliv mit schmalem Goldrand oben und unten
+    const ringAt = (y: number, r: number, m: string): void => {
+      const pts: Vec3[] = [];
+      for (let i = 0; i <= 28; i++) {
+        const a = (i / 28) * TAU;
+        pts.push(k.Hd(Math.cos(a) * 8.25, y, -1.1 + Math.sin(a) * 8.45));
+      }
+      k.poly(pts, r * k.HS, r * k.HS, m, k.G());
+    };
+    ringAt(74.2, 1.5, 'crownBand');
+    ringAt(75.6, 0.55, 'crownGold');
+    ringAt(72.8, 0.55, 'crownGold');
+    // vorn drei Steine in den Farben der drei Raupen, in Gold gefasst
+    ([[-3.1, 'gemGreen'], [0, 'gemViolet'], [3.1, 'gemRust']] as [number, string][]).forEach(([x, m]) => {
+      const z = -1.1 + Math.sqrt(Math.max(0, 1 - (x / 8.25) ** 2)) * 8.45 + 1.0;
+      k.S(k.Hd(x, 74.2, z - 0.3), 1.25 * k.HS, 'crownGold', k.G());
+      k.S(k.Hd(x, 74.25, z + 0.25), 0.95 * k.HS, m, k.G());
+    });
+    // sieben lange Stacheln: warm am Grund, hell an der Spitze; Mitte hinten am längsten
     for (let i = 0; i < 7; i++) {
-      const a = Math.PI / 2 + ((i - 3) / 3) * Math.PI * 0.85; // um den Kopf, Mitte hinten
+      const a = Math.PI / 2 + ((i - 3) / 3) * Math.PI * 0.85;
       const x = Math.cos(a), z = Math.sin(a);
-      const len = 8.5 + (3 - Math.abs(i - 3)) * 1.4;
-      const base = k.Hd(-x * 8.1, 74.8, -1.1 - z * 8.3);
-      const dir = norm([-x * 0.38, 1, -z * 0.38]);
-      const mid = add(base, dir, len * 0.55 * k.HS), tip = add(base, dir, len * k.HS);
+      const len = 8.5 + (3 - Math.abs(i - 3)) * 1.5;
+      const base = k.Hd(-x * 8.1, 75.4, -1.1 - z * 8.3);
+      const dir = norm([-x * 0.36, 1, -z * 0.36]);
       const g = k.G();
-      k.chain(base, mid, 1.05 * k.HS, 0.7 * k.HS, 'crownSpike', g);
-      k.chain(mid, tip, 0.7 * k.HS, 0.22 * k.HS, 'crownTip', g);
+      const mid = add(base, dir, len * 0.5 * k.HS), tip = add(base, dir, len * k.HS);
+      k.chain(base, mid, 1.3 * k.HS, 0.85 * k.HS, 'crownSpike', g);
+      k.chain(mid, tip, 0.85 * k.HS, 0.22 * k.HS, 'crownTip', g);
     }
   },
 };
@@ -722,18 +743,46 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
     K.E(add(c, [0, 0, 4.6], 1), [3.6, 3.8, 0.5], 'shellInside', g);
     for (const [x, y] of [[2.8, 1.8], [-2.6, 1.4], [0.4, -3.4], [-1.4, 3.2]]) K.chain(add(c, [x, y, 4.4], 1), add(c, [x * 1.15, y * 1.15, 6.2], 1), 0.5, 0.2, 'silk', K.G());
   },
-  // Distelblüte: grüner Blütenkelch mit Hüllblättchen, oben ein lila Büschel
+  // Distelblüte: bauchiger Kelch aus geschuppten Hüllblättern mit kleinen Dornen, darauf ein dichter
+  // Büschel feiner Blütenfäden (innen tief lila, an den Spitzen heller); Stiel mit gezacktem Blatt
   thistle: (c, K) => {
-    K.chain(add(c, [0, -7, 0], 1), add(c, [0, -2, 0], 1), 0.8, 0.9, 'thistleBract', K.G());
-    K.E(add(c, [0, -1, 0], 1), [3.4, 2.8, 3.4], 'thistleBract', K.G());
-    for (const sd of [-1, 1]) K.chain(add(c, [sd * 2.6, -1.6, 0.6], 1), add(c, [sd * 4.6, -0.2, 1], 1), 0.6, 0.2, 'thistleBract', K.G());
-    const g = K.G();
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const d = norm([Math.cos(a) * 0.45, 1, Math.sin(a) * 0.45]);
-      K.chain(add(c, [0, 1, 0], 1), add(add(c, [0, 1, 0], 1), d, 5), 1.0, 0.35, 'thistle', g);
+    const stem = K.G();
+    K.poly([add(c, [0.6, -9, 0], 1), add(c, [0.2, -6, 0.2], 1), add(c, [0, -2.6, 0], 1)], 0.75, 0.85, 'thistleLeaf', stem);
+    // Blatt: schmal, mit drei Zacken auf jeder Seite
+    const leafBase = add(c, [0.3, -6.4, 0.2], 1);
+    const leafTip = add(c, [5.4, -4.2, 1.4], 1);
+    K.chain(leafBase, leafTip, 1.0, 0.25, 'thistleLeaf', K.G());
+    for (let i = 1; i <= 3; i++) {
+      const p = add(leafBase, sub(leafTip, leafBase), i / 4.2);
+      for (const sd of [-1, 1]) K.chain(p, add(p, [0.4, sd * 1.4, 0.3], 1), 0.45, 0.15, 'thistleLeaf', K.G());
     }
-    K.S(add(c, [0, 2.6, 0], 1), 2.4, 'thistle', g);
+    // Kelch: Schuppenmuster in zwei Grüntönen
+    const kc = add(c, [0, -1.2, 0], 1);
+    const scales = (p: Vec3): string => {
+      const a = Math.atan2(p[2] - kc[2], p[0] - kc[0]), h = p[1] - kc[1];
+      // drei Reihen Schuppen, versetzt
+      const row = Math.floor((h + 3.2) / 1.6);
+      return Math.sin(a * 5 + row * 1.6) > 0.2 ? 'thistleBractLight' : 'thistleBract';
+    };
+    K.E(kc, [3.5, 3.1, 3.5], scales, K.G());
+    // kleine Dornen rundherum, nach außen und leicht nach oben
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + (i % 2) * 0.35, h = i % 2 ? -0.6 : 0.8;
+      const b = add(kc, [Math.cos(a) * 3.2, h, Math.sin(a) * 3.2], 1);
+      K.chain(b, add(b, norm([Math.cos(a), 0.55, Math.sin(a)]), 1.6), 0.38, 0.1, 'thistleSpine', K.G());
+    }
+    // Blütenbüschel: viele feine Fäden in einem Fächer, Mitte dichter und höher
+    const top = add(kc, [0, 2.4, 0], 1);
+    K.E(add(top, [0, 0.6, 0], 1), [2.9, 1.5, 2.9], 'thistle', K.G());
+    for (let i = 0; i < 15; i++) {
+      const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 15);
+      const d = norm([Math.cos(a) * r * 1.05, 1, Math.sin(a) * r * 1.05]);
+      const len = 6.6 - r * 1.8;
+      const base = add(top, [Math.cos(a) * r * 1.8, 0.4, Math.sin(a) * r * 1.8], 1);
+      const g = K.G();
+      K.chain(base, add(base, d, len * 0.6), 0.75, 0.6, 'thistle', g);
+      K.chain(add(base, d, len * 0.6), add(base, d, len), 0.6, 0.38, 'thistleTip', g);
+    }
   },
   // Harzklumpen: bernsteinfarben, glänzend, unregelmäßig
   resin: (c, K) => {
