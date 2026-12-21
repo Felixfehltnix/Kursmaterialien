@@ -8,7 +8,8 @@ import { type Look, TWO_HANDED, type WeaponKind, defaultLook } from '../../../sh
 import { type Figure, type Fx, type MatSpec, type Material, type Prim, type Vec3, add, clamp, cross, lerp, norm, ramp, rotY, rotZ, sub } from './render.js';
 
 export type Anim = 'idle' | 'walk' | 'attack' | 'sit';
-export type Part = 'body' | 'head' | 'hairback';
+/** headfull: Kopf samt hinterem Haar in einem Durchgang (eine zusammenhängende Haarfläche). */
+export type Part = 'body' | 'head' | 'hairback' | 'headfull';
 
 const TAU = Math.PI * 2;
 const n3 = (x: number, y: number, z: number): Vec3 => norm([x, y, z]);
@@ -226,7 +227,7 @@ interface Kit {
   G: () => number;
 }
 interface WeaponKit extends Kit { g: number }
-interface HeadKit extends Kit { Hd: (x: number, y: number, z: number) => Vec3; local: (p: Vec3) => Vec3; HS: number; hat: boolean }
+interface HeadKit extends Kit { Hd: (x: number, y: number, z: number) => Vec3; local: (p: Vec3) => Vec3; HS: number; hat: boolean; /** Gruppe der Grundfrisur: langes Haar hängt daran ohne Kante */ capG?: number }
 
 function kit(prims: Prim[]): Kit & { weaponG: Set<number>; WG: () => number } {
   let gid = 0;
@@ -435,7 +436,7 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
   const local = (p: Vec3): Vec3 => [p[0] / HS, 60 + (p[1] - 60) / HS, p[2] / HS];
   const eyes: Figure['eyes'] = [];
   const female = look.sex === 'f';
-  if (part === 'head') {
+  if (part === 'head' || part === 'headfull') {
     const gH = G();
     const skullC = Hd(0, 69.5, -0.4);
     E(skullC, [6.9 * HS, 7.5 * HS, 7.1 * HS], 'skin', gH);
@@ -447,8 +448,10 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
   }
   const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' };
   const hb = HAIR_BUILD[look.hair] ?? HAIR_BUILD.spiky;
-  if (part === 'head') {
+  if (part === 'head' || part === 'headfull') {
     hb.front(k);
+    // im selben Durchgang: das lange Haar hängt ohne Kante an der Grundfrisur
+    if (part === 'headfull') hb.back?.(k);
     HEAD_TOP[look.top]?.(k);
     HEAD_MID[look.mid]?.(k);
     HEAD_LOW[look.low]?.(k);
@@ -458,6 +461,13 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
 
 /** Hängt das hintere Haar von hinten über dem Kopf (Zöpfe) oder darunter (lange Haare)? */
 export const backHairOverHead = (look: Look): boolean => look.hair !== 'long';
+
+/**
+ * Wird das hintere Haar in dieser Ansicht zusammen mit dem Kopf gezeichnet? Lange Haare und Mähne
+ * von schräg hinten und hinten (dort liegen sie über dem Rücken), zwei Zöpfe immer (sie hängen
+ * seitlich neben den Schultern und müssen auch von der Seite zu sehen sein).
+ */
+export const backHairWithHead = (look: Look, view: number): boolean => look.hair === 'twin' || ((look.hair === 'long' || look.hair === 'mane') && view > 2);
 
 // ---------------------------------------------------------------- Waffen
 
@@ -581,6 +591,7 @@ function hairCap(k: HeadKit, fr: Fringe = FRINGE.straight, size = 1): { hc: Vec3
   });
   // Koteletten vor den Ohren, ebenfalls aus einem Stück mit der Kappe
   for (const sx of [-1, 1]) k.chain(k.Hd(sx * 6.9, 71.5, 0.2), k.Hd(sx * 7.1, 66.4, 0.9), 1.9, 1.0, 'hair', g);
+  k.capG = g;
   return { hc, g };
 }
 function spikes(k: HeadKit, hc: Vec3, scale: number, tip: number, list = SPIKES): void {
@@ -668,13 +679,15 @@ const HAIR_BUILD: Record<string, { front: (k: HeadKit) => void; back?: (k: HeadK
     front: (k) => {
       const { hc } = hairCap(k, FRINGE.curtain);
       puffs(k, hc, SWEPT_BACK, 2.1);
-      for (const sx of [-1, 1]) k.E(k.Hd(sx * 6.9, 66.8, 0.4), [1.7 * k.HS, 5.6 * k.HS, 2.6 * k.HS], sheet(k, 1.6), k.G(), (p) => k.local(p)[1] > 72.5);
+      for (const sx of [-1, 1]) k.E(k.Hd(sx * 6.9, 66.8, 0.4), [1.7 * k.HS, 5.6 * k.HS, 2.6 * k.HS], sheet(k, 1.6), k.capG ?? k.G(), (p) => k.local(p)[1] > 72.5);
     },
-    // hinten ein glatter Vorhang über den Rücken bis zu den Schulterblättern, unten spitz auslaufend
+    // hinten ein glatter Vorhang vom ganzen Hinterkopf über den Rücken bis zu den Schulterblättern
     back: (k) => {
-      const g = k.G();
-      k.E(k.Hd(0, 61, -6.8), [8.8, 15.5, 3.9], sheet(k), g, (p) => k.local(p)[1] < 48.5);
-      for (const sx of [-1, 1]) k.E(k.Hd(sx * 7.8, 60.5, -2.8), [2.4, 9.5, 3.0], sheet(k), g, (p) => k.local(p)[1] < 51.5);
+      const g = k.capG ?? k.G();
+      // oben deckt er den Hinterkopf mit ab, damit keine Kante zur Grundfrisur entsteht
+      k.E(k.Hd(0, 70.4, -1.6), [7.9, 8.1, 7.9], sheet(k), g, (p) => k.local(p)[2] > -2.5 || k.local(p)[1] > 76);
+      k.E(k.Hd(0, 61, -6.8), [9.4, 15.5, 3.9], sheet(k), g, (p) => k.local(p)[1] < 48.5);
+      for (const sx of [-1, 1]) k.E(k.Hd(sx * 8.2, 60.5, -2.8), [2.6, 9.5, 3.0], sheet(k), g, (p) => k.local(p)[1] < 51.5);
       for (let i = 0; i < 6; i++) {
         const x = (i - 2.5) * 2.75;
         k.chain(k.Hd(x, 49.8, -6.9 + Math.abs(x) * 0.14), k.Hd(x * 1.05, 46.2 + Math.abs(i - 2.5) * 0.5, -6.6 + Math.abs(x) * 0.14), 1.8, 0.3, 'hair', g);
@@ -687,11 +700,12 @@ const HAIR_BUILD: Record<string, { front: (k: HeadKit) => void; back?: (k: HeadK
     front: (k) => {
       const { hc } = hairCap(k, FRINGE.high, 1.06);
       spikes(k, hc, 0.9, 0.9, [[[0.1, 1, 0.1], 2.6], [[-0.6, 0.8, -0.3], 2.4], [[0.6, 0.8, -0.3], 2.4], [[-0.3, 0.6, -0.8], 2.2], [[0.35, 0.6, -0.8], 2.2]]);
-      for (const sx of [-1, 1]) k.E(k.Hd(sx * 7.6, 65.5, 0), [2.3 * k.HS, 7.0 * k.HS, 2.9 * k.HS], wavy(k), k.G(), (p) => k.local(p)[1] > 72.5);
+      for (const sx of [-1, 1]) k.E(k.Hd(sx * 7.6, 65.5, 0), [2.3 * k.HS, 7.0 * k.HS, 2.9 * k.HS], wavy(k), k.capG ?? k.G(), (p) => k.local(p)[1] > 72.5);
     },
     // hinten eine breite, wellige Fläche bis über die Schulterblätter, unten unregelmäßige Spitzen
     back: (k) => {
-      const g = k.G();
+      const g = k.capG ?? k.G();
+      k.E(k.Hd(0, 70.4, -1.6), [8.1, 8.3, 8.1], wavy(k), g, (p) => k.local(p)[2] > -2.5 || k.local(p)[1] > 76);
       // Oben bleibt die Kopfform sichtbar, um Nacken und Schultern wird es breit
       k.E(k.Hd(0, 66.5, -6.4), [8.4, 7.6, 4.4], wavy(k), g);
       k.E(k.Hd(0, 58.5, -6.8), [10.8, 10.4, 4.8], wavy(k), g, (p) => k.local(p)[1] < 50 || k.local(p)[1] > 66);

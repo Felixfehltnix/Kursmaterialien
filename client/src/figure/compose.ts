@@ -2,7 +2,7 @@
 // hinteres Haar, Körper (mit Waffe und Schild), Kopf (mit Frisur und Kopfschmuck), Effekte.
 
 import type { Look } from '../../../shared/src/look.js';
-import { type Anim, backHairOverHead, buildFigure } from './build.js';
+import { type Anim, backHairOverHead, backHairWithHead, buildFigure } from './build.js';
 import { SH, SW, type SpriteCanvas, canvas, renderSprite } from './render.js';
 
 export { OX, OY, SH, SW } from './render.js';
@@ -44,8 +44,8 @@ function bodyLayer(look: Look, anim: Anim, f: number, view: number): SpriteCanva
 }
 
 /** Kopf mit Frisur und Kopfschmuck in Ansicht 0–4. */
-export function headLayer(look: Look, view: number): SpriteCanvas {
-  return cached(`h|${headKey(look)}|${view}`, () => renderSprite(buildFigure(look, 'idle', 0, 'head'), view));
+export function headLayer(look: Look, view: number, withBack = false): SpriteCanvas {
+  return cached(`h|${headKey(look)}|${view}|${withBack ? 'b' : ''}`, () => renderSprite(buildFigure(look, 'idle', 0, withBack ? 'headfull' : 'head'), view));
 }
 
 /** Hinteres Haar (Zöpfe, lange Haare) in Ansicht 0–4. */
@@ -81,15 +81,21 @@ export function figureSprite(look: Look, anim: Anim, f: number, body8: number, h
   return cached(`s|${bodyKey(look)}|${headKey(look)}|${anim}|${f}|${body8 & 7}|${head8 & 7}`, () => {
     const body = bodyLayer(look, anim, f, B.view);
     const dy = -(body.anchor ?? 0);
-    const back = backHairLayer(look, H.view);
-    const over = backHairOverHead(look);
     const c = canvas(SW, SH) as SpriteCanvas;
     const g = c.getContext('2d')!;
-    if (H.view <= 2) put(g, back, H.mirror, dy); // von vorn und seitlich hinter dem Körper
-    put(g, body, B.mirror);
-    if (H.view > 2 && !over) put(g, back, H.mirror, dy);
-    put(g, headLayer(look, H.view), H.mirror, dy);
-    if (H.view > 2 && over) put(g, back, H.mirror, dy);
+    // Langes Haar von hinten und seitliche Zöpfe: zusammen mit dem Kopf in einem Durchgang
+    if (backHairWithHead(look, H.view)) {
+      put(g, body, B.mirror);
+      put(g, headLayer(look, H.view, true), H.mirror, dy);
+    } else {
+      const back = backHairLayer(look, H.view);
+      const over = backHairOverHead(look);
+      if (H.view <= 2) put(g, back, H.mirror, dy); // von vorn und seitlich hinter dem Körper
+      put(g, body, B.mirror);
+      if (H.view > 2 && !over) put(g, back, H.mirror, dy);
+      put(g, headLayer(look, H.view), H.mirror, dy);
+      if (H.view > 2 && over) put(g, back, H.mirror, dy);
+    }
     if (body.fx) put(g, body.fx, B.mirror);
     return c;
   });
