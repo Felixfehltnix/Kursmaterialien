@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plan der Hauptstadt</title>
+    <meta name="claude:search" content="Stadtplan einer ummauerten Hauptstadt für ein Browser-Rollenspiel, von oben gesehen, mit dem Waldweg darunter, der zum Stadttor führt. Läden, Baustellen, Marktplatz mit Brunnen und ein Bach sind direkt im Plan beschriftet. Darunter stehen das vorgeschlagene Sortiment von Waffenladen und Kräuterstube und die nächsten Bauschritte." />
+    <meta name="claude:viewport-fit-sides" content="cover" />
+    <style>
+      :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --new: #d9694a; --site: #d8b267; }
+      :root[data-theme='light'], :root[data-theme='dark'] { color-scheme: dark; }
+      * { box-sizing: border-box; min-width: 0; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, 'Segoe UI', sans-serif; overflow-x: clip; }
+      .band { padding-block: clamp(24px, 4vw, 48px); padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px)); }
+      .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+      h1 { margin: 0; font-size: clamp(32px, 4.4vw, 48px); line-height: 1.05; }
+      h2 { margin: 22px 0 0; font-size: 24px; line-height: 1.15; }
+      p { margin: 0; max-width: 70ch; }
+      .muted { color: var(--muted); }
+      .top { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+      @media (max-width: 900px) { .top { grid-template-columns: minmax(0, 1fr); } }
+      .planwrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--line); background: #1d2a21; }
+      #plan { display: block; width: 100%; min-width: 620px; height: auto; image-rendering: auto; }
+      .side { display: flex; flex-direction: column; gap: 12px; }
+      .key { display: flex; flex-wrap: wrap; gap: 8px; }
+      .key span { display: inline-flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 14px; }
+      .key i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+      .places { display: flex; flex-direction: column; gap: 8px; }
+      .place { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+      .place b { display: block; }
+      .place small { color: var(--muted); font-size: 14px; }
+      .tag { font-size: 13px; font-weight: 700; border-radius: 6px; padding: 1px 8px; margin-left: 6px; color: #2b1e0c; }
+      .tag.new { background: var(--new); color: #fff; }
+      .tag.site { background: var(--site); }
+      .tag.ok { background: #9fc08a; }
+      .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+      @media (max-width: 760px) { .split { grid-template-columns: minmax(0, 1fr); } }
+      .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+      table { border-collapse: collapse; width: 100%; font-size: 15px; }
+      caption { text-align: left; padding: 10px 12px 4px; font-weight: 700; color: var(--accent); }
+      th, td { text-align: left; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+      th { color: var(--muted); font-weight: 600; font-size: 14px; }
+      td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      tr:last-child td { border-bottom: 0; }
+      ol.steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+      ol.steps li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+      ol.steps li.now { border-color: var(--accent); }
+      ol.steps b { display: block; color: var(--accent); }
+      .names { display: flex; flex-wrap: wrap; gap: 8px; }
+      .names span { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
+      .names small { color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div class="band"><div class="wrap">
+      <h1>Die Hauptstadt nördlich der Lichtung</h1>
+      <p class="muted">Erster Schritt: der Plan. Die Stadt ist eine eigene Karte von 72 × 72 Feldern, genauso groß wie die Lichtung. Der Waldweg läuft am Nordrand der Lichtung direkt auf das Südtor zu. Unten im Plan siehst du die echte Lichtung mit Marlas Obststand, aus dem Spielcode gezeichnet.</p>
+      <div class="top">
+        <div class="planwrap"><canvas id="plan" width="864" height="1080" aria-label="Stadtplan von oben: Mauer mit Südtor, Torgasse zum Marktplatz mit Brunnen, Ratshof im Norden, Bach im Süden, Läden und Baustellen beschriftet; darunter der Nordteil der Lichtung mit dem Waldweg"></canvas></div>
+        <div class="side">
+          <div class="key">
+            <span><i style="background: var(--new)"></i>kommt zuerst</span>
+            <span><i style="background: var(--site)"></i>Baustelle, später</span>
+            <span><i style="background: #8c6a54"></i>Wohnhaus, nicht betretbar</span>
+          </div>
+          <div class="places" id="places"></div>
+        </div>
+      </div>
+
+      <h2>Sortiment, Vorschlag</h2>
+      <p class="muted">Werte und Preise nach dem Vorbild der klassischen Anfängerläden. Jede Waffe und jeder Trank kommt wie immer erst nach eigener Vorschau an der Figur, als Symbol und am Boden ins Spiel.</p>
+      <div class="split">
+        <div class="tablewrap"><table>
+          <caption>Waffenladen</caption>
+          <thead><tr><th>Waffe</th><th class="n">ATK</th><th class="n">Gewicht</th><th class="n">Preis</th></tr></thead>
+          <tbody id="weapons"></tbody>
+        </table></div>
+        <div class="tablewrap"><table>
+          <caption>Kräuterstube</caption>
+          <thead><tr><th>Trank</th><th>Wirkung</th><th class="n">Gewicht</th><th class="n">Preis</th></tr></thead>
+          <tbody id="potions"></tbody>
+        </table></div>
+      </div>
+
+      <h2>Die nächsten Schritte</h2>
+      <ol class="steps" id="steps"></ol>
+
+      <h2>Wie soll die Stadt heißen?</h2>
+      <p class="muted">Im Plan steht sie noch ohne Namen. Ein paar Vorschläge, du kannst aber auch einen eigenen nehmen:</p>
+      <div class="names" id="names"></div>
+    </div></div>
+    <script type="module" src="/src/vorschau-stadt.ts"></script>
+  </body>
+</html>

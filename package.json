@@ -17,6 +17,7 @@
     "build:vorschau:raupen": "PAGE=vorschau-raupen vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-raupen.html vorschau-raupen-einzeln.html",
     "build:vorschau:beute": "PAGE=vorschau-beute vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-beute.html vorschau-beute-einzeln.html",
     "build:vorschau:laden": "PAGE=vorschau-laden vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-laden.html vorschau-laden-einzeln.html",
+    "build:vorschau:stadt": "PAGE=vorschau-stadt vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-stadt.html vorschau-stadt-einzeln.html",
     "build:vorschau:gegner": "PAGE=vorschau-gegner vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-gegner.html vorschau-gegner-einzeln.html",
     "start": "node dist/server/src/main.js",
     "test": "vitest run",
