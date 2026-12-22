@@ -78,6 +78,8 @@ export function generateModerbruch(seed = 1907): MapData {
   for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {
     const border = Math.min(1, Math.min(x, y, W - x, H - y) / 5);
     let h = (fbm(x * 0.07, y * 0.07, seed + 90, 3) - 0.5) * 3.2 * border;
+    // nur Bach und Weiher liegen unter dem Wasserspiegel, sonst stünden Mulden im Wald unter Wasser
+    h = Math.max(h, -0.22);
     const dp = Math.min(dist(x, y, PATH), dist(x, y, SOUTH), dist(x, y, NORTH));
     if (dp < 4) h *= 0.3 + (dp / 4) * 0.7;
     const db = dist(x, y, BACH);

@@ -653,5 +653,5 @@ net.connect();
 
 // Nur im Entwicklungsmodus: Zugriff für automatische Tests und die Browser-Konsole
 if (import.meta.env.DEV) {
-  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, music, useSkill, get myId() { return myId; } };
+  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, music, useSkill, get myId() { return myId; }, renderer, scene, THREE };
 }
