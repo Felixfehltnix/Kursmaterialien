@@ -66,7 +66,7 @@ function shadow(g: CanvasRenderingContext2D, x: number, y: number, rx: number, a
     g.fillRect(Math.round(x) - w, Math.round(y) + dy, w * 2, 1);
   }
 }
-const shadowSize = (id: string): number => Math.round(PILZ_KINDS[id].scale * 6.5 * PILZ_KINDS[id].capW);
+const shadowSize = (id: string): number => Math.round(PILZ_KINDS[id].scale * 3.4 * PILZ_KINDS[id].capW);
 function makeGround(w: number, h: number, seed = 5): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
@@ -106,7 +106,7 @@ document.getElementById('table')!.innerHTML =
 
 const vbOf = (id: string): { w: number; h: number; top: number } => {
   const z = DEFS[id].size;
-  return z ? { w: z.w, h: z.h - 10, top: 0 } : { w: SW, h: 70, top: SH - 70 };
+  return z ? { w: z.w, h: z.h - 10, top: 0 } : { w: SW, h: 100, top: 0 };
 };
 function makeCells(rowId: string, names: string[]): HTMLCanvasElement[] {
   const row = document.getElementById(rowId)!;
@@ -200,7 +200,7 @@ const put = (g: CanvasRenderingContext2D, id: string, img: HTMLCanvasElement, x:
   g.drawImage(img, Math.round(x - fx), Math.round(y - fy));
   g.globalAlpha = 1;
 };
-const W0 = 96, H0 = 76, GY = 70;
+const W0 = 96, H0 = 100, GY = 94;
 strip('sprout', W0, H0, [0.15, 0.4, 0.65, 0.85, 1].map((t, i) => [['Erde bricht auf', 'Spitze kommt', 'wächst', 'Hut öffnet sich', 'fertig'][i], '', (g) => (t < 1 ? g.drawImage(sproutImg('sporling', t), 0, GY - OY) : put(g, 'sporling', sprite('sporling', 'idle', 0, 1), OX, GY))]));
 strip('spore', W0, H0, [
   ['Getroffen', 'zuckt zusammen', (g) => put(g, 'sporling', sprite('sporling', 'hurt', 0, 1), OX, GY)],
@@ -255,25 +255,25 @@ const phase = (t: number, P: number[]): [number, number] => {
   while (r >= P[ph]) r -= P[ph++];
   return [ph, r / P[ph]];
 };
-const drawHide = loop('hide-anim', 240, 90, (g, t) => {
+const drawHide = loop('hide-anim', 240, 110, (g, t) => {
   // Figur läuft auf den getarnten Hutling zu, er springt auf und stößt zu
   const [ph, k] = phase(t, [2200, 500, 1200, 900]);
-  const hx = 150, y = 80, px = ph === 0 ? 20 + k * 80 : 100;
+  const hx = 170, y = 100, px = ph === 0 ? 20 + k * 80 : 100;
   g.drawImage(figureSprite({ ...defaultLook('m'), weapon: 'club' }, ph === 0 ? 'walk' : 'idle', Math.floor(t / 90) % 8, 2), Math.round(px - OX), y - OY);
   if (ph === 0) put(g, 'hutling', hiddenImg('hutling', 6), hx, y);
   else if (ph === 1) put(g, 'hutling', sprite('hutling', 'move', Math.min(5, Math.floor(k * 6)), 6), hx, y);
   else if (ph === 2) put(g, 'hutling', sprite('hutling', 'move', frameAt('hutling', 'move', t), 6), hx - k * 22, y);
   else put(g, 'hutling', sprite('hutling', 'attack', Math.min(3, Math.floor(k * 5)), 6), hx - 22, y);
 });
-const drawBoss = loop('boss-anim', 300, 150, (g, t) => {
+const drawBoss = loop('boss-anim', 420, 230, (g, t) => {
   // Sporensturm, dann wachsen Sporlinge rundherum aus dem Boden
   const [ph, k] = phase(t, [2000, 2600, 2400]);
-  const bx = 150, by = 132;
+  const bx = 210, by = 212;
   put(g, 'myzelkoenig', sprite('myzelkoenig', ph === 0 ? 'attack' : 'idle', ph === 0 ? Math.min(3, Math.floor(k * 5)) : frameAt('myzelkoenig', 'idle', t), 1), bx, by);
   if (ph === 0 && k > 0.5) spores(g, bx, by - 30, (k - 0.5) * 2, '#f6e9c0', 70, 70);
   if (ph >= 1) {
     const kk = ph === 1 ? k : 1;
-    [[50, 120], [250, 124], [92, 142], [212, 144]].forEach(([x, y], i) => {
+    [[50, 200], [370, 204], [110, 222], [310, 224]].forEach(([x, y], i) => {
       const s = Math.min(1, Math.max(0, kk * 1.4 - i * 0.15));
       if (s >= 1) put(g, 'sporling', sprite('sporling', ph === 2 ? 'move' : 'idle', frameAt('sporling', ph === 2 ? 'move' : 'idle', t + i * 150), x < bx ? 2 : 6), x + (ph === 2 ? (bx - x) * k * 0.4 : 0), y);
       else if (s > 0) g.drawImage(sproutImg('sporling', Math.round(s * 10) / 10), Math.round(x - OX), Math.round(y - OY));
@@ -284,10 +284,10 @@ const drawBoss = loop('boss-anim', 300, 150, (g, t) => {
 // ---------------------------------------------------------------- Familienbild und Szene
 
 const family = document.getElementById('family') as HTMLCanvasElement;
-family.width = 620;
-family.height = 160;
+family.width = 900;
+family.height = 220;
 const fg = family.getContext('2d')!;
-const famGround = makeGround(620, 160, 3);
+const famGround = makeGround(900, 220, 3);
 const scene = document.getElementById('scene') as HTMLCanvasElement;
 const sg = scene.getContext('2d')!;
 let sceneBg: HTMLCanvasElement | null = null;
@@ -305,12 +305,12 @@ function frame(now: number): void {
 
   fg.imageSmoothingEnabled = false;
   fg.drawImage(famGround, 0, 0);
-  const gy = 148;
+  const gy = 210;
   let x = 26;
   shadow(fg, x, gy, 11);
   fg.drawImage(novice, x - OX, gy - OY);
   x += 34;
-  const widths: Record<string, number> = { sporling: 40, hutling: 58, giftling: 58, leuchtling: 50, morchling: 56, myzelkoenig: 150 };
+  const widths: Record<string, number> = { sporling: 82, hutling: 124, giftling: 120, leuchtling: 92, morchling: 80, myzelkoenig: 200 };
   for (const id of ORDER) {
     x += widths[id] / 2;
     put(fg, id, sprite(id, 'idle', frameAt(id, 'idle', t + x * 9), 1), x, gy);

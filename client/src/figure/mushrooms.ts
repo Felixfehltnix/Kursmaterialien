@@ -37,19 +37,19 @@ export interface PilzKind {
 
 export const PILZ_KINDS: Record<string, PilzKind> = {
   // klein, rund, cremig-orange mit hellen Tupfen – hüpft und pustet Sporen
-  sporling: { name: 'Sporling', level: 4, scale: 1.6, cap: [24, 62, 58], capW: 1.0, capH: 1.0, shape: 'dome', spots: [42, 60, 90], gills: [36, 40, 78], stem: [40, 34, 86], stemH: 0.9, stemW: 1.0 },
+  sporling: { name: 'Sporling', level: 4, scale: 4.3, cap: [24, 62, 58], capW: 1.0, capH: 1.0, shape: 'dome', spots: [42, 60, 90], gills: [36, 40, 78], stem: [40, 34, 86], stemH: 0.9, stemW: 1.0 },
   // breiter, brauner Hut wie ein Steinpilz, dicker Stiel – tarnt sich als gewöhnlicher Pilz
-  hutling: { name: 'Hutling', level: 6, scale: 2.0, cap: [26, 46, 36], capW: 1.25, capH: 0.85, shape: 'flat', gills: [44, 40, 74], stem: [40, 26, 80], stemH: 1.0, stemW: 1.25 },
+  hutling: { name: 'Hutling', level: 6, scale: 5.6, cap: [26, 46, 36], capW: 1.05, capH: 0.85, shape: 'flat', gills: [44, 40, 74], stem: [40, 26, 80], stemH: 1.0, stemW: 1.25 },
   // violetter Hut mit giftgrünen Tupfen – Treffer vergiften
-  giftling: { name: 'Giftling', level: 10, scale: 2.15, cap: [282, 38, 44], capW: 1.1, capH: 1.0, shape: 'dome', spots: [96, 70, 58], gills: [290, 24, 70], stem: [290, 14, 78], stemH: 1.05, stemW: 1.0 },
+  giftling: { name: 'Giftling', level: 10, scale: 5.6, cap: [282, 38, 44], capW: 0.98, capH: 1.0, shape: 'dome', spots: [96, 70, 58], gills: [290, 24, 70], stem: [290, 14, 78], stemH: 1.05, stemW: 1.0 },
   // schlank, leuchtend blauer Glockenhut – heilt andere Pilze in der Nähe
-  leuchtling: { name: 'Leuchtling', level: 12, scale: 2.0, cap: [196, 70, 62], capW: 0.85, capH: 1.25, shape: 'cone', gills: [190, 60, 82], stem: [200, 30, 84], stemH: 1.35, stemW: 0.8, glow: true },
+  leuchtling: { name: 'Leuchtling', level: 12, scale: 4.8, cap: [196, 70, 62], capW: 0.85, capH: 1.25, shape: 'cone', gills: [190, 60, 82], stem: [200, 30, 84], stemH: 1.35, stemW: 0.8, glow: true },
   // hohe, wabenartige Morchel – lässt Wurzeln aus dem Boden schießen, die festhalten
-  morchling: { name: 'Morchling', level: 15, scale: 2.4, cap: [34, 34, 38], capW: 0.85, capH: 1.6, shape: 'morel', gills: [36, 30, 70], stem: [44, 22, 78], stemH: 1.0, stemW: 1.1 },
+  morchling: { name: 'Morchling', level: 15, scale: 4.6, cap: [34, 34, 38], capW: 0.85, capH: 1.6, shape: 'morel', gills: [36, 30, 70], stem: [44, 22, 78], stemH: 1.0, stemW: 1.1 },
   // Familienboss: riesiger Fliegenpilz mit weißem Ring am Stiel
-  myzelkoenig: { name: 'Der Myzelkönig', level: 24, scale: 3.6, cap: [2, 70, 48], capW: 1.3, capH: 1.0, shape: 'dome', spots: [40, 20, 94], gills: [38, 30, 86], stem: [40, 18, 88], stemH: 1.1, stemW: 1.2, ring: true, boss: true },
+  myzelkoenig: { name: 'Der Myzelkönig', level: 24, scale: 8.0, cap: [2, 70, 48], capW: 1.3, capH: 1.0, shape: 'dome', spots: [40, 20, 94], gills: [38, 30, 86], stem: [40, 18, 88], stemH: 1.1, stemW: 1.2, ring: true, boss: true },
 };
-export const PILZ_BOSS_SIZE = { w: 160, h: 150, originX: 80 };
+export const PILZ_BOSS_SIZE = { w: 230, h: 210, originX: 115 };
 
 /** Haltung eines Pilzes in einem Bild. */
 interface Pose {
@@ -193,7 +193,7 @@ export function buildPilz(kind: PilzKind, anim: MonsterAnim, f: number, o: PilzO
     fx: P.star ? { star: [capC[0], capC[1], capC[2] + capW * 0.9] } : {},
     eyeStyle: showFace ? P.eyes : 'none',
     eyeMat: 'stem',
-    eyeScale: kind.boss ? 2 : undefined,
+    eyeScale: kind.scale >= 4 ? 2 : undefined,
     mouth,
   };
 }
@@ -215,6 +215,6 @@ const slower = (ms: Record<MonsterAnim, number[]>, k = 1.45): Record<MonsterAnim
 export const PILZ_MONSTERS: Record<string, MonsterDef> = Object.fromEntries(
   Object.entries(PILZ_KINDS).map(([id, k]) => [
     id,
-    { ms: k.boss ? slower(PILZ_MS) : k.scale > 1.7 ? slower(PILZ_MS, 1.2) : PILZ_MS, build: (a: MonsterAnim, f: number) => buildPilz(k, a, f), shadow: 0.55 * k.scale, size: k.boss ? PILZ_BOSS_SIZE : undefined },
+    { ms: k.boss ? slower(PILZ_MS) : k.scale > 5 ? slower(PILZ_MS, 1.2) : PILZ_MS, build: (a: MonsterAnim, f: number) => buildPilz(k, a, f), shadow: 0.3 * k.scale, size: k.boss ? PILZ_BOSS_SIZE : undefined },
   ]),
 );
