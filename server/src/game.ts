@@ -241,6 +241,8 @@ export class Game {
   private readonly spots: { x: number; y: number; itemId: string; count: number; respawnAt: number; current: number | null }[] = [];
   /** Wo welche Gegner auftauchen können, nach Lebensraum */
   private readonly habitats = new Map<string, [number, number][]>();
+  /** Arten mit eigenem Gebiet auf dieser Karte */
+  private readonly areas = new Map<string, [number, number][]>();
   /** Gegner, die nach dem Umfallen wiederkommen */
   private readonly respawns: { defId: string; at: number }[] = [];
   /** Verzögerte Wirkungen (z. B. ein rollender Ballen kommt an) */
@@ -294,7 +296,17 @@ export class Game {
     }
     if (this.map.monsters) {
       this.findHabitats();
-      for (const s of spawns ?? this.map.spawns ?? []) if (MONSTER_DEFS[s.id]) for (let i = 0; i < s.count; i++) this.spawnMonster(s.id);
+      for (const s of spawns ?? this.map.spawns ?? []) {
+        if (!MONSTER_DEFS[s.id]) continue;
+        // eigenes Gebiet auf dieser Karte (z. B. Käfer nur auf der Totholzlichtung); auch für die Wiederkehr
+        if ('area' in s && s.area) {
+          const [x0, y0, x1, y1] = s.area as [number, number, number, number];
+          const cells: [number, number][] = [];
+          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (isWalkable(this.map, x, y)) cells.push([x, y]);
+          if (cells.length) this.areas.set(s.id, cells);
+        }
+        for (let i = 0; i < s.count; i++) this.spawnMonster(s.id);
+      }
     }
   }
 
@@ -857,7 +869,7 @@ export class Game {
 
   private spawnMonster(defId: string, at?: [number, number], minion = false, quiet = false, init?: (e: Entity) => void): Entity | null {
     const def = MONSTER_DEFS[defId];
-    const cells = this.habitats.get(def.habitat) ?? [];
+    const cells = this.areas.get(defId) ?? this.habitats.get(def.habitat) ?? [];
     const pos = at ?? cells[Math.floor(this.rand() * cells.length)];
     if (!pos) return null;
     const now = this.now();

@@ -108,6 +108,12 @@ function addGround(g: GroundItem): void {
 }
 
 let character: Character | null = null;
+/** Begrüßung beim Betreten einer Karte (mit dem richtigen Artikel) */
+const GREETINGS: Record<string, string> = {
+  perseia: 'Willkommen in Perseia.',
+  lichtung: 'Willkommen auf der Lichtung am Moosbach.',
+  moderbruch: 'Du betrittst den Moderbruch. Im Totholz rascheln Käfer.',
+};
 // Einzelspieler-Bau (npm run build:offline) oder ?offline: Server läuft im Browser
 const OFFLINE = import.meta.env.MODE === 'offline' || new URLSearchParams(location.search).has('offline');
 const net = new (OFFLINE ? LocalNet : Net)(handle, (online) => hud.setOnline(online));
@@ -183,7 +189,7 @@ function handle(msg: ServerMessage): void {
       for (const g of msg.ground) addGround(g);
       const me = entities.get(myId);
       if (me) cam.target.copy(clampView(new THREE.Vector3(me.pos.x, 0, me.pos.y)));
-      if (changed) hud.info(world.map.indoor ? `Du betrittst ${world.map.name}.` : msg.mapId === 'perseia' ? 'Willkommen in Perseia.' : `Willkommen auf der ${world.map.name}.`);
+      if (changed) hud.info(world.map.indoor ? `Du betrittst ${world.map.name}.` : (GREETINGS[msg.mapId] ?? `Willkommen: ${world.map.name}.`));
       return;
     }
     case 'spawn':

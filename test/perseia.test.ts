@@ -16,7 +16,7 @@ describe('Perseia', () => {
     const m = generatePerseia(1907);
     expect(isWalkable(m, 27, 59)).toBe(true); // im Torbogen
     // beide Ladentüren sind vom Tor aus erreichbar
-    const doors = m.exits.filter((x) => x.to !== 'lichtung');
+    const doors = m.exits.filter((x) => x.to !== 'lichtung' && x.to !== 'moderbruch');
     expect(doors.map((d) => d.to).sort()).toEqual(['kraeuterstube', 'waffenladen']);
     for (const d of doors) expect(findPath(m, 27, 59, d.x0, d.y0)).not.toBeNull();
     expect(findPath(m, 27, 59, 28, 19)).not.toBeNull(); // Markt nördlich des Brunnens
@@ -28,14 +28,14 @@ describe('Perseia', () => {
     expect(isWalkable(m, 21, bridge.y + 1)).toBe(false);
   });
 
-  it('die Mauer ist der Kartenrand: Mauer, Türme und geschlossene Tore sperren, nur das Südtor ist offen', () => {
+  it('die Mauer ist der Kartenrand: Mauer, Türme und das Osttor sperren, Süd- und Westtor sind offen', () => {
     const m = generatePerseia(1907);
     for (let x = 0; x < m.width; x++) {
       expect(isWalkable(m, x, 0)).toBe(false);
       if (x < 26 || x > 29) expect(isWalkable(m, x, m.height - 1)).toBe(false);
     }
     for (let y = 0; y < m.height; y++) {
-      expect(isWalkable(m, 0, y)).toBe(false);
+      if (y < 26 || y > 29) expect(isWalkable(m, 0, y)).toBe(false);
       expect(isWalkable(m, m.width - 1, y)).toBe(false);
     }
     for (let x = 26; x <= 29; x++) expect(isWalkable(m, x, m.height - 1)).toBe(true);
@@ -205,4 +205,34 @@ describe('Läden in Perseia', () => {
     const back = ents(t2.game).find((e) => e.id === t2.id)!;
     expect([back.x, back.y]).toEqual([out.tx, out.ty]);
   });
+
+  it('Westtor: hinaus in den Moderbruch und wieder zurück in den Torbogen', () => {
+    const clock = { t: 1000 };
+    const realm = new Realm(1907, () => clock.t, () => 0.5);
+    const inbox: ServerMessage[] = [];
+    const t = realm.join({ send: (msg) => inbox.push(msg) }, { name: 'Wanderer' });
+    const run = (ms: number): void => {
+      for (let i = 0; i < ms / 50; i++) {
+        clock.t += 50;
+        realm.tick();
+      }
+    };
+    // in Perseia, mitten in der Westgasse
+    const city = realm.games.get('perseia')!;
+    realm.leave(t);
+    const t2 = { game: city, id: city.join({ send: (msg) => inbox.push(msg) }, { name: 'Wanderer', at: { x: 4, y: 27, dir: 2 } }) };
+    (realm as unknown as { tickets: Set<unknown> }).tickets.add(t2);
+    city.handle(t2.id, { t: 'move', x: 0, y: 27 });
+    run(3000);
+    expect(t2.game.map.id).toBe('moderbruch');
+    const me = ents(t2.game).find((e) => e.id === t2.id)!;
+    expect(me.x).toBeGreaterThan(60);
+    // zurück: auf den Ausgang am Ostrand
+    const exit = t2.game.map.exits.find((x) => x.to === 'perseia')!;
+    t2.game.handle(t2.id, { t: 'move', x: exit.x0, y: exit.y0 + 1 });
+    run(3000);
+    expect(t2.game.map.id).toBe('perseia');
+    expect(ents(t2.game).find((e) => e.id === t2.id)!.x).toBeLessThanOrEqual(2);
+  });
 });
+

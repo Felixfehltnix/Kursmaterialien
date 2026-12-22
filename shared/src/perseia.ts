@@ -2,6 +2,7 @@
 // Brunnen, dem Moosbach quer durch die Stadt und den ersten Läden. Vieles ist noch Baustelle.
 // Wie alle Karten wird sie aus dem Seed erzeugt und von Server und Client gleich berechnet.
 
+import { MODERBRUCH_ENTRY } from './moderbruch.js';
 import { Ground, type MapData, type Structure, type TreeObject, cityWallsSouth, idx, inBounds } from './map.js';
 import { hash2 } from './rng.js';
 
@@ -17,6 +18,12 @@ const ROOM_ARRIVAL_X = 5, ROOM_ARRIVAL_Y = 7;
 export const STREAM_HALF = 1.35;
 /** Torbogen des Südtors in Kartenkoordinaten (nach dem Zuschnitt) */
 export const PERSEIA_GATE = { x0: 26, y0: 59, x1: 29, y1: 60 };
+/** Westtor (Kartenkoordinaten): Zeilen des Durchgangs; die linke Spalte führt in den Moderbruch */
+export const PERSEIA_WEST_GATE = { x0: 0, y0: 26, x1: 1, y1: 29 };
+/** Ankunft im Westtor, vom Moderbruch kommend */
+export const PERSEIA_WEST_ARRIVAL = { x: 1, y: 27, dir: 6 };
+/** Westtor im Entwurfsraster (vor dem Zuschnitt) */
+const WEST_GATE: [number, number, number, number] = [4, 29, 5, 32];
 
 /** Mittellinie des Moosbachs (y abhängig von x, Zellmitten) */
 export const bachY = (x: number): number => 50 + 2.4 * Math.sin(x * 0.17 + 0.6);
@@ -133,7 +140,7 @@ export function generatePerseia(seed = 1907): MapData {
       const i = y * W + x;
       let g: Ground;
       if (water(x, y)) g = street(x, y) ? Ground.Cobble : Ground.Water;
-      else if (wallRing(x, y)) g = inR(x, y, [30, 62, 33, 63]) ? Ground.Cobble : Ground.Stone;
+      else if (wallRing(x, y)) g = inR(x, y, [30, 62, 33, 63]) || inR(x, y, WEST_GATE) ? Ground.Cobble : Ground.Stone;
       else if (!insideWall(x, y)) g = inR(x, y, [30, 64, 33, H - 1]) ? Ground.Path : hash2(x, y, seed + 3) > 0.7 ? Ground.Meadow : Ground.Grass;
       else if (inR(x, y, TERRACE) || inR(x, y, STAIRS)) g = Ground.Plaza;
       else if (inR(x, y, PLAZA)) g = Ground.Plaza;
@@ -177,7 +184,9 @@ export function generatePerseia(seed = 1907): MapData {
   for (const [x, y] of [[5, 4], [67, 4]] as const) S.push({ kind: 'tower', x, y, w: 5.2, h: 5.2 });
   // West- und Ostmauer, unterbrochen von Tor und Bachgitter
   for (const wx of [4, 66]) {
-    const gaps: [number, number, Structure][] = [[29, 32, { kind: 'gateShut', x: wx, y: 29, w: 2, h: 4, face: wx === 4 ? 2 : 6 }]];
+    // Westtor offen (zum Moderbruch), Osttor noch zu
+    const west = wx === 4;
+    const gaps: [number, number, Structure][] = [[29, 32, west ? { kind: 'gate', x: wx, y: 29, w: 2, h: 4, face: 2, label: 'Perseia' } : { kind: 'gateShut', x: wx, y: 29, w: 2, h: 4, face: 6 }]];
     const rows = [...Array(H).keys()].filter((y) => water(wx, y) || water(wx + 1, y));
     if (rows.length) gaps.push([rows[0], rows[rows.length - 1], { kind: 'grate', x: wx, y: rows[0], w: 2, h: rows.length, face: wx === 4 ? 2 : 6 }]);
     gaps.sort((a, b) => a[0] - b[0]);
@@ -190,7 +199,7 @@ export function generatePerseia(seed = 1907): MapData {
     S.push({ kind: 'wall', x: wx, y, w: 2, h: 62 - y });
     for (const ty of [27.4, 33.6]) S.push({ kind: 'tower', x: wx + 1, y: ty, w: 3.4, h: 3.4 });
   }
-  for (let y = 3; y <= 63; y++) for (let x = 4; x <= 67; x++) if (wallRing(x, y) && !inR(x, y, [30, 62, 33, 63])) block(x, y);
+  for (let y = 3; y <= 63; y++) for (let x = 4; x <= 67; x++) if (wallRing(x, y) && !inR(x, y, [30, 62, 33, 63]) && !inR(x, y, WEST_GATE)) block(x, y);
   for (const s of S) if (s.kind === 'tower') {
     const r = s.w / 2;
     for (let y = Math.floor(s.y - r); y <= s.y + r; y++) for (let x = Math.floor(s.x - r); x <= s.x + r; x++) if (Math.hypot(x + 0.5 - s.x, y + 0.5 - s.y) < r + 0.2) block(x, y);
@@ -292,6 +301,8 @@ function crop(m: MapData): MapData {
     playerSpawn: shift(m.playerSpawn),
     exits: [
       { x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, to: 'lichtung', tx: 31, ty: 1, dir: 0 },
+      // Westtor: hinaus in den Moderbruch, Ankunft auf dem Weg vor dem Tor
+      { x0: 0, y0: PERSEIA_WEST_GATE.y0, x1: 0, y1: PERSEIA_WEST_GATE.y1, to: 'moderbruch', tx: MODERBRUCH_ENTRY.x, ty: MODERBRUCH_ENTRY.y, dir: 2 },
       // Ladentüren: hinein in den Innenraum, Ankunft gleich hinter der Tür
       ...PERSEIA_BUILDINGS.filter((b) => b.interior).map((b) => {
         const d = doorOf(b, PERSEIA_CROP);

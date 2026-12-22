@@ -114,7 +114,7 @@ export interface MapData {
   /** Gibt es hier Gegner? (in der Stadt nicht) */
   monsters: boolean;
   /** Welche Gegner hier wie oft leben (Kennung → Anzahl); sie kommen nach dem Umfallen wieder */
-  spawns?: { id: string; count: number }[];
+  spawns?: { id: string; count: number; area?: [number, number, number, number] }[];
   outside: Outside;
   /** Ummauert: Die Kamera zeigt nicht über den Kartenrand hinaus (Stadt) */
   walled?: boolean;

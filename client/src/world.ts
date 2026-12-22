@@ -360,6 +360,8 @@ export class World {
       cone2: new THREE.ConeGeometry(0.55, 0.95, 7).translate(0, 1.8, 0),
       cone3: new THREE.ConeGeometry(0.36, 0.8, 7).translate(0, 2.35, 0),
       birchCrown: new THREE.IcosahedronGeometry(0.5, 1).translate(0, 2.0, 0),
+      // Birken: schlanker, hoher Stamm, der bis in die Krone reicht (sonst schwebt sie)
+      birchTrunk: new THREE.CylinderGeometry(0.07, 0.12, 1.85, 6).translate(0, 0.925, 0),
     };
     // Kronen leicht unregelmäßig formen
     for (const g of [geos.crownA, geos.crownB, geos.birchCrown]) {
@@ -374,7 +376,7 @@ export class World {
     const byVariant = [0, 1, 2].map((v) => trees.filter((t) => t.variant === v));
     const parts: [THREE.BufferGeometry, THREE.Material, typeof trees, (i: number) => THREE.Color | null][] = [
       [geos.trunk, mats.trunk, [...byVariant[0], ...byVariant[1]], () => null],
-      [geos.trunk, mats.birch, byVariant[2], () => null],
+      [geos.birchTrunk, mats.birch, byVariant[2], () => null],
       [geos.crownA, mats.leaf, byVariant[0], (i) => leafColor(byVariant[0][i], 0)],
       [geos.crownB, mats.leaf, byVariant[0], (i) => leafColor(byVariant[0][i], 0.06)],
       [geos.cone1, mats.leaf, byVariant[1], (i) => pineColor(byVariant[1][i], 0)],

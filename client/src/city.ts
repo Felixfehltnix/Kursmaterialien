@@ -251,27 +251,47 @@ function tower(P: Parts, s: Structure, base: number): void {
 
 function gate(P: Parts, s: Structure, base: number): void {
   const H = 2.1; // lichte Höhe
+  // Tor in der West- oder Ostmauer: Durchgang von West nach Ost
+  const side = s.face === 2 || s.face === 6;
   // Sturz über der Öffnung mit Zinnen. Er wird durchscheinend, solange jemand im Torbogen steht
   // (die Kamera schaut von Süden, sonst wäre die eigene Figur dort verdeckt).
   const L = new Parts();
   L.block('stone', s.x, s.y, s.x + s.w, s.y + s.h, base + H, base + WALL_H + 0.4);
   L.block('stoneLight', s.x - 0.05, s.y - 0.05, s.x + s.w + 0.05, s.y + s.h + 0.05, base + WALL_H + 0.28, base + WALL_H + 0.4 + COPING);
-  merlons(L, s.x, s.y + 0.16, s.x + s.w, s.y + 0.16, base + WALL_H + 0.4);
-  merlons(L, s.x, s.y + s.h - 0.16, s.x + s.w, s.y + s.h - 0.16, base + WALL_H + 0.4);
-  L.block('stoneDark', s.x, s.y - 0.03, s.x + s.w, s.y + s.h + 0.03, base + H - 0.08, base + H);
+  if (side) {
+    merlons(L, s.x + 0.16, s.y, s.x + 0.16, s.y + s.h, base + WALL_H + 0.4);
+    merlons(L, s.x + s.w - 0.16, s.y, s.x + s.w - 0.16, s.y + s.h, base + WALL_H + 0.4);
+    L.block('stoneDark', s.x - 0.03, s.y, s.x + s.w + 0.03, s.y + s.h, base + H - 0.08, base + H);
+  } else {
+    merlons(L, s.x, s.y + 0.16, s.x + s.w, s.y + 0.16, base + WALL_H + 0.4);
+    merlons(L, s.x, s.y + s.h - 0.16, s.x + s.w, s.y + s.h - 0.16, base + WALL_H + 0.4);
+    L.block('stoneDark', s.x, s.y - 0.03, s.x + s.w, s.y + s.h + 0.03, base + H - 0.08, base + H);
+  }
   const lintel = L.finish(true);
-  lintel.userData.fade = { x0: s.x, y0: s.y - 1, x1: s.x + s.w, y1: s.y + s.h };
+  lintel.userData.fade = side ? { x0: s.x - 1, y0: s.y, x1: s.x + s.w + 1, y1: s.y + s.h + 1 } : { x0: s.x, y0: s.y - 1, x1: s.x + s.w, y1: s.y + s.h };
   P.extra.push(lintel);
   // offene Torflügel, an die Laibung geklappt
-  for (const side of [0, 1]) {
-    const x = side ? s.x + s.w - 0.08 : s.x + 0.08;
-    P.block('door', x - 0.06, s.y + 0.1, x + 0.06, s.y + s.h - 0.1, base, base + H - 0.1);
-    for (const y of [0.5, 1.6]) P.block('iron', x - 0.08, s.y + 0.1, x + 0.08, s.y + s.h - 0.1, base + y, base + y + 0.08);
+  for (const k of [0, 1]) {
+    if (side) {
+      const z = k ? s.y + s.h - 0.08 : s.y + 0.08;
+      P.block('door', s.x + 0.1, z - 0.06, s.x + s.w - 0.1, z + 0.06, base, base + H - 0.1);
+      for (const y of [0.5, 1.6]) P.block('iron', s.x + 0.1, z - 0.08, s.x + s.w - 0.1, z + 0.08, base + y, base + y + 0.08);
+    } else {
+      const x = k ? s.x + s.w - 0.08 : s.x + 0.08;
+      P.block('door', x - 0.06, s.y + 0.1, x + 0.06, s.y + s.h - 0.1, base, base + H - 0.1);
+      for (const y of [0.5, 1.6]) P.block('iron', x - 0.08, s.y + 0.1, x + 0.08, s.y + s.h - 0.1, base + y, base + y + 0.08);
+    }
   }
-  // Wappenschild mit dem Namen der Stadt über dem Tor (außen, nach Süden)
+  // Wappenschild mit dem Namen der Stadt über dem Tor (außen)
   if (s.label) {
     const sign = signBoard(textSign(s.label, 48, 12), 2.6, 0.62);
-    sign.position.set(s.x + s.w / 2, base + H + 0.48, s.y + s.h + 0.04);
+    if (s.face === 2) {
+      sign.position.set(s.x - 0.04, base + H + 0.48, s.y + s.h / 2);
+      sign.rotation.y = -Math.PI / 2;
+    } else if (s.face === 6) {
+      sign.position.set(s.x + s.w + 0.04, base + H + 0.48, s.y + s.h / 2);
+      sign.rotation.y = Math.PI / 2;
+    } else sign.position.set(s.x + s.w / 2, base + H + 0.48, s.y + s.h + 0.04);
     P.extra.push(sign);
   }
 }
