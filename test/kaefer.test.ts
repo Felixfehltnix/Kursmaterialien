@@ -123,18 +123,18 @@ describe('Käfer', () => {
     expect(k.mon!.form.ball).toBeUndefined();
   });
 
-  it('greift man einen Käfer an, kommen alle Käfer im Umkreis von 15 Feldern zu Hilfe – auch andere Arten', () => {
+  it('greift man einen Käfer an, kommen alle Käfer im Umkreis von 8 Feldern zu Hilfe – auch andere Arten', () => {
     const { game, g, clock, id, me } = setup([{ id: 'kullerkaefer', count: 3 }, { id: 'kugelkaefer', count: 3 }]);
     run(game, clock, 2500);
     const all = [...g.entities.values()].filter((e) => e.mon);
     const k = all[0];
     place(game, me, k, 1);
-    // die anderen: vier in der Nähe (bis 14 Felder), einer weit weg (20 Felder)
+    // die anderen: vier in der Nähe (bis 8 Felder), einer weiter weg (12 Felder)
     const others = all.filter((o) => o !== k);
     others.forEach((o, i) => {
       o.walk = null;
       o.mon!.nextMoveAt = Infinity;
-      o.x = k.x - (i === others.length - 1 ? 20 : 3 + i * 3);
+      o.x = k.x - (i === others.length - 1 ? 12 : [2, 4, 6, 8][i]);
       o.y = k.y;
       o.mon!.home = [o.x, o.y];
       o.mon!.def = { ...o.mon!.def, burrow: undefined };

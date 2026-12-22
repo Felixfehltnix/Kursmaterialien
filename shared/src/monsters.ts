@@ -218,15 +218,15 @@ Object.assign(MONSTER_DEFS, {
 
 // Tunnel in Ruhe etwa alle paar Minuten
 const BURROW = { tunnelPerMin: 0.3 };
-// Greift man einen Käfer an, kommen alle Käfer im Umkreis von 15 Feldern zu Hilfe
-const KAEFER_HELP = { group: 'kaefer', range: 15 };
+// Greift man einen Käfer an, kommen alle Käfer im Umkreis von 8 Feldern zu Hilfe
+const KAEFER_HELP = { group: 'kaefer', range: 8 };
 
 Object.assign(MONSTER_DEFS, {
   // Kullerkäfer-Familie: rollen Ballen
   kullerkaefer: {
     assistGroup: KAEFER_HELP,
     id: 'kullerkaefer', name: 'Kullerkäfer', level: 4, hp: 120, atk: [12, 16], def: 6, flee: 3, hit: 15,
-    attackDelay: 1800, range: 1, msPerCell: 520, behaviour: 'passive', leash: 16,
+    attackDelay: 1800, range: 1, msPerCell: 520, behaviour: 'passive', leash: 10,
     exp: { base: 18, job: 13 },
     drops: [{ itemId: 'moosbaellchen', chance: p(60) }, { itemId: 'chitinsplitter', chance: p(25) }, { itemId: 'apfel', chance: p(8) }, { itemId: 'fuehlerreif', chance: p(0.5) }, { itemId: 'kullerkern', chance: 1 }],
     habitat: 'forest', count: 6, respawnMs: 35_000, burrow: BURROW,
@@ -236,7 +236,7 @@ Object.assign(MONSTER_DEFS, {
   mooswaelzer: {
     assistGroup: KAEFER_HELP,
     id: 'mooswaelzer', name: 'Mooswälzer', level: 10, hp: 360, atk: [30, 40], def: 14, flee: 4, hit: 36,
-    attackDelay: 2100, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 16,
+    attackDelay: 2100, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 10,
     exp: { base: 75, job: 52 },
     drops: [{ itemId: 'waelzerballen', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'moosbaellchen', chance: p(20) }, { itemId: 'moospanzer', chance: p(0.4) }, { itemId: 'waelzerkern', chance: 1 }],
     habitat: 'forest', count: 4, respawnMs: 50_000, burrow: { ...BURROW, fleeShare: 0.15 },
@@ -245,7 +245,7 @@ Object.assign(MONSTER_DEFS, {
   dornwaelzer: {
     assistGroup: KAEFER_HELP,
     id: 'dornwaelzer', name: 'Dornwälzer', level: 16, hp: 700, atk: [48, 62], def: 18, flee: 5, hit: 52,
-    attackDelay: 2100, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 16,
+    attackDelay: 2100, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 10,
     exp: { base: 210, job: 150 },
     drops: [{ itemId: 'klette', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'dornenschild', chance: p(0.5) }, { itemId: 'dornkern', chance: 1 }],
     habitat: 'forest', count: 4, respawnMs: 60_000, burrow: { ...BURROW, fleeShare: 0.15 },
@@ -274,7 +274,7 @@ Object.assign(MONSTER_DEFS, {
   kugelkaefer: {
     assistGroup: KAEFER_HELP,
     id: 'kugelkaefer', name: 'Kugelkäfer', level: 5, hp: 160, atk: [14, 19], def: 10, flee: 2, hit: 18,
-    attackDelay: 2000, range: 1, msPerCell: 700, behaviour: 'passive', leash: 16,
+    attackDelay: 2000, range: 1, msPerCell: 700, behaviour: 'passive', leash: 10,
     exp: { base: 26, job: 18 },
     drops: [{ itemId: 'panzerschale', chance: p(55) }, { itemId: 'chitinsplitter', chance: p(30) }, { itemId: 'chitinschild', chance: p(0.5) }, { itemId: 'kugelkern', chance: 1 }],
     habitat: 'forest', count: 5, respawnMs: 35_000, burrow: BURROW,
@@ -283,7 +283,7 @@ Object.assign(MONSTER_DEFS, {
   panzerkugler: {
     assistGroup: KAEFER_HELP,
     id: 'panzerkugler', name: 'Panzerkugler', level: 11, hp: 400, atk: [32, 42], def: 20, flee: 2, hit: 38,
-    attackDelay: 2200, range: 1, msPerCell: 720, behaviour: 'aggressive', leash: 16,
+    attackDelay: 2200, range: 1, msPerCell: 720, behaviour: 'aggressive', leash: 10,
     exp: { base: 85, job: 60 },
     drops: [{ itemId: 'panzerplatte', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'asselhelm', chance: p(0.6) }, { itemId: 'panzerkern', chance: 1 }],
     habitat: 'forest', count: 4, respawnMs: 50_000, burrow: BURROW,
@@ -293,7 +293,7 @@ Object.assign(MONSTER_DEFS, {
   steinkugler: {
     assistGroup: KAEFER_HELP,
     id: 'steinkugler', name: 'Steinkugler', level: 17, hp: 780, atk: [50, 64], def: 30, flee: 1, hit: 50,
-    attackDelay: 2600, range: 1, msPerCell: 950, behaviour: 'passive', leash: 16,
+    attackDelay: 2600, range: 1, msPerCell: 950, behaviour: 'passive', leash: 10,
     exp: { base: 230, job: 165 },
     drops: [{ itemId: 'steinplatte', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'steinpanzer', chance: p(0.4) }, { itemId: 'steinkern', chance: 1 }],
     habitat: 'forest', count: 3, respawnMs: 60_000, burrow: BURROW,

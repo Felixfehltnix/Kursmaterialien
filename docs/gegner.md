@@ -231,8 +231,8 @@ Käfer krabbelt heraus, schüttelt Krumen ab). Auch sonst graben sie sich ab und
 wandernder Erdhügel mit Krümelspur weiter und tauchen anderswo auf; unter der Erde kann man sie
 nicht treffen. Auf der Flucht graben sie sich gern ein.
 
-**Zusammenhalt:** Greift man einen Käfer an, kommen alle Käfer im Umkreis von 15 Feldern zu Hilfe,
-auch die der anderen Familie (die Bosse ausgenommen). Dafür verfolgen sie bis zu 16 Felder weit.
+**Zusammenhalt:** Greift man einen Käfer an, kommen alle Käfer im Umkreis von 8 Feldern zu Hilfe,
+auch die der anderen Familie (die Bosse ausgenommen). Sie verfolgen bis zu 10 Felder weit.
 
 **Kullerkäfer-Familie** – rollen Ballen:
 
