@@ -218,3 +218,5 @@ export const PILZ_MONSTERS: Record<string, MonsterDef> = Object.fromEntries(
     { ms: k.boss ? slower(PILZ_MS) : k.scale > 5 ? slower(PILZ_MS, 1.2) : PILZ_MS, build: (a: MonsterAnim, f: number) => buildPilz(k, a, f), shadow: 0.3 * k.scale, size: k.boss ? PILZ_BOSS_SIZE : undefined },
   ]),
 );
+
+export const pilzKindOf = (id: string): PilzKind | undefined => PILZ_KINDS[id];

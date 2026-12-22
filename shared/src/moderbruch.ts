@@ -47,6 +47,7 @@ export const MODERBRUCH_AREAS = {
   deadwood: [21, 26, 43, 40] as [number, number, number, number],
   pond: [11, 39, 30, 54] as [number, number, number, number],
   pilzgrund: [4, 27, 18, 39] as [number, number, number, number],
+  pilzkreis: [48, 54, 57, 62] as [number, number, number, number],
 };
 
 const dist = (x: number, y: number, pts: P[]): number => {
@@ -267,6 +268,10 @@ export function generateModerbruch(seed = 1907): MapData {
     { id: 'kullerkaefer', count: 6, area: MODERBRUCH_AREAS.deadwood },
     { id: 'kugelkaefer', count: 5, area: MODERBRUCH_AREAS.deadwood },
     { id: 'moosglibber', count: 3, area: MODERBRUCH_AREAS.pond },
+    // die ersten Pilze: Sporlinge im Pilzgrund und am Pilzkreis, getarnte Hutlinge im Pilzgrund
+    { id: 'sporling', count: 3, area: MODERBRUCH_AREAS.pilzgrund },
+    { id: 'sporling', count: 3, area: MODERBRUCH_AREAS.pilzkreis },
+    { id: 'hutling', count: 4, area: MODERBRUCH_AREAS.pilzgrund },
   ];
   return map;
 }

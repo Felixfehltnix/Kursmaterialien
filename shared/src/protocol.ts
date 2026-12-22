@@ -47,6 +47,8 @@ export interface MonsterForm {
   /** eingerollt; `roll`: rollt dabei */
   curl?: boolean;
   roll?: boolean;
+  /** getarnt wie ein gewöhnlicher Pilz (Hutling) */
+  hidden?: boolean;
 }
 
 export interface WalkState {
@@ -125,7 +127,7 @@ export type ServerMessage =
   /** Ballenstoß: der Ballen rollt von einem Gegner bis zu einer Zelle und zurück (ms je Weg) */
   | { t: 'ballshot'; id: number; to: [number, number]; ms: number }
   /** Sichtbare Wirkung am Boden: Seidenfleck oder Flügelstaub */
-  | { t: 'effect'; kind: 'silk' | 'dust' | 'bleed'; x: number; y: number; ms: number }
+  | { t: 'effect'; kind: 'silk' | 'dust' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots'; x: number; y: number; ms: number }
   /** Angemeldet: Konto, Schlüssel zum Wiederverbinden und die Figuren */
   | { t: 'auth'; account: string; token: string; characters: CharacterSummary[] }
   | { t: 'authError'; text: string }

@@ -3,6 +3,7 @@
 // Koordinaten wie bei der Figur: y nach oben (Boden bei 0), z nach vorn.
 
 import { KAEFER_MONSTERS } from './beetles.js';
+import { PILZ_MONSTERS } from './mushrooms.js';
 import { INSECT_MONSTERS } from './insects.js';
 import { type Figure, type MatSpec, type Material, type Prim, type Vec3, add, lerp, norm, ramp } from './render.js';
 
@@ -288,4 +289,5 @@ export const MONSTERS: Record<string, MonsterDef> = {
   ...INSECT_MONSTERS,
   // Kullerkäfer- und Kugelkäfer-Familie samt Bossen
   ...KAEFER_MONSTERS,
+  ...PILZ_MONSTERS,
 };

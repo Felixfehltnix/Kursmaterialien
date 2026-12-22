@@ -6,6 +6,7 @@ import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, dir8ForAngle, figureSprite
 import { GLIBBER_KINDS, MONSTERS, type MonsterAnim } from './figure/monsters.js';
 import { customSprite, monsterAnimMs, monsterFrame, monsterFrameAt, monsterHeightPx, monsterImpactMs, monsterSprite, transformSprite } from './figure/monster-sprites.js';
 import { ballRadius, buildBall, buildKaefer, kaeferKindOf } from './figure/beetles.js';
+import { buildPilz, pilzKindOf } from './figure/mushrooms.js';
 import { FRAME_H, FRAME_W, POSE_FRAMES, type Pose, type SpriteSheet, type View, dummySheet } from './sprites.js';
 import type { World } from './world.js';
 
@@ -502,6 +503,32 @@ export class EntityView {
         const g = c.getContext('2d')!;
         g.clearRect(0, 0, c.width, c.height);
         g.drawImage(customSprite(id, key, make, d8), 0, 0);
+        this.tex.needsUpdate = true;
+        return;
+      }
+    }
+    // Pilze: wachsen beim Erscheinen aus dem Boden; der getarnte Hutling steht still wie ein gewöhnlicher Pilz
+    const pk = pilzKindOf(id);
+    if (pk && !this.state.dead) {
+      let key = '', make: (() => ReturnType<typeof buildPilz>) | null = null;
+      if (this.emergeAt >= 0 && sinceEmerge < EMERGE_MS) {
+        const s = Math.round(Math.min(1, sinceEmerge / EMERGE_MS) * 20) / 20;
+        key = `sprout|${s}`;
+        make = () => buildPilz(pk, 'idle', 0, { sprout: s });
+      } else if (this.form.hidden) {
+        key = 'hidden';
+        make = () => buildPilz(pk, 'idle', 0, { hidden: true });
+      }
+      if (make) {
+        mat.opacity = 1;
+        (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.32;
+        const k2 = `${key}|${this.screen8(this.face.x, this.face.y, cameraYaw)}`;
+        if (k2 === this.figKey) return;
+        this.figKey = k2;
+        const c = this.monCanvas!;
+        const g = c.getContext('2d')!;
+        g.clearRect(0, 0, c.width, c.height);
+        g.drawImage(customSprite(id, key, make, this.screen8(this.face.x, this.face.y, cameraYaw)), 0, 0);
         this.tex.needsUpdate = true;
         return;
       }

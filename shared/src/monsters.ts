@@ -78,6 +78,16 @@ export interface MonsterDef {
   rollCharge?: { everyMs: number; range: number; factor: number };
   /** Kugelmauer: ruft Artgenossen, die sich zwischen ihm und dem Ziel einrollen */
   wall?: { everyMs: number; id: string; count: number };
+  /** Pilze: Sporenwolke, wenn man ihn trifft – Figuren in der Nähe treffen kurz schlechter */
+  spores?: { radius: number; hitPenalty: number; ms: number };
+  /** Hutling: getarnt wie ein gewöhnlicher Pilz, springt erst auf, wenn eine Figur so nah ist */
+  disguise?: { range: number };
+  /** Giftling: Treffer vergiften (Schaden je Sekunde) */
+  poison?: { ms: number; perSec: number };
+  /** Leuchtling: heilt Pilze in der Nähe um einen Anteil ihrer HP */
+  healAura?: { everyMs: number; radius: number; share: number };
+  /** Morchling, Myzelkönig: Wurzeln halten Figuren fest (alle in Reichweite, wenn `aoe`) */
+  roots?: { everyMs: number; range: number; ms: number; aoe?: boolean };
 }
 
 /** Art eines Gestaltwechsels; der Client zeigt die passende Bildfolge. */
@@ -311,6 +321,65 @@ Object.assign(MONSTER_DEFS, {
     curl: { onHit: 0.08, ms: 2000, damageTaken: 0.3, rollCells: 0 },
     rollCharge: { everyMs: 6000, range: 8, factor: 1.8 },
     wall: { everyMs: 15_000, id: 'kugelkaefer', count: 3 },
+  },
+} satisfies Record<string, MonsterDef>);
+
+// ---------------------------------------------------------------- Pilzfamilie
+
+// Greift man einen Pilz an, kommen die Pilze im Umkreis von 8 Feldern zu Hilfe
+const PILZ_HELP = { group: 'pilz', range: 8 };
+const SPORES = { radius: 1, hitPenalty: 25, ms: 3500 };
+
+Object.assign(MONSTER_DEFS, {
+  sporling: {
+    assistGroup: PILZ_HELP,
+    id: 'sporling', name: 'Sporling', level: 4, hp: 110, atk: [11, 15], def: 3, flee: 6, hit: 15,
+    attackDelay: 1800, range: 1, msPerCell: 560, behaviour: 'passive', leash: 10,
+    exp: { base: 17, job: 12 },
+    drops: [{ itemId: 'sporenbeutel', chance: p(55) }, { itemId: 'pilzstiel', chance: p(20) }, { itemId: 'apfel', chance: p(6) }, { itemId: 'pilzhut', chance: p(0.5) }, { itemId: 'sporlingskern', chance: 1 }],
+    habitat: 'forest', count: 6, respawnMs: 35_000, spores: SPORES,
+  },
+  hutling: {
+    assistGroup: PILZ_HELP,
+    id: 'hutling', name: 'Hutling', level: 6, hp: 200, atk: [18, 24], def: 6, flee: 4, hit: 22,
+    attackDelay: 2000, range: 1, msPerCell: 620, behaviour: 'aggressive', leash: 10,
+    exp: { base: 34, job: 24 },
+    drops: [{ itemId: 'hutlingskappe', chance: p(50) }, { itemId: 'steinpilz', chance: p(15) }, { itemId: 'hutschild', chance: p(0.5) }, { itemId: 'hutlingskern', chance: 1 }],
+    habitat: 'forest', count: 4, respawnMs: 45_000, disguise: { range: 2 },
+  },
+  giftling: {
+    assistGroup: PILZ_HELP,
+    id: 'giftling', name: 'Giftling', level: 10, hp: 340, atk: [28, 36], def: 9, flee: 8, hit: 34,
+    attackDelay: 1900, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 10,
+    exp: { base: 80, job: 56 },
+    drops: [{ itemId: 'giftsporen', chance: p(50) }, { itemId: 'pilzstiel', chance: p(30) }, { itemId: 'giftlingskappe', chance: p(0.5) }, { itemId: 'giftkern', chance: 1 }],
+    habitat: 'forest', count: 4, respawnMs: 50_000, poison: { ms: 5000, perSec: 7 },
+  },
+  leuchtling: {
+    assistGroup: PILZ_HELP,
+    id: 'leuchtling', name: 'Leuchtling', level: 12, hp: 380, atk: [26, 34], def: 8, flee: 14, hit: 38,
+    attackDelay: 2000, range: 1, msPerCell: 640, behaviour: 'passive', leash: 10,
+    exp: { base: 110, job: 78 },
+    drops: [{ itemId: 'leuchtstaub', chance: p(50) }, { itemId: 'leuchtanhaenger', chance: p(0.4) }, { itemId: 'leuchtkern', chance: 1 }],
+    habitat: 'forest', count: 3, respawnMs: 55_000, healAura: { everyMs: 6000, radius: 4, share: 0.1 },
+  },
+  morchling: {
+    assistGroup: PILZ_HELP,
+    id: 'morchling', name: 'Morchling', level: 15, hp: 650, atk: [44, 56], def: 14, flee: 6, hit: 48,
+    attackDelay: 2200, range: 1, msPerCell: 700, behaviour: 'aggressive', leash: 10,
+    exp: { base: 190, job: 135 },
+    drops: [{ itemId: 'morchel', chance: p(30) }, { itemId: 'wurzelfaser', chance: p(50) }, { itemId: 'wurzelstiefel', chance: p(0.4) }, { itemId: 'morchelkern', chance: 1 }],
+    habitat: 'forest', count: 3, respawnMs: 60_000, roots: { everyMs: 7000, range: 4, ms: 2000 },
+  },
+  myzelkoenig: {
+    id: 'myzelkoenig', name: 'Der Myzelkönig', level: 24, hp: 12_500, atk: [82, 106], def: 20, flee: 4, hit: 82,
+    attackDelay: 2600, range: 2, msPerCell: 820, behaviour: 'aggressive', leash: 10,
+    exp: { base: 4300, job: 2900 },
+    drops: [{ itemId: 'sporenbeutel', chance: p(100), min: 5, max: 8 }, { itemId: 'myzelkrone', chance: p(3) }, { itemId: 'pilzkoenigskern', chance: p(0.5) }],
+    habitat: 'clearing', count: 1, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'sporling', summonCount: [2, 4] },
+    dust: { everyMs: 8000, radius: 4, hitPenalty: 30, ms: 5000 },
+    roots: { everyMs: 9000, range: 6, ms: 1800, aoe: true },
   },
 } satisfies Record<string, MonsterDef>);
 

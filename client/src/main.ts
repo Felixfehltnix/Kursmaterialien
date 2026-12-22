@@ -152,6 +152,10 @@ function handle(msg: ServerMessage): void {
     case 'effect':
       if (msg.kind === 'silk') effects?.silk(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'bleed') effects?.bleed(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'spores') effects?.spores(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'poison') effects?.poison(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'glow') effects?.glow(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'roots') effects?.roots(msg.x, msg.y, msg.ms, now);
       else effects?.dust(msg.x, msg.y, msg.ms, now);
       return;
     case 'form': {
@@ -273,6 +277,8 @@ function handle(msg: ServerMessage): void {
       const t = entities.get(msg.id);
       if (!t) return;
       t.updateHp(msg.hp, msg.maxHp);
+      // jede Heilung: kurzer hellgrüner Lichtschein um die Figur
+      if (msg.amount > 0) effects?.heal(t.pos.x, t.pos.y, now);
       if (msg.amount > 0) {
         const p = project(t.headPosition(camUp));
         hud.damageNumber(p.x, p.y, `+${msg.amount}`, 'heal');
@@ -672,5 +678,5 @@ net.connect();
 
 // Nur im Entwicklungsmodus: Zugriff für automatische Tests und die Browser-Konsole
 if (import.meta.env.DEV) {
-  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, music, useSkill, get myId() { return myId; }, renderer, scene, THREE, sound };
+  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, music, useSkill, get myId() { return myId; }, renderer, scene, THREE, sound, get effects() { return effects; } };
 }

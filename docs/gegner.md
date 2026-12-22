@@ -282,3 +282,21 @@ Wie in Ragnarok soll nicht jede Waffe gegen jeden Gegner gleich gut sein:
 - ~~Erfahrungsverlust beim Umfallen?~~ Entschieden: 1 % der Erfahrung zum nächsten Level.
 - Wie gruselig darf der Wurzelgreis werden?
 - ~~Sollen Gegner nachts anders sein?~~ Entschieden: Nein, Gegner verhalten sich tags und nachts gleich.
+
+## Pilzfamilie
+
+Pilze wachsen beim Erscheinen aus dem Boden. Greift man einen Pilz an, kommen die Pilze im Umkreis
+von 8 Feldern zu Hilfe. Jede Heilung (auch die des Leuchtlings) zeigt einen kurzen hellgrünen
+Lichtschein um die Figur.
+
+| Pilz | Lvl | Wo | Besonderheit |
+|---|---|---|---|
+| Sporling | 4 | Moderbruch (Pilzgrund, Pilzkreis) | friedlich; wer ihn trifft, bekommt Sporen ab und trifft 3,5 s schlechter |
+| Hutling | 6 | Moderbruch (Pilzgrund) | getarnt wie ein gewöhnlicher Pilz, springt erst auf 2 Felder auf; tarnt sich nach 8 s Ruhe wieder |
+| Giftling | 10 | Pilzwelt | Treffer vergiften (5 s, 7 HP/s) |
+| Leuchtling | 12 | Pilzwelt | heilt alle 6 s Pilze im Umkreis von 4 Feldern um 10 % |
+| Morchling | 15 | Pilzwelt | Wurzeln halten die Figur 2 s fest |
+| Der Myzelkönig | 24 | Pilzwelt (Boss) | Sporensturm, Wurzeln rundum, ruft Sporlinge |
+
+Die Beute der Pilze steht schon in den Beutetabellen, kommt aber erst nach der Beute-Vorschau in den
+Katalog; bis dahin lassen Pilze nur Äpfel fallen.
