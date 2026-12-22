@@ -197,37 +197,7 @@ const RECIPES = {
     hiss(c, { type: 'lowpass', f0: 300, f1: 180, vol: 0.875, attack: 0.08, decay: 0.6, dest: g });
   },
 
-  // ---- Figur
-  stepGrass: (c: Ctx) => hiss(c, { type: 'highpass', f0: 1800, vol: 0.06, attack: 0.008, decay: 0.07 }),
-  stepDirt: (c: Ctx) => hiss(c, { type: 'lowpass', f0: 700, vol: 0.36, attack: 0.005, decay: 0.06 }),
-  stepStone: (c: Ctx) => {
-    hiss(c, { f0: 2200, q: 3, vol: 0.126, decay: 0.03 });
-    tone(c, { f0: 180, f1: 120, vol: 0.084, decay: 0.04 });
-  },
-  stepWood: (c: Ctx) => {
-    tone(c, { type: 'triangle', f0: 210, f1: 160, vol: 0.12, decay: 0.08 });
-    hiss(c, { f0: 900, q: 4, vol: 0.06, decay: 0.04 });
-  },
-  playerHurt: (c: Ctx) => {
-    thud(c, 120, 0.35);
-    tone(c, { type: 'square', f0: 220, f1: 140, vol: 0.06, decay: 0.12 });
-  },
-  levelUp: (c: Ctx) => {
-    [523, 659, 784, 1047].forEach((f, i) => tone(c, { type: 'triangle', f0: f, at: i * 0.09, vol: 0.14, decay: 0.3 }));
-    [1319, 1568].forEach((f, i) => tone(c, { f0: f, at: 0.4 + i * 0.05, vol: 0.08, decay: 0.5 }));
-  },
-  heal: (c: Ctx) => {
-    tone(c, { f0: 300, f1: 180, vol: 0.12, decay: 0.08 }); // Schluck
-    [880, 1175, 1480].forEach((f, i) => tone(c, { type: 'triangle', f0: f, at: 0.12 + i * 0.06, vol: 0.07, decay: 0.25 }));
-  },
-  pickup: (c: Ctx) => tone(c, { type: 'triangle', f0: 600, f1: 1100, vol: 0.14, decay: 0.08 }),
-  equip: (c: Ctx) => {
-    hiss(c, { f0: 2600, q: 4, vol: 0.12, decay: 0.05 });
-    ring(c, 900, [[1, 0.06, 0.15], [1.5, 0.04, 0.1]], 0.01);
-  },
-  coins: (c: Ctx) => {
-    for (let i = 0; i < 4; i++) ring(c, 2400 + c.r() * 900, [[1, 0.05, 0.12], [1.47, 0.03, 0.08]], i * 0.05 + c.r() * 0.02);
-  },
+  // ---- Figur: vorerst keine Geräusche (kommen später); Schritte gibt es bewusst nie
   // ---- Oberfläche
   click: (c: Ctx) => tone(c, { type: 'triangle', f0: 1200, f1: 900, vol: 0.06, decay: 0.03 }),
   open: (c: Ctx) => {
@@ -242,7 +212,7 @@ const RECIPES = {
 };
 
 /** Wie stark die Tonhöhe je Wiedergabe schwankt (± Anteil). */
-const JITTER: Partial<Record<SfxName, number>> = { levelUp: 0, heal: 0.01, click: 0.01, open: 0, close: 0, error: 0 };
+const JITTER: Partial<Record<SfxName, number>> = { click: 0.01, open: 0, close: 0, error: 0 };
 
 export class Sfx {
   private ac: AudioContext | null = null;

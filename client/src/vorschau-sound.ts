@@ -48,18 +48,6 @@ const GROUPS: [string, string, [SfxName, string, string][]][] = [
     ['kaeferCurl', 'Einrollen', 'Platten schließen sich'],
     ['ballRoll', 'Ballen rollt', 'Rumpeln'],
   ]],
-  ['Figur', 'Schritte je nach Boden, Treffer, Heilen, Aufstieg.', [
-    ['stepGrass', 'Schritt: Gras', ''],
-    ['stepDirt', 'Schritt: Erde', ''],
-    ['stepStone', 'Schritt: Pflaster', ''],
-    ['stepWood', 'Schritt: Holzsteg', ''],
-    ['playerHurt', 'Getroffen', ''],
-    ['heal', 'Heilen', 'Apfel oder Trank'],
-    ['levelUp', 'Level aufgestiegen', ''],
-    ['pickup', 'Aufheben', ''],
-    ['equip', 'Anlegen', ''],
-    ['coins', 'Kaufen / Verkaufen', 'Münzen'],
-  ]],
   ['Oberfläche', 'Kurz und unaufdringlich.', [
     ['click', 'Klick', ''],
     ['open', 'Fenster auf', ''],
@@ -77,11 +65,7 @@ const COMBOS: [string, string, () => void][] = [
   ['Beil, daneben, dann Treffer', 'Luftzug, dann Hieb', () => { sfx.play('swingAxe'); sfx.play('miss', { delay: 0.12 }); sfx.play('swingAxe', { delay: 0.6 }); sfx.play('hitAxe', { delay: 0.78 }); }],
   ['Glibber hüpft vorbei', 'dreimal hüpfen, links nach rechts', () => [0, 0.55, 1.1].forEach((d, i) => sfx.play('glibberHop', { delay: d, pan: -0.7 + i * 0.7, vol: 0.7 + i * 0.15 }))],
   ['Käfer gräbt sich aus und krabbelt los', '', () => { sfx.play('kaeferDig'); [0.9, 1.1, 1.3, 1.5].forEach((d) => sfx.play('kaeferWalk', { delay: d })); }],
-  ['Ballenstoß', 'Ballen rollt heran, Treffer', () => { sfx.play('ballRoll'); sfx.play('hitClub', { delay: 0.65 }); sfx.play('playerHurt', { delay: 0.67 }); }],
-  ['Spaziergang: Gras, Weg, Steg', 'Schritte im Takt', () => {
-    const seq: SfxName[] = ['stepGrass', 'stepGrass', 'stepGrass', 'stepDirt', 'stepDirt', 'stepDirt', 'stepWood', 'stepWood', 'stepWood', 'stepStone', 'stepStone', 'stepStone'];
-    seq.forEach((n, i) => sfx.play(n, { delay: i * 0.3 }));
-  }],
+  ['Ballenstoß', 'Ballen rollt heran, Treffer', () => { sfx.play('ballRoll'); sfx.play('hitClub', { delay: 0.65 }); }],
 ];
 
 const box = document.getElementById('groups')!;
