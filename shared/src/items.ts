@@ -30,7 +30,9 @@ export type ItemShape =
   | 'apple' | 'slime' | 'coin'
   | 'bristleGreen' | 'bristleViolet' | 'bristleRust'
   | 'silkSkein' | 'cocoonShell' | 'thistle' | 'resin' | 'dustVial' | 'wingScale'
-  | 'potionRed' | 'potionOrange' | 'potionYellow' | 'potionBlue';
+  | 'potionRed' | 'potionOrange' | 'potionYellow' | 'potionBlue'
+  | 'mossBall' | 'waelzerBall' | 'chitinShard' | 'shellPiece' | 'plateBlue' | 'plateStone' | 'burr'
+  | 'armorMoss' | 'armorStone' | 'armorRoyal';
 
 export interface ItemDef {
   id: string;

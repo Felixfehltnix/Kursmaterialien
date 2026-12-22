@@ -64,6 +64,17 @@ function materials(look: Look): Record<string, Material> {
     crownRing: mk([30, 30, 34]), crownGold: mk([42, 64, 56], { shine: true, edge: true }),
     gemGreen: mk([110, 52, 50], { shine: true }), gemViolet: mk([280, 40, 56], { shine: true }), gemRust: mk([18, 62, 48], { shine: true }),
     coin: mk([40, 66, 56], { shine: true, edge: true }), coinRelief: mk([44, 74, 70], { shine: true }), coinRim: mk([34, 60, 44], { edge: true }),
+    // Käfer: Moos, Chitin, Panzerplatten, Kletten
+    moss: mk([96, 36, 40]), mossLight: mk([78, 44, 56]), mossDark: mk([104, 30, 28]),
+    chitin: mk([24, 56, 34], { shine: true, edge: true }), chitinLight: mk([30, 50, 54], { shine: true }), chitinDark: mk([18, 40, 16]),
+    shellOlive: mk([80, 30, 40], { shine: true, edge: true }), shellOliveRidge: mk([62, 34, 60], { shine: true }), shellOliveSeam: mk([84, 26, 22]),
+    plateBlue: mk([212, 16, 40], { shine: true, edge: true }), plateBlueRidge: mk([205, 18, 62], { shine: true }), plateBlueSeam: mk([216, 20, 18]),
+    plateStone: mk([38, 8, 48], { edge: true }), plateStoneSpeck: mk([38, 8, 64]), plateStoneSeam: mk([30, 10, 24]), plateMoss: mk([100, 26, 38]),
+    burr: mk([34, 40, 34], { edge: true }), burrLight: mk([40, 44, 48]), thorn: mk([42, 30, 74], { shine: true }),
+    rustShell: mk([352, 42, 32], { shine: true, edge: true }), rustShellLight: mk([356, 40, 50], { shine: true }), rustSeam: mk([350, 40, 13]),
+    royal: mk([150, 30, 26], { shine: true, edge: true }), royalGold: mk([44, 70, 54], { shine: true, edge: true }), royalSeam: mk([150, 30, 11]),
+    lichen: mk([88, 16, 50]), oldShell: mk([30, 24, 28], { shine: true, edge: true }), oldSeam: mk([30, 20, 12]),
+    mushStem: mk([40, 30, 80]), mushCap: mk([14, 56, 46], { shine: true }),
   };
 }
 
@@ -583,9 +594,51 @@ const roundShield: ShieldBuild = (c, yaw, k) => {
   k.S(add(c, rotY([1, 0, 0], yaw), 1.1), 2.6, 'iron', k.g);
 };
 
+/**
+ * Chitinschild (Kugelkäfer): ovale, gewölbte Panzerschale. Quer laufende Platten wie beim
+ * eingerollten Kugelkäfer, jede vorn hell und hinten mit dunkler Kante; Rückseite mit Riemen.
+ */
+const chitinShield: ShieldBuild = (c, yaw, k) => {
+  const H = SHIELD_R * 1.12, W = SHIELD_R * 0.86;
+  const mat = (p: Vec3): string => {
+    const l = rotY(sub(p, c), -yaw);
+    if (l[0] < 0) return Math.abs(l[1]) < 1.5 ? 'leather' : 'shellOliveSeam';
+    const u = ((l[1] + H) / (2 * H)) * 5.5, fr = u - Math.floor(u);
+    if (fr < 0.14) return 'shellOliveSeam';
+    if (fr < 0.38) return Math.abs(l[2]) < W * 0.45 ? 'shellOliveRidge' : 'shellOlive';
+    return 'shellOlive';
+  };
+  k.E(c, [SHIELD_THICK * 1.9, H, W], mat, k.g, null, yaw);
+};
+
+/**
+ * Dornenschild (Dornwälzer): zwei rostrote Deckflügel mit dunkler Mittelnaht, rundum ein Kranz
+ * kurzer heller Dornen.
+ */
+const thornShield: ShieldBuild = (c, yaw, k) => {
+  const H = SHIELD_R * 1.05, W = SHIELD_R * 0.92;
+  const mat = (p: Vec3): string => {
+    const l = rotY(sub(p, c), -yaw);
+    if (l[0] < 0) return Math.abs(l[1]) < 1.5 ? 'leather' : 'rustSeam';
+    if (Math.abs(l[2]) < 0.6) return 'rustSeam';
+    const r = Math.hypot(l[1] / H, l[2] / W);
+    if (r > 0.86) return 'rustSeam';
+    return l[1] > H * 0.2 && Math.abs(l[2]) > 1.2 && Math.abs(l[2]) < 4 ? 'rustShellLight' : 'rustShell';
+  };
+  k.E(c, [SHIELD_THICK * 1.5, H, W], mat, k.g, null, yaw);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const at = add(c, rotY([0.2, Math.sin(a) * H * 0.95, Math.cos(a) * W * 0.95], yaw), 1);
+    const d = norm(rotY([0.35, Math.sin(a), Math.cos(a)], yaw));
+    k.chain(at, add(at, d, 2.2), 0.55, 0.15, 'thorn', k.g);
+  }
+};
+
 const SHIELDS: Record<string, ShieldBuild | null> = {
   none: null,
   round: roundShield,
+  chitin: chitinShield,
+  dorn: thornShield,
 };
 
 /**
@@ -840,6 +893,51 @@ const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
   ribbon: (k) => { const g = k.G(); for (const s of [-1, 1]) k.E(k.Hd(s * 3.4 + 2.2, 78.6, -1.6), [3.4 * k.HS, 2.4 * k.HS, 1.7 * k.HS], 'ribbon', g); k.S(k.Hd(2.2, 78.6, -1.2), 1.4 * k.HS, 'ribbon', k.G()); },
   // Borstenkrone: geflochtenes Band um den Kopf, darauf ein Kranz langer heller Stacheln –
   // vorn kürzer, oben und hinten länger, leicht nach außen geneigt
+  // Fühlerreif (Kullerkäfer): schmaler kupferbrauner Reif, vorn zwei Käferfühler mit Fächerkeule
+  fuehlerreif: (k) => {
+    ring(k, 73.6, 8.15, 8.35, -1.1, 1.2 * k.HS, 'chitin');
+    ring(k, 75.4, 7.9, 8.1, -1.1, 1.1 * k.HS, 'chitinLight');
+    for (const s of [-1, 1]) {
+      const g = k.G();
+      const a = k.Hd(s * 3.2, 75.4, 5.6), b = k.Hd(s * 4.6, 81.5, 7.2);
+      k.chain(a, b, 0.6 * k.HS, 0.5 * k.HS, 'chitinDark', g);
+      for (let i = 0; i < 3; i++) k.E(k.Hd(s * (4.9 + i * 0.5), 82.4 + i * 1.1, 7.6), [1.25 * k.HS, 0.5 * k.HS, 1.0 * k.HS], 'chitinLight', g, null, 0, s * (0.35 + i * 0.25));
+    }
+  },
+  // Asselhelm (Panzerkugler): Haube aus stahlblauen Platten, die von vorn nach hinten übereinanderliegen
+  asselhelm: (k) => {
+    const plates = (p: Vec3): string => {
+      const l = k.local(p);
+      const u = ((l[2] + 10) / 20) * 6, fr = u - Math.floor(u);
+      return fr < 0.16 ? 'plateBlueSeam' : fr < 0.4 && Math.abs(l[0]) < 4 ? 'plateBlueRidge' : 'plateBlue';
+    };
+    const g = k.G();
+    k.E(k.Hd(0, 74.4, -1.2), [9.2 * k.HS, 7.4 * k.HS, 9.6 * k.HS], plates, g, (p) => k.local(p)[1] < 71.6);
+    // Randlippe über der Stirn und an den Seiten
+    k.E(k.Hd(0, 72.2, -1.0), [9.6 * k.HS, 0.9 * k.HS, 10 * k.HS], 'plateBlueSeam', g, (p) => k.local(p)[2] < -6 && Math.abs(k.local(p)[0]) < 5);
+  },
+  // Wälzerhelm (Der Alte Wälzer): uralte, grau-braune Käferhaube voller Flechten, vorn ein kurzer
+  // Stirnkamm und zwei Fächerfühler, oben ein kleiner roter Pilz
+  waelzerhelm: (k) => {
+    const shell = (p: Vec3): string => {
+      const l = k.local(p);
+      if (l[1] < 73.2) return 'oldSeam';
+      if (Math.abs(l[0]) < 0.6 && l[2] < 6) return 'oldSeam';
+      const n = Math.sin(l[0] * 0.9 + l[2] * 0.6) + Math.sin(l[2] * 1.1 - l[1] * 0.8);
+      return n > 1.2 ? 'lichen' : 'oldShell';
+    };
+    const g = k.G();
+    k.E(k.Hd(0, 75.2, -1.4), [9.4 * k.HS, 7.8 * k.HS, 9.8 * k.HS], shell, g, (p) => k.local(p)[1] < 72.4);
+    k.E(k.Hd(0, 79.6, 5.2), [1.4 * k.HS, 3.4 * k.HS, 2.6 * k.HS], 'oldShell', g);
+    for (const s of [-1, 1]) {
+      const fg = k.G();
+      k.chain(k.Hd(s * 3, 77.4, 6.8), k.Hd(s * 5.6, 82, 8.4), 0.55 * k.HS, 0.45 * k.HS, 'oldSeam', fg);
+      for (let i = 0; i < 3; i++) k.E(k.Hd(s * (5.9 + i * 0.45), 82.8 + i * 1.0, 8.8), [1.2 * k.HS, 0.5 * k.HS, 0.95 * k.HS], 'chitinLight', fg, null, 0, s * (0.35 + i * 0.25));
+    }
+    const mg = k.G();
+    k.chain(k.Hd(-3.2, 81.6, -3.4), k.Hd(-3.4, 84.2, -3.6), 0.7 * k.HS, 0.6 * k.HS, 'mushStem', mg);
+    k.E(k.Hd(-3.4, 84.8, -3.6), [2.4 * k.HS, 1.2 * k.HS, 2.4 * k.HS], 'mushCap', mg);
+  },
   // Kokonhülle als Kappe: helle Seide mit schräg umlaufenden Fäden, unten ein aufgerissener Rand
   // mit losen Fäden, oben die kleine Spitze des Kokons
   kokonkappe: (k) => {
@@ -938,7 +1036,80 @@ function potion(c: Vec3, K: Kit, liquid: string): void {
   K.chain(add(c, [0, 3.4, 0], 1), add(c, [0, 6.0, 0], 1), 1.5, 1.3, 'glass', g);
   K.chain(add(c, [0, 6.2, 0], 1), add(c, [0, 7.8, 0], 1), 1.55, 1.35, 'cork', K.G());
 }
+/** Moosmuster: helle und dunkle Flecken. */
+const mossy = (c: Vec3) => (p: Vec3): string => {
+  const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2];
+  const n = Math.sin(x * 1.7 + y * 0.9) + Math.sin(y * 1.9 - z * 1.3) + Math.sin(z * 2.1 + x * 0.7);
+  return n > 1.25 ? 'mossLight' : n < -1.3 ? 'mossDark' : 'moss';
+};
+/** Gewölbtes Panzerstück mit Querplatten (Schale, Panzerplatte, Steinplatte), zum Betrachter gewölbt. */
+function platePiece(c: Vec3, K: Kit, base: string, ridge: string, seam: string, speck?: string): void {
+  const plates = (p: Vec3): string => {
+    const y = p[1] - c[1], x = p[0] - c[0];
+    if (p[2] < c[2] - 0.4) return seam;
+    const u = (y + 7) / 2.9, fr = u - Math.floor(u);
+    if (fr < 0.17) return seam;
+    if (speck && Math.sin(x * 2.9 + y * 1.7) * Math.sin(x * 1.3 - y * 2.3) > 0.55) return speck;
+    return fr < 0.45 && Math.abs(x) < 3.4 ? ridge : base;
+  };
+  K.E(c, [6.6, 6.0, 3.2], plates, K.G(), (p) => p[2] < c[2] - 1.0);
+}
+/**
+ * Brustpanzer (Symbol): gewölbte Brustplatte mit zwei Schulterstücken, quer laufende Platten.
+ * `trim`: Material der Plattenkanten, `patch`: Flecken (Moos) obendrauf.
+ */
+function breastplate(c: Vec3, K: Kit, base: string, ridge: string, seam: string, trim: string, patch?: string): void {
+  const g = K.G();
+  const mat = (p: Vec3): string => {
+    const x = p[0] - c[0], y = p[1] - c[1];
+    if (p[2] < c[2] - 0.5) return seam;
+    if (Math.abs(x) < 0.5) return seam;
+    const u = (y + 9) / 3.2, fr = u - Math.floor(u);
+    if (fr < 0.15) return trim;
+    if (patch && Math.sin(x * 0.9 + y * 0.7) + Math.sin(y * 1.3 - x * 0.5) > 1.2) return patch;
+    return fr < 0.4 && Math.abs(x) > 1 && Math.abs(x) < 4 ? ridge : base;
+  };
+  K.E(c, [7.4, 9.2, 4.2], mat, g, (p) => p[2] < c[2] - 1.5);
+  for (const s of [-1, 1]) K.E(add(c, [s * 7.2, 6.4, -0.4], 1), [3.6, 2.6, 3.4], (p) => (p[1] < c[1] + 5 ? trim : base), K.G());
+  // Halsausschnitt
+  K.E(add(c, [0, 8.6, 1.2], 1), [3.4, 1.2, 1.6], seam, K.G());
+}
+
 const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
+  // Moosbällchen: kleine Kugel aus Moos, hell und dunkel gefleckt
+  mossBall: (c, K) => K.E(c, [4.4, 4.2, 4.4], mossy(c), K.G()),
+  // Wälzerballen: großer, dichter Moosballen mit zwei Zweiglein
+  waelzerBall: (c, K) => {
+    K.E(c, [6.2, 5.9, 6.2], mossy(c), K.G());
+    K.chain(add(c, [2.4, 4.4, 1.6], 1), add(c, [4.2, 7.4, 2.4], 1), 0.55, 0.35, 'woodD', K.G());
+    K.chain(add(c, [-3.6, 3.2, 2.6], 1), add(c, [-6, 4.4, 3.6], 1), 0.5, 0.3, 'woodD', K.G());
+  },
+  // Chitinsplitter: drei glänzende, kupferbraune Splitter, schräg übereinander
+  chitinShard: (c, K) => {
+    for (const [dx, dy, dz, rx, ry, yaw, roll] of [[-2.4, -1, 0, 3.6, 0.7, 0.4, 0.5], [1.8, 0.6, 1.2, 3.0, 0.6, -0.6, -0.3], [0.2, -2.4, 2.6, 2.4, 0.55, 1.2, 0.2]] as number[][]) {
+      K.E(add(c, [dx, dy, dz], 1), [rx, ry, rx * 0.6], (p) => (p[1] > c[1] + dy + 0.2 ? 'chitinLight' : 'chitin'), K.G(), null, yaw, roll);
+    }
+  },
+  // Panzerschale (Kugelkäfer): gewölbtes olivgrünes Schalenstück mit Querplatten
+  shellPiece: (c, K) => platePiece(c, K, 'shellOlive', 'shellOliveRidge', 'shellOliveSeam'),
+  // Panzerplatte (Panzerkugler): stahlblau
+  plateBlue: (c, K) => platePiece(c, K, 'plateBlue', 'plateBlueRidge', 'plateBlueSeam'),
+  // Steinplatte (Steinkugler): grau mit Sprenkeln, Moos in den Fugen
+  plateStone: (c, K) => platePiece(c, K, 'plateStone', 'plateStoneSpeck', 'plateMoss', 'plateStoneSpeck'),
+  // Klette: brauner Ballen voller kleiner Hakendornen
+  burr: (c, K) => {
+    K.E(c, [3.8, 3.6, 3.8], (p) => (Math.sin((p[0] - c[0]) * 2.1 + (p[2] - c[2]) * 1.7) > 0.5 ? 'burrLight' : 'burr'), K.G());
+    for (let i = 0; i < 22; i++) {
+      const a = i * 2.39996, y = 1 - (2 * (i + 0.5)) / 22, r = Math.sqrt(1 - y * y);
+      const d: Vec3 = [Math.cos(a) * r, y, Math.sin(a) * r];
+      const b = add(c, d, 3.5);
+      K.chain(b, add(b, d, 1.1), 0.38, 0.14, 'thorn', K.G());
+    }
+  },
+  // Brustpanzer aus Käferschalen
+  armorMoss: (c, K) => breastplate(c, K, 'chitinDark', 'chitin', 'oldSeam', 'oldSeam', 'moss'),
+  armorStone: (c, K) => breastplate(c, K, 'plateStone', 'plateStoneSpeck', 'plateStoneSeam', 'plateMoss'),
+  armorRoyal: (c, K) => breastplate(c, K, 'royal', 'royal', 'royalSeam', 'royalGold'),
   bristleGreen: (c, K) => bristles(c, K, 'bristleGreenBase', 'bristlePale'),
   bristleViolet: (c, K) => bristles(c, K, 'bristleVioletBase', 'bristleVioletTip'),
   bristleRust: (c, K) => bristles(c, K, 'bristleRustBase', 'bristleRustTip'),

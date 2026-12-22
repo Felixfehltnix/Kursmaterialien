@@ -20,6 +20,7 @@
     "build:vorschau:stadt": "PAGE=vorschau-stadt vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-stadt.html vorschau-stadt-einzeln.html",
     "build:vorschau:moderbruch": "PAGE=vorschau-moderbruch vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-moderbruch.html vorschau-moderbruch-einzeln.html",
     "build:vorschau:kaefer": "PAGE=vorschau-kaefer vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-kaefer.html vorschau-kaefer-einzeln.html",
+    "build:vorschau:schalen": "PAGE=vorschau-schalen vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-schalen.html vorschau-schalen-einzeln.html",
     "build:vorschau:gegner": "PAGE=vorschau-gegner vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-gegner.html vorschau-gegner-einzeln.html",
     "start": "node dist/server/src/main.js",
     "test": "vitest run",
