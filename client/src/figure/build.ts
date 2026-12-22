@@ -482,7 +482,7 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
   none: null,
   // Dolch: Messingknauf, Griff mit Lederwicklung, zur Klinge gebogene Parierstange mit Kugelenden,
   // spitz zulaufende Klinge mit dunkler Hohlkehle in der Mitte und heller Schneide
-  dagger: { len: 10, build: (h, cd, k) => {
+  dagger: { len: 14, build: (h, cd, k) => {
     // Querachse in der Bildebene (quer zur Klinge, nicht zum Betrachter hin), damit Parierstange,
     // Hohlkehle und Schneide von vorn zu sehen sind
     const pz = cross(cd, [0, 0, 1]);
@@ -497,13 +497,16 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
     k.poly([guard(-2.9), guard(-1.5), guard(0), guard(1.5), guard(2.9)], 0.72, 0.72, 'gold', k.g);
     k.S(guard(-3.1), 0.78, 'gold', k.g);
     k.S(guard(3.1), 0.78, 'gold', k.g);
-    const t0 = 2.5, t1 = 10, r0 = 1.15, r1 = 0.22;
-    k.chain(add(h, cd, t0), add(h, cd, t1), r0, r1, (q) => {
+    // Klinge: lang und schlank, die Schneiden laufen fast parallel und erst im letzten Viertel zur Spitze
+    const t0 = 2.5, tm = 10.8, t1 = 14, r0 = 1.08, rm = 0.82, r1 = 0.16;
+    const rAt = (t: number): number => (t < tm ? r0 + ((rm - r0) * (t - t0)) / (tm - t0) : rm + ((r1 - rm) * (t - tm)) / (t1 - tm));
+    const bladeMat = (q: Vec3): string => {
       const t = along(q), a = Math.abs(across(q));
-      const r = r0 + ((r1 - r0) * (t - t0)) / (t1 - t0);
-      if (a > r * 0.7) return 'bladeEdge';
-      return t < 7.8 && a < 0.32 ? 'bladeDark' : 'blade';
-    }, k.g);
+      if (a > rAt(t) * 0.68) return 'bladeEdge';
+      return t < tm + 0.8 && a < 0.28 ? 'bladeDark' : 'blade';
+    };
+    k.chain(add(h, cd, t0), add(h, cd, tm), r0, rm, bladeMat, k.g);
+    k.chain(add(h, cd, tm), add(h, cd, t1), rm, r1, bladeMat, k.g);
   } },
   sword: { len: 15.5, build: (h, cd, k) => { const p = perp(cd); k.S(add(h, cd, -2.6), 1.1, 'gold', k.g); k.chain(add(h, cd, -2), add(h, cd, 1.4), 0.9, 0.9, 'leather', k.g); k.chain(add(add(h, cd, 1.9), p, -3.2), add(add(h, cd, 1.9), p, 3.2), 0.85, 0.85, 'gold', k.g); k.chain(add(h, cd, 2.4), add(h, cd, 15.5), 1.25, 0.5, 'blade', k.g); } },
   greatsword: { len: 23, build: (h, cd, k) => { const p = perp(cd); k.S(add(h, cd, -5), 1.3, 'gold', k.g); k.chain(add(h, cd, -4.4), add(h, cd, 1.4), 1.0, 1.0, 'leather', k.g); k.chain(add(add(h, cd, 2), p, -4.4), add(add(h, cd, 2), p, 4.4), 1.0, 1.0, 'gold', k.g); k.chain(add(h, cd, 2.6), add(h, cd, 23), 1.7, 0.6, 'blade', k.g); } },
