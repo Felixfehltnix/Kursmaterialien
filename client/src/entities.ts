@@ -1,7 +1,7 @@
 // Figuren in der Welt: 2D-Sprites, die immer zur Kamera zeigen, auf der 3D-Karte.
 
 import * as THREE from 'three';
-import { EMERGE_MS, type EntityState, type Look, type WalkState } from '../../shared/src/index.js';
+import { EMERGE_MS, type EntityState, type Look, WALK_MS_PER_CELL, type WalkState } from '../../shared/src/index.js';
 import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, dir8ForAngle, figureSprite, frameAt } from './figure/compose.js';
 import { GLIBBER_KINDS, MONSTERS, type MonsterAnim } from './figure/monsters.js';
 import { monsterAnimMs, monsterFrame, monsterFrameAt, monsterHeightPx, monsterImpactMs, monsterSprite, transformSprite } from './figure/monster-sprites.js';
@@ -176,6 +176,10 @@ export class EntityView {
   }
 
   // ---------------------------------------------------------------- Ereignisse vom Server
+
+  /** Eigene Uhr für die Laufanimation (läuft mit dem Lauftempo) */
+  private walkClock = 0;
+  private lastDrawAt = 0;
 
   startWalk(walk: WalkState): void {
     this.walk = walk;
@@ -402,6 +406,12 @@ export class EntityView {
       if (moving) anim = 'walk';
       else if (this.pose === 'sit') anim = 'sit';
     }
+    // Die Laufanimation läuft im Verhältnis zum Lauftempo: schneller laufen (Buff) heißt schneller
+    // treten, verlangsamt (z. B. angespuckt) langsamer. Die Uhr läuft weiter, damit nichts springt.
+    const dt = this.lastDrawAt ? Math.min(100, now - this.lastDrawAt) : 0;
+    this.lastDrawAt = now;
+    this.walkClock += dt * (WALK_MS_PER_CELL / (this.walk?.msPerCell ?? WALK_MS_PER_CELL));
+    if (anim === 'walk') t = this.walkClock;
     const f = frameAt(anim, t, look.weapon);
     // Blickrichtung in Kamerakoordinaten: 0 = zur Kamera, +π/2 = nach rechts im Bild
     const screen8 = (fx: number, fz: number): number => this.screen8(fx, fz, cameraYaw);
