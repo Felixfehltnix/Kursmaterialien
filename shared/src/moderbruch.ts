@@ -13,11 +13,21 @@ const H = 72;
 
 /** Ankunft im Moderbruch, von Perseias Westtor kommend: auf dem Weg vor dem Tor, Blick nach Westen */
 export const MODERBRUCH_ENTRY = { x: 69, y: 27 };
+/** Wo der Hutmacher Kuno steht */
+export const HUTMAKER_SPOT = { x: 62, y: 10 };
 
 type P = [number, number];
 const PATH: P[] = [[72, 27.5], [63, 28], [54, 29.5], [46, 25], [36, 20.5], [24, 19], [12, 21], [0, 20]];
 const SOUTH: P[] = [[47, 26], [44, 36], [41, 47], [38, 58], [35, 72]];
 const NORTH: P[] = [[26, 19.2], [25, 12], [27, 5], [26, 0]];
+/** Trampelpfad zum Hutmacher in der Nordostecke */
+const TRAIL: P[] = [[60, 28.2], [61.5, 21], [62.5, 15], [62.5, 12.2]];
+/** Pfad und Lichtung des Moosaltars in der Nordwestecke */
+const ALTAR_TRAIL: P[] = [[12, 20.6], [11, 16], [10.5, 13.6]];
+export const ALTAR = { x: 10.5, y: 9, r: 3.2 };
+const ALTAR_GLADE = { x: 10.5, y: 9.2, rx: 6, ry: 5.2 };
+/** Lichtung des Hutmachers */
+const HUTMAKER = { x: 62.5, y: 9.5, rx: 6.5, ry: 5 };
 const BACH: P[] = [[72, 49], [64, 49.5], [55, 51], [46, 48.5], [36, 48], [27, 47.5], [20, 47], [13, 50], [6, 57], [0, 61]];
 const POND = { x: 20, y: 46, rx: 6.5, ry: 4.2 };
 const DEADWOOD = { x: 32, y: 33, rx: 11, ry: 7.5 };
@@ -57,7 +67,7 @@ export function generateModerbruch(seed = 1907): MapData {
   const walkable = new Uint8Array(n).fill(1);
   const heights = new Float32Array((W + 1) * (H + 1));
   const rng = new Rng(seed + 300);
-  const isPath = (x: number, y: number): boolean => dist(x, y, PATH) < 1.15 || dist(x, y, SOUTH) < 1.0 || dist(x, y, NORTH) < 1.0;
+  const isPath = (x: number, y: number): boolean => dist(x, y, PATH) < 1.15 || dist(x, y, SOUTH) < 1.0 || dist(x, y, NORTH) < 1.0 || dist(x, y, TRAIL) < 0.75 || dist(x, y, ALTAR_TRAIL) < 0.75;
   const isWater = (x: number, y: number): boolean => ell(x, y, POND) < 1 || dist(x, y, BACH) < 1.2;
 
   // ---- Boden
@@ -70,6 +80,8 @@ export function generateModerbruch(seed = 1907): MapData {
     else if (path) g = Ground.Path;
     else if (ell(px, py, POND) < 1.9 || dist(px, py, BACH) < 2.4) g = Ground.Moss; // Schlamm und Moos am Wasser
     else if (ell(px, py, DEADWOOD) < 1 || ell(px, py, PILZGRUND) < 1) g = fbm(px * 0.3, py * 0.3, seed + 81, 2) > 0.5 ? Ground.Moss : Ground.Grass;
+    else if (ell(px, py, ALTAR_GLADE) < 1) g = fbm(px * 0.3, py * 0.3, seed + 85, 2) > 0.45 ? Ground.Moss : Ground.Grass;
+    else if (ell(px, py, HUTMAKER) < 1) g = fbm(px * 0.3, py * 0.3, seed + 84, 2) > 0.6 ? Ground.Meadow : Ground.Grass;
     else if (ell(px, py, EAST) < 1) g = fbm(px * 0.2, py * 0.2, seed + 82, 2) > 0.55 ? Ground.Meadow : Ground.Grass;
     else g = fbm(px * 0.12, py * 0.12, seed + 83, 2) > 0.55 ? Ground.Moss : Ground.Forest;
     ground[i] = g;
@@ -125,6 +137,22 @@ export function generateModerbruch(seed = 1907): MapData {
   map.structures.push({ kind: 'culvert', x: CULVERT.x, y: CULVERT.y, w: CULVERT.w, h: CULVERT.h, face: 0, label: 'Kanaleingang' });
   for (let y = CULVERT.y; y < CULVERT.y + CULVERT.h; y++) for (let x = CULVERT.x; x < CULVERT.x + CULVERT.w; x++) block(x, y);
 
+  // Hutmacher Kuno: kleine Werkstatt-Hütte, davor die Werkbank, er selbst steht davor
+  const shop: Structure = { kind: 'house', x: 61, y: 5, w: 4, h: 3, face: 0, variant: 1 };
+  map.structures.push(shop, { kind: 'workbench', x: 57.5, y: 9.2, w: 2, h: 0.8 });
+  for (let y = shop.y; y < shop.y + shop.h; y++) for (let x = shop.x; x < shop.x + shop.w; x++) block(x, y);
+  for (let x = 57; x <= 60; x++) block(x, 9);
+  map.npcs.push({ x: HUTMAKER_SPOT.x, y: HUTMAKER_SPOT.y, dir: 0, shop: 'hutmacher' });
+  block(HUTMAKER_SPOT.x, HUTMAKER_SPOT.y);
+
+  // Moosaltar: Steinkreis mit Altarstein (später Ort der Prüfungen zum Jobwechsel)
+  map.structures.push({ kind: 'stonecircle', x: ALTAR.x, y: ALTAR.y, w: ALTAR.r * 2, h: ALTAR.r * 2, label: 'Moosaltar' });
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.3;
+    block(Math.floor(ALTAR.x + Math.cos(a) * ALTAR.r), Math.floor(ALTAR.y + Math.sin(a) * ALTAR.r));
+  }
+  block(Math.floor(ALTAR.x), Math.floor(ALTAR.y));
+
   // ---- Totholz: der uralte Stamm, umgestürzte Bäume und Stümpfe; Sperren auf den Wegen
   const logLine = (a: P, b: P, scale: number): void => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), rot = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -164,12 +192,13 @@ export function generateModerbruch(seed = 1907): MapData {
   }
 
   // ---- Bäume: dicht im Wald, locker am Tor, keine auf Wegen, Lichtungen und am Wasser
-  const nearPath = (x: number, y: number): boolean => dist(x + 0.5, y + 0.5, PATH) < 3 || dist(x + 0.5, y + 0.5, SOUTH) < 2.6 || dist(x + 0.5, y + 0.5, NORTH) < 2.6;
+  const nearPath = (x: number, y: number): boolean => dist(x + 0.5, y + 0.5, TRAIL) < 1.8 || dist(x + 0.5, y + 0.5, ALTAR_TRAIL) < 1.8 || dist(x + 0.5, y + 0.5, PATH) < 3 || dist(x + 0.5, y + 0.5, SOUTH) < 2.6 || dist(x + 0.5, y + 0.5, NORTH) < 2.6;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, g = ground[i], px = x + 0.5, py = y + 0.5;
     if (!walkable[i] || g === Ground.Path || g === Ground.Wood || g === Ground.Water || nearPath(x, y)) continue;
     if (ell(px, py, DEADWOOD) < 1.15 || ell(px, py, PILZGRUND) < 1.1 || ell(px, py, POND) < 2.2 || Math.hypot(px - RING.x, py - RING.y) < RING.r + 1.5) continue;
     if (x >= 51 && x <= 58 && y >= 36 && y <= 43) continue; // um die Hütte
+    if (ell(px, py, HUTMAKER) < 1.2 || ell(px, py, ALTAR_GLADE) < 1.2) continue; // Lichtungen von Hutmacher und Moosaltar
     if (x >= CULVERT.x - 2 && x <= CULVERT.x + CULVERT.w + 1 && y >= CULVERT.y - 3 && y <= CULVERT.y + CULVERT.h) continue; // vor dem Kanaleingang
     const meadow = ell(px, py, EAST) < 1;
     const chance = meadow ? 0.05 : g === Ground.Forest ? 0.42 : 0.2;

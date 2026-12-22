@@ -13,7 +13,8 @@ describe('Moderbruch', () => {
     const m = generateModerbruch(1907);
     const { x, y } = MODERBRUCH_ENTRY;
     expect(isWalkable(m, x, y)).toBe(true);
-    for (const [tx, ty] of [[32, 30], [11, 30], [22, 52], [52, 56]]) {
+    // dazu Kuno (Hutwerkstatt oben rechts) und der Moosaltar (oben links)
+    for (const [tx, ty] of [[32, 30], [11, 30], [22, 52], [52, 56], [62, 11], [10, 13]]) {
       let ok = false;
       for (let d = 0; d <= 2 && !ok; d++) for (const [dx, dy] of [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]]) if (!ok && isWalkable(m, tx + dx, ty + dy) && findPath(m, x, y, tx + dx, ty + dy)) ok = true;
       expect(ok, `${tx},${ty}`).toBe(true);

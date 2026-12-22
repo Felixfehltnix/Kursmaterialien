@@ -938,6 +938,23 @@ const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
     k.chain(k.Hd(-3.2, 81.6, -3.4), k.Hd(-3.4, 84.2, -3.6), 0.7 * k.HS, 0.6 * k.HS, 'mushStem', mg);
     k.E(k.Hd(-3.4, 84.8, -3.6), [2.4 * k.HS, 1.2 * k.HS, 2.4 * k.HS], 'mushCap', mg);
   },
+  // Schalenhelm (vom Hutmacher Kuno): runde Haube aus der Schale von Kugelkäfern, quer umlaufende
+  // olivgrüne Platten mit hellen Graten, vorn ein kurzer Schirm, an den Seiten Lederriemen, oben ein Knauf
+  schalenhelm: (k) => {
+    const bands = (p: Vec3): string => {
+      const l = k.local(p);
+      const u = (l[1] - 72) / 2.6, fr = u - Math.floor(u);
+      return fr < 0.18 ? 'shellOliveSeam' : fr < 0.45 ? 'shellOliveRidge' : 'shellOlive';
+    };
+    const g = k.G();
+    k.E(k.Hd(0, 74.6, -1.1), [9.0 * k.HS, 7.6 * k.HS, 9.3 * k.HS], bands, g, (p) => k.local(p)[1] < 72.2);
+    // kurzer Schirm über der Stirn
+    k.E(k.Hd(0, 72.6, 6.4), [5.6 * k.HS, 0.8 * k.HS, 3.0 * k.HS], 'shellOliveSeam', g, (p) => k.local(p)[2] < 6.2);
+    // Knauf oben
+    k.S(k.Hd(0, 82.4, -1.2), 1.5 * k.HS, 'shellOliveRidge', k.G());
+    // Lederriemen an den Seiten
+    for (const s of [-1, 1]) k.chain(k.Hd(s * 8.4, 72.6, 0.8), k.Hd(s * 7.4, 66.2, 2.4), 0.7 * k.HS, 0.6 * k.HS, 'leather', k.G());
+  },
   // Kokonhülle als Kappe: helle Seide mit schräg umlaufenden Fäden, unten ein aufgerissener Rand
   // mit losen Fäden, oben die kleine Spitze des Kokons
   kokonkappe: (k) => {

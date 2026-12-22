@@ -47,6 +47,7 @@ const COLORS: Record<string, number> = {
   hole: 0x15140f,
   mossy: 0x55703c,
   mossyLight: 0x6d8c4a,
+  shellOlive: 0x5f6e3a,
   rope: 0xc9b48d,
   // Läden und Innenräume
   plasterSage: 0xc4cfa6,
@@ -347,6 +348,51 @@ function culvert(P: Parts, s: Structure, base: number): void {
   // Moos auf der Mauer und ein paar Steine im Hügel
   for (let i = 0; i < 6; i++) P.box(i % 2 ? 'mossy' : 'mossyLight', s.x + 0.3 + i * ((s.w - 0.6) / 5), base + 1.84, front - 0.25 + (i % 3) * 0.05, 0.4 + (i % 2) * 0.2, 0.08, 0.35);
   for (const [dx, dz] of [[-0.9, -0.9], [0.8, -1.3], [0.1, -1.8]]) P.add('stoneDark', new THREE.DodecahedronGeometry(0.22, 0), cx + dx, base + 0.55, front + dz);
+}
+
+/**
+ * Werkbank des Hutmachers: Platte auf vier Beinen, darauf Käferschalen, eine Hutform aus Holz und
+ * ein halbfertiger Helm; daneben ein Korb mit Schalen.
+ */
+function workbench(P: Parts, s: Structure, base: number): void {
+  const x0 = s.x, z0 = s.y, x1 = s.x + s.w, z1 = s.y + s.h, top = base + 0.82;
+  P.block('plank', x0, z0, x1, z1, top - 0.08, top);
+  for (const [x, z] of [[x0 + 0.1, z0 + 0.1], [x1 - 0.1, z0 + 0.1], [x0 + 0.1, z1 - 0.1], [x1 - 0.1, z1 - 0.1]]) P.block('woodDark', x - 0.05, z - 0.05, x + 0.05, z + 0.05, base, top - 0.08);
+  // Hutform (Holzkopf) mit einem halbfertigen Schalenhelm daneben
+  P.cyl('wood', x0 + 0.45, top, z0 + s.h / 2, 0.16, 0.12, 0.18, 8);
+  P.add('wood', new THREE.SphereGeometry(0.2, 10, 8), x0 + 0.45, top + 0.32, z0 + s.h / 2);
+  P.add('shellOlive', new THREE.SphereGeometry(0.22, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), x0 + 1.05, top, z0 + s.h / 2);
+  // lose Schalen
+  for (const [dx, dz, r] of [[1.5, -0.15, 0.13], [1.65, 0.12, 0.11], [1.35, 0.18, 0.1]]) P.add('shellOlive', new THREE.SphereGeometry(r, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1.3), x0 + dx, top, z0 + s.h / 2 + dz);
+  // Korb mit Schalen vor der Bank
+  P.cyl('woodDark', x1 + 0.35, base, z0 + s.h / 2, 0.28, 0.32, 0.42, 10);
+  for (const [dx, dz] of [[-0.1, -0.05], [0.08, 0.06], [0, 0.12]]) P.add('shellOlive', new THREE.SphereGeometry(0.11, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), x1 + 0.35 + dx, base + 0.4, z0 + s.h / 2 + dz);
+}
+
+/**
+ * Moosaltar: alter, überwucherter Steinkreis. (x, y) ist die Mitte, w der Durchmesser. Sieben
+ * schiefe Steine mit Moos obendrauf, einer umgestürzt; in der Mitte ein flacher Altarstein.
+ */
+function stoneCircle(P: Parts, s: Structure, base: number): void {
+  const r = s.w / 2;
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.3;
+    const x = s.x + Math.cos(a) * r, z = s.y + Math.sin(a) * r;
+    if (i === 4) {
+      // umgestürzt und halb eingesunken
+      P.box('stoneDark', x, base + 0.18, z, 0.55, 0.4, 1.5, -a, 0, 0.1);
+      P.box('mossy', x, base + 0.4, z, 0.5, 0.06, 1.1, -a);
+      continue;
+    }
+    const h = 1.5 + ((i * 37) % 5) * 0.18, tilt = ((i % 3) - 1) * 0.08;
+    P.box(i % 2 ? 'stone' : 'stoneDark', x, base + h / 2 - 0.1, z, 0.55, h, 0.4, -a + Math.PI / 2, tilt, tilt * 0.5);
+    P.box(i % 2 ? 'mossy' : 'mossyLight', x, base + h - 0.08, z, 0.6, 0.12, 0.45, -a + Math.PI / 2, tilt, tilt * 0.5);
+    P.box('mossy', x, base + 0.12, z, 0.7, 0.24, 0.55, -a + Math.PI / 2);
+  }
+  // Altarstein in der Mitte
+  P.block('stoneDark', s.x - 0.7, s.y - 0.45, s.x + 0.7, s.y + 0.45, base - 0.1, base + 0.55);
+  P.block('stone', s.x - 0.8, s.y - 0.55, s.x + 0.8, s.y + 0.55, base + 0.55, base + 0.68);
+  P.block('mossyLight', s.x - 0.55, s.y - 0.3, s.x + 0.1, s.y + 0.4, base + 0.68, base + 0.72);
 }
 
 /** Satteldach über einem Rechteck; First entlang der längeren Seite */
@@ -840,6 +886,8 @@ export function buildStructures(list: Structure[], heightAt: Height): THREE.Grou
       case 'gateShut': gateShut(P, s, base); break;
       case 'grate': grate(P, s, 0); break;
       case 'culvert': culvert(P, s, base); break;
+      case 'workbench': workbench(P, s, base); break;
+      case 'stonecircle': stoneCircle(P, s, base); break;
       case 'house': house(P, s, base, false); break;
       case 'shop': house(P, s, base, true); break;
       case 'site': site(P, s, base); break;
