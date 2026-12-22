@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODERBRUCH_AREAS, MONSTER_DEFS, type MonsterForm, type ServerMessage, isWalkable } from '../shared/src/index.js';
+import { ITEMS, LORE, MODERBRUCH_AREAS, MONSTER_DEFS, type MonsterForm, type ServerMessage, isWalkable } from '../shared/src/index.js';
 import { Game } from '../server/src/game.js';
 
 interface Mon {
@@ -129,4 +129,18 @@ describe('Pilzfamilie', () => {
     run(game, clock, 600);
     expect([me.x, me.y]).toEqual([x, y]);
   });
+
+  it('jede Pilzbeute steht im Katalog (außer den Kernen, die kommen später); Pilze lassen sie fallen', () => {
+    for (const id of ['sporling', 'hutling', 'giftling', 'leuchtling', 'morchling', 'myzelkoenig']) {
+      for (const d of MONSTER_DEFS[id].drops) {
+        if (d.itemId.endsWith('kern')) continue;
+        expect(ITEMS[d.itemId], `${id}: ${d.itemId}`).toBeDefined();
+        expect(LORE[d.itemId], `Geschichte zu ${d.itemId}`).toBeTruthy();
+      }
+    }
+    expect(ITEMS.steinpilz.heal).toBe(40);
+    expect(ITEMS.morchel.heal).toBe(90);
+    expect(ITEMS.leuchtanhaenger.maxSp).toBe(20);
+  });
 });
+

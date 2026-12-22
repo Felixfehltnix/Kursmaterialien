@@ -1624,21 +1624,22 @@ export class Game {
 
   /** Ausrüstung auf Werte und Aussehen übertragen. */
   /** Werte-Boni und feste Max-HP aus allem, was angelegt ist */
-  private gearBonus(p: PlayerData): { bonus: Partial<Stats>; maxHp: number } {
+  private gearBonus(p: PlayerData): { bonus: Partial<Stats>; maxHp: number; maxSp: number } {
     const bonus: Partial<Stats> = {};
-    let maxHp = 0;
+    let maxHp = 0, maxSp = 0;
     for (const i of Object.values(p.equipment)) {
       const d = i ? ITEMS[i.itemId] : undefined;
       if (!d) continue;
       maxHp += d.maxHp ?? 0;
+      maxSp += d.maxSp ?? 0;
       for (const [k, v] of Object.entries(d.bonus ?? {}) as [StatKey, number][]) bonus[k] = (bonus[k] ?? 0) + v;
     }
-    return { bonus, maxHp };
+    return { bonus, maxHp, maxSp };
   }
 
   private deriveFor(e: Entity, p: PlayerData): Derived {
     const g = this.gearBonus(p);
-    return derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: e.look?.weapon, bonus: g.bonus, maxHpBonus: g.maxHp });
+    return derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: e.look?.weapon, bonus: g.bonus, maxHpBonus: g.maxHp, maxSpBonus: g.maxSp });
   }
 
   private applyGear(e: Entity, announce = true): void {

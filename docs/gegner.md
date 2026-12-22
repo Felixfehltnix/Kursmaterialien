@@ -298,5 +298,5 @@ Lichtschein um die Figur.
 | Morchling | 15 | Pilzwelt | Wurzeln halten die Figur 2 s fest |
 | Der Myzelkönig | 24 | Pilzwelt (Boss) | Sporensturm, Wurzeln rundum, ruft Sporlinge |
 
-Die Beute der Pilze steht schon in den Beutetabellen, kommt aber erst nach der Beute-Vorschau in den
-Katalog; bis dahin lassen Pilze nur Äpfel fallen.
+Die Beute der Pilze (Materialien, Steinpilz, Morchel, Pilzhut, Hutschild, Giftlingskappe,
+Leuchtpilz-Anhänger, Wurzelstiefel, Myzelkrone) ist im Katalog; die Pilzkerne kommen später.

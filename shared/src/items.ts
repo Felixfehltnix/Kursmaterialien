@@ -49,6 +49,8 @@ export interface ItemDef {
   bonus?: Partial<Stats>;
   /** Max-HP, solange angelegt */
   maxHp?: number;
+  /** Max-SP, solange angelegt */
+  maxSp?: number;
   /** Ab welcher Klassenstufe man es anlegen kann: 0 = alle (auch Novice), 1 = ab der ersten Klasse */
   minTier?: number;
   /** Verbrauchsgüter: Heilung */
@@ -112,6 +114,21 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'waelzerhelm', name: 'Wälzerhelm', kind: 'top', icon: { top: 'waelzerhelm' }, def: 5, bonus: { str: 2, vit: 1 }, weight: 40, sell: 2500, description: 'Uralte Käferhaube des Alten Wälzers voller Flechten, mit Stirnkamm, Fächerfühlern und einem kleinen Pilz. STR +2, VIT +1.' },
     { id: 'koenigspanzer', name: 'Königspanzer', kind: 'armor', icon: { shape: 'armorRoyal' }, def: 10, bonus: { vit: 2 }, maxHp: 150, weight: 180, sell: 3000, description: 'Brustpanzer aus den bronzegrünen Platten des Kugelkönigs, die Kanten golden. VIT +2, Max. HP +150.' },
     // Vom Hutmacher Kuno: aus 30 Panzerschalen
+    // ---- Pilzfamilie
+    { id: 'sporenbeutel', name: 'Sporenbeutel', kind: 'etc', icon: { shape: 'sporePouch' }, weight: 1, stack: true, sell: 7, description: 'Ein kleiner Stoffbeutel voller blassgelber Sporen. Beim Öffnen niest man.' },
+    { id: 'pilzstiel', name: 'Pilzstiel', kind: 'etc', icon: { shape: 'stemPiece' }, weight: 2, stack: true, sell: 10, description: 'Ein dickes, weißes Stück Pilzstiel. Fest, faserig und erstaunlich zäh.' },
+    { id: 'hutlingskappe', name: 'Hutlingskappe', kind: 'etc', icon: { shape: 'capPiece' }, weight: 2, stack: true, sell: 14, description: 'Der braune Hut eines Hutlings, unten die hellen Lamellen. Zäh wie Leder.' },
+    { id: 'giftsporen', name: 'Giftsporen', kind: 'etc', icon: { shape: 'poisonVial' }, weight: 1, stack: true, sell: 30, description: 'Giftgrüner Sporenstaub eines Giftlings, sicher in einem Fläschchen verkorkt.' },
+    { id: 'leuchtstaub', name: 'Leuchtstaub', kind: 'etc', icon: { shape: 'glowDust' }, weight: 1, stack: true, sell: 45, description: 'Hellblau schimmernder Staub eines Leuchtlings. Leuchtet im Dunkeln.' },
+    { id: 'wurzelfaser', name: 'Wurzelfaser', kind: 'etc', icon: { shape: 'rootFiber' }, weight: 2, stack: true, sell: 55, description: 'Ein Bündel zäher, verdrehter Wurzeln eines Morchlings, in der Mitte zusammengebunden.' },
+    { id: 'steinpilz', name: 'Steinpilz', kind: 'usable', icon: { shape: 'porcini' }, heal: 40, weight: 3, stack: true, sell: 18, description: 'Ein dicker Steinpilz mit braunem Hut. Schmeckt nussig. Heilt 40 HP.' },
+    { id: 'morchel', name: 'Morchel', kind: 'usable', icon: { shape: 'morel' }, heal: 90, weight: 4, stack: true, sell: 45, description: 'Eine hohe, wabige Morchel. Eine Delikatesse. Heilt 90 HP.' },
+    { id: 'pilzhut', name: 'Pilzhut', kind: 'top', icon: { top: 'pilzhut' }, def: 2, bonus: { int: 1 }, weight: 20, sell: 100, description: 'Der cremig-orange Hut eines Sporlings mit hellen Tupfen, breit über den Kopf gestülpt. INT +1.' },
+    { id: 'hutschild', name: 'Hutschild', kind: 'shield', icon: { shield: 'hut' }, def: 3, bonus: { vit: 1 }, weight: 45, sell: 250, description: 'Der breite braune Hut eines Hutlings, zäh wie Leder, hinten die Lamellen und ein Riemen. VIT +1.' },
+    { id: 'giftlingskappe', name: 'Giftlingskappe', kind: 'top', icon: { top: 'giftlingskappe' }, def: 3, bonus: { dex: 1 }, weight: 20, sell: 600, description: 'Violetter, spitz zulaufender Giftlingshut mit giftgrünen Tupfen. Riecht ein wenig. DEX +1.' },
+    { id: 'leuchtanhaenger', name: 'Leuchtpilz-Anhänger', kind: 'accessory', icon: { shape: 'glowPendant' }, bonus: { int: 1 }, maxSp: 20, weight: 5, sell: 800, description: 'Ein kleiner Leuchtling-Glockenpilz an einem Lederband. Hört nie ganz auf zu leuchten. INT +1, Max. SP +20.' },
+    { id: 'wurzelstiefel', name: 'Wurzelstiefel', kind: 'shoes', icon: { shape: 'rootBoots' }, def: 2, maxHp: 80, weight: 40, sell: 900, description: 'Feste Lederstiefel, von den zähen Wurzeln eines Morchlings umrankt. Max. HP +80.' },
+    { id: 'myzelkrone', name: 'Myzelkrone', kind: 'top', icon: { top: 'myzelkrone' }, def: 4, bonus: { int: 2, vit: 1 }, weight: 30, sell: 2500, description: 'Krone des Myzelkönigs aus dunklen Wurzeln mit leuchtendem Myzel, vorn ein Fliegenpilz. INT +2, VIT +1.' },
     { id: 'schalenhelm', name: 'Schalenhelm', kind: 'top', icon: { top: 'schalenhelm' }, def: 2, weight: 25, sell: 200, description: 'Runde Haube aus Kugelkäfer-Schalen mit Schirm, Knauf und Lederriemen. Von Hutmacher Kuno.' },
     { id: 'glibberschleim', name: 'Glibberschleim', kind: 'etc', icon: { shape: 'slime' }, weight: 1, stack: true, sell: 3, description: 'Weiches, minzgrünes Gelee von einem Glibber. Händler nehmen es gern.' },
   ].map((d) => [d.id, d as ItemDef]),
