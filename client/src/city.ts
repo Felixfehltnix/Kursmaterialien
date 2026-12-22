@@ -585,19 +585,35 @@ function waterTexture(): THREE.CanvasTexture {
 export function buildCanal(stream: { pts: [number, number][]; half: number }, width: number, waterLevel: number, bridges: Structure[]): { group: THREE.Group; tex: THREE.Texture } {
   const P = new Parts();
   const { pts, half } = stream;
-  const underBridge = (x: number): boolean => bridges.some((b) => x > b.x - 0.35 && x < b.x + b.w + 0.35);
+  const underBridge = (x: number): boolean => bridges.some((b) => x > b.x - 0.1 && x < b.x + b.w + 0.1);
   for (let i = 0; i < pts.length - 1; i++) {
     const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
     const mx = (x0 + x1) / 2;
-    if (mx < 1.5 || mx > width - 1.5 || underBridge(mx)) continue;
+    if (mx < 1.5 || mx > width - 1.5) continue;
+    // unter der Brücke läuft die Mauer niedriger durch (unter den Planken), ohne Abdeckung
+    const under = underBridge(mx);
     const len = Math.hypot(x1 - x0, y1 - y0) + 0.04;
     const ang = Math.atan2(-(y1 - y0), x1 - x0);
     const nx = -(y1 - y0) / len, ny = (x1 - x0) / len; // Normale (nach Süden positiv)
     for (const side of [-1, 1]) {
       const off = half + 0.13;
       const cx = mx + nx * off * side, cz = (y0 + y1) / 2 + ny * off * side;
-      P.box((i + (side > 0 ? 1 : 0)) % 3 ? 'stone' : 'stoneDark', cx, -0.42, cz, len, 1.08, 0.26, ang);
-      P.box('stoneLight', cx, 0.15, cz, len, 0.07, 0.36, ang);
+      if (under) P.box('stoneDark', cx, -0.55, cz, len, 0.82, 0.26, ang);
+      else {
+        P.box((i + (side > 0 ? 1 : 0)) % 3 ? 'stone' : 'stoneDark', cx, -0.42, cz, len, 1.08, 0.26, ang);
+        P.box('stoneLight', cx, 0.15, cz, len, 0.07, 0.36, ang);
+      }
+    }
+  }
+  // Brückenpfeiler: wo die Kaimauern an eine Brücke stoßen, steht an jeder Ecke ein Steinpfosten
+  for (const b of bridges) {
+    for (const x of [b.x - 0.22, b.x + b.w + 0.22]) {
+      const c = streamCenter(pts, x);
+      for (const side of [-1, 1]) {
+        const z = c + side * (half + 0.13);
+        P.box('stone', x, -0.3, z, 0.46, 1.2, 0.46);
+        P.box('stoneLight', x, 0.33, z, 0.54, 0.08, 0.54);
+      }
     }
   }
   const group = P.finish();

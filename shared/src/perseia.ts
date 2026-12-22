@@ -131,13 +131,12 @@ export function generatePerseia(seed = 1907): MapData {
   }
 
   // ---- Höhen: eben; Bachbett vertieft, Ratshof auf einer Terrasse
-  const cellAt = (x: number, y: number): number => ground[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
   for (let y = 0; y <= H; y++) {
     for (let x = 0; x <= W; x++) {
       let h = 0;
-      const around = [cellAt(x - 1, y - 1), cellAt(x, y - 1), cellAt(x - 1, y), cellAt(x, y)];
-      // Bachbett: weich nach der Mittellinie vertieft (die Kaimauern stehen bei STREAM_HALF), unter Brücken nicht
-      if (Math.abs(y - bachY(x)) < 1.05 && !around.includes(Ground.Cobble)) h = -0.9;
+      // Bachbett: weich nach der Mittellinie vertieft (die Kaimauern stehen bei STREAM_HALF), auch
+      // unter den Brücken, damit das Wasser durchfließt; dort läuft man auf dem Brückendeck
+      if (Math.abs(y - bachY(x)) < 1.05) h = -0.9;
       if (x >= TERRACE[0] && x <= TERRACE[2] + 1 && y >= TERRACE[1] && y <= TERRACE[3] + 1) h = TERRACE_H;
       heights[y * (W + 1) + x] = h;
     }
@@ -268,6 +267,7 @@ function crop(m: MapData): MapData {
     playerSpawn: shift(m.playerSpawn),
     exits: [{ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, to: 'lichtung', tx: 31, ty: 1, dir: 0 }],
     walled: true,
+    decks: m.structures.filter((s) => s.kind === 'bridge').map((s) => ({ x0: s.x - ox, y0: s.y - oy - 0.4, x1: s.x - ox + s.w, y1: s.y - oy + s.h + 0.4, h: 0.06 })),
     // Mittellinie des Moosbachs in Kartenkoordinaten, für Kaimauern und Wasser
     stream: { half: STREAM_HALF, pts: [...Array(Math.round((w + 16) / 0.5) + 1).keys()].map((i): [number, number] => { const x = -8 + i * 0.5; return [x, bachY(x + ox) - oy]; }) },
     outside: {

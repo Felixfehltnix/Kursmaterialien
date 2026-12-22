@@ -115,6 +115,8 @@ export interface MapData {
   walled?: boolean;
   /** Gemauerter Bach: Mittellinie (Punkte von West nach Ost) und halbe Wasserbreite */
   stream?: { pts: [number, number][]; half: number };
+  /** Flächen mit eigener Laufhöhe über dem Gelände (Brückendecks über dem Bach) */
+  decks?: { x0: number; y0: number; x1: number; y1: number; h: number }[];
 }
 
 export function idx(map: { width: number }, x: number, y: number): number {
@@ -131,6 +133,8 @@ export function isWalkable(map: MapData, x: number, y: number): boolean {
 
 /** Höhe an einer beliebigen Stelle (bilinear zwischen den Eckpunkten). */
 export function heightAt(map: MapData, x: number, y: number): number {
+  // Auf einer Brücke läuft man auf den Planken, nicht im Bachbett darunter
+  if (map.decks) for (const d of map.decks) if (x >= d.x0 && x <= d.x1 && y >= d.y0 && y <= d.y1) return d.h;
   const w = map.width + 1;
   const cx = Math.max(0, Math.min(map.width - 0.001, x));
   const cy = Math.max(0, Math.min(map.height - 0.001, y));
