@@ -5,8 +5,8 @@ export const SEXES = ['m', 'f'] as const;
 export const BUILDS = ['slim', 'strong'] as const;
 export const HAIR_STYLES = ['spiky', 'short', 'parted', 'tail', 'bun', 'twin', 'long', 'mane'] as const;
 export const WEAPON_KINDS = ['none', 'dagger', 'sword', 'greatsword', 'club', 'bigclub', 'mace', 'axe', 'staff', 'bow'] as const;
-export const SHIELD_KINDS = ['none', 'round', 'chitin', 'dorn'] as const;
-export const HEAD_TOP = ['none', 'band', 'cap', 'hat', 'ribbon', 'borstenkrone', 'kokonkappe', 'fuehlerreif', 'asselhelm', 'waelzerhelm', 'schalenhelm'] as const;
+export const SHIELD_KINDS = ['none', 'round', 'chitin', 'dorn', 'hut'] as const;
+export const HEAD_TOP = ['none', 'band', 'cap', 'hat', 'ribbon', 'borstenkrone', 'kokonkappe', 'fuehlerreif', 'asselhelm', 'waelzerhelm', 'schalenhelm', 'pilzhut', 'giftlingskappe', 'myzelkrone'] as const;
 export const HEAD_MID = ['none', 'glasses', 'patch', 'elf'] as const;
 export const HEAD_LOW = ['none', 'pipe', 'scarf', 'straw'] as const;
 

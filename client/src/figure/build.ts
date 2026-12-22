@@ -75,6 +75,14 @@ function materials(look: Look): Record<string, Material> {
     royal: mk([150, 30, 26], { shine: true, edge: true }), royalGold: mk([44, 70, 54], { shine: true, edge: true }), royalSeam: mk([150, 30, 11]),
     lichen: mk([88, 16, 50]), oldShell: mk([30, 24, 28], { shine: true, edge: true }), oldSeam: mk([30, 20, 12]),
     mushStem: mk([40, 30, 80]), mushCap: mk([14, 56, 46], { shine: true }),
+    // Pilzbeute
+    sporeCap: mk([24, 62, 58], { shine: true, edge: true }), sporeSpot: mk([42, 60, 90], { shine: true }), sporeGill: mk([36, 40, 78]),
+    hutCap: mk([26, 46, 36], { shine: true, edge: true }), hutCapRim: mk([24, 44, 24], { edge: true }), hutCapLight: mk([30, 44, 50], { shine: true }), hutGill: mk([44, 40, 74]),
+    giftCap: mk([282, 38, 44], { shine: true, edge: true }), giftSpot: mk([96, 70, 58], { shine: true }), giftGill: mk([290, 24, 70]),
+    pilzStem: mk([40, 34, 86], { edge: true }), pilzStemShade: mk([36, 26, 72]),
+    sporeDust: mk([50, 52, 84]), poisonDust: mk([96, 64, 52], { shine: true }), glowBlue: mk([196, 80, 70], { shine: true }), glowPale: mk([190, 70, 88], { shine: true }),
+    root: mk([28, 36, 30], { edge: true }), rootLight: mk([32, 34, 44]), morel: mk([34, 40, 38], { edge: true }), morelPit: mk([30, 40, 18]),
+    myzel: mk([40, 18, 90], { shine: true }), myzelShade: mk([38, 14, 72]), sack: mk([36, 30, 62], { edge: true }), sackShade: mk([32, 28, 48]),
   };
 }
 
@@ -460,7 +468,7 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
     const ez = 0.5 + 7.1 * Math.sqrt(Math.max(0, 1 - (PR.eyeX / 6.9) ** 2 - ((PR.eyeY - 69.5) / 7.5) ** 2)) - 0.9;
     for (const sx of [-1, 1]) eyes.push({ p: Hd(sx * PR.eyeX, PR.eyeY, ez), c: skullC });
   }
-  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' };
+  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' || look.top === 'pilzhut' || look.top === 'giftlingskappe' };
   const hb = HAIR_BUILD[look.hair] ?? HAIR_BUILD.spiky;
   if (part === 'head' || part === 'headfull') {
     hb.front(k);
@@ -634,11 +642,33 @@ const thornShield: ShieldBuild = (c, yaw, k) => {
   }
 };
 
+/**
+ * Hutschild (Hutling): der breite braune Hut eines Hutlings, flach gewölbt, mit hellen Flecken;
+ * hinten die hellen Lamellen und ein Riemen.
+ */
+const hutShield: ShieldBuild = (c, yaw, k) => {
+  const R = SHIELD_R * 1.08;
+  const mat = (p: Vec3): string => {
+    const l = rotY(sub(p, c), -yaw);
+    if (l[0] < 0) {
+      if (Math.abs(l[1]) < 1.5) return 'leather';
+      const a = Math.atan2(l[1], l[2]);
+      return Math.sin(a * 22) > 0.4 ? 'pilzStemShade' : 'hutGill';
+    }
+    const r = Math.hypot(l[1], l[2]) / R;
+    if (r > 0.88) return 'hutCapRim';
+    // weicher Glanz oben links wie auf einem gewölbten Hut
+    return Math.hypot(l[1] / R - 0.35, l[2] / R + 0.3) < 0.32 ? 'hutCapLight' : 'hutCap';
+  };
+  k.E(c, [SHIELD_THICK * 2.2, R, R], mat, k.g, null, yaw);
+};
+
 const SHIELDS: Record<string, ShieldBuild | null> = {
   none: null,
   round: roundShield,
   chitin: chitinShield,
   dorn: thornShield,
+  hut: hutShield,
 };
 
 /**
@@ -886,7 +916,47 @@ function ring(k: HeadKit, cy: number, rx: number, rz: number, cz: number, r: num
   }
   k.poly(pts, r, r, m, k.G());
 }
+/** Pilzhut auf dem Kopf: gewölbter Hut mit überstehendem Rand, darunter die Lamellen. */
+function capHat(k: HeadKit, cap: string, gill: string, spot: string | null, w: number, h: number): void {
+  const g = k.G();
+  const mat = (p: Vec3): string => {
+    const l = k.local(p);
+    if (l[1] < 73.6) return gill;
+    if (spot) {
+      const a = Math.atan2(l[2] + 1.2, l[0]);
+      if (Math.sin(a * 5) * Math.sin(l[1] * 1.4) > 0.55) return spot;
+    }
+    return cap;
+  };
+  // gewölbte Kappe, darunter die flache helle Lamellenseite, die rundum unter dem Rand hervorschaut
+  k.E(k.Hd(0, 73.2, -1.2), [w * k.HS, h * k.HS, (w + 0.3) * k.HS], mat, g, (p) => k.local(p)[1] < 73.0);
+  k.E(k.Hd(0, 72.9, -1.2), [(w - 0.5) * k.HS, 0.9 * k.HS, (w - 0.2) * k.HS], gill, g);
+}
 const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
+  // Pilzhut (Sporling): cremig-oranger runder Hut mit hellen Tupfen, breit über den Kopf gestülpt
+  pilzhut: (k) => capHat(k, 'sporeCap', 'sporeGill', 'sporeSpot', 13.6, 7.6),
+  // Giftlingskappe: violetter, etwas höherer Hut mit giftgrünen Tupfen, oben spitz zulaufend
+  giftlingskappe: (k) => {
+    capHat(k, 'giftCap', 'giftGill', 'giftSpot', 12.6, 9.2);
+    k.chain(k.Hd(0, 81.4, -1.4), k.Hd(0.4, 84.6, -2.6), 1.8 * k.HS, 0.5 * k.HS, 'giftCap', k.G());
+  },
+  // Myzelkrone (Myzelkönig): Reif aus verflochtenen weißen Pilzfäden, darauf fünf kleine
+  // Fliegenpilze, der mittlere vorn am größten
+  myzelkrone: (k) => {
+    ring(k, 73.4, 8.2, 8.4, -1.1, 1.5 * k.HS, 'myzel');
+    ring(k, 74.8, 8.0, 8.2, -1.1, 0.8 * k.HS, 'myzelShade');
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU;
+      const x = Math.cos(a) * 8.3, z = -1.1 + Math.sin(a) * 8.5;
+      k.chain(k.Hd(x, 72.6, z), k.Hd(x * 1.02, 76.2 + (i % 3), z * 1.02), 0.45 * k.HS, 0.2 * k.HS, 'myzel', k.G());
+    }
+    ([[0, 1.7], [-4.6, 1.3], [4.6, 1.3], [-7.2, 1.05], [7.2, 1.05]] as [number, number][]).forEach(([x, s]) => {
+      const z = -1.1 + Math.sqrt(Math.max(0, 1 - (x / 8.4) ** 2)) * 8.5;
+      const g = k.G();
+      k.chain(k.Hd(x, 74.4, z), k.Hd(x, 74.4 + 3 * s, z), 0.8 * s * k.HS, 0.7 * s * k.HS, 'pilzStem', g);
+      k.E(k.Hd(x, 74.4 + 3.6 * s, z), [2.4 * s * k.HS, 1.4 * s * k.HS, 2.4 * s * k.HS], (p) => (Math.sin(p[0] * 2.4) * Math.sin(p[2] * 2.1) > 0.5 ? 'sporeSpot' : 'mushCap'), g, (p) => k.local(p)[1] < 74.4 + 3.2 * s);
+    });
+  },
   band: (k) => { ring(k, 73.6, 8.1, 8.3, -1.1, 1.25 * k.HS, 'band'); const g = k.G(); for (const s of [-1, 1]) k.poly([k.Hd(s * 0.8, 73.4, -9.3), k.Hd(s * 2.6, 70, -10.6), k.Hd(s * 3.4, 66.5, -10.4)], 1.2, 0.6, 'band', g); k.S(k.Hd(0, 73.4, -9.4), 1.5, 'band', g); },
   cap: (k) => { const g = k.G(); k.E(k.Hd(0, 74.2, -1.4), [8.6 * k.HS, 5.4 * k.HS, 8.8 * k.HS], 'capCloth', g, (p) => k.local(p)[1] < 73.4); k.E(k.Hd(0, 73.6, 6.6), [5.4 * k.HS, 0.9 * k.HS, 3.4 * k.HS], 'capCloth', g); k.S(k.Hd(0, 79.6, -1.4), 1.2 * k.HS, 'band', g); },
   hat: (k) => { const g = k.G(); k.E(k.Hd(0, 74.4, -1), [12.6 * k.HS, 1.0 * k.HS, 12.6 * k.HS], 'felt', g); k.E(k.Hd(0, 77.6, -1.2), [7.4 * k.HS, 4.8 * k.HS, 7.6 * k.HS], (p) => (k.local(p)[1] < 76.4 ? 'hatband' : 'felt'), g, (p) => k.local(p)[1] < 74.6); k.poly([k.Hd(5.6, 77, -4.8), k.Hd(8.4, 81, -6.8), k.Hd(9.4, 86, -8)], 1.4, 0.4, 'feather', k.G()); },
@@ -1121,6 +1191,87 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
       const d: Vec3 = [Math.cos(a) * r, y, Math.sin(a) * r];
       const b = add(c, d, 3.5);
       K.chain(b, add(b, d, 1.1), 0.38, 0.14, 'thorn', K.G());
+    }
+  },
+  // ---- Pilzbeute
+  // Sporenbeutel: kleiner Stoffbeutel, oben zugebunden, gelber Sporenstaub quillt heraus
+  sporePouch: (c, K) => {
+    K.E(add(c, [0, -1, 0], 1), [4.2, 3.8, 4.0], (p) => (Math.sin((p[0] - c[0]) * 1.6) > 0.7 ? 'sackShade' : 'sack'), K.G());
+    K.chain(add(c, [0, 2.4, 0], 1), add(c, [0, 3.6, 0], 1), 1.6, 1.3, 'sack', K.G());
+    K.E(add(c, [0, 2.6, 0], 1), [1.9, 0.6, 1.9], 'twine', K.G());
+    for (const [x, y, z, r] of [[-1.6, 4.4, 0.4, 1.3], [1.5, 4.8, 0.2, 1.2], [-2.8, 6.0, 0, 0.8], [2.9, 6.4, 0.5, 0.7], [0, 6.8, 0.6, 0.6]]) K.S(add(c, [x, y, z], 1), r, 'sporeDust', K.G());
+  },
+  // Pilzstiel: dickes weißes Stielstück, schräg liegend, mit Ring
+  stemPiece: (c, K) => {
+    const a = add(c, [-4.2, -1.6, 0], 1), b = add(c, [4.2, 1.6, 0], 1);
+    K.chain(a, b, 2.2, 1.9, (p) => (p[2] < c[2] - 0.8 ? 'pilzStemShade' : 'pilzStem'), K.G());
+    K.chain(add(c, [0.6, 0.15, 0], 1), add(c, [1.3, 0.4, 0], 1), 2.6, 2.6, 'pilzStemShade', K.G());
+  },
+  // Hutlingskappe: ein brauner Pilzhut, leicht gekippt, unten die hellen Lamellen
+  capPiece: (c, K) => {
+    K.E(c, [6.2, 3.6, 6.0], (p) => (p[1] < c[1] - 0.2 ? 'hutGill' : Math.sin(p[0] * 0.9) + Math.sin(p[2] * 1.1) > 1.2 ? 'hutCapLight' : 'hutCap'), K.G(), (p) => p[1] < c[1] - 1.4, 0, 0.35);
+  },
+  // Giftsporen: Fläschchen mit giftgrünem Staub
+  poisonVial: (c, K) => {
+    const g = K.G();
+    K.E(c, [2.9, 4.6, 2.9], (p) => (p[1] < c[1] + 0.4 ? 'poisonDust' : 'glass'), g);
+    K.chain(add(c, [0, 4, 0], 1), add(c, [0, 5.6, 0], 1), 1.3, 1.3, 'glass', g);
+    K.chain(add(c, [0, 5.8, 0], 1), add(c, [0, 7.2, 0], 1), 1.25, 1.15, 'cork', K.G());
+  },
+  // Leuchtstaub: kleines Häufchen hellblau schimmernder Staub mit Funken
+  glowDust: (c, K) => {
+    K.E(add(c, [0, -1.6, 0], 1), [4.6, 2.2, 4.2], (p) => (Math.sin(p[0] * 2.3 + p[2] * 1.9) > 0.5 ? 'glowPale' : 'glowBlue'), K.G(), (p) => p[1] < c[1] - 1.8);
+    for (const [x, y, z] of [[-2.6, 2.2, 1], [2.4, 3.2, 0.4], [0.2, 4.6, 0.8]]) K.S(add(c, [x, y, z], 1), 0.7, 'glowPale', K.G());
+  },
+  // Wurzelfaser: Bündel verdrehter brauner Wurzeln, in der Mitte zusammengebunden
+  rootFiber: (c, K) => {
+    for (let i = 0; i < 5; i++) {
+      const o = (i - 2) * 0.9;
+      const pts: Vec3[] = [];
+      for (let j = 0; j <= 6; j++) {
+        const t = j / 6;
+        pts.push(add(c, [-5.5 + t * 11, o * 0.6 + Math.sin(t * 6 + i) * 0.7, o * 0.5 + Math.cos(t * 5 + i) * 0.5], 1));
+      }
+      K.poly(pts, 0.75, 0.35, i % 2 ? 'rootLight' : 'root', K.G());
+    }
+    K.E(c, [1.0, 2.4, 2.0], 'twine', K.G());
+  },
+  // Steinpilz: dicker heller Stiel, brauner Hut
+  porcini: (c, K) => {
+    K.E(add(c, [0, -1.6, 0], 1), [2.8, 3.6, 2.8], (p) => (p[2] < c[2] - 1 ? 'pilzStemShade' : 'pilzStem'), K.G());
+    K.E(add(c, [0, 2.4, 0], 1), [5.0, 3.0, 5.0], (p) => (p[1] < c[1] + 1.4 ? 'hutGill' : Math.sin(p[0] * 0.9) + Math.sin(p[2] * 1.1) > 1.3 ? 'hutCapLight' : 'hutCap'), K.G(), (p) => p[1] < c[1] + 0.9);
+  },
+  // Morchel: hoher wabiger Hut auf kurzem Stiel
+  morel: (c, K) => {
+    K.chain(add(c, [0, -5, 0], 1), add(c, [0, -1.8, 0], 1), 1.8, 1.6, 'pilzStem', K.G());
+    K.E(add(c, [0, 1.8, 0], 1), [3.2, 5.0, 3.2], (p) => {
+      const y = p[1] - c[1], a = Math.atan2(p[2] - c[2], p[0] - c[0]);
+      return Math.sin(y * 2.2) * Math.sin(a * 5 + y * 0.4) > 0.35 ? 'morelPit' : 'morel';
+    }, K.G());
+  },
+  // Leuchtpilz-Anhänger: Lederband mit einem kleinen leuchtend blauen Glockenpilz
+  glowPendant: (c, K) => {
+    const pts: Vec3[] = [];
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * TAU;
+      pts.push(add(c, [Math.sin(a) * 4.4, 5.2 + Math.cos(a) * 5.4, 0], 1));
+    }
+    K.poly(pts, 0.28, 0.28, 'leatherLight', K.G());
+    K.chain(add(c, [0, -0.6, 0], 1), add(c, [0, -3.2, 0], 1), 0.8, 0.7, 'glowPale', K.G());
+    K.E(add(c, [0, -0.6, 0], 1), [2.4, 2.6, 2.4], (p) => (p[1] < c[1] - 1.2 ? 'glowPale' : 'glowBlue'), K.G(), (p) => p[1] < c[1] - 1.6);
+  },
+  // Wurzelstiefel: brauner Stiefel, von Wurzeln umrankt
+  rootBoots: (c, K) => {
+    const g = K.G();
+    K.chain(add(c, [-0.6, 5, 0], 1), add(c, [-0.4, -2, 0], 1), 2.6, 2.4, 'leather', g);
+    K.E(add(c, [0.8, -3.2, 0.6], 1), [4.2, 2.0, 2.6], 'leather', g);
+    for (let i = 0; i < 3; i++) {
+      const pts: Vec3[] = [];
+      for (let j = 0; j <= 8; j++) {
+        const t = j / 8, a = t * 7 + i * 2.1;
+        pts.push(add(c, [-0.5 + Math.cos(a) * 2.8, -3 + t * 8, Math.sin(a) * 2.8], 1));
+      }
+      K.poly(pts, 0.55, 0.3, i ? 'root' : 'rootLight', K.G());
     }
   },
   // Brustpanzer aus Käferschalen

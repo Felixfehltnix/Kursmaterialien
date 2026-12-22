@@ -21,6 +21,7 @@
     "build:vorschau:moderbruch": "PAGE=vorschau-moderbruch vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-moderbruch.html vorschau-moderbruch-einzeln.html",
     "build:vorschau:kaefer": "PAGE=vorschau-kaefer vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-kaefer.html vorschau-kaefer-einzeln.html",
     "build:vorschau:schalen": "PAGE=vorschau-schalen vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-schalen.html vorschau-schalen-einzeln.html",
+    "build:vorschau:pilzbeute": "PAGE=vorschau-pilzbeute vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-pilzbeute.html vorschau-pilzbeute-einzeln.html",
     "build:vorschau:sound": "PAGE=vorschau-sound vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-sound.html vorschau-sound-einzeln.html",
     "build:vorschau:pilze": "PAGE=vorschau-pilze vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-pilze.html vorschau-pilze-einzeln.html",
     "build:vorschau:gegner": "PAGE=vorschau-gegner vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-gegner.html vorschau-gegner-einzeln.html",

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Beute der Pilze</title>
+    <style>
+      :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
+      @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
+      :root[data-theme='dark'] { --bg: #26352b; }
+      * { box-sizing: border-box; min-width: 0; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, 'Segoe UI', sans-serif; overflow-x: clip; }
+      .band { padding: 28px max(16px, 5vw); }
+      .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+      h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; }
+      h2 { margin: 8px 0 0; font-size: 21px; }
+      p { margin: 0; max-width: 74ch; }
+      .muted { color: var(--muted); }
+      .facts { display: flex; flex-wrap: wrap; gap: 8px; }
+      .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; }
+      .fact b { color: var(--accent); }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+      .group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .group > span { color: var(--muted); font-size: 14px; }
+      button { font: 600 14px system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 9px; min-height: 40px; padding: 0 12px; cursor: pointer; }
+      button[aria-pressed='true'] { background: var(--accent); color: #2b1e0c; border-color: var(--accent); }
+      button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      .row { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 8px; background: var(--grass); border-radius: 12px; padding: 10px; border: 1px solid var(--line); }
+      .cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .cell canvas { image-rendering: pixelated; width: 100%; max-width: 192px; height: auto; aspect-ratio: 64 / 100; }
+      .cell span { font-size: 12px; font-weight: 700; color: #26301f; text-align: center; }
+      .cell small { font-size: 11px; color: #3d4935; }
+      .icons { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; background: var(--grass); border-radius: 12px; padding: 14px; border: 1px solid var(--line); }
+      .icons figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      .icons figcaption { font-size: 12px; font-weight: 700; color: #26301f; }
+      .icons canvas { image-rendering: pixelated; }
+      .slotbox { width: 42px; height: 42px; display: grid; place-items: center; background: #f8f0dc; border: 1px solid #c9b48d; border-radius: 6px; color: #8a7a5c; font-weight: 700; }
+      #scene { display: block; width: 100%; height: clamp(280px, 46vh, 420px); image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); }
+      ul { margin: 0; padding-left: 20px; max-width: 76ch; }
+      li { margin: 4px 0; }
+      @media (max-width: 600px) { .row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+          table { border-collapse: collapse; width: 100%; font-size: 14px; }
+      th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+      th { color: var(--accent); font-weight: 700; }
+      .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+      #family { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); }
+      .meta { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 4px; background: var(--grass); border-radius: 12px; padding: 10px; border: 1px solid var(--line); }
+      .meta .cell { width: 118px; } .meta .cell canvas { width: 118px; aspect-ratio: 64 / 70; }
+      .arrow { align-self: center; margin-bottom: 30px; font-size: 22px; color: #3d4935; font-weight: 700; }
+      .meta.boss .cell { width: 132px; } .meta.boss .cell canvas { width: 132px; aspect-ratio: 160 / 130; }
+      #boss-scene { display: block; width: 100%; height: clamp(260px, 44vh, 420px); image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); }
+      #meta-anim { display: block; width: 100%; max-width: 420px; height: auto; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); }
+      #ground { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); }
+      .ico { display: flex; gap: 10px; align-items: center; }
+      .ico canvas { image-rendering: pixelated; }
+      td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <div class="band"><div class="wrap">
+      <h1>Vorschau: Beute der Pilze</h1>
+      <p class="muted">Was die Pilzfamilie fallen lässt: sechs Materialien, zwei essbare Pilze und sechs Ausrüstungsteile – Pilzhüte für den Kopf, ein Schild aus einem Hutlingshut, ein Anhänger und Stiefel. Gerendert mit dem echten Spielcode. Anhänger und Stiefel sieht man wie im klassischen Vorbild nicht an der Figur, nur als Symbol und am Boden. Die Pilzkerne (0,01 %) kommen erst, wenn es ein System für Kerne gibt.</p>
+      <h2>Materialien und Essbares</h2>
+      <div class="tablewrap"><table id="mats"></table></div>
+      <h2>Am Boden, in Spielgröße</h2>
+      <p class="muted">So groß wie im Spiel neben dem Novice, für die Ansicht vergrößert.</p>
+      <canvas id="ground" aria-label="Alle Materialien und Ausrüstungsteile liegen im Gras"></canvas>
+      <h2>Ausrüstung</h2>
+      <div class="controls"><div class="group" id="gears"><span>Gegenstand</span></div></div>
+      <p class="muted" id="gearDesc"></p>
+      <div class="facts" id="facts"></div>
+      <div class="controls">
+        <div class="group" id="sexes"><span>Geschlecht</span><button type="button" data-v="m" aria-pressed="true">Männlich</button><button type="button" data-v="f" aria-pressed="false">Weiblich</button></div>
+        <div class="group" id="hairs"><span>Frisur</span></div>
+        <div class="group" id="crownOn"><span>Angelegt</span><button type="button" data-v="on" aria-pressed="true">Mit</button><button type="button" data-v="off" aria-pressed="false">Ohne (Vergleich)</button></div>
+      </div>
+      <h2>Stehen, fünf Richtungen</h2>
+      <div class="row" id="rowIdle"></div>
+      <h2>Laufen und Sitzen</h2>
+      <div class="row" id="rowWalk"></div>
+      <div class="row" id="rowSit"></div>
+      <h2>Symbol und am Boden</h2>
+      <div class="icons" id="crownIcons"></div>
+    </div></div>
+    <script type="module" src="/src/vorschau-pilzbeute.ts"></script>
+  </body>
+</html>
