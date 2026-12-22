@@ -159,8 +159,8 @@ const label = (t: string, x: number, y: number, size: number, color = '#fff', we
 label('Totholzlichtung', DEADWOOD.x, DEADWOOD.y - 4.6, 16);
 label('Kullerkäfer · Kugelkäfer', DEADWOOD.x, DEADWOOD.y + 5.2, 12, '#f0c98a', 600);
 label('Uralter Stamm', 33, 30.2, 11, '#f2e2b8', 600);
-label('Wälzergrund', PINCER.x, PINCER.y - 4.2, 15);
-label('Mooswälzer', PINCER.x, PINCER.y + 4.4, 12, '#f0c98a', 600);
+label('Pilzgrund', PINCER.x, PINCER.y - 4.2, 15);
+label('Sporlinge · Hutlinge', PINCER.x, PINCER.y + 4.4, 12, '#e8b4d8', 600);
 label('Moderweiher', POND.x, POND.y, 14, '#d7eef6');
 label('Moosglibber', POND.x, POND.y + 6.4, 12, '#bfe0a8', 600);
 label('Waldrand am Tor', EAST.x - 1, EAST.y - 3, 14);
@@ -169,11 +169,12 @@ label('Verlassene Köhlerhütte', HUT.x, HUT.y + 3.2, 12, '#f2e2b8', 600);
 label('Kanalauslass', OUTLET.x - 1, OUTLET.y - 3.2, 14, '#ffe7a8');
 label('Eingang Unterstadt (Gitter, zu)', OUTLET.x - 3, OUTLET.y + 2.6, 11, '#f2e2b8', 600);
 label('Pilzkreis', SHROOMS.x, SHROOMS.y + 4.4, 12, '#f2e2b8', 600);
+label('Sporlinge', SHROOMS.x, SHROOMS.y + 5.8, 11, '#e8b4d8', 600);
 label('Moosbach', 51, 53.4, 12, '#d7eef6', 600);
 label('Steg', 41, 51.2, 11, '#f2e2b8', 600);
-label('Weg nach Westen – gesperrt', BLOCK_W.x + 7.5, BLOCK_W.y - 2.6, 11, '#ffe7a8', 600);
+label('Zu den Pilzwelten – gesperrt', BLOCK_W.x + 8, BLOCK_W.y - 2.6, 11, '#ffe7a8', 600);
 label('Weg nach Süden – gesperrt', BLOCK_S.x + 8, BLOCK_S.y - 1, 11, '#ffe7a8', 600);
-label('Weg nach Norden – gesperrt', BLOCK_N.x + 8.5, BLOCK_N.y + 0.4, 11, '#ffe7a8', 600);
+label('Zum Käferwald – gesperrt', BLOCK_N.x + 8, BLOCK_N.y + 0.4, 11, '#ffe7a8', 600);
 label('Westtor', N + 3.6, 24.4, 13, '#ffe7a8');
 label('Perseia', N + 6, 10, 15, '#fff');
 label('Bachgitter', N + 4.2, 52.6, 11, '#d7eef6', 600);
@@ -184,13 +185,13 @@ const PLACES: [string, string, string][] = [
   ['Waldrand am Tor', 'Gleich hinter Perseias Westtor: lichter Wald mit Wiese, der Einstieg. Glibber und Stachelraupen wie auf der Lichtung.', ''],
   ['Totholzlichtung', 'Mitte der Karte: umgestürzte Bäume, Stümpfe und ein uralter Stamm, um den man herumlaufen muss. Hier rollen die Kuller- und Kugelkäfer ihre Moosballen.', 'beetle'],
   ['Moderweiher', 'Ein trüber Weiher im Westen, ringsum Schlamm und Schilf. Moosglibber.', ''],
-  ['Wälzergrund', 'Ganz im Westen, tief im Totholz: die Mooswälzer mit ihren großen Moosballen, die stärksten Käfer der Karte.', 'beetle'],
+  ['Pilzgrund', 'Ganz im Westen, wo das Totholz am modrigsten ist: hier sprießen die ersten Pilzwesen. Ein Vorgeschmack auf die Pilzwelten dahinter.', 'shroom'],
   ['Kanalauslass', 'Wo der Moosbach unter Perseias Mauer hervorkommt, mündet ein steinerner Kanal mit Eisengitter. Später der Eingang zur Unterstadt (2 Ebenen).', 'lock'],
   ['Verlassene Köhlerhütte', 'Zerfallene Hütte mit kaltem Kohlenmeiler am Weg. Erst Kulisse, später vielleicht eine Quest.', ''],
-  ['Pilzkreis', 'Ein Ring aus roten und weißen Pilzen auf einer kleinen Lichtung südlich des Bachs.', ''],
-  ['Wege nach Westen, Norden und Süden', 'Von umgestürzten Bäumen versperrt, bis dort neue Karten entstehen.', 'lock'],
+  ['Pilzkreis', 'Ein Ring aus roten und weißen Pilzen auf einer kleinen Lichtung südlich des Bachs. Hier hüpfen ein paar Sporlinge.', 'shroom'],
+  ['Gesperrte Wege', 'Norden zum Käferwald, Westen zu den Pilzwelten, Süden noch offen. Umgestürzte Bäume liegen quer, bis die Karten entstehen.', 'lock'],
 ];
-const tagOf = (t: string): string => (t === 'beetle' ? '<span class="tag beetle">Käfer</span>' : t === 'lock' ? '<span class="tag lock">später</span>' : '');
+const tagOf = (t: string): string => (t === 'beetle' ? '<span class="tag beetle">Käfer</span>' : t === 'shroom' ? '<span class="tag shroom">Pilze</span>' : t === 'lock' ? '<span class="tag lock">später</span>' : '');
 document.querySelector('#places')!.innerHTML = PLACES.map(([n, d, t]) => `<div class="place"><b>${esc(n)} ${tagOf(t)}</b><small>${esc(d)}</small></div>`).join('');
 document.querySelector('#key')!.innerHTML = [
   ['#8fae6b', 'Wiese'], ['#5f7f4a', 'Moos'], ['#6f6448', 'Totholz'], ['#5d6a48', 'Schlamm'], ['#4f7f8f', 'Wasser'], ['#9c8462', 'Weg'],
@@ -199,17 +200,18 @@ document.querySelector('#key')!.innerHTML = [
 const MONS: [string, string, string, string, string][] = [
   ['Glibber', '1', '5', 'Waldrand am Tor', 'friedlich, wie auf der Lichtung'],
   ['Stachelraupe', '2', '5', 'Waldrand, Wegränder', 'friedlich, verpuppt sich manchmal'],
-  ['Kullerkäfer (neu)', '2', '7', 'Totholzlichtung', 'Kugelkäfer-Familie · Entwurf folgt'],
-  ['Kugelkäfer (neu)', '3', '6', 'Totholzlichtung', 'Kugelkäfer-Familie · Entwurf folgt'],
-  ['Moosglibber', '5', '4', 'Moderweiher', 'helfen einander'],
-  ['Mooswälzer (neu)', '5', '3', 'Wälzergrund', 'Kugelkäfer-Familie · Entwurf folgt'],
+  ['Kullerkäfer (neu)', '2', '6', 'Totholzlichtung', 'Käfer · die Kleinsten der Familie'],
+  ['Kugelkäfer (neu)', '3', '5', 'Totholzlichtung', 'Käfer · die Großen leben im Käferwald'],
+  ['Sporling (neu)', '2', '5', 'Pilzkreis, Pilzgrund', 'Pilze · die Kleinsten der Familie'],
+  ['Hutling (neu)', '4', '4', 'Pilzgrund', 'Pilze · die Großen leben in den Pilzwelten'],
+  ['Moosglibber', '5', '3', 'Moderweiher', 'helfen einander'],
 ];
 document.querySelector('#mons')!.innerHTML = MONS.map(([n, l, c, w, v]) => `<tr><td>${esc(n)}</td><td class="n">${l}</td><td class="n">${c}</td><td>${esc(w)}</td><td>${esc(v)}</td></tr>`).join('');
 
 const STEPS: [string, string][] = [
   ['1 · Dieser Plan', 'Wege, Orte, Lebensräume und Anschluss an Perseia festlegen.'],
-  ['2 · Kugelkäfer-Familie', 'Eine Familie, mit so viel Liebe wie Glibber und Raupen: erst der Entwurf, dann die Vorschau mit Aussehen, Bewegung, Fähigkeiten, Beute und Boss.'],
+  ['2 · Käfer, dann Pilze', 'Eine Familie nach der anderen, mit so viel Liebe wie Glibber und Raupen. Hier nur die Schwachen, die Starken kommen mit Käferwald und Pilzwelten.'],
   ['3 · Karte begehbar', 'Moderbruch im Spiel, Perseias Westtor geht auf, Mauer und Tor als Kulisse am Ostrand.'],
-  ['4 · Später', 'Unterstadt (Kanaldungeon, 2 Ebenen) mit Maden und weiteren Käfern; die gesperrten Wege führen zu neuen Karten.'],
+  ['4 · Später', 'Käferwald im Norden, 1–2 Pilzwelten im Westen, Unterstadt (Kanaldungeon, 2 Ebenen).'],
 ];
 document.querySelector('#steps')!.innerHTML = STEPS.map(([t, d], i) => `<li class="${i === 0 ? 'now' : ''}"><b>${t}</b>${d}</li>`).join('');
