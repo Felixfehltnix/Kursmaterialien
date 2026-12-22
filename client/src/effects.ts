@@ -230,8 +230,8 @@ export class Effects {
   }
 
   /**
-   * Heilung: ein kurzer, hellgrüner Lichtschein um die Figur – eine weiche Lichtsäule, ein Ring am
-   * Boden und ein paar Funken, die nach oben steigen.
+   * Heilung: ein kurzer, hellgrüner Lichtschein um die Figur – eine weiche Lichtsäule mit ein paar
+   * Funken, die nach oben steigen.
    */
   heal(x: number, y: number, now: number, ms = 750): void {
     const h = this.world.heightAt(x, y);
@@ -250,7 +250,6 @@ export class Effects {
         mat.opacity = k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8;
       },
     });
-    this.ring(x, y, ms, now, 0x8cff9a, 0.9);
     this.particles(x, y, ms, now, { n: 18, color: 0xd8ffd8, size: 0.09, rise: 1.9, spread: 0.55, base: 0.1, additive: true });
   }
 
