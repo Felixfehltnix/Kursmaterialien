@@ -93,6 +93,8 @@ class Parts {
 }
 
 const WALL_H = 2.0;
+/** Abdeckplatten stehen etwas über dem Mauerwerk: zwei Flächen auf gleicher Höhe flackern */
+const COPING = 0.03;
 const TOWER_H = 2.7;
 const CITY_CX = 36, CITY_CY = 33;
 
@@ -177,7 +179,7 @@ function wall(P: Parts, s: Structure, base: number): void {
   P.block('stone', s.x, s.y, s.x + s.w, s.y + s.h, base - 0.3, base + WALL_H);
   // Abdeckung und Zinnen auf beiden Kanten des Wehrgangs
   const horiz = s.w >= s.h;
-  P.block('stoneLight', s.x - 0.04, s.y - 0.04, s.x + s.w + 0.04, s.y + s.h + 0.04, base + WALL_H - 0.12, base + WALL_H);
+  P.block('stoneLight', s.x - 0.04, s.y - 0.04, s.x + s.w + 0.04, s.y + s.h + 0.04, base + WALL_H - 0.12, base + WALL_H + COPING);
   if (horiz) {
     merlons(P, s.x, s.y + 0.16, s.x + s.w, s.y + 0.16, base + WALL_H);
     merlons(P, s.x, s.y + s.h - 0.16, s.x + s.w, s.y + s.h - 0.16, base + WALL_H);
@@ -219,7 +221,7 @@ function gate(P: Parts, s: Structure, base: number): void {
   // (die Kamera schaut von Süden, sonst wäre die eigene Figur dort verdeckt).
   const L = new Parts();
   L.block('stone', s.x, s.y, s.x + s.w, s.y + s.h, base + H, base + WALL_H + 0.4);
-  L.block('stoneLight', s.x - 0.05, s.y - 0.05, s.x + s.w + 0.05, s.y + s.h + 0.05, base + WALL_H + 0.28, base + WALL_H + 0.4);
+  L.block('stoneLight', s.x - 0.05, s.y - 0.05, s.x + s.w + 0.05, s.y + s.h + 0.05, base + WALL_H + 0.28, base + WALL_H + 0.4 + COPING);
   merlons(L, s.x, s.y + 0.16, s.x + s.w, s.y + 0.16, base + WALL_H + 0.4);
   merlons(L, s.x, s.y + s.h - 0.16, s.x + s.w, s.y + s.h - 0.16, base + WALL_H + 0.4);
   L.block('stoneDark', s.x, s.y - 0.03, s.x + s.w, s.y + s.h + 0.03, base + H - 0.08, base + H);
@@ -242,7 +244,7 @@ function gate(P: Parts, s: Structure, base: number): void {
 
 function gateShut(P: Parts, s: Structure, base: number): void {
   P.block('stone', s.x, s.y, s.x + s.w, s.y + s.h, base - 0.3, base + WALL_H + 0.3);
-  P.block('stoneLight', s.x - 0.05, s.y - 0.05, s.x + s.w + 0.05, s.y + s.h + 0.05, base + WALL_H + 0.18, base + WALL_H + 0.3);
+  P.block('stoneLight', s.x - 0.05, s.y - 0.05, s.x + s.w + 0.05, s.y + s.h + 0.05, base + WALL_H + 0.18, base + WALL_H + 0.3 + COPING);
   // geschlossenes Holztor auf beiden Seiten
   for (const x of [s.x - 0.04, s.x + s.w + 0.04]) {
     P.block('door', x - 0.05, s.y + 0.4, x + 0.05, s.y + s.h - 0.4, base, base + 2.2);
@@ -253,7 +255,7 @@ function gateShut(P: Parts, s: Structure, base: number): void {
 function grate(P: Parts, s: Structure, base: number): void {
   // Mauerbogen über dem Bach, darunter ein Eisengitter
   P.block('stone', s.x, s.y, s.x + s.w, s.y + s.h, base + 0.9, base + WALL_H);
-  P.block('stoneLight', s.x - 0.04, s.y - 0.04, s.x + s.w + 0.04, s.y + s.h + 0.04, base + WALL_H - 0.12, base + WALL_H);
+  P.block('stoneLight', s.x - 0.04, s.y - 0.04, s.x + s.w + 0.04, s.y + s.h + 0.04, base + WALL_H - 0.12, base + WALL_H + COPING);
   merlons(P, s.x + 0.16, s.y, s.x + 0.16, s.y + s.h, base + WALL_H);
   merlons(P, s.x + s.w - 0.16, s.y, s.x + s.w - 0.16, s.y + s.h, base + WALL_H);
   for (let z = s.y + 0.2; z < s.y + s.h; z += 0.35) P.box('iron', s.x + s.w / 2, base + 0, z, 0.08, 1.9, 0.08);

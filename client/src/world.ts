@@ -21,6 +21,10 @@ const GROUND_COLORS: Record<number, RGB> = {
   [Ground.Stone]: [150, 144, 132],
 };
 
+/** Sonne von vorn links oben (relativ zum Blickpunkt) */
+const SUN_OFFSET = new THREE.Vector3(-14, 26, 6);
+const UP = new THREE.Vector3(0, 1, 0);
+
 /** Umland: so viele Zellen rund um die Karte werden als Kulisse gezeichnet */
 const OUT = 40;
 const OUT_PX = 4;
@@ -178,8 +182,18 @@ export class World {
 
   /** Sonne und Schattenbereich folgen dem Blickpunkt. */
   follow(x: number, z: number): void {
-    this.sun.position.set(x - 14, 26, z + 6);
-    this.sun.target.position.set(x, 0, z);
+    // Den Schattenbereich am Pixelraster der Schattenkarte einrasten, sonst flimmern
+    // Schattenkanten beim Laufen, weil sie bei jeder kleinen Verschiebung neu gerastert werden
+    const sc = this.sun.shadow.camera;
+    const texel = (sc.right - sc.left) / this.sun.shadow.mapSize.x;
+    const f = SUN_OFFSET.clone().normalize().negate();
+    const u = new THREE.Vector3().crossVectors(f, UP).normalize();
+    const v = new THREE.Vector3().crossVectors(u, f);
+    const t = new THREE.Vector3(x, 0, z);
+    const a = t.dot(u), b = t.dot(v);
+    t.addScaledVector(u, Math.round(a / texel) * texel - a).addScaledVector(v, Math.round(b / texel) * texel - b);
+    this.sun.position.copy(t).add(SUN_OFFSET);
+    this.sun.target.position.copy(t);
     this.motes.position.set(x, 0, z);
   }
 
