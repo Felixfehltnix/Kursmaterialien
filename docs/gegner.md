@@ -235,19 +235,19 @@ nicht treffen. Auf der Flucht graben sie sich gern ein.
 
 | Käfer | Lvl | HP | Verhalten | Gebiet |
 | --- | --- | --- | --- | --- |
-| Kullerkäfer | 2 | 55 | friedlich; schiebt ein Moosbällchen, lässt es bei Treffern fallen, flüchtet, holt es zurück | Moderbruch |
-| Mooswälzer | 8 | 260 | greift an; rollt seinen großen Ballen auf dich zu, verlangsamt | Käferwald (später) |
-| Dornwälzer | 13 | 520 | Ballen voller Dornen und Kletten; Treffer lassen kurz bluten | später |
-| **Der Alte Wälzer** | 18 | 7 000 | Boss: Riesenballen, bei halber HP zerplatzt er, Kullerkäfer krabbeln heraus | Käferwald |
+| Kullerkäfer | 4 | 120 | friedlich; schiebt ein Moosbällchen, lässt es bei Treffern fallen, flüchtet, holt es zurück | Moderbruch |
+| Mooswälzer | 10 | 360 | greift an; rollt seinen großen Ballen auf dich zu, verlangsamt | Käferwald (später) |
+| Dornwälzer | 16 | 700 | Ballen voller Dornen und Kletten; Treffer lassen kurz bluten | später |
+| **Der Alte Wälzer** | 24 | 12 000 | Boss: Riesenballen, bei halber HP zerplatzt er, Kullerkäfer krabbeln heraus | Käferwald |
 
 **Kugelkäfer-Familie** – rollen sich ein:
 
 | Käfer | Lvl | HP | Verhalten | Gebiet |
 | --- | --- | --- | --- | --- |
-| Kugelkäfer | 3 | 85 | friedlich; rollt sich bei wenig HP ein (kurz sehr hohe DEF), rollt weg, entrollt sich | Moderbruch |
-| Panzerkugler | 8 | 280 | rollt sich schon bei Treffern ein; rollt als Angriff auf dich zu | Käferwald (später) |
-| Steinkugler | 13 | 560 | Panzer wie Stein, sehr hohe DEF, langsam | später |
-| **Der Kugelkönig** | 18 | 7 000 | Boss: rollt als riesige Kugel durch die Lichtung, ruft Kugelkäfer, die sich zu Mauern einrollen | Käferwald |
+| Kugelkäfer | 5 | 160 | friedlich; rollt sich bei wenig HP ein (kurz sehr hohe DEF), rollt weg, entrollt sich | Moderbruch |
+| Panzerkugler | 11 | 400 | rollt sich schon bei Treffern ein; rollt als Angriff auf dich zu | Käferwald (später) |
+| Steinkugler | 17 | 780 | Panzer wie Stein, sehr hohe DEF, langsam | später |
+| **Der Kugelkönig** | 25 | 13 000 | Boss: rollt als riesige Kugel durch die Lichtung, ruft Kugelkäfer, die sich zu Mauern einrollen | Käferwald |
 
 Alle acht Arten samt Bossen sind als Figuren fertig (`client/src/figure/beetles.ts`), mit Ballen-
 und Rollangriffen, zerplatzendem Ballen und Kugelmauer in der Vorschau. Wo sie leben, wird später

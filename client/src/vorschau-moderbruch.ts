@@ -200,8 +200,8 @@ document.querySelector('#key')!.innerHTML = [
 const MONS: [string, string, string, string, string][] = [
   ['Glibber', '1', '5', 'Waldrand am Tor', 'friedlich, wie auf der Lichtung'],
   ['Stachelraupe', '2', '5', 'Waldrand, Wegränder', 'friedlich, verpuppt sich manchmal'],
-  ['Kullerkäfer (neu)', '2', '6', 'Totholzlichtung', 'Käfer · die Kleinsten der Familie'],
-  ['Kugelkäfer (neu)', '3', '5', 'Totholzlichtung', 'Käfer · die Großen leben im Käferwald'],
+  ['Kullerkäfer (neu)', '4', '6', 'Totholzlichtung', 'Käfer · die Kleinsten der Familie'],
+  ['Kugelkäfer (neu)', '5', '5', 'Totholzlichtung', 'Käfer · die Großen leben im Käferwald'],
   ['Sporling (neu)', '2', '5', 'Pilzkreis, Pilzgrund', 'Pilze · die Kleinsten der Familie'],
   ['Hutling (neu)', '4', '4', 'Pilzgrund', 'Pilze · die Großen leben in den Pilzwelten'],
   ['Moosglibber', '5', '3', 'Moderweiher', 'helfen einander'],

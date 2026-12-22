@@ -14,14 +14,14 @@ import { type Figure, renderSprite } from './figure/render.js';
 
 interface Info { name: string; level: number; hp: string; behaviour: string; area: string; special: string; loot: string; exp: string; size: string }
 const INFO: Record<string, Info> = {
-  kullerkaefer: { name: 'Kullerkäfer', level: 2, hp: '55', behaviour: 'friedlich, schiebt sein Moosbällchen umher', area: 'Moderbruch, Totholzlichtung', special: 'Lässt bei einem Treffer das Bällchen fallen und flüchtet kurz; holt es danach zurück', loot: 'Moosbällchen 60 % · Chitinsplitter 25 % · Apfel 8 % · Kullerkern 0,01 %', exp: '8 / 6', size: '0,35 m' },
-  mooswaelzer: { name: 'Mooswälzer', level: 8, hp: '260', behaviour: 'greift an, wer ihm zu nahe kommt', area: 'Käferwald (später)', special: 'Ballenstoß: rollt seinen Ballen in gerader Linie auf dich zu, ein Treffer verlangsamt kurz', loot: 'Wälzerballen 50 % · Chitinsplitter 35 % · Moosbällchen 20 % · Wälzerkern 0,01 %', exp: '70 / 48', size: '0,6 m' },
-  dornwaelzer: { name: 'Dornwälzer', level: 13, hp: '520', behaviour: 'greift an', area: 'später', special: 'Klettenballen: rollt einen Ballen voller Dornen; wer getroffen wird, blutet ein paar Sekunden', loot: 'Klette 50 % · Chitinsplitter 35 % · Dornenschild 0,5 % · Dornkern 0,01 %', exp: '170 / 120', size: '0,7 m' },
-  alterwaelzer: { name: 'Der Alte Wälzer', level: 18, hp: '7 000', behaviour: 'Familienboss; greift an, wer ihm zu nahe kommt', area: 'Käferwald, etwa alle 2 Stunden', special: 'Mit Ballen nimmt er weniger Schaden und rollt ihn quer über die Lichtung; bei halber HP zerplatzt der Ballen, Kullerkäfer krabbeln heraus, er wird schneller', loot: 'Wälzerballen 100 % (3–5) · Wälzerhelm 3 % · Uralter Kern 0,5 %', exp: '2 800 / 1 900', size: 'etwa 1,1 m, Ballen 1,3 m' },
-  kugelkaefer: { name: 'Kugelkäfer', level: 3, hp: '85', behaviour: 'friedlich, krabbelt bedächtig', area: 'Moderbruch, Totholzlichtung', special: 'Rollt sich bei wenig HP ein (ein paar Sekunden sehr hohe DEF), rollt weg und entrollt sich', loot: 'Panzerschale 55 % · Chitinsplitter 30 % · Chitinschild 0,5 % · Kugelkern 0,01 %', exp: '13 / 9', size: '0,45 m' },
-  panzerkugler: { name: 'Panzerkugler', level: 8, hp: '280', behaviour: 'greift an, wer ihm zu nahe kommt', area: 'Käferwald (später)', special: 'Rollt sich schon bei Treffern kurz ein; Rollangriff: rollt eingerollt auf dich zu und stößt dich um', loot: 'Panzerplatte 50 % · Chitinsplitter 35 % · Chitinschild 0,8 % · Panzerkern 0,01 %', exp: '75 / 52', size: '0,55 m' },
-  steinkugler: { name: 'Steinkugler', level: 13, hp: '560', behaviour: 'friedlich, sehr langsam', area: 'später', special: 'Panzer wie Stein: sehr hohe DEF; rollt eingerollt in langen Bahnen und überrollt alles im Weg', loot: 'Steinplatte 50 % · Chitinsplitter 35 % · Steinschild 0,5 % · Steinkern 0,01 %', exp: '180 / 130', size: '0,65 m' },
-  kugelkoenig: { name: 'Der Kugelkönig', level: 18, hp: '7 000', behaviour: 'Familienboss; greift an, wer ihm zu nahe kommt', area: 'Käferwald, etwa alle 2 Stunden', special: 'Rollt als riesige Kugel durch die Lichtung; ruft Kugelkäfer, die sich zu einer Mauer einrollen; zerbricht man die Mauer nicht, rollt er hindurch', loot: 'Panzerplatte 100 % (3–5) · Königspanzer 3 % · Königskern 0,5 %', exp: '2 800 / 1 900', size: 'etwa 1,1 m' },
+  kullerkaefer: { name: 'Kullerkäfer', level: 4, hp: '120', behaviour: 'friedlich, schiebt sein Moosbällchen umher', area: 'Moderbruch, Totholzlichtung', special: 'Lässt bei einem Treffer das Bällchen fallen und flüchtet kurz; holt es danach zurück', loot: 'Moosbällchen 60 % · Chitinsplitter 25 % · Apfel 8 % · Kullerkern 0,01 %', exp: '18 / 13', size: '0,35 m' },
+  mooswaelzer: { name: 'Mooswälzer', level: 10, hp: '360', behaviour: 'greift an, wer ihm zu nahe kommt', area: 'Käferwald (später)', special: 'Ballenstoß: rollt seinen Ballen in gerader Linie auf dich zu, ein Treffer verlangsamt kurz', loot: 'Wälzerballen 50 % · Chitinsplitter 35 % · Moosbällchen 20 % · Wälzerkern 0,01 %', exp: '75 / 52', size: '0,6 m' },
+  dornwaelzer: { name: 'Dornwälzer', level: 16, hp: '700', behaviour: 'greift an', area: 'später', special: 'Klettenballen: rollt einen Ballen voller Dornen; wer getroffen wird, blutet ein paar Sekunden', loot: 'Klette 50 % · Chitinsplitter 35 % · Dornenschild 0,5 % · Dornkern 0,01 %', exp: '210 / 150', size: '0,7 m' },
+  alterwaelzer: { name: 'Der Alte Wälzer', level: 24, hp: '12 000', behaviour: 'Familienboss; greift an, wer ihm zu nahe kommt', area: 'Käferwald, etwa alle 2 Stunden', special: 'Mit Ballen nimmt er weniger Schaden und rollt ihn quer über die Lichtung; bei halber HP zerplatzt der Ballen, Kullerkäfer krabbeln heraus, er wird schneller', loot: 'Wälzerballen 100 % (3–5) · Wälzerhelm 3 % · Uralter Kern 0,5 %', exp: '4 200 / 2 800', size: 'etwa 1,1 m, Ballen 1,3 m' },
+  kugelkaefer: { name: 'Kugelkäfer', level: 5, hp: '160', behaviour: 'friedlich, krabbelt bedächtig', area: 'Moderbruch, Totholzlichtung', special: 'Rollt sich bei wenig HP ein (ein paar Sekunden sehr hohe DEF), rollt weg und entrollt sich', loot: 'Panzerschale 55 % · Chitinsplitter 30 % · Chitinschild 0,5 % · Kugelkern 0,01 %', exp: '26 / 18', size: '0,45 m' },
+  panzerkugler: { name: 'Panzerkugler', level: 11, hp: '400', behaviour: 'greift an, wer ihm zu nahe kommt', area: 'Käferwald (später)', special: 'Rollt sich schon bei Treffern kurz ein; Rollangriff: rollt eingerollt auf dich zu und stößt dich um', loot: 'Panzerplatte 50 % · Chitinsplitter 35 % · Chitinschild 0,8 % · Panzerkern 0,01 %', exp: '85 / 60', size: '0,55 m' },
+  steinkugler: { name: 'Steinkugler', level: 17, hp: '780', behaviour: 'friedlich, sehr langsam', area: 'später', special: 'Panzer wie Stein: sehr hohe DEF; rollt eingerollt in langen Bahnen und überrollt alles im Weg', loot: 'Steinplatte 50 % · Chitinsplitter 35 % · Steinschild 0,5 % · Steinkern 0,01 %', exp: '230 / 165', size: '0,65 m' },
+  kugelkoenig: { name: 'Der Kugelkönig', level: 25, hp: '13 000', behaviour: 'Familienboss; greift an, wer ihm zu nahe kommt', area: 'Käferwald, etwa alle 2 Stunden', special: 'Rollt als riesige Kugel durch die Lichtung; ruft Kugelkäfer, die sich zu einer Mauer einrollen; zerbricht man die Mauer nicht, rollt er hindurch', loot: 'Panzerplatte 100 % (3–5) · Königspanzer 3 % · Königskern 0,5 %', exp: '4 500 / 3 000', size: 'etwa 1,1 m' },
 };
 const FAMILY: Record<string, string> = { kullerkaefer: 'Kuller', mooswaelzer: 'Kuller', dornwaelzer: 'Kuller', alterwaelzer: 'Kuller', kugelkaefer: 'Kugel', panzerkugler: 'Kugel', steinkugler: 'Kugel', kugelkoenig: 'Kugel' };
 const ORDER = Object.keys(INFO);
@@ -362,16 +362,16 @@ const playerAt = (g: CanvasRenderingContext2D, x: number, y: number, hit = false
   }
 };
 strip('ballatk', [
-  ['Mooswälzer', 'Lvl 8, wälzt seinen Ballen', (g) => at(g, push('mooswaelzer', 1, 2), OX - 10, 14)],
+  ['Mooswälzer', 'Lvl 10, wälzt seinen Ballen', (g) => at(g, push('mooswaelzer', 1, 2), OX - 10, 14)],
   ['Ballenstoß', 'der Ballen rollt los', (g) => { at(g, bare('mooswaelzer', 'attack', 2, 2), OX - 22, 13); at(g, rollBall('mooswaelzer', 2), OX + 20, 10); }],
-  ['Dornwälzer', 'Lvl 13, Klettenballen', (g) => at(g, push('dornwaelzer', 1, 2), OX - 12, 16)],
+  ['Dornwälzer', 'Lvl 16, Klettenballen', (g) => at(g, push('dornwaelzer', 1, 2), OX - 12, 16)],
   ['Klettenballen', 'Treffer: Bluten', (g) => { at(g, rollBall('dornwaelzer', 3), OX + 6, 11); bleed(g, OX + 6, 60, 300); }],
 ]);
 strip('rollatk', [
-  ['Panzerkugler', 'Lvl 8, dicke Platten', (g) => at(g, sprite('panzerkugler', 'idle', 0, 1), OX, 14)],
+  ['Panzerkugler', 'Lvl 11, dicke Platten', (g) => at(g, sprite('panzerkugler', 'idle', 0, 1), OX, 14)],
   ['Einrollen', 'schon bei Treffern', (g) => at(g, curlOf('panzerkugler', 1, 0, 2), OX, 12)],
   ['Rollangriff', 'rollt auf dich zu', (g) => at(g, curlOf('panzerkugler', 1, 3, 2), OX, 12)],
-  ['Steinkugler', 'Lvl 13, Panzer wie Stein', (g) => at(g, sprite('steinkugler', 'idle', 0, 1), OX, 16)],
+  ['Steinkugler', 'Lvl 17, Panzer wie Stein', (g) => at(g, sprite('steinkugler', 'idle', 0, 1), OX, 16)],
   ['Steinkugel', 'überrollt alles', (g) => at(g, curlOf('steinkugler', 1, 2, 2), OX, 14)],
 ]);
 

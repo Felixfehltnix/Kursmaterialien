@@ -44,21 +44,21 @@ export type BallStyle = 'moss' | 'burr' | 'ancient';
 
 export const KAEFER_KINDS: Record<string, KaeferKind> = {
   // klein, glänzend dunkelbraun mit kupfernem Schimmer, Fächerfühler – schiebt ein Moosbällchen
-  kullerkaefer: { name: 'Kullerkäfer', level: 2, family: 'kuller', scale: 1.45, dome: 1.0, shell: [24, 58, 38], seam: [16, 40, 12], head: [16, 30, 16], pro: [16, 32, 15], leg: [20, 30, 17], antenna: 'fan', ball: true },
+  kullerkaefer: { name: 'Kullerkäfer', level: 4, family: 'kuller', scale: 1.45, dome: 1.0, shell: [24, 58, 38], seam: [16, 40, 12], head: [16, 30, 16], pro: [16, 32, 15], leg: [20, 30, 17], antenna: 'fan', ball: true },
   // groß, schwarzgrün mit Moosflecken auf dem Panzer – wälzt einen Ballen fast so hoch wie er selbst
-  mooswaelzer: { name: 'Mooswälzer', level: 8, family: 'kuller', scale: 2.05, dome: 1.05, shell: [120, 14, 20], seam: [130, 20, 8], head: [120, 12, 12], pro: [120, 12, 11], leg: [120, 10, 12], antenna: 'fan', ball: true, ballR: 1.55, pattern: 'moss' },
+  mooswaelzer: { name: 'Mooswälzer', level: 10, family: 'kuller', scale: 2.05, dome: 1.05, shell: [120, 14, 20], seam: [130, 20, 8], head: [120, 12, 12], pro: [120, 12, 11], leg: [120, 10, 12], antenna: 'fan', ball: true, ballR: 1.55, pattern: 'moss' },
   // rostrot-violetter Panzer, rollt einen Ballen aus Kletten und Dornen
-  dornwaelzer: { name: 'Dornwälzer', level: 13, family: 'kuller', scale: 2.3, dome: 1.0, shell: [352, 42, 30], seam: [350, 40, 12], head: [350, 26, 14], pro: [350, 30, 13], leg: [350, 22, 14], antenna: 'fan', ball: true, ballR: 1.6, ballStyle: 'burr' },
+  dornwaelzer: { name: 'Dornwälzer', level: 16, family: 'kuller', scale: 2.3, dome: 1.0, shell: [352, 42, 30], seam: [350, 40, 12], head: [350, 26, 14], pro: [350, 30, 13], leg: [350, 22, 14], antenna: 'fan', ball: true, ballR: 1.6, ballStyle: 'burr' },
   // Familienboss: uralt, Panzer grau-braun voller Flechten und kleiner Pilze, riesiger bemooster Ballen
-  alterwaelzer: { name: 'Der Alte Wälzer', level: 18, family: 'kuller', scale: 3.4, dome: 1.1, shell: [30, 24, 26], seam: [30, 20, 12], head: [30, 18, 16], pro: [30, 18, 15], leg: [30, 14, 16], antenna: 'fan', ball: true, ballR: 1.85, ballStyle: 'ancient', pattern: 'lichen', boss: true },
+  alterwaelzer: { name: 'Der Alte Wälzer', level: 24, family: 'kuller', scale: 3.4, dome: 1.1, shell: [30, 24, 26], seam: [30, 20, 12], head: [30, 18, 16], pro: [30, 18, 15], leg: [30, 14, 16], antenna: 'fan', ball: true, ballR: 1.85, ballStyle: 'ancient', pattern: 'lichen', boss: true },
   // rund, dunkles Olivgrün mit hellen Panzerrillen – rollt sich bei Gefahr zur Kugel ein
-  kugelkaefer: { name: 'Kugelkäfer', level: 3, family: 'kugel', scale: 1.75, dome: 1.3, shell: [80, 30, 40], seam: [84, 26, 24], ridge: [60, 34, 62], head: [74, 24, 30], pro: [84, 28, 24], leg: [70, 20, 24], antenna: 'knob' },
+  kugelkaefer: { name: 'Kugelkäfer', level: 5, family: 'kugel', scale: 1.75, dome: 1.3, shell: [80, 30, 40], seam: [84, 26, 24], ridge: [60, 34, 62], head: [74, 24, 30], pro: [84, 28, 24], leg: [70, 20, 24], antenna: 'knob' },
   // stahlgraublaue, dicke Platten – rollt sich schon bei Treffern ein und rollt als Angriff
-  panzerkugler: { name: 'Panzerkugler', level: 8, family: 'kugel', scale: 2.1, dome: 1.3, shell: [212, 16, 38], seam: [216, 20, 16], ridge: [205, 18, 60], head: [212, 14, 26], pro: [214, 16, 22], leg: [214, 12, 20], antenna: 'knob' },
+  panzerkugler: { name: 'Panzerkugler', level: 11, family: 'kugel', scale: 2.1, dome: 1.3, shell: [212, 16, 38], seam: [216, 20, 16], ridge: [205, 18, 60], head: [212, 14, 26], pro: [214, 16, 22], leg: [214, 12, 20], antenna: 'knob' },
   // Platten wie Stein: grau mit Sprenkeln und Rissen, ein wenig Moos in den Fugen
-  steinkugler: { name: 'Steinkugler', level: 13, family: 'kugel', scale: 2.4, dome: 1.35, shell: [38, 8, 46], seam: [30, 10, 22], ridge: [42, 10, 62], head: [36, 8, 32], pro: [36, 8, 30], leg: [36, 8, 24], antenna: 'knob', pattern: 'stone' },
+  steinkugler: { name: 'Steinkugler', level: 17, family: 'kugel', scale: 2.4, dome: 1.35, shell: [38, 8, 46], seam: [30, 10, 22], ridge: [42, 10, 62], head: [36, 8, 32], pro: [36, 8, 30], leg: [36, 8, 24], antenna: 'knob', pattern: 'stone' },
   // Familienboss: dunkles Bronzegrün, goldene Plattenkanten, Zackenkrone auf dem Halsschild
-  kugelkoenig: { name: 'Der Kugelkönig', level: 18, family: 'kugel', scale: 3.5, dome: 1.3, shell: [150, 30, 24], seam: [150, 30, 10], ridge: [44, 70, 54], head: [150, 24, 18], pro: [150, 26, 16], leg: [150, 20, 14], antenna: 'knob', pattern: 'royal', boss: true },
+  kugelkoenig: { name: 'Der Kugelkönig', level: 25, family: 'kugel', scale: 3.5, dome: 1.3, shell: [150, 30, 24], seam: [150, 30, 10], ridge: [44, 70, 54], head: [150, 24, 18], pro: [150, 26, 16], leg: [150, 20, 14], antenna: 'knob', pattern: 'royal', boss: true },
 };
 /** Bildgröße der Familienbosse (wie die Borstenmutter) */
 export const KAEFER_BOSS_SIZE = { w: 160, h: 140, originX: 80 };
