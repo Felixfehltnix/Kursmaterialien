@@ -221,6 +221,38 @@ sollte.
 | Wanderhut (Kopf oben) | 4 % |
 | Herz des Waldes (Fundstück) | 0,5 % |
 
+### Die Käfer-Familie (Entwurf, Vorschau)
+Alle Käfer teilen den Körperbau – sechs Beine, Halsschild, Deckflügel –; Farbe, Größe, Hörner und
+Panzerform unterscheiden sie. Kennzeichen der Familie ist der Panzer: mehr DEF als Glibber und
+Raupen, dafür kaum Ausweichen. Käfer erscheinen nicht aus dem Nichts, sondern graben sich aus dem
+Boden (Erde wölbt sich, Käfer krabbelt heraus und schüttelt die Krumen ab).
+Vorschau: `npm run build:vorschau:kaefer`.
+
+| Käfer | Lvl | HP | Aussehen | Verhalten | Gebiet |
+| --- | --- | --- | --- | --- | --- |
+| Kullerkäfer | 2 | 55 | klein, glänzend dunkelbraun mit Kupferschimmer, Fächerfühler, schiebt ein Moosbällchen | friedlich; lässt bei einem Treffer das Bällchen fallen, flüchtet kurz, holt es zurück | Moderbruch |
+| Kugelkäfer | 3 | 85 | rund, olivgrün mit hellen Panzerrillen | friedlich; rollt sich bei wenig HP ein (kurz sehr hohe DEF), rollt weg, entrollt sich | Moderbruch |
+| Hornkäfer | 7 | 240 | kastanienrot, großes Nashorn | greift an; Anlauf und Stoß in gerader Linie | Käferwald (später) |
+| Glanzkäfer | 9 | 300 | metallisch grün-golden | friedlich, sehr hohe DEF; fliegt kurz auf | Käferwald (später) |
+| Mooswälzer | 11 | 380 | groß, schwarz mit Moosflecken, riesiger Ballen | greift an; rollt den Ballen auf dich zu, verlangsamt | Käferwald (später) |
+| **Der Alte Wälzer** | 18 | 7 000 | uralt, Flechten und Pilze auf dem Panzer, Riesenballen | Boss: mit Ballen weniger Schaden; bei halber HP zerplatzt der Ballen, Kullerkäfer krabbeln heraus, er wird schneller | Käferwald, etwa alle 2 Stunden |
+
+Beute (Entwurf): je Art ein Material (Moosbällchen, Panzerschale, Käferhorn, Glanzflügel,
+Wälzerballen), Chitinsplitter für alle; Chitinschild (Schild, auch für Novices) vom Kugelkäfer 0,5 %,
+Hornhelm vom Hornkäfer 1 %, Wälzerhelm vom Alten Wälzer 3 %; je Art ein Kern (sehr selten).
+
+### Grundregeln für später: Waffenarten und Elemente
+Wie in Ragnarok soll nicht jede Waffe gegen jeden Gegner gleich gut sein:
+
+- **Waffenart gegen Gegnerart:** Wuchtwaffen (Keule, Streitkolben) knacken Panzer besser,
+  Stichwaffen (Dolch) tun sich schwer; gegen weiche Gegner (Glibber, Raupen) ist es umgekehrt.
+  Jede Familie bekommt dafür eine Art bzw. Größe, jede Waffenart eine Tabelle mit Faktoren.
+- **Elemente:** Jeder Gegner hat ein Element (z. B. Erde, Wasser, Feuer, Wind, Gift, Geist) mit
+  Stärken und Schwächen. Zauber und später Waffen-Verzauberungen tragen ein Element; der Schaden
+  richtet sich nach einer Elementtabelle. Beispiele: Glutglibber (Feuer) schwach gegen Wasser,
+  Käfer eher Erde, Pilze Erde/Gift, Nebelglibber Geist.
+- Noch nicht gebaut – beim Entwerfen neuer Gegner aber schon Art und Element mitdenken.
+
 ## Was noch zu klären ist
 
 - ~~Welche Gegner zuerst?~~ Glibber sind im Spiel; als Nächstes der Strohwicht (macht den
