@@ -113,6 +113,8 @@ export interface MapData {
   outside: Outside;
   /** Ummauert: Die Kamera zeigt nicht über den Kartenrand hinaus (Stadt) */
   walled?: boolean;
+  /** Gemauerter Bach: Mittellinie (Punkte von West nach Ost) und halbe Wasserbreite */
+  stream?: { pts: [number, number][]; half: number };
 }
 
 export function idx(map: { width: number }, x: number, y: number): number {

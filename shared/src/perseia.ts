@@ -11,6 +11,8 @@ const W = 72;
 const H = 72;
 /** Ausschnitt der fertigen Karte im Entwurfsraster: genau die Mauer samt Türmen */
 export const PERSEIA_CROP = { x: 4, y: 3, w: 64, h: 61 };
+/** Halbe Breite des Wassers zwischen den Kaimauern (Mitte bis Mauer) */
+export const STREAM_HALF = 1.35;
 /** Torbogen des Südtors in Kartenkoordinaten (nach dem Zuschnitt) */
 export const PERSEIA_GATE = { x0: 26, y0: 59, x1: 29, y1: 60 };
 
@@ -134,7 +136,8 @@ export function generatePerseia(seed = 1907): MapData {
     for (let x = 0; x <= W; x++) {
       let h = 0;
       const around = [cellAt(x - 1, y - 1), cellAt(x, y - 1), cellAt(x - 1, y), cellAt(x, y)];
-      if (around.every((g) => g === Ground.Water)) h = -0.9;
+      // Bachbett: weich nach der Mittellinie vertieft (die Kaimauern stehen bei STREAM_HALF), unter Brücken nicht
+      if (Math.abs(y - bachY(x)) < 1.05 && !around.includes(Ground.Cobble)) h = -0.9;
       if (x >= TERRACE[0] && x <= TERRACE[2] + 1 && y >= TERRACE[1] && y <= TERRACE[3] + 1) h = TERRACE_H;
       heights[y * (W + 1) + x] = h;
     }
@@ -265,6 +268,8 @@ function crop(m: MapData): MapData {
     playerSpawn: shift(m.playerSpawn),
     exits: [{ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, to: 'lichtung', tx: 31, ty: 1, dir: 0 }],
     walled: true,
+    // Mittellinie des Moosbachs in Kartenkoordinaten, für Kaimauern und Wasser
+    stream: { half: STREAM_HALF, pts: [...Array(Math.round((w + 16) / 0.5) + 1).keys()].map((i): [number, number] => { const x = -8 + i * 0.5; return [x, bachY(x + ox) - oy]; }) },
     outside: {
       ground: Ground.Grass,
       zones: [

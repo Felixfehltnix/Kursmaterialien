@@ -18,6 +18,28 @@ const CORPSE_FADE_FROM = 1700;
 const CORPSE_FADE_MS = 800;
 const sheetCache = new Map<string, THREE.Texture>();
 
+/**
+ * Sprites sind zur Kamera gekippt; bei schräger Kamera lehnt sich ihr oberer Teil nach hinten und
+ * würde in Mauern, Stufen oder Geländer eintauchen. Deshalb bekommt die ganze Figur für die
+ * Tiefenprüfung eine Tiefe: die eines Punkts senkrecht über den Füßen auf halber Körperhöhe.
+ * Steht sie vor etwas, ist sie ganz zu sehen, steht sie dahinter, wird sie ganz verdeckt.
+ */
+function footDepth(mat: THREE.SpriteMaterial): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      'gl_Position = projectionMatrix * mvPosition;',
+      `gl_Position = projectionMatrix * mvPosition;
+      // Punkt senkrecht über den Füßen auf halber Höhe der Figur (höchstens 0,9 m)
+      float figH = length( modelMatrix[ 1 ].xyz ) * ( 1.0 - center.y );
+      vec4 footMv = modelViewMatrix[ 3 ] + viewMatrix * vec4( 0.0, min( 0.9, 0.45 * figH ), 0.0, 0.0 );
+      footMv.z += 0.15;
+      vec4 footClip = projectionMatrix * footMv;
+      gl_Position.z = footClip.z / footClip.w * gl_Position.w;`,
+    );
+  };
+  mat.customProgramCacheKey = () => 'footDepth';
+}
+
 function sheetTexture(key: string, make: () => SpriteSheet): { tex: THREE.Texture; sheet: SpriteSheet } {
   const sheet = make();
   let base = sheetCache.get(key);
@@ -110,6 +132,7 @@ export class EntityView {
     }
     // Gegner dürfen beim Verschwinden verblassen, daher eine niedrige Alphaschwelle
     const mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, alphaTest: this.monster ? 0.02 : 0.5 });
+    footDepth(mat);
     this.sprite = new THREE.Sprite(mat);
     if (this.monCanvas) {
       const fr = monsterFrame(this.monster!);

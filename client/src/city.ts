@@ -536,3 +536,97 @@ export function buildStructures(list: Structure[], heightAt: Height): THREE.Grou
   }
   return P.finish();
 }
+
+// ---------------------------------------------------------------- Gemauerter Bach
+
+/** Mitte des Bachs bei x (lineare Interpolation zwischen den Punkten) */
+export function streamCenter(pts: [number, number][], x: number): number {
+  if (x <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) {
+    if (x <= pts[i][0]) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+    }
+  }
+  return pts[pts.length - 1][1];
+}
+
+/** Pixeltextur für fließendes Wasser: tiefes Blau in der Mitte, hellere Ränder, Glanzstriche. */
+function waterTexture(): THREE.CanvasTexture {
+  const W = 64, H = 24;
+  return pixelTexture(W, H, (g) => {
+    for (let y = 0; y < H; y++) {
+      const e = Math.abs(y - (H - 1) / 2) / ((H - 1) / 2); // 0 Mitte, 1 Rand
+      const r = Math.round(52 + e * 30), gg = Math.round(112 + e * 40), b = Math.round(150 + e * 22);
+      g.fillStyle = `rgb(${r},${gg},${b})`;
+      g.fillRect(0, y, W, 1);
+    }
+    // Glanzstriche in Fließrichtung, versetzt
+    let s = 7;
+    const rnd = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 26; k++) {
+      const y = 2 + Math.floor(rnd() * (H - 4)), x = Math.floor(rnd() * W), len = 2 + Math.floor(rnd() * 5);
+      g.fillStyle = rnd() > 0.35 ? 'rgba(200,232,240,0.75)' : 'rgba(255,255,255,0.9)';
+      for (let i = 0; i < len; i++) g.fillRect((x + i) % W, y, 1, 1);
+    }
+    // heller Saum an der Mauer
+    g.fillStyle = 'rgba(214,236,236,0.8)';
+    for (let x = 0; x < W; x++) {
+      if ((x * 7) % 5 < 3) g.fillRect(x, 0, 1, 1);
+      if ((x * 3) % 5 < 3) g.fillRect(x, H - 1, 1, 1);
+    }
+  });
+}
+
+/**
+ * Kanal: Kaimauern aus Stein folgen der geschwungenen Mittellinie (unter Brücken ausgespart),
+ * dazwischen ein Wasserband mit fließender Pixeltextur. Gibt die Textur zum Animieren zurück.
+ */
+export function buildCanal(stream: { pts: [number, number][]; half: number }, width: number, waterLevel: number, bridges: Structure[]): { group: THREE.Group; tex: THREE.Texture } {
+  const P = new Parts();
+  const { pts, half } = stream;
+  const underBridge = (x: number): boolean => bridges.some((b) => x > b.x - 0.35 && x < b.x + b.w + 0.35);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    const mx = (x0 + x1) / 2;
+    if (mx < 1.5 || mx > width - 1.5 || underBridge(mx)) continue;
+    const len = Math.hypot(x1 - x0, y1 - y0) + 0.04;
+    const ang = Math.atan2(-(y1 - y0), x1 - x0);
+    const nx = -(y1 - y0) / len, ny = (x1 - x0) / len; // Normale (nach Süden positiv)
+    for (const side of [-1, 1]) {
+      const off = half + 0.13;
+      const cx = mx + nx * off * side, cz = (y0 + y1) / 2 + ny * off * side;
+      P.box((i + (side > 0 ? 1 : 0)) % 3 ? 'stone' : 'stoneDark', cx, -0.42, cz, len, 1.08, 0.26, ang);
+      P.box('stoneLight', cx, 0.15, cz, len, 0.07, 0.36, ang);
+    }
+  }
+  const group = P.finish();
+  // Wasserband entlang der Kurve
+  const tex = waterTexture();
+  tex.wrapS = THREE.RepeatWrapping;
+  const pos: number[] = [], uv: number[] = [], index: number[] = [];
+  let u = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x, y] = pts[i];
+    const [ax, ay] = pts[Math.max(0, i - 1)], [bx, by] = pts[Math.min(pts.length - 1, i + 1)];
+    const l = Math.hypot(bx - ax, by - ay) || 1;
+    const nx = -(by - ay) / l, ny = (bx - ax) / l;
+    if (i > 0) u += Math.hypot(x - pts[i - 1][0], y - pts[i - 1][1]) / 4;
+    const w = half + 0.05;
+    pos.push(x - nx * w, waterLevel, y - ny * w, x + nx * w, waterLevel, y + ny * w);
+    uv.push(u, 1, u, 0);
+    if (i > 0) {
+      const a = (i - 1) * 2;
+      index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  const water = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, opacity: 0.92, roughness: 0.25, metalness: 0.05, side: THREE.DoubleSide }));
+  water.receiveShadow = true;
+  group.add(water);
+  return { group, tex };
+}

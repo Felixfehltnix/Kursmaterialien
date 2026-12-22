@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
-import { buildStructures } from './city.js';
+import { buildCanal, buildStructures, streamCenter } from './city.js';
 import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
 
 const PX = 16; // Texturpixel pro Zelle
@@ -78,7 +78,14 @@ export class World {
     this.group.add(this.buildOutside());
     this.buildTrees();
     this.buildDecorations();
-    this.water = this.buildWater();
+    // Gemauerter Bach (Stadt) statt einer Wasserfläche über den ganzen Bereich
+    this.flow = null;
+    if (map.stream) {
+      const canal = buildCanal(map.stream, map.width, map.waterLevel, map.structures.filter((s) => s.kind === 'bridge'));
+      this.flow = canal.tex;
+      this.water = null;
+      this.group.add(canal.group);
+    } else this.water = this.buildWater();
     if (map.shop) {
       // Obststand: Mitte der Zelle, etwas nach Süden versetzt
       const stand = buildFruitStand();
@@ -95,6 +102,9 @@ export class World {
       this.group.add(city);
     }
   }
+
+  /** Textur des fließenden Wassers im Kanal (wird verschoben) */
+  private flow: THREE.Texture | null = null;
 
   /** Bauteile, die durchscheinend werden, wenn die eigene Figur darunter steht (Torsturz) */
   private faders: THREE.Object3D[] = [];
@@ -174,6 +184,8 @@ export class World {
   }
 
   update(time: number): void {
+    // Strömung von West nach Ost
+    if (this.flow) this.flow.offset.x = -time * 0.00012;
     if (this.water) {
       const m = this.water.material as THREE.MeshStandardMaterial;
       m.opacity = 0.72 + Math.sin(time * 0.0012) * 0.04;
@@ -222,7 +234,7 @@ export class World {
 
   /** Malt die Bodentextur Pixel für Pixel; Ränder zwischen Bodenarten werden unregelmäßig. */
   private paintGround(): HTMLCanvasElement {
-    const { width: w, height: h, ground } = this.map;
+    const { width: w, height: h, ground, stream } = this.map;
     const canvas = document.createElement('canvas');
     canvas.width = w * PX;
     canvas.height = h * PX;
@@ -241,7 +253,12 @@ export class World {
         // Unregelmäßige Grenzen: leicht verschobene Abfrage
         const jx = (valueNoise(wx * 2.2, wy * 2.2, 7) - 0.5) * 0.9;
         const jy = (valueNoise(wx * 2.2 + 50, wy * 2.2, 7) - 0.5) * 0.9;
-        const g = groundAt(wx + jx, wy + jy);
+        let g = groundAt(wx + jx, wy + jy);
+        // am Kanal: Wasserzellen außerhalb der Kaimauer sind Ufer (Gras), im Kanal immer Wasser
+        if (stream) {
+          const d = Math.abs(wy - streamCenter(stream.pts, wx));
+          if (g === Ground.Water && d > stream.half + 0.25) g = Ground.Grass;
+        }
         const base = GROUND_COLORS[g];
         const n = hash2(px, py, 3);
         const broad = valueNoise(wx * 0.35, wy * 0.35, 11);
