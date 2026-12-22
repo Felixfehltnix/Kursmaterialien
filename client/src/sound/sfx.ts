@@ -153,8 +153,12 @@ const RECIPES = {
     hiss(c, { type: 'highpass', f0: 2000, at: 0.05, vol: 0.06, attack: 0.05, decay: 0.3 });
   },
   kokonPulse: (c: Ctx) => {
-    tone(c, { f0: 70, f1: 55, vol: 0.25, attack: 0.03, decay: 0.2 });
-    tone(c, { f0: 70, f1: 55, at: 0.22, vol: 0.15, attack: 0.03, decay: 0.18 });
+    // Herzschlag: zwei Schläge, tief mit Oberton und weichem Pochen (auch auf kleinen Lautsprechern hörbar)
+    for (const [at, k] of [[0, 1], [0.24, 0.65]] as const) {
+      tone(c, { f0: 75, f1: 52, at, vol: 0.5 * k, attack: 0.02, decay: 0.22 });
+      tone(c, { type: 'triangle', f0: 150, f1: 105, at, vol: 0.28 * k, attack: 0.015, decay: 0.16 });
+      hiss(c, { type: 'lowpass', f0: 420, f1: 180, at, vol: 0.3 * k, attack: 0.01, decay: 0.12 });
+    }
   },
   falterFlutter: (c: Ctx) => {
     for (let i = 0; i < 6; i++) hiss(c, { type: 'lowpass', f0: 900, at: i * 0.055, vol: 0.24, attack: 0.008, decay: 0.03 });
