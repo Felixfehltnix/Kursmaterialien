@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMERGE_MS, Ground, MONSTER_DEFS, type SelfState, type ServerMessage, isWalkable } from '../shared/src/index.js';
+import { ALL_SPAWNS, EMERGE_MS, Ground, MONSTER_DEFS, type SelfState, type ServerMessage, isWalkable } from '../shared/src/index.js';
 import { Game, RESPAWN_PROTECT_MS } from '../server/src/game.js';
 
 interface Ent { id: number; kind: string; x: number; y: number; hp: number; maxHp: number; dead: boolean; mon?: { def: { id: string }; target: number | null; home: [number, number] } }
@@ -8,7 +8,8 @@ function setup(rand = (): number => 0.5): { game: Game; clock: { t: number }; in
   const clock = { t: 1000 };
   let s = 12345;
   const r = rand === undefined ? (): number => (s = (s * 16807) % 2147483647) / 2147483647 : rand;
-  const game = new Game(1907, () => clock.t, r);
+  // alle Gegner auf einer Karte, damit jede Mechanik prüfbar bleibt (die Lichtung hat nur Anfänger)
+  const game = new Game(1907, () => clock.t, r, 'lichtung', ALL_SPAWNS);
   const inbox: ServerMessage[] = [];
   const id = game.join({ send: (m) => inbox.push(m) }, { name: 'Test' });
   const ents = (): Ent[] => [...(game as unknown as { entities: Map<number, Ent> }).entities.values()];
@@ -42,6 +43,20 @@ function placeNext(game: Game, id: number, m: Ent): void {
 }
 /** Gegner festhalten (kein Herumhüpfen), damit Tests nicht vom Zufall abhängen. */
 const hold = (m: Ent): void => void ((m.mon as unknown as { nextMoveAt: number }).nextMoveAt = Infinity);
+
+describe('Gegner auf der Lichtung', () => {
+  it('am Anfang nur Level 1–3, dazu drei Moosglibber (Level 5) und drei Kokons', () => {
+    const game = new Game(1907, () => 1000, () => 0.5);
+    const mons = [...(game as unknown as { entities: Map<number, Ent> }).entities.values()].filter((e) => e.kind === 'monster');
+    const count = (id: string): number => mons.filter((m) => m.mon!.def.id === id).length;
+    expect(count('glibber')).toBe(10);
+    expect(count('stachelraupe')).toBe(9);
+    expect(count('moosglibber')).toBe(3);
+    expect(count('seidenkokon')).toBe(3);
+    expect(mons).toHaveLength(25);
+    for (const m of mons) expect(MONSTER_DEFS[m.mon!.def.id].level).toBeLessThanOrEqual(5);
+  });
+});
 
 describe('Gegner auf der Karte', () => {
   it('tauchen in der richtigen Zahl und im richtigen Lebensraum auf', () => {

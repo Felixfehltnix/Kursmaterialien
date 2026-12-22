@@ -113,6 +113,8 @@ export interface MapData {
   npcs: NpcSpot[];
   /** Gibt es hier Gegner? (in der Stadt nicht) */
   monsters: boolean;
+  /** Welche Gegner hier wie oft leben (Kennung → Anzahl); sie kommen nach dem Umfallen wieder */
+  spawns?: { id: string; count: number }[];
   outside: Outside;
   /** Ummauert: Die Kamera zeigt nicht über den Kartenrand hinaus (Stadt) */
   walled?: boolean;
@@ -337,6 +339,14 @@ export function generateForestClearing(seed = 1907): MapData {
   }
   map.shop = placeFruitStand(map);
   addCityView(map);
+  // Anfängergebiet: Level 1–3, dazu wenige stärkere Moosglibber und ein paar Kokons.
+  // Die übrigen Gegner kommen später auf andere Karten.
+  map.spawns = [
+    { id: 'glibber', count: 10 },
+    { id: 'stachelraupe', count: 9 },
+    { id: 'moosglibber', count: 3 },
+    { id: 'seidenkokon', count: 3 },
+  ];
   return map;
 }
 

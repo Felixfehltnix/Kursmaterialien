@@ -4,6 +4,11 @@ Stand: Das Dropsystem, die Glibber der ersten Welt (Glibber, Moosglibber, Bachgl
 Urglibber) und die Raupen-Familie samt Borstenmutter sind im Spiel. Die übrigen Gegner sind noch Entwurf. Jeder Gegner und jeder neue
 Gegenstand entsteht einzeln, mit Vorschau, wie beim Holzschild.
 
+**Wo wer lebt** legt jede Karte selbst fest (`MapData.spawns`). Die Lichtung am Moosbach ist das
+Anfängergebiet: 10 Glibber (Level 1), 9 Stachelraupen (Level 2), 3 Moosglibber und 3 Seidenkokons
+(beide Level 5). Distelraupe, Rostraupe, Bachglibber, Urglibber und die Borstenmutter warten auf
+eigene Karten; ihre Mechaniken sind fertig und getestet.
+
 ## Dropsystem
 
 - **Jeder Gegner hat seine eigene, kleine Droptabelle** mit 4 bis 7 Einträgen. Kein Gegner kann

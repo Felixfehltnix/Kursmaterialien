@@ -219,6 +219,8 @@ export class Game {
     private readonly now: () => number = Date.now,
     private readonly rand: () => number = Math.random,
     mapId = 'lichtung',
+    /** Andere Gegnerliste als die der Karte (für Tests) */
+    spawns?: { id: string; count: number }[],
   ) {
     this.seed = seed;
     this.map = generateMap(mapId, seed);
@@ -260,7 +262,7 @@ export class Game {
     }
     if (this.map.monsters) {
       this.findHabitats();
-      for (const def of Object.values(MONSTER_DEFS)) for (let i = 0; i < def.count; i++) this.spawnMonster(def.id);
+      for (const s of spawns ?? this.map.spawns ?? []) if (MONSTER_DEFS[s.id]) for (let i = 0; i < s.count; i++) this.spawnMonster(s.id);
     }
   }
 

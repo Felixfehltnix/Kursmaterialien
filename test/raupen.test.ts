@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HATCH_MS, MONSTER_DEFS, SPIN_MS, type ServerMessage, isWalkable } from '../shared/src/index.js';
+import { ALL_SPAWNS, HATCH_MS, MONSTER_DEFS, SPIN_MS, type ServerMessage, isWalkable } from '../shared/src/index.js';
 import { Game } from '../server/src/game.js';
 
 interface Mon {
@@ -12,7 +12,8 @@ type G = { entities: Map<number, Mon>; respawns: { defId: string; at: number }[]
 function setup(): { game: Game; g: G; clock: { t: number }; inbox: ServerMessage[]; id: number; me: Mon } {
   const clock = { t: 1000 };
   let s = 11;
-  const game = new Game(1907, () => clock.t, () => (s = (s * 16807) % 2147483647) / 2147483647);
+  // alle Gegner (auch Boss und stärkere Raupen), damit jede Mechanik prüfbar bleibt
+  const game = new Game(1907, () => clock.t, () => (s = (s * 16807) % 2147483647) / 2147483647, 'lichtung', ALL_SPAWNS);
   const inbox: ServerMessage[] = [];
   const id = game.join({ send: (m) => inbox.push(m) }, { name: 'Test' });
   const g = game as unknown as G;

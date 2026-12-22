@@ -34,7 +34,7 @@ export interface MonsterDef {
   exp: { base: number; job: number };
   drops: DropEntry[];
   habitat: Habitat;
-  /** Wie viele gleichzeitig auf der Karte sind */
+  /** Richtwert, wie viele gleichzeitig auf einer Karte leben (wo und wie viele, legt die Karte fest: MapData.spawns) */
   count: number;
   /** Wiederkehr nach dem Umfallen in ms */
   respawnMs: number;
@@ -189,3 +189,8 @@ Object.assign(MONSTER_DEFS, {
 
 /** Ab dieser Entfernung (Zellen) bemerken angriffslustige Gegner eine Figur. */
 export const AGGRO_RANGE = 5;
+
+/** Alle Gegner mit ihrem Richtwert (z. B. für Tests oder eine Karte, auf der alles lebt) */
+export const ALL_SPAWNS: { id: string; count: number }[] = Object.values(MONSTER_DEFS)
+  .filter((d) => d.count > 0)
+  .map((d) => ({ id: d.id, count: d.count }));
