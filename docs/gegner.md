@@ -231,11 +231,14 @@ Käfer krabbelt heraus, schüttelt Krumen ab). Auch sonst graben sie sich ab und
 wandernder Erdhügel mit Krümelspur weiter und tauchen anderswo auf; unter der Erde kann man sie
 nicht treffen. Auf der Flucht graben sie sich gern ein.
 
+**Zusammenhalt:** Greift man einen Käfer an, kommen alle Käfer im Umkreis von 15 Feldern zu Hilfe,
+auch die der anderen Familie (die Bosse ausgenommen). Dafür verfolgen sie bis zu 16 Felder weit.
+
 **Kullerkäfer-Familie** – rollen Ballen:
 
 | Käfer | Lvl | HP | Verhalten | Gebiet |
 | --- | --- | --- | --- | --- |
-| Kullerkäfer | 4 | 120 | friedlich; schiebt ein Moosbällchen, lässt es bei Treffern fallen, flüchtet, holt es zurück | Moderbruch |
+| Kullerkäfer | 4 | 120 | friedlich; schiebt ein Moosbällchen und rollt es im Kampf auf den Angreifer | Moderbruch |
 | Mooswälzer | 10 | 360 | greift an; rollt seinen großen Ballen auf dich zu, verlangsamt | Käferwald (später) |
 | Dornwälzer | 16 | 700 | Ballen voller Dornen und Kletten; Treffer lassen kurz bluten | später |
 | **Der Alte Wälzer** | 24 | 12 000 | Boss: Riesenballen, bei halber HP zerplatzt er, Kullerkäfer krabbeln heraus | Käferwald |

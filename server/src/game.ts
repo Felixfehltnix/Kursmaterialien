@@ -1426,6 +1426,14 @@ export class Game {
   /** Angegriffen (getroffen oder nicht): Angreifer ins Visier nehmen, Artgenossen rufen. */
   private monsterProvoked(t: Entity, m: MonsterData, by: Entity): void {
     if (m.target === null) m.target = by.id;
+    // Gruppenhilfe: alle aus derselben Gruppe in Reichweite (z. B. alle Käfer)
+    const grp = m.def.assistGroup;
+    if (grp) {
+      for (const o of this.entities.values()) {
+        if (o === t || o.dead || !o.mon || o.mon.target !== null || o.mon.def.assistGroup?.group !== grp.group) continue;
+        if (cheb(o.x, o.y, t.x, t.y) <= grp.range) o.mon.target = by.id;
+      }
+    }
     if (!m.def.assist) return;
     for (const o of this.entities.values()) {
       if (o === t || o.dead || !o.mon || o.mon.def.id !== m.def.id || o.mon.target !== null) continue;

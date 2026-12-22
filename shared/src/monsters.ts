@@ -29,6 +29,8 @@ export interface MonsterDef {
   behaviour: Behaviour;
   /** Artgenossen in der Nähe helfen, wenn einer angegriffen wird */
   assist?: boolean;
+  /** Ganze Gruppe hilft (z. B. alle Käfer, egal welche Art), bis zu dieser Entfernung in Feldern */
+  assistGroup?: { group: string; range: number };
   /** Wie weit ein Gegner von zu Hause weg verfolgt, bevor er umkehrt (Zellen) */
   leash: number;
   exp: { base: number; job: number };
@@ -216,27 +218,34 @@ Object.assign(MONSTER_DEFS, {
 
 // Tunnel in Ruhe etwa alle paar Minuten
 const BURROW = { tunnelPerMin: 0.3 };
+// Greift man einen Käfer an, kommen alle Käfer im Umkreis von 15 Feldern zu Hilfe
+const KAEFER_HELP = { group: 'kaefer', range: 15 };
 
 Object.assign(MONSTER_DEFS, {
   // Kullerkäfer-Familie: rollen Ballen
   kullerkaefer: {
+    assistGroup: KAEFER_HELP,
     id: 'kullerkaefer', name: 'Kullerkäfer', level: 4, hp: 120, atk: [12, 16], def: 6, flee: 3, hit: 15,
-    attackDelay: 1800, range: 1, msPerCell: 520, behaviour: 'passive', leash: 8,
+    attackDelay: 1800, range: 1, msPerCell: 520, behaviour: 'passive', leash: 16,
     exp: { base: 18, job: 13 },
     drops: [{ itemId: 'moosbaellchen', chance: p(60) }, { itemId: 'chitinsplitter', chance: p(25) }, { itemId: 'apfel', chance: p(8) }, { itemId: 'fuehlerreif', chance: p(0.5) }, { itemId: 'kullerkern', chance: 1 }],
-    habitat: 'forest', count: 6, respawnMs: 35_000, burrow: BURROW, ballDrop: { fleeMs: 5000 },
+    habitat: 'forest', count: 6, respawnMs: 35_000, burrow: BURROW,
+    // wehrt sich mit seinem Moosbällchen: rollt es aus ein paar Feldern auf den Angreifer
+    ballShot: { everyMs: 5000, range: 4, factor: 1.1 },
   },
   mooswaelzer: {
+    assistGroup: KAEFER_HELP,
     id: 'mooswaelzer', name: 'Mooswälzer', level: 10, hp: 360, atk: [30, 40], def: 14, flee: 4, hit: 36,
-    attackDelay: 2100, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 10,
+    attackDelay: 2100, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 16,
     exp: { base: 75, job: 52 },
     drops: [{ itemId: 'waelzerballen', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'moosbaellchen', chance: p(20) }, { itemId: 'moospanzer', chance: p(0.4) }, { itemId: 'waelzerkern', chance: 1 }],
     habitat: 'forest', count: 4, respawnMs: 50_000, burrow: { ...BURROW, fleeShare: 0.15 },
     ballShot: { everyMs: 6000, range: 6, factor: 1.3, slowMs: 2500 },
   },
   dornwaelzer: {
+    assistGroup: KAEFER_HELP,
     id: 'dornwaelzer', name: 'Dornwälzer', level: 16, hp: 700, atk: [48, 62], def: 18, flee: 5, hit: 52,
-    attackDelay: 2100, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 10,
+    attackDelay: 2100, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 16,
     exp: { base: 210, job: 150 },
     drops: [{ itemId: 'klette', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'dornenschild', chance: p(0.5) }, { itemId: 'dornkern', chance: 1 }],
     habitat: 'forest', count: 4, respawnMs: 60_000, burrow: { ...BURROW, fleeShare: 0.15 },
@@ -244,6 +253,7 @@ Object.assign(MONSTER_DEFS, {
   },
   // Familienboss in zwei Gestalten mit gemeinsamen HP: mit Ballen, dann ohne
   alterwaelzer: {
+    assistGroup: KAEFER_HELP,
     id: 'alterwaelzer', name: 'Der Alte Wälzer', level: 24, hp: 12_000, atk: [80, 105], def: 22, flee: 6, hit: 80,
     attackDelay: 2600, range: 2, msPerCell: 800, behaviour: 'aggressive', leash: 10,
     exp: { base: 4200, job: 2800 }, drops: [],
@@ -252,6 +262,7 @@ Object.assign(MONSTER_DEFS, {
     phase: { atShare: 0.5, into: 'alterwaelzer_wild', kind: 'burst', ms: 1400 },
   },
   alterwaelzer_wild: {
+    assistGroup: KAEFER_HELP,
     id: 'alterwaelzer_wild', name: 'Der Alte Wälzer', level: 24, hp: 12_000, atk: [90, 115], def: 16, flee: 8, hit: 86,
     attackDelay: 1700, range: 1, msPerCell: 520, behaviour: 'aggressive', leash: 10,
     exp: { base: 4200, job: 2800 },
@@ -261,16 +272,18 @@ Object.assign(MONSTER_DEFS, {
   },
   // Kugelkäfer-Familie: rollen sich ein
   kugelkaefer: {
+    assistGroup: KAEFER_HELP,
     id: 'kugelkaefer', name: 'Kugelkäfer', level: 5, hp: 160, atk: [14, 19], def: 10, flee: 2, hit: 18,
-    attackDelay: 2000, range: 1, msPerCell: 700, behaviour: 'passive', leash: 8,
+    attackDelay: 2000, range: 1, msPerCell: 700, behaviour: 'passive', leash: 16,
     exp: { base: 26, job: 18 },
     drops: [{ itemId: 'panzerschale', chance: p(55) }, { itemId: 'chitinsplitter', chance: p(30) }, { itemId: 'chitinschild', chance: p(0.5) }, { itemId: 'kugelkern', chance: 1 }],
     habitat: 'forest', count: 5, respawnMs: 35_000, burrow: BURROW,
     curl: { atShare: 0.35, ms: 3000, damageTaken: 0.2, rollCells: 4 },
   },
   panzerkugler: {
+    assistGroup: KAEFER_HELP,
     id: 'panzerkugler', name: 'Panzerkugler', level: 11, hp: 400, atk: [32, 42], def: 20, flee: 2, hit: 38,
-    attackDelay: 2200, range: 1, msPerCell: 720, behaviour: 'aggressive', leash: 9,
+    attackDelay: 2200, range: 1, msPerCell: 720, behaviour: 'aggressive', leash: 16,
     exp: { base: 85, job: 60 },
     drops: [{ itemId: 'panzerplatte', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'asselhelm', chance: p(0.6) }, { itemId: 'panzerkern', chance: 1 }],
     habitat: 'forest', count: 4, respawnMs: 50_000, burrow: BURROW,
@@ -278,8 +291,9 @@ Object.assign(MONSTER_DEFS, {
     rollCharge: { everyMs: 7000, range: 6, factor: 1.4 },
   },
   steinkugler: {
+    assistGroup: KAEFER_HELP,
     id: 'steinkugler', name: 'Steinkugler', level: 17, hp: 780, atk: [50, 64], def: 30, flee: 1, hit: 50,
-    attackDelay: 2600, range: 1, msPerCell: 950, behaviour: 'passive', leash: 8,
+    attackDelay: 2600, range: 1, msPerCell: 950, behaviour: 'passive', leash: 16,
     exp: { base: 230, job: 165 },
     drops: [{ itemId: 'steinplatte', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'steinpanzer', chance: p(0.4) }, { itemId: 'steinkern', chance: 1 }],
     habitat: 'forest', count: 3, respawnMs: 60_000, burrow: BURROW,
@@ -287,6 +301,7 @@ Object.assign(MONSTER_DEFS, {
     rollCharge: { everyMs: 9000, range: 7, factor: 1.6 },
   },
   kugelkoenig: {
+    assistGroup: KAEFER_HELP,
     id: 'kugelkoenig', name: 'Der Kugelkönig', level: 25, hp: 13_000, atk: [85, 110], def: 34, flee: 2, hit: 84,
     attackDelay: 2600, range: 2, msPerCell: 800, behaviour: 'aggressive', leash: 10,
     exp: { base: 4500, job: 3000 },

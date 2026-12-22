@@ -104,22 +104,45 @@ describe('Käfer', () => {
     expect(inbox.some((m) => m.t === 'form' && m.id === k.id && m.form.burrow === 'under')).toBe(true);
   });
 
-  it('Kullerkäfer lässt bei einem Treffer sein Bällchen fallen, flieht und holt es zurück', () => {
-    const { game, g, clock, id, me } = setup([{ id: 'kullerkaefer', count: 1 }]);
+  it('Kullerkäfer wehrt sich und rollt dabei sein Moosbällchen auf den Angreifer', () => {
+    const { game, g, clock, inbox, id, me } = setup([{ id: 'kullerkaefer', count: 1 }]);
     const k = first(g, 'kullerkaefer');
     k.mon!.def = { ...k.mon!.def, burrow: undefined };
     run(game, clock, 2000);
-    k.walk = null;
-    place(game, me, k, 1);
-    hitUntil(game, clock, id, k, () => !!k.mon!.form.ball);
-    const ball = k.mon!.form.ball!;
-    expect(ball).toBeDefined();
+    place(game, me, k, 3);
     me.player!.target = null;
-    run(game, clock, 2000);
-    expect(k.mon!.target).toBeNull();
-    run(game, clock, 12_000);
+    k.mon!.target = id;
+    k.mon!.shotAt = clock.t;
+    run(game, clock, 50);
+    expect(inbox.some((m) => m.t === 'ballshot' && m.id === k.id)).toBe(true);
+    run(game, clock, 1000);
+    expect(inbox.some((m) => m.t === 'hit' && m.src === k.id && m.skill === 'ballenstoss')).toBe(true);
+    // er flieht nicht, sondern bleibt beim Angreifer und schlägt zurück
+    run(game, clock, 4000);
+    expect(k.mon!.target).toBe(id);
     expect(k.mon!.form.ball).toBeUndefined();
-    expect(Math.max(Math.abs(k.x - ball[0]), Math.abs(k.y - ball[1]))).toBeLessThanOrEqual(1);
+  });
+
+  it('greift man einen Käfer an, kommen alle Käfer im Umkreis von 15 Feldern zu Hilfe – auch andere Arten', () => {
+    const { game, g, clock, id, me } = setup([{ id: 'kullerkaefer', count: 3 }, { id: 'kugelkaefer', count: 3 }]);
+    run(game, clock, 2500);
+    const all = [...g.entities.values()].filter((e) => e.mon);
+    const k = all[0];
+    place(game, me, k, 1);
+    // die anderen: vier in der Nähe (bis 14 Felder), einer weit weg (20 Felder)
+    const others = all.filter((o) => o !== k);
+    others.forEach((o, i) => {
+      o.walk = null;
+      o.mon!.nextMoveAt = Infinity;
+      o.x = k.x - (i === others.length - 1 ? 20 : 3 + i * 3);
+      o.y = k.y;
+      o.mon!.home = [o.x, o.y];
+      o.mon!.def = { ...o.mon!.def, burrow: undefined };
+    });
+    k.mon!.def = { ...k.mon!.def, burrow: undefined };
+    game.handle(id, { t: 'attack', target: k.id });
+    run(game, clock, 150);
+    others.forEach((o, i) => expect(o.mon!.target, `${o.mon!.def.id} #${i}`).toBe(i === others.length - 1 ? null : id));
   });
 
   it('Kugelkäfer rollt sich bei wenig HP ein: kaum Schaden, dann rollt er weg', () => {

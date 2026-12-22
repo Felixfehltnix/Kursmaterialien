@@ -4,7 +4,7 @@
 // Gebaut mit: npm run build:vorschau:kaefer
 
 import { defaultLook } from '../../shared/src/look.js';
-import { KAEFER_KINDS, KAEFER_MONSTERS, ballRadius, buildBall, buildBallBurst, buildKaefer, buildMoosball } from './figure/beetles.js';
+import { KAEFER_KINDS, KAEFER_MONSTERS, ballRadius, buildBall, buildBallBurst, buildKaefer } from './figure/beetles.js';
 import { OX, OY, SH, SW, figureSprite } from './figure/compose.js';
 import { INSECT_MONSTERS } from './figure/insects.js';
 import { MONSTERS, type MonsterAnim, type MonsterDef } from './figure/monsters.js';
@@ -14,7 +14,7 @@ import { type Figure, renderSprite } from './figure/render.js';
 
 interface Info { name: string; level: number; hp: string; behaviour: string; area: string; special: string; loot: string; exp: string; size: string }
 const INFO: Record<string, Info> = {
-  kullerkaefer: { name: 'Kullerkäfer', level: 4, hp: '120', behaviour: 'friedlich, schiebt sein Moosbällchen umher', area: 'Moderbruch, Totholzlichtung', special: 'Lässt bei einem Treffer das Bällchen fallen und flüchtet kurz; holt es danach zurück', loot: 'Moosbällchen 60 % · Chitinsplitter 25 % · Apfel 8 % · Kullerkern 0,01 %', exp: '18 / 13', size: '0,35 m' },
+  kullerkaefer: { name: 'Kullerkäfer', level: 4, hp: '120', behaviour: 'friedlich, schiebt sein Moosbällchen umher', area: 'Moderbruch, Totholzlichtung', special: 'Wehrt sich: rollt sein Moosbällchen aus ein paar Feldern auf den Angreifer und holt es zurück', loot: 'Moosbällchen 60 % · Chitinsplitter 25 % · Apfel 8 % · Kullerkern 0,01 %', exp: '18 / 13', size: '0,35 m' },
   mooswaelzer: { name: 'Mooswälzer', level: 10, hp: '360', behaviour: 'greift an, wer ihm zu nahe kommt', area: 'Käferwald (später)', special: 'Ballenstoß: rollt seinen Ballen in gerader Linie auf dich zu, ein Treffer verlangsamt kurz', loot: 'Wälzerballen 50 % · Chitinsplitter 35 % · Moosbällchen 20 % · Wälzerkern 0,01 %', exp: '75 / 52', size: '0,6 m' },
   dornwaelzer: { name: 'Dornwälzer', level: 16, hp: '700', behaviour: 'greift an', area: 'später', special: 'Klettenballen: rollt einen Ballen voller Dornen; wer getroffen wird, blutet ein paar Sekunden', loot: 'Klette 50 % · Chitinsplitter 35 % · Dornenschild 0,5 % · Dornkern 0,01 %', exp: '210 / 150', size: '0,7 m' },
   alterwaelzer: { name: 'Der Alte Wälzer', level: 24, hp: '12 000', behaviour: 'Familienboss; greift an, wer ihm zu nahe kommt', area: 'Käferwald, etwa alle 2 Stunden', special: 'Mit Ballen nimmt er weniger Schaden und rollt ihn quer über die Lichtung; bei halber HP zerplatzt der Ballen, Kullerkäfer krabbeln heraus, er wird schneller', loot: 'Wälzerballen 100 % (3–5) · Wälzerhelm 3 % · Uralter Kern 0,5 %', exp: '4 200 / 2 800', size: 'etwa 1,1 m, Ballen 1,3 m' },
@@ -64,11 +64,8 @@ const curlOf = (id: string, c: number, spin: number, d: number): HTMLCanvasEleme
 const rollBall = (id: string, s: number): HTMLCanvasElement => cached(`rb|${id}|${s}`, () => buildBall(KAEFER_KINDS[id].ballStyle ?? 'moss', ballRadius(KAEFER_KINDS[id]), s * 0.8), 2, DEFS[id].size);
 const burst = (t: number): HTMLCanvasElement => cached(`burst|${t}`, () => buildBallBurst(ballRadius(KAEFER_KINDS.alterwaelzer), t), 2, BIG);
 const kullerK = KAEFER_KINDS.kullerkaefer, kugelK = KAEFER_KINDS.kugelkaefer;
-/** Kullerkäfer ohne Bällchen (nach dem Fallenlassen). */
-const kullerBare = (anim: MonsterAnim, f: number, d: number): HTMLCanvasElement => cached(`kb|${anim}|${f}|${d}`, () => buildKaefer(kullerK, anim, f, { ball: false }), d);
 /** Kullerkäfer schiebt: das Bällchen dreht sich mit. */
 const kullerPush = (f: number, d: number): HTMLCanvasElement => cached(`kp|${f}|${d}`, () => buildKaefer(kullerK, 'move', f, { ballSpin: f * 0.9 }), d);
-const ballImg = (s: number): HTMLCanvasElement => cached(`ball|${s}`, () => buildMoosball(s * 0.9), 2);
 const curlImg = (c: number, spin: number, d: number): HTMLCanvasElement => cached(`curl|${c}|${spin}|${d}`, () => buildKaefer(kugelK, 'idle', 0, { curl: c, rollSpin: spin * 0.7 }), d);
 const digImg = (id: string, t: number, d = 1): HTMLCanvasElement => cached(`dig|${id}|${t}|${d}`, () => buildKaefer(KAEFER_KINDS[id], 'idle', 0, { dig: t }), d);
 
@@ -238,10 +235,10 @@ strip('tunnel', [
 ]);
 strip('drop', [
   ['Schieben', 'Bällchen rollt mit', (g) => at(g, kullerPush(2, 2), OX - 4, 7)],
-  ['Getroffen', 'lässt los', (g) => { at(g, ballImg(0), OX + 18, 5); at(g, kullerBare('hurt', 0, 2), OX - 8, 7); }],
-  ['Flucht', 'ein paar Felder weg', (g) => { at(g, ballImg(0), OX + 26, 5); at(g, kullerBare('move', 2, 6), OX - 14, 7); }],
-  ['Zurück', 'holt sein Bällchen', (g) => { at(g, ballImg(0), OX + 18, 5); at(g, kullerBare('move', 4, 2), OX - 8, 7); }],
-  ['Weiter', 'schiebt wieder', (g) => at(g, kullerPush(0, 2), OX - 4, 7)],
+  ['Ausholen', 'Kopf runter', (g) => at(g, sprite('kullerkaefer', 'attack', 1, 2), OX - 4, 7)],
+  ['Stoß', 'das Bällchen rollt los', (g) => { at(g, bare('kullerkaefer', 'attack', 2, 2), OX - 16, 7); at(g, rollBall('kullerkaefer', 2), OX + 14, 5); }],
+  ['Treffer', 'beim Angreifer', (g) => { at(g, bare('kullerkaefer', 'idle', 0, 2), OX - 24, 7); at(g, rollBall('kullerkaefer', 5), OX + 30, 5); }],
+  ['Zurück', 'rollt wieder heran', (g) => at(g, kullerPush(0, 2), OX - 4, 7)],
 ]);
 strip('curl', [
   ['Wenig HP', 'zuckt zusammen', (g) => at(g, sprite('kugelkaefer', 'hurt', 0, 1), OX, 9)],
@@ -307,25 +304,19 @@ const drawTunnel = loop('tunnel-anim', 220, 76, (g, t) => {
   } else put(g, sprite('kullerkaefer', 'idle', frameAt('kullerkaefer', 'idle', t), 1), xb, y, 10);
 });
 
-const drawDrop = loop('drop-anim', 200, 76, (g, t) => {
-  // schieben → getroffen → Flucht → zurück → weiter schieben
-  const [ph, k] = phase(t, [2200, 500, 1400, 1600, 1600]);
-  const y = 66, bx = 120;
-  if (ph === 0) put(g, kullerPush(frameAt('kullerkaefer', 'move', t), 2), 50 + k * 66, y, 7);
+const drawDrop = loop('drop-anim', 220, 100, (g, t) => {
+  // schieben → Stoß: das Bällchen rollt zur Figur → es rollt zurück → weiter schieben
+  const [ph, k] = phase(t, [1600, 800, 800, 1200]);
+  const y = 90, px = 190, kx = 70;
+  playerAt(g, px, y, ph === 1 && k > 0.85);
+  if (ph === 0) put(g, kullerPush(frameAt('kullerkaefer', 'move', t), 2), 30 + k * 40, y, 10);
   else if (ph === 1) {
-    put(g, ballImg(0), bx, y, 5);
-    put(g, kullerBare('hurt', k < 0.5 ? 0 : 1, 2), 98 - k * 6, y, 7);
-    if (k < 0.4) {
-      g.fillStyle = '#fff3c4';
-      g.fillRect(104, 48, 3, 3);
-    }
+    put(g, bare('kullerkaefer', 'attack', Math.min(3, Math.floor(k * 5)), 2), kx, y, 10);
+    put(g, rollBall('kullerkaefer', Math.floor(k * 10)), kx + 22 + k * 80, y, 5);
   } else if (ph === 2) {
-    put(g, ballImg(0), bx, y, 5);
-    put(g, kullerBare('move', frameAt('kullerkaefer', 'move', t), 6), 92 - k * 70, y, 7);
-  } else if (ph === 3) {
-    put(g, ballImg(0), bx, y, 5);
-    put(g, kullerBare('move', frameAt('kullerkaefer', 'move', t), 2), 22 + k * 76, y, 7);
-  } else put(g, kullerPush(frameAt('kullerkaefer', 'move', t), 2), 98 + k * 40 - 22, y, 7);
+    put(g, bare('kullerkaefer', 'idle', 0, 2), kx, y, 10);
+    put(g, rollBall('kullerkaefer', Math.floor((1 - k) * 10)), kx + 102 - k * 80, y, 5);
+  } else put(g, sprite('kullerkaefer', 'idle', frameAt('kullerkaefer', 'idle', t), 2), kx, y, 10);
 });
 
 const drawCurl = loop('curl-anim', 200, 76, (g, t) => {
