@@ -1,7 +1,7 @@
 // Info-Dialog zu einem Gegenstand (Rechtsklick im Inventar oder in einer Ladenliste):
 // großes Symbol, Name und Art, eine kurze Geschichte und die Werte aus dem Katalog.
 
-import { ITEMS, LORE, SLOT_LABELS, STAT_LABELS, type StatKey, formatGambila, isTwoHanded, slotsFor } from '../../shared/src/index.js';
+import { ITEMS, LABELS, LORE, SLOT_LABELS, STAT_LABELS, type StatKey, WEAPON_DELAY, formatGambila, isTwoHanded, slotsFor } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
 
 const KIND: Record<string, string> = {
@@ -44,14 +44,25 @@ export function showItemInfo(itemId: string, x: number, y: number, price?: numbe
   const box = ensure();
   const rows: [string, string][] = [];
   const slots = slotsFor(d);
+  const weapon = 'weapon' in d.icon ? d.icon.weapon : null;
+  if (weapon) {
+    rows.push(['Waffenart', `${LABELS.weapon[weapon]}, ${isTwoHanded(itemId) ? 'zweihändig' : 'einhändig'}`]);
+    rows.push(['ATK', String(d.atk ?? 0)]);
+    // Grundtempo der Waffe; AGI und DEX der Figur machen es noch schneller
+    const base = WEAPON_DELAY[weapon];
+    const pace = base <= 55 ? 'schnell' : base <= 70 ? 'mittel' : 'langsam';
+    rows.push(['Angriffstempo', `${pace} · ${((base * 20) / 1000).toLocaleString('de-DE', { maximumFractionDigits: 2 })} s je Schlag`]);
+    rows.push(['Reichweite', weapon === 'bow' ? 'Fernkampf' : '1 Feld']);
+  }
   if (slots.length) rows.push(['Platz', slots.map((s) => SLOT_LABELS[s]).join(' oder ')]);
-  if (d.atk) rows.push(['ATK', String(d.atk)]);
   if (d.def) rows.push(['DEF', String(d.def)]);
-  for (const [k, v] of Object.entries(d.bonus ?? {})) rows.push([STAT_LABELS[k as StatKey].short, `+${v}`]);
+  for (const [k, v] of Object.entries(d.bonus ?? {})) rows.push([`${STAT_LABELS[k as StatKey].short} (${STAT_LABELS[k as StatKey].name})`, `+${v}`]);
   if (d.maxHp) rows.push(['Max. HP', `+${d.maxHp}`]);
   if (d.heal) rows.push(['Heilt', `${d.heal} HP`]);
   if (d.healSp) rows.push(['Gibt zurück', `${d.healSp} SP`]);
-  if (d.kind === 'weapon') rows.push(['Hände', isTwoHanded(itemId) ? 'beide' : 'eine']);
+  if (slots.length) rows.push(['Tragbar für', 'alle Klassen']);
+  if (d.kind === 'etc') rows.push(['Verwendung', 'Material zum Verkaufen']);
+  if (d.stack) rows.push(['Stapelbar', 'ja']);
   rows.push(['Gewicht', String(d.weight)]);
   if (price !== undefined) rows.push(['Preis', `${formatGambila(price)} G`]);
   if (d.sell) rows.push(['Händler zahlen', `${formatGambila(d.sell)} G`]);
