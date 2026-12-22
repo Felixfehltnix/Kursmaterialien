@@ -82,7 +82,7 @@ function materials(look: Look): Record<string, Material> {
     pilzStem: mk([40, 34, 86], { edge: true }), pilzStemShade: mk([36, 26, 72]),
     sporeDust: mk([50, 52, 84]), poisonDust: mk([96, 64, 52], { shine: true }), glowBlue: mk([196, 80, 70], { shine: true }), glowPale: mk([190, 70, 88], { shine: true }),
     root: mk([28, 36, 30], { edge: true }), rootLight: mk([32, 34, 44]), morel: mk([34, 40, 38], { edge: true }), morelPit: mk([30, 40, 18]),
-    myzel: mk([40, 18, 90], { shine: true }), myzelShade: mk([38, 14, 72]), sack: mk([36, 30, 62], { edge: true }), sackShade: mk([32, 28, 48]),
+    myzel: mk([40, 18, 90], { shine: true }), kingCap: mk([2, 72, 46], { shine: true, edge: true }), kingRoot: mk([24, 30, 18], { edge: true }), kingRootLight: mk([28, 30, 30]), kingSpot: mk([40, 30, 94]), myzelShade: mk([38, 14, 72]), sack: mk([36, 30, 62], { edge: true }), sackShade: mk([32, 28, 48]),
   };
 }
 
@@ -468,7 +468,7 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
     const ez = 0.5 + 7.1 * Math.sqrt(Math.max(0, 1 - (PR.eyeX / 6.9) ** 2 - ((PR.eyeY - 69.5) / 7.5) ** 2)) - 0.9;
     for (const sx of [-1, 1]) eyes.push({ p: Hd(sx * PR.eyeX, PR.eyeY, ez), c: skullC });
   }
-  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' || look.top === 'pilzhut' || look.top === 'giftlingskappe' };
+  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' || look.top === 'pilzhut' || look.top === 'giftlingskappe' || look.top === 'myzelkrone' };
   const hb = HAIR_BUILD[look.hair] ?? HAIR_BUILD.spiky;
   if (part === 'head' || part === 'headfull') {
     hb.front(k);
@@ -943,20 +943,45 @@ const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
   // Myzelkrone (Myzelkönig): Reif aus verflochtenen weißen Pilzfäden, darauf fünf kleine
   // Fliegenpilze, der mittlere vorn am größten
   myzelkrone: (k) => {
-    ring(k, 73.4, 8.2, 8.4, -1.1, 1.5 * k.HS, 'myzel');
-    ring(k, 74.8, 8.0, 8.2, -1.1, 0.8 * k.HS, 'myzelShade');
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * TAU;
-      const x = Math.cos(a) * 8.3, z = -1.1 + Math.sin(a) * 8.5;
-      k.chain(k.Hd(x, 72.6, z), k.Hd(x * 1.02, 76.2 + (i % 3), z * 1.02), 0.45 * k.HS, 0.2 * k.HS, 'myzel', k.G());
+    // Reif aus dunklen, verdrehten Wurzeln, durchzogen von blau leuchtendem Myzel
+    const band = (p: Vec3): string => {
+      const l = k.local(p);
+      const a = Math.atan2(l[2] + 1.1, l[0]);
+      // wenige, durchgehende Leuchtadern; sonst dunkle Wurzel mit helleren Strängen
+      const vein = Math.abs(Math.sin(a * 3 + l[1] * 0.55));
+      if (vein < 0.08) return 'glowBlue';
+      return Math.sin(a * 11 + l[1] * 1.8) > 0.6 ? 'kingRootLight' : 'kingRoot';
+    };
+    k.E(k.Hd(0, 73.9, -1.1), [8.6 * k.HS, 2.2 * k.HS, 8.8 * k.HS], band, k.G());
+    // Wurzeldornen: unten breit, nach oben spitz und nach außen gebogen; vorn in der Mitte am höchsten
+    const spikes: [number, number][] = [[90, 11.5], [60, 8.4], [120, 8.4], [30, 6.6], [150, 6.6], [0, 5.6], [180, 5.6], [-35, 5.0], [-145, 5.0], [-90, 5.6]];
+    for (const [deg, h] of spikes) {
+      const a = (deg * Math.PI) / 180;
+      const x = Math.cos(a) * 8.4, z = -1.1 + Math.sin(a) * 8.6;
+      const pts: Vec3[] = [];
+      for (let i = 0; i <= 5; i++) {
+        const t = i / 5, out = 1 + t * t * 0.22;
+        pts.push(k.Hd(x * out, 75.4 + t * h, -1.1 + (z + 1.1) * out));
+      }
+      k.poly(pts, 1.5 * k.HS, 0.22 * k.HS, (p) => (k.local(p)[1] > 75.4 + h * 0.8 ? 'glowPale' : band(p)), k.G());
     }
-    ([[0, 1.7], [-4.6, 1.3], [4.6, 1.3], [-7.2, 1.05], [7.2, 1.05]] as [number, number][]).forEach(([x, s]) => {
-      const z = -1.1 + Math.sqrt(Math.max(0, 1 - (x / 8.4) ** 2)) * 8.5;
-      const g = k.G();
-      k.chain(k.Hd(x, 74.4, z), k.Hd(x, 74.4 + 3 * s, z), 0.8 * s * k.HS, 0.7 * s * k.HS, 'pilzStem', g);
-      k.E(k.Hd(x, 74.4 + 3.6 * s, z), [2.4 * s * k.HS, 1.4 * s * k.HS, 2.4 * s * k.HS], (p) => (Math.sin(p[0] * 2.4) * Math.sin(p[2] * 2.1) > 0.5 ? 'sporeSpot' : 'mushCap'), g, (p) => k.local(p)[1] < 74.4 + 3.2 * s);
-    });
+    // vorn mitten auf dem Reif: ein großer roter Fliegenpilz als Schmuckstück
+    k.chain(k.Hd(0, 73.2, 7.9), k.Hd(0, 76.6, 8.6), 1.3 * k.HS, 1.1 * k.HS, 'pilzStem', k.G());
+    const capC = k.Hd(0, 77.2, 8.8);
+    const g = k.G();
+    k.E(capC, [3.6 * k.HS, 2.4 * k.HS, 3.0 * k.HS], (p) => {
+      const l = sub(p, capC);
+      return Math.sin(l[0] * 3.1 + 0.6) * Math.sin(l[2] * 2.9 + l[1] * 1.7) > 0.55 ? 'kingSpot' : 'kingCap';
+    }, g, (p) => p[1] < capC[1] - 0.2 * k.HS);
+    k.E(capC, [3.4 * k.HS, 0.55 * k.HS, 2.8 * k.HS], 'pilzStemShade', g);
+    // zwei leuchtende Sporen als Edelsteine vorn im Reif
+    for (const deg of [66, 114]) {
+      const a = (deg * Math.PI) / 180;
+      k.S(k.Hd(Math.cos(a) * 9.0, 73.9, -1.1 + Math.sin(a) * 9.2), 1.05 * k.HS, 'glowBlue', k.G());
+    }
   },
+
+
   band: (k) => { ring(k, 73.6, 8.1, 8.3, -1.1, 1.25 * k.HS, 'band'); const g = k.G(); for (const s of [-1, 1]) k.poly([k.Hd(s * 0.8, 73.4, -9.3), k.Hd(s * 2.6, 70, -10.6), k.Hd(s * 3.4, 66.5, -10.4)], 1.2, 0.6, 'band', g); k.S(k.Hd(0, 73.4, -9.4), 1.5, 'band', g); },
   cap: (k) => { const g = k.G(); k.E(k.Hd(0, 74.2, -1.4), [8.6 * k.HS, 5.4 * k.HS, 8.8 * k.HS], 'capCloth', g, (p) => k.local(p)[1] < 73.4); k.E(k.Hd(0, 73.6, 6.6), [5.4 * k.HS, 0.9 * k.HS, 3.4 * k.HS], 'capCloth', g); k.S(k.Hd(0, 79.6, -1.4), 1.2 * k.HS, 'band', g); },
   hat: (k) => { const g = k.G(); k.E(k.Hd(0, 74.4, -1), [12.6 * k.HS, 1.0 * k.HS, 12.6 * k.HS], 'felt', g); k.E(k.Hd(0, 77.6, -1.2), [7.4 * k.HS, 4.8 * k.HS, 7.6 * k.HS], (p) => (k.local(p)[1] < 76.4 ? 'hatband' : 'felt'), g, (p) => k.local(p)[1] < 74.6); k.poly([k.Hd(5.6, 77, -4.8), k.Hd(8.4, 81, -6.8), k.Hd(9.4, 86, -8)], 1.4, 0.4, 'feather', k.G()); },
