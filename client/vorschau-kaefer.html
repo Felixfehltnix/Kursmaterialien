@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Käfer-Familie</title>
+    <title>Kuller- und Kugelkäfer</title>
     <meta name="claude:search" content="Vorschau der Käfer-Familie für ein Browser-Rollenspiel: Kullerkäfer mit Moosbällchen und Kugelkäfer, der sich einrollt, als Pixelfiguren mit Größenvergleich, Ausgraben aus dem Boden, Krabbeln in fünf Richtungen, Angriff, Umkippen auf den Rücken und eine Szene im Totholz. Dazu Werte, Beute und die stärkeren Käfer für später." />
     <style>
       :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
@@ -66,8 +66,8 @@
   </head>
   <body>
     <div class="band"><div class="wrap">
-      <h1>Vorschau: die Käfer-Familie</h1>
-      <p class="muted">Die Kleinen der Familie, die im Moderbruch leben: der Kullerkäfer mit seinem Moosbällchen und der Kugelkäfer, der sich bei Gefahr einrollt. Gerendert mit dem echten Spielcode. Alle Käfer teilen Körperbau und Bewegungen – sechs Beine, Halsschild, Deckflügel –, Farbe, Größe und Panzer unterscheiden sie.</p>
+      <h1>Vorschau: Kullerkäfer und Kugelkäfer</h1>
+      <p class="muted">Zwei Käferfamilien, deren Kleinste im Moderbruch leben: die Kullerkäfer, die Moosbällchen rollen, und die Kugelkäfer, die sich bei Gefahr einrollen. Jede Familie hat ihre eigenen Weiterentwicklungen. Gerendert mit dem echten Spielcode. Alle Käfer teilen Körperbau und Bewegungen – sechs Beine, Halsschild, Deckflügel –, Farbe, Größe und Panzer unterscheiden sie.</p>
       <h2>Im Größenvergleich</h2>
       <p class="muted">Von links: Novice, Glibber und Stachelraupe zum Vergleich, dann Kullerkäfer mit Bällchen, Kugelkäfer und Kugelkäfer eingerollt. Doppelt vergrößert.</p>
       <canvas id="family" aria-label="Kullerkäfer und Kugelkäfer neben Novice, Glibber und Stachelraupe"></canvas>
@@ -76,6 +76,10 @@
       <p class="muted">Glibber fließen aus einer Pfütze zusammen – Käfer graben sich aus dem Boden: Die Erde wölbt sich, der Käfer krabbelt heraus und schüttelt die Krumen ab.</p>
       <div class="meta" id="dig"></div>
       <canvas class="loop" id="dig-anim" aria-label="Ein Kugelkäfer gräbt sich als Endlosschleife aus der Erde"></canvas>
+      <h2>Unter der Erde wandern</h2>
+      <p class="muted">Wie Maulwürfe: Ab und zu gräbt sich ein Käfer ein und zieht als wandernder Erdhügel ein Stück weiter – mit einer Krümelspur hinter sich –, dann taucht er anderswo wieder auf. Unter der Erde kann man ihn nicht treffen. Auf der Flucht gräbt er sich gern ein.</p>
+      <div class="meta" id="tunnel"></div>
+      <canvas class="loop" id="tunnel-anim" aria-label="Kullerkäfer gräbt sich ein, wandert als Erdhügel weiter und taucht anderswo wieder auf"></canvas>
       <h2>Kullerkäfer: Bällchen fallen lassen</h2>
       <p class="muted">Der Kullerkäfer schiebt sein Moosbällchen vor sich her. Wird er getroffen, lässt er es fallen und rennt ein paar Felder weg – danach kehrt er zurück und holt es sich wieder.</p>
       <div class="meta" id="drop"></div>

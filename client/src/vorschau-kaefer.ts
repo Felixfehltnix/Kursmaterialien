@@ -17,11 +17,13 @@ const INFO: Record<string, Info> = {
   kullerkaefer: { name: 'Kullerkäfer', level: 2, hp: '55', behaviour: 'friedlich, schiebt sein Moosbällchen umher', area: 'Moderbruch, Totholzlichtung', special: 'Lässt bei einem Treffer das Bällchen fallen und flüchtet kurz; holt es danach zurück', loot: 'Moosbällchen 60 % · Chitinsplitter 25 % · Apfel 8 % · Kullerkern 0,01 %', exp: '8 / 6', size: '0,35 m' },
   kugelkaefer: { name: 'Kugelkäfer', level: 3, hp: '85', behaviour: 'friedlich, krabbelt bedächtig', area: 'Moderbruch, Totholzlichtung', special: 'Rollt sich bei wenig HP ein (ein paar Sekunden sehr hohe DEF), rollt weg und entrollt sich', loot: 'Panzerschale 55 % · Chitinsplitter 30 % · Chitinschild 0,5 % · Kugelkern 0,01 %', exp: '13 / 9', size: '0,45 m' },
 };
-const LATER: [string, number, string, string][] = [
-  ['Hornkäfer', 7, 'greift an; nimmt Anlauf und stößt in gerader Linie zu', 'Käferhorn · Hornhelm 1 %'],
-  ['Glanzkäfer', 9, 'friedlich, sehr hohe DEF; fliegt kurz auf', 'Glanzflügel'],
-  ['Mooswälzer', 11, 'greift an; rollt seinen großen Ballen auf dich zu, verlangsamt', 'Wälzerballen'],
-  ['Der Alte Wälzer', 18, 'Familienboss: Riesenballen, der bei halber HP zerplatzt – Kullerkäfer krabbeln heraus', 'Wälzerhelm 3 %'],
+const LATER: [string, number, string, string, string][] = [
+  ['Mooswälzer', 8, 'greift an; rollt seinen großen Ballen auf dich zu, verlangsamt', 'Wälzerballen', 'Kuller'],
+  ['Dornwälzer', 13, 'Ballen voller Dornen und Kletten; wer getroffen wird, blutet kurz', 'Klettenballen', 'Kuller'],
+  ['Der Alte Wälzer', 18, 'Familienboss: Riesenballen, der bei halber HP zerplatzt – Kullerkäfer krabbeln heraus', 'Wälzerhelm 3 %', 'Kuller'],
+  ['Panzerkugler', 8, 'rollt sich schon bei Treffern ein; rollt als Angriff auf dich zu', 'Panzerplatte', 'Kugel'],
+  ['Steinkugler', 13, 'Panzer wie Stein, rollt Hänge hinab; sehr hohe DEF, langsam', 'Steinplatte · Chitinschild 1 %', 'Kugel'],
+  ['Der Kugelkönig', 18, 'Familienboss: rollt als riesige Kugel durch die Lichtung, ruft Kugelkäfer, die sich zu Mauern einrollen', 'Königspanzer 3 %', 'Kugel'],
 ];
 const ORDER = Object.keys(INFO);
 let key = 'kullerkaefer';
@@ -166,7 +168,7 @@ document.getElementById('table')!.innerHTML =
     const i = INFO[id];
     return `<tr><td><b>${i.name}</b></td><td>${i.level}</td><td>${i.hp}</td><td>${i.behaviour}</td><td>${i.area}</td><td>${i.special}</td><td>${i.loot}</td><td>${i.exp}</td></tr>`;
   }).join('') +
-  LATER.map(([n, l, b, loot]) => `<tr class="later"><td>${n}</td><td>${l}</td><td>–</td><td>${b}</td><td>Käferwald (später)</td><td>–</td><td>${loot}</td><td>–</td></tr>`).join('') +
+  LATER.map(([n, l, b, loot, fam]) => `<tr class="later"><td>${n} <small>(${fam}käfer-Familie)</small></td><td>${l}</td><td>–</td><td>${b}</td><td>Käferwald (später)</td><td>–</td><td>${loot}</td><td>–</td></tr>`).join('') +
   '</tbody>';
 
 // ---------------------------------------------------------------- Abläufe als Bildreihe und Schleife
@@ -207,6 +209,15 @@ strip('dig', [
   ['Schütteln', 'Erde fällt ab', (g) => at(g, digImg('kugelkaefer', 0.9))],
   ['Bereit', 'krabbelt los', (g) => at(g, sprite('kugelkaefer', 'idle', 0, 1))],
 ]);
+/** Wandernder Erdhügel: der Käfer selbst ist unter der Erde. */
+const moundImg = (id: string, k: number): HTMLCanvasElement => digImg(id, k % 2 ? 0.2 : 0.27);
+strip('tunnel', [
+  ['Eingraben', 'Krumen fliegen', (g) => g.drawImage(digImg('kullerkaefer', 0.7), 0, 65 - OY)],
+  ['Verschwunden', 'nur noch ein Hügel', (g) => g.drawImage(digImg('kullerkaefer', 0.3), 0, 65 - OY)],
+  ['Unterwegs', 'Hügel wandert, Spur bleibt', (g) => { trail(g, 8, 62, 44, 1); g.drawImage(moundImg('kullerkaefer', 0), 0, 65 - OY); }],
+  ['Auftauchen', 'anderswo', (g) => g.drawImage(digImg('kullerkaefer', 0.75), 0, 65 - OY)],
+  ['Weiter', 'krabbelt los', (g) => at(g, sprite('kullerkaefer', 'idle', 0, 1), OX, 10)],
+]);
 strip('drop', [
   ['Schieben', 'Bällchen rollt mit', (g) => at(g, kullerPush(2, 2), OX - 4, 7)],
   ['Getroffen', 'lässt los', (g) => { at(g, ballImg(0), OX + 18, 5); at(g, kullerBare('hurt', 0, 2), OX - 8, 7); }],
@@ -222,6 +233,15 @@ strip('curl', [
   ['Entrollen', 'krabbelt weiter', (g) => at(g, curlImg(0.4, 0, 2), OX, 9)],
 ]);
 
+/** Krümelspur hinter einem wandernden Hügel. */
+function trail(g: CanvasRenderingContext2D, x0: number, y: number, x1: number, alpha: number): void {
+  for (let x = x0; x < x1; x += 3) {
+    g.globalAlpha = alpha * (0.35 + 0.65 * ((x - x0) / Math.max(1, x1 - x0)));
+    g.fillStyle = (x / 3) % 2 ? '#5e4a36' : '#7a6248';
+    g.fillRect(Math.round(x), Math.round(y + (Math.sin(x * 0.7) > 0 ? 1 : 0)), 2, 1);
+  }
+  g.globalAlpha = 1;
+}
 /** Eine Schleifen-Leinwand mit Waldboden; `draw` bekommt Zeit im Ablauf und Leinwandmaße. */
 function loop(id: string, w: number, h: number, draw: (g: CanvasRenderingContext2D, t: number) => void): (t: number) => void {
   const c = document.getElementById(id) as HTMLCanvasElement;
@@ -251,6 +271,22 @@ const drawDig = loop('dig-anim', 160, 76, (g, t) => {
   if (ph === 0) g.drawImage(digImg('kugelkaefer', Math.round(k * 20) / 20), 80 - OX, 66 - OY);
   else if (ph === 1) put(g, sprite('kugelkaefer', 'idle', frameAt('kugelkaefer', 'idle', t), 1), 80, 66, 9);
   else put(g, sprite('kugelkaefer', 'move', frameAt('kugelkaefer', 'move', t), 2), 80 + k * 70, 66, 9);
+});
+
+const drawTunnel = loop('tunnel-anim', 220, 76, (g, t) => {
+  // krabbeln → eingraben → als Hügel wandern → auftauchen → kurz stehen
+  const [ph, k] = phase(t, [1400, 1200, 2600, 1400, 1000]);
+  const y = 66, xa = 50, xb = 170;
+  if (ph === 0) put(g, sprite('kullerkaefer', 'move', frameAt('kullerkaefer', 'move', t), 2), 20 + k * 30, y, 10);
+  else if (ph === 1) g.drawImage(digImg('kullerkaefer', Math.round((1 - k) * 20) / 20), xa - OX, y - OY);
+  else if (ph === 2) {
+    const x = xa + k * (xb - xa);
+    trail(g, xa, y - 3, x - 6, 1);
+    g.drawImage(moundImg('kullerkaefer', Math.floor(t / 140)), Math.round(x - OX), y - OY);
+  } else if (ph === 3) {
+    trail(g, xa, y - 3, xb - 6, 1 - k);
+    g.drawImage(digImg('kullerkaefer', Math.round(k * 20) / 20), xb - OX, y - OY);
+  } else put(g, sprite('kullerkaefer', 'idle', frameAt('kullerkaefer', 'idle', t), 1), xb, y, 10);
 });
 
 const drawDrop = loop('drop-anim', 200, 76, (g, t) => {
@@ -334,6 +370,7 @@ function frame(now: number): void {
   atk.forEach((c, i) => drawCell(c, sprite(key, 'attack', i, 1)));
   hurt.forEach((c, i) => (i < 2 ? drawCell(c, sprite(key, 'hurt', i, 0)) : drawCell(c, sprite(key, 'die', i - 2, 1), key, i === 6 ? 0.55 : 1)));
   drawDig(t);
+  drawTunnel(t);
   drawDrop(t);
   drawCurl(t);
 
@@ -393,6 +430,22 @@ function frame(now: number): void {
     const img = moving ? sprite('kugelkaefer', 'move', frameAt('kugelkaefer', 'move', t + k * 170), d8) : sprite('kugelkaefer', 'idle', frameAt('kugelkaefer', 'idle', t + k * 400), d8);
     items.push([py, () => put(sg, img, px, py, 9)]);
   });
+  // einer wandert wie ein Maulwurf unter der Erde quer über die Lichtung
+  {
+    const [ph, k] = phase(t, [1200, 3600, 1200, 2400]);
+    const ax = lw * 0.35, bx = lw * 0.75, my = lh * 0.68;
+    items.push([my, () => {
+      if (ph === 0) sg.drawImage(digImg('kullerkaefer', Math.round((1 - k) * 20) / 20, 2), Math.round(ax - OX), Math.round(my - OY));
+      else if (ph === 1) {
+        const x = ax + (bx - ax) * k;
+        trail(sg, ax, my - 3, x - 6, 1);
+        sg.drawImage(moundImg('kullerkaefer', Math.floor(t / 140)), Math.round(x - OX), Math.round(my - OY));
+      } else if (ph === 2) {
+        trail(sg, ax, my - 3, bx - 6, 1 - k);
+        sg.drawImage(digImg('kullerkaefer', Math.round(k * 20) / 20, 6), Math.round(bx - OX), Math.round(my - OY));
+      } else put(sg, sprite('kullerkaefer', 'idle', frameAt('kullerkaefer', 'idle', t), 6), bx, my, 10);
+    }]);
+  }
   // einer gräbt sich immer wieder aus
   const dk = (t % 7000) / 7000;
   const dx = lw * 0.42, dy = lh * 0.86;

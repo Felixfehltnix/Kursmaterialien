@@ -23,6 +23,8 @@ export interface KaeferKind {
   /** helle Rillen quer über den Panzer (Kugelkäfer) */
   ridge?: HSL;
   head: HSL;
+  /** Halsschild: dunkler als die Deckflügel, damit der Panzer klar abgesetzt ist */
+  pro: HSL;
   leg: HSL;
   /** Fühler mit Fächerkeule (Kullerkäfer) oder kurz mit Knopf */
   antenna: 'fan' | 'knob';
@@ -32,9 +34,9 @@ export interface KaeferKind {
 
 export const KAEFER_KINDS: Record<string, KaeferKind> = {
   // klein, glänzend dunkelbraun mit kupfernem Schimmer, Fächerfühler – schiebt ein Moosbällchen
-  kullerkaefer: { name: 'Kullerkäfer', level: 2, scale: 1.45, dome: 1.0, shell: [22, 54, 34], seam: [18, 40, 14], head: [20, 40, 22], leg: [20, 30, 17], antenna: 'fan', ball: true },
+  kullerkaefer: { name: 'Kullerkäfer', level: 2, scale: 1.45, dome: 1.0, shell: [24, 58, 38], seam: [16, 40, 12], head: [16, 30, 16], pro: [16, 32, 15], leg: [20, 30, 17], antenna: 'fan', ball: true },
   // rund, dunkles Olivgrün mit hellen Panzerrillen – rollt sich bei Gefahr zur Kugel ein
-  kugelkaefer: { name: 'Kugelkäfer', level: 3, scale: 1.75, dome: 1.3, shell: [80, 30, 40], seam: [84, 26, 24], ridge: [60, 34, 62], head: [74, 24, 38], leg: [70, 20, 24], antenna: 'knob' },
+  kugelkaefer: { name: 'Kugelkäfer', level: 3, scale: 1.75, dome: 1.3, shell: [80, 30, 40], seam: [84, 26, 24], ridge: [60, 34, 62], head: [74, 24, 30], pro: [84, 28, 24], leg: [70, 20, 24], antenna: 'knob' },
 };
 
 /** Haltung eines Käfers in einem Bild. */
@@ -122,26 +124,41 @@ export function buildKaefer(kind: KaeferKind, anim: MonsterAnim, f: number, o: K
   const spin = o.rollSpin ?? 0;
   const shellMat = (p: Vec3): string => {
     const x = p[0], y = p[1] - bodyC[1], z = p[2] - bodyC[2];
-    if (y < -bodyR[1] * 0.55 && curl < 0.5) return 'belly';
+    if (y < -bodyR[1] * 0.62 && curl < 0.5) return 'belly';
     if (kind.ridge) {
-      // Rillen quer zur Längsachse; eingerollt laufen sie rund um die Kugel und drehen sich beim Rollen mit
-      const a = Math.atan2(y, z) + spin;
-      const band = curl > 0.4 ? Math.sin(a * 4.5) : Math.sin((z / bodyR[2]) * 7.5 + 0.6);
-      if (band > 0.72) return 'ridge';
-      if (band < -0.85) return 'seam';
+      // Panzerplatten wie bei einer Assel: jede Platte vorn hell, am hinteren Rand eine dunkle Kante,
+      // unter der die nächste Platte verschwindet. Eingerollt laufen sie rund um die Kugel.
+      const u = curl > 0.4 ? ((Math.atan2(y, z) + spin) / (Math.PI * 2)) * 9 : (z / bodyR[2]) * 3.4 + 3.4;
+      const fr = ((u % 1) + 1) % 1;
+      if (fr < 0.16) return 'seam';
+      if (fr < 0.4) return y > bodyR[1] * 0.3 && Math.abs(x) < 2.4 * K ? 'gloss' : 'ridge';
+      if (curl < 0.5 && y < -bodyR[1] * 0.3) return 'rim';
+      return 'shell';
     }
-    if (Math.abs(x) < 0.45 * K && z < bodyR[2] * 0.9 && curl < 0.6) return 'seam';
+    if (curl < 0.5 && y < -bodyR[1] * 0.32) return 'rim';
+    // Glanzlicht oben vorn auf jedem Deckflügel
+    if (y > bodyR[1] * 0.38 && z > -bodyR[2] * 0.15 && z < bodyR[2] * 0.6 && Math.abs(x) > 0.9 * K && Math.abs(x) < 2.6 * K) return 'gloss';
+    // Naht zwischen den Deckflügeln, daneben je ein heller Grat, dazu feine Längsrillen
+    if (Math.abs(x) < 0.4 * K && z < bodyR[2] * 0.92) return 'seam';
+    if (Math.abs(x) < 0.95 * K && z < bodyR[2] * 0.85 && y > 0) return 'ridge';
+    if (Math.sin(x * (2.4 / K)) > 0.93 && y > -bodyR[1] * 0.1) return 'stria';
     return 'shell';
   };
   const gBody = G();
   E(bodyC, bodyR, shellMat, gBody);
+  // Panzerrand: eine flache Lippe, die rundum etwas über Beine und Bauch ragt
+  if (curl < 0.5) {
+    const rimY = bodyC[1] - bodyR[1] * 0.42;
+    E([0, rimY, bodyC[2]], [bodyR[0] * 1.07, 0.75 * K, bodyR[2] * 1.03], 'rim', gBody);
+  }
 
   // Halsschild und Kopf
   const tuck = curl;
   const proC: Vec3 = [0, lerp(lift + 2.4 * K * dome, bodyC[1], tuck), lerp(Z + 4.1 * K, bodyR[2] * 0.3, tuck)];
   proC[1] += rearLift(proC[2]);
   const proR: Vec3 = [3.6 * K * (1 - tuck * 0.6), 2.3 * K * dome * sq * (1 - tuck * 0.6), 2.3 * K * (1 - tuck * 0.6)];
-  E(proC, proR, 'shellDark', G());
+  const gPro = G();
+  E(proC, proR, (p) => (p[1] - proC[1] < -proR[1] * 0.35 ? 'rim' : Math.abs(p[0]) < 0.3 * K ? 'seam' : p[1] - proC[1] > proR[1] * 0.5 && Math.abs(p[0]) < 1.6 * K && Math.abs(p[0]) > 0.5 * K ? 'proGloss' : 'pro'), gPro);
   const headC: Vec3 = [0, lerp(lift + (hasBall ? 2.9 : 1.9 + (dome - 1) * 2) * K, bodyC[1], tuck), lerp(Z + (6.4 + (dome - 1) * 2.4) * K, bodyR[2] * 0.45, tuck)];
   headC[1] += rearLift(headC[2]);
   const headR = 2.15 * K * (1 - tuck * 0.7);
@@ -288,9 +305,14 @@ export function buildKaefer(kind: KaeferKind, anim: MonsterAnim, f: number, o: K
       shell: mat(kind.shell, { shine: true }),
       shellDark: mat([kind.shell[0], kind.shell[1], kind.shell[2] - 5], { shine: true }),
       seam: mat(kind.seam),
-      ridge: mat(kind.ridge ?? kind.shell, { shine: true }),
+      rim: mat([kind.seam[0], kind.seam[1], kind.seam[2] + 6], { shine: true }),
+      stria: mat([kind.shell[0], kind.shell[1], kind.shell[2] - 7], { shine: true }),
+      ridge: mat(kind.ridge ?? [kind.shell[0], kind.shell[1], kind.shell[2] + 10], { shine: true }),
       belly: mat([kind.leg[0], kind.leg[1], kind.leg[2] + 6]),
       head: mat(kind.head, { shine: true }),
+      pro: mat(kind.pro, { shine: true }),
+      proGloss: mat([kind.pro[0], kind.pro[1], kind.pro[2] + 22], { shine: true }),
+      gloss: mat([kind.shell[0] + 8, kind.shell[1] - 6, kind.shell[2] + 26], { shine: true }),
       leg: mat(kind.leg),
       antennaTip: mat([34, 46, 46]),
       moss: mat([96, 36, 40]),

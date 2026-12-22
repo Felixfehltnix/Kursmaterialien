@@ -221,25 +221,38 @@ sollte.
 | Wanderhut (Kopf oben) | 4 % |
 | Herz des Waldes (Fundstück) | 0,5 % |
 
-### Die Käfer-Familie (Entwurf, Vorschau)
-Alle Käfer teilen den Körperbau – sechs Beine, Halsschild, Deckflügel –; Farbe, Größe, Hörner und
-Panzerform unterscheiden sie. Kennzeichen der Familie ist der Panzer: mehr DEF als Glibber und
-Raupen, dafür kaum Ausweichen. Käfer erscheinen nicht aus dem Nichts, sondern graben sich aus dem
-Boden (Erde wölbt sich, Käfer krabbelt heraus und schüttelt die Krumen ab).
-Vorschau: `npm run build:vorschau:kaefer`.
+### Käfer: Kullerkäfer- und Kugelkäfer-Familie (Entwurf, Vorschau)
+Zwei eigene Familien mit gleichem Körperbau – sechs kurze Beine unter einem echten Panzer
+(glänzende Deckflügel mit Naht, dunkles Halsschild, Rand über den Beinen). Mehr DEF als Glibber und
+Raupen, dafür kaum Ausweichen. Vorschau: `npm run build:vorschau:kaefer`.
 
-| Käfer | Lvl | HP | Aussehen | Verhalten | Gebiet |
-| --- | --- | --- | --- | --- | --- |
-| Kullerkäfer | 2 | 55 | klein, glänzend dunkelbraun mit Kupferschimmer, Fächerfühler, schiebt ein Moosbällchen | friedlich; lässt bei einem Treffer das Bällchen fallen, flüchtet kurz, holt es zurück | Moderbruch |
-| Kugelkäfer | 3 | 85 | rund, olivgrün mit hellen Panzerrillen | friedlich; rollt sich bei wenig HP ein (kurz sehr hohe DEF), rollt weg, entrollt sich | Moderbruch |
-| Hornkäfer | 7 | 240 | kastanienrot, großes Nashorn | greift an; Anlauf und Stoß in gerader Linie | Käferwald (später) |
-| Glanzkäfer | 9 | 300 | metallisch grün-golden | friedlich, sehr hohe DEF; fliegt kurz auf | Käferwald (später) |
-| Mooswälzer | 11 | 380 | groß, schwarz mit Moosflecken, riesiger Ballen | greift an; rollt den Ballen auf dich zu, verlangsamt | Käferwald (später) |
-| **Der Alte Wälzer** | 18 | 7 000 | uralt, Flechten und Pilze auf dem Panzer, Riesenballen | Boss: mit Ballen weniger Schaden; bei halber HP zerplatzt der Ballen, Kullerkäfer krabbeln heraus, er wird schneller | Käferwald, etwa alle 2 Stunden |
+**Graben wie Maulwürfe:** Käfer erscheinen, indem sie sich aus dem Boden graben (Erde wölbt sich,
+Käfer krabbelt heraus, schüttelt Krumen ab). Auch sonst graben sie sich ab und zu ein, ziehen als
+wandernder Erdhügel mit Krümelspur weiter und tauchen anderswo auf; unter der Erde kann man sie
+nicht treffen. Auf der Flucht graben sie sich gern ein.
 
-Beute (Entwurf): je Art ein Material (Moosbällchen, Panzerschale, Käferhorn, Glanzflügel,
-Wälzerballen), Chitinsplitter für alle; Chitinschild (Schild, auch für Novices) vom Kugelkäfer 0,5 %,
-Hornhelm vom Hornkäfer 1 %, Wälzerhelm vom Alten Wälzer 3 %; je Art ein Kern (sehr selten).
+**Kullerkäfer-Familie** – rollen Ballen:
+
+| Käfer | Lvl | HP | Verhalten | Gebiet |
+| --- | --- | --- | --- | --- |
+| Kullerkäfer | 2 | 55 | friedlich; schiebt ein Moosbällchen, lässt es bei Treffern fallen, flüchtet, holt es zurück | Moderbruch |
+| Mooswälzer | 8 | 260 | greift an; rollt seinen großen Ballen auf dich zu, verlangsamt | Käferwald (später) |
+| Dornwälzer | 13 | 520 | Ballen voller Dornen und Kletten; Treffer lassen kurz bluten | später |
+| **Der Alte Wälzer** | 18 | 7 000 | Boss: Riesenballen, bei halber HP zerplatzt er, Kullerkäfer krabbeln heraus | Käferwald |
+
+**Kugelkäfer-Familie** – rollen sich ein:
+
+| Käfer | Lvl | HP | Verhalten | Gebiet |
+| --- | --- | --- | --- | --- |
+| Kugelkäfer | 3 | 85 | friedlich; rollt sich bei wenig HP ein (kurz sehr hohe DEF), rollt weg, entrollt sich | Moderbruch |
+| Panzerkugler | 8 | 280 | rollt sich schon bei Treffern ein; rollt als Angriff auf dich zu | Käferwald (später) |
+| Steinkugler | 13 | 560 | Panzer wie Stein, sehr hohe DEF, langsam | später |
+| **Der Kugelkönig** | 18 | 7 000 | Boss: rollt als riesige Kugel durch die Lichtung, ruft Kugelkäfer, die sich zu Mauern einrollen | Käferwald |
+
+Beute (Entwurf): Moosbällchen, Panzerschale, Wälzerballen, Panzerplatte, Steinplatte, Chitinsplitter;
+Chitinschild (Schild, auch für Novices) vom Kugelkäfer 0,5 %, Wälzerhelm und Königspanzer von den
+Bossen 3 %; je Art ein Kern (sehr selten). Weitere Käfer (Hornkäfer, Glanzkäfer) werden eigene
+Familien.
 
 ### Grundregeln für später: Waffenarten und Elemente
 Wie in Ragnarok soll nicht jede Waffe gegen jeden Gegner gleich gut sein:
