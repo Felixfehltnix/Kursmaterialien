@@ -460,7 +460,7 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
     const ez = 0.5 + 7.1 * Math.sqrt(Math.max(0, 1 - (PR.eyeX / 6.9) ** 2 - ((PR.eyeY - 69.5) / 7.5) ** 2)) - 0.9;
     for (const sx of [-1, 1]) eyes.push({ p: Hd(sx * PR.eyeX, PR.eyeY, ez), c: skullC });
   }
-  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' };
+  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' };
   const hb = HAIR_BUILD[look.hair] ?? HAIR_BUILD.spiky;
   if (part === 'head' || part === 'headfull') {
     hb.front(k);
@@ -943,17 +943,17 @@ const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
   schalenhelm: (k) => {
     const bands = (p: Vec3): string => {
       const l = k.local(p);
-      const u = (l[1] - 72) / 2.6, fr = u - Math.floor(u);
+      const u = (l[1] - 70.8) / 2.3, fr = u - Math.floor(u);
       return fr < 0.18 ? 'shellOliveSeam' : fr < 0.45 ? 'shellOliveRidge' : 'shellOlive';
     };
     const g = k.G();
-    k.E(k.Hd(0, 74.6, -1.1), [9.0 * k.HS, 7.6 * k.HS, 9.3 * k.HS], bands, g, (p) => k.local(p)[1] < 72.2);
+    k.E(k.Hd(0, 72.4, -1.1), [9.2 * k.HS, 6.4 * k.HS, 9.5 * k.HS], bands, g, (p) => k.local(p)[1] < 70.8);
     // kurzer Schirm über der Stirn
-    k.E(k.Hd(0, 72.6, 6.4), [5.6 * k.HS, 0.8 * k.HS, 3.0 * k.HS], 'shellOliveSeam', g, (p) => k.local(p)[2] < 6.2);
+    k.E(k.Hd(0, 71.1, 6.6), [5.6 * k.HS, 0.8 * k.HS, 3.0 * k.HS], 'shellOliveSeam', g, (p) => k.local(p)[2] < 6.4);
     // Knauf oben
-    k.S(k.Hd(0, 82.4, -1.2), 1.5 * k.HS, 'shellOliveRidge', k.G());
+    k.S(k.Hd(0, 78.6, -1.2), 1.1 * k.HS, 'shellOliveRidge', k.G());
     // Lederriemen an den Seiten
-    for (const s of [-1, 1]) k.chain(k.Hd(s * 8.4, 72.6, 0.8), k.Hd(s * 7.4, 66.2, 2.4), 0.7 * k.HS, 0.6 * k.HS, 'leather', k.G());
+    for (const s of [-1, 1]) k.chain(k.Hd(s * 8.5, 71.2, 0.8), k.Hd(s * 7.4, 65.6, 2.4), 0.7 * k.HS, 0.6 * k.HS, 'leather', k.G());
   },
   // Kokonhülle als Kappe: helle Seide mit schräg umlaufenden Fäden, unten ein aufgerissener Rand
   // mit losen Fäden, oben die kleine Spitze des Kokons
