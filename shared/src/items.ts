@@ -93,6 +93,23 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'fluegelschuppe', name: 'Flügelschuppe', kind: 'etc', icon: { shape: 'wingScale' }, weight: 1, stack: true, sell: 22, description: 'Ein Stück Falterflügel mit Augenfleck. Leicht wie Papier.' },
     { id: 'kokonhuelle', name: 'Kokonhülle', kind: 'top', icon: { top: 'kokonkappe' }, def: 1, maxHp: 100, weight: 20, sell: 120, description: 'Die leere Hülle eines Seidenkokons als Kappe. Hält erstaunlich viel aus. Max. HP +100.' },
     { id: 'borstenkrone', name: 'Borstenkrone', kind: 'top', icon: { top: 'borstenkrone' }, def: 3, bonus: { vit: 3 }, weight: 30, sell: 900, description: 'Olivfarbenes Band mit Goldrand, drei Steinen und sieben Stacheln. Von der Dämmerkönigin. VIT +3.' },
+    // Beute der Käfer: Materialien
+    { id: 'moosbaellchen', name: 'Moosbällchen', kind: 'etc', icon: { shape: 'mossBall' }, weight: 1, stack: true, sell: 6, description: 'Ein festes Bällchen aus Moos, das ein Kullerkäfer vor sich hergerollt hat.' },
+    { id: 'chitinsplitter', name: 'Chitinsplitter', kind: 'etc', icon: { shape: 'chitinShard' }, weight: 1, stack: true, sell: 10, description: 'Glänzende, kupferbraune Splitter von einem Käferpanzer. Hart und erstaunlich leicht.' },
+    { id: 'panzerschale', name: 'Panzerschale', kind: 'etc', icon: { shape: 'shellPiece' }, weight: 2, stack: true, sell: 9, description: 'Ein gewölbtes, olivgrünes Schalenstück eines Kugelkäfers mit quer laufenden Platten.' },
+    { id: 'waelzerballen', name: 'Wälzerballen', kind: 'etc', icon: { shape: 'waelzerBall' }, weight: 4, stack: true, sell: 40, description: 'Ein großer, dicht gewickelter Moosballen eines Mooswälzers. Zwischen dem Moos stecken Zweige.' },
+    { id: 'panzerplatte', name: 'Panzerplatte', kind: 'etc', icon: { shape: 'plateBlue' }, weight: 3, stack: true, sell: 45, description: 'Eine stahlblaue Platte vom Rücken eines Panzerkuglers. Klingt wie Metall, wenn man daraufklopft.' },
+    { id: 'klette', name: 'Klette', kind: 'etc', icon: { shape: 'burr' }, weight: 1, stack: true, sell: 110, description: 'Eine Klette aus dem Ballen eines Dornwälzers, voller kleiner Haken. Bleibt überall hängen.' },
+    { id: 'steinplatte', name: 'Steinplatte', kind: 'etc', icon: { shape: 'plateStone' }, weight: 5, stack: true, sell: 120, description: 'Eine grau gesprenkelte Panzerplatte eines Steinkuglers, schwer wie ein Stein, Moos in den Fugen.' },
+    // Beute der Käfer: Ausrüstung aus den Schalen
+    { id: 'fuehlerreif', name: 'Fühlerreif', kind: 'top', icon: { top: 'fuehlerreif' }, def: 1, bonus: { dex: 1 }, weight: 10, sell: 80, description: 'Schmaler Reif aus Kullerkäfer-Chitin, vorn zwei Fühler mit Fächerkeule. DEX +1.' },
+    { id: 'chitinschild', name: 'Chitinschild', kind: 'shield', icon: { shield: 'chitin' }, def: 4, weight: 60, sell: 150, description: 'Ovale, gewölbte Schale eines Kugelkäfers mit quer laufenden Platten. Wird an der linken Hand getragen.' },
+    { id: 'moospanzer', name: 'Moospanzer', kind: 'armor', icon: { shape: 'armorMoss' }, def: 4, bonus: { vit: 1 }, weight: 90, sell: 400, description: 'Brustpanzer aus den schwarzgrünen Schalen eines Mooswälzers; auf den Platten wächst noch Moos. VIT +1.' },
+    { id: 'asselhelm', name: 'Asselhelm', kind: 'top', icon: { top: 'asselhelm' }, def: 4, maxHp: 60, weight: 35, sell: 450, description: 'Haube aus stahlblauen Panzerplatten, die wie bei einer Assel übereinanderliegen. Max. HP +60.' },
+    { id: 'dornenschild', name: 'Dornenschild', kind: 'shield', icon: { shield: 'dorn' }, def: 5, bonus: { str: 1 }, weight: 80, sell: 900, description: 'Zwei rostrote Deckflügel eines Dornwälzers, rundum ein Kranz kurzer Dornen. STR +1.' },
+    { id: 'steinpanzer', name: 'Steinpanzer', kind: 'armor', icon: { shape: 'armorStone' }, def: 8, weight: 200, sell: 1100, description: 'Schwerer Brustpanzer aus den Platten eines Steinkuglers, grau gesprenkelt, Moos in den Fugen.' },
+    { id: 'waelzerhelm', name: 'Wälzerhelm', kind: 'top', icon: { top: 'waelzerhelm' }, def: 5, bonus: { str: 2, vit: 1 }, weight: 40, sell: 2500, description: 'Uralte Käferhaube des Alten Wälzers voller Flechten, mit Stirnkamm, Fächerfühlern und einem kleinen Pilz. STR +2, VIT +1.' },
+    { id: 'koenigspanzer', name: 'Königspanzer', kind: 'armor', icon: { shape: 'armorRoyal' }, def: 10, bonus: { vit: 2 }, maxHp: 150, weight: 180, sell: 3000, description: 'Brustpanzer aus den bronzegrünen Platten des Kugelkönigs, die Kanten golden. VIT +2, Max. HP +150.' },
     { id: 'glibberschleim', name: 'Glibberschleim', kind: 'etc', icon: { shape: 'slime' }, weight: 1, stack: true, sell: 3, description: 'Weiches, minzgrünes Gelee von einem Glibber. Händler nehmen es gern.' },
   ].map((d) => [d.id, d as ItemDef]),
 );

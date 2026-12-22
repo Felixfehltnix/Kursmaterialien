@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIG_IN_MS, DIG_OUT_MS, MONSTER_DEFS, type MonsterForm, type ServerMessage, isWalkable } from '../shared/src/index.js';
+import { DIG_IN_MS, DIG_OUT_MS, ITEMS, MONSTER_DEFS, type MonsterForm, type ServerMessage, isWalkable } from '../shared/src/index.js';
 import { Game } from '../server/src/game.js';
 
 interface Mon {
@@ -227,5 +227,21 @@ describe('Käfer', () => {
     const wall = [...g.entities.values()].filter((e) => e.mon?.def.id === 'kugelkaefer');
     expect(wall.length).toBeGreaterThanOrEqual(2);
     expect(wall.every((e) => e.mon!.form.curl)).toBe(true);
+  });
+
+  it('jedes Teil aus den Droptabellen der Käfer gibt es im Katalog (außer den Kernen)', () => {
+    for (const id of [...BEETLES, 'alterwaelzer_wild']) {
+      for (const d of MONSTER_DEFS[id].drops) if (!d.itemId.endsWith('kern')) expect(ITEMS[d.itemId], `${id}: ${d.itemId}`).toBeDefined();
+    }
+  });
+
+  it('Schalen-Ausrüstung: Schild, Kopfteil und Brustpanzer zählen zur Verteidigung und zeigen sich an der Figur', () => {
+    const { game, id, g } = setup([]);
+    const me = g.entities.get(id)! as unknown as { look: { shield: string; top: string }; player: { inventory: { uid: number; itemId: string; count: number }[]; armorDef: number } };
+    me.player.inventory.push({ uid: 901, itemId: 'chitinschild', count: 1 }, { uid: 902, itemId: 'asselhelm', count: 1 }, { uid: 903, itemId: 'koenigspanzer', count: 1 });
+    for (const uid of [901, 902, 903]) game.handle(id, { t: 'equip', uid });
+    expect(me.player.armorDef).toBe(4 + 4 + 10);
+    expect(me.look.shield).toBe('chitin');
+    expect(me.look.top).toBe('asselhelm');
   });
 });

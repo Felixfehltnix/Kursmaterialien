@@ -253,10 +253,12 @@ Alle acht Arten samt Bossen sind als Figuren fertig (`client/src/figure/beetles.
 und Rollangriffen, zerplatzendem Ballen und Kugelmauer in der Vorschau. Wo sie leben, wird später
 festgelegt.
 
-Beute (Entwurf): Moosbällchen, Panzerschale, Wälzerballen, Klette, Panzerplatte, Steinplatte, Chitinsplitter;
-Chitinschild (Schild, auch für Novices) vom Kugelkäfer 0,5 %, Wälzerhelm und Königspanzer von den
-Bossen 3 %; je Art ein Kern (sehr selten). Weitere Käfer (Hornkäfer, Glanzkäfer) werden eigene
-Familien.
+Beute (im Spiel, Vorschau `npm run build:vorschau:schalen`): Materialien Moosbällchen, Chitinsplitter,
+Panzerschale, Wälzerballen, Panzerplatte, Klette, Steinplatte. Ausrüstung direkt aus den Schalen:
+Fühlerreif (Kullerkäfer 0,5 %), Chitinschild (Kugelkäfer 0,5 %), Moospanzer (Mooswälzer 0,4 %),
+Asselhelm (Panzerkugler 0,6 %), Dornenschild (Dornwälzer 0,5 %), Steinpanzer (Steinkugler 0,4 %),
+Wälzerhelm (Alter Wälzer 3 %), Königspanzer (Kugelkönig 3 %); alle auch für Novices. Kerne folgen
+mit den Sockeln.
 
 ### Grundregeln für später: Waffenarten und Elemente
 Wie in Ragnarok soll nicht jede Waffe gegen jeden Gegner gleich gut sein:
