@@ -59,6 +59,21 @@ describe('Moderbruch', () => {
     expect(far).toBeGreaterThanOrEqual(3);
   });
 
+  it('Bosse erscheinen irgendwo auf der Karte, weit weg vom Startpunkt – jedes Mal woanders', () => {
+    for (const boss of ['urglibber', 'kugelkoenig', 'myzelkoenig']) {
+      const spots = new Set<string>();
+      for (let seed = 1; seed <= 6; seed++) {
+        let s = seed * 7919;
+        const game = new Game(1907, () => 1000, () => (s = (s * 16807) % 2147483647) / 2147483647, 'lichtung', [{ id: boss, count: 1 }]);
+        const b = [...(game as unknown as { entities: Map<number, { x: number; y: number; mon?: unknown }> }).entities.values()].find((e) => e.mon)!;
+        const sp = game.map.playerSpawn;
+        expect(Math.max(Math.abs(b.x - sp.x), Math.abs(b.y - sp.y)), boss).toBeGreaterThanOrEqual(15);
+        spots.add(`${Math.round(b.x / 10)},${Math.round(b.y / 10)}`);
+      }
+      expect(spots.size, boss).toBeGreaterThanOrEqual(4);
+    }
+  });
+
   it('Weglaufen: ist die Figur über 12 Felder weg, hört der Gegner auf zu verfolgen', () => {
     let s = 4;
     const clock = { t: 1000 };

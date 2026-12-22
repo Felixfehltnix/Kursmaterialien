@@ -231,6 +231,8 @@ const APPLES_PER_TREE = 5;
 const CHASE_SIGHT = 12;
 /** …oder der Gegner sich so weit von dort entfernt hat, wo die Jagd begann */
 const CHASE_MAX = 30;
+/** Bosse erscheinen mindestens so weit vom Startpunkt der Karte */
+const BOSS_SPAWN_DIST = 15;
 /** So lange liegt ein umgefallener Gegner, bevor er verschwindet (Zerfließen) */
 const MONSTER_CORPSE_MS = 2500;
 /** Helfer in der Nähe (Zellen) */
@@ -919,14 +921,14 @@ export class Game {
     switch (habitat) {
       case 'forest': return c.kind === 'forest' ? 4 : c.edge ? 2 : 1;
       case 'water': return c.kind === 'water' ? 6 : c.kind === 'forest' ? 1.5 : 0.6;
-      case 'edge': return c.edge ? 4 : c.kind === 'meadow' ? 2 : 1;
+      case 'edge': case 'edgeFar': return c.edge ? 4 : c.kind === 'meadow' ? 2 : 1;
       default: return c.kind === 'meadow' ? (c.edge ? 3 : 4) : c.kind === 'water' ? 1.5 : 1;
     }
   }
 
-  /** Bosse und weit draußen lebende Arten behalten ihren festen Ort */
+  /** Alle ziehen umher, auch Bosse – nur Festsitzende (Kokons) bleiben, wo sie erschienen sind */
   private roams(def: MonsterDef): boolean {
-    return !def.boss && !def.respawnAs && def.behaviour !== 'stationary' && def.habitat !== 'clearing' && def.habitat !== 'edgeFar';
+    return def.behaviour !== 'stationary';
   }
 
   /**
@@ -937,11 +939,14 @@ export class Game {
     const cells = this.wildCells;
     if (!cells.length) return undefined;
     const kin = [...this.entities.values()].filter((o) => o.mon && !o.dead && o.mon.def.id === def.id);
+    // Bosse nicht direkt am Eingang: so wird es eine kleine Jagd statt Warten am immer gleichen Ort
+    const s = this.map.playerSpawn;
+    const farEnough = (x: number, y: number): boolean => !def.boss || cheb(x, y, s.x, s.y) >= BOSS_SPAWN_DIST;
     let best: [number, number] | undefined, bestD = -1;
     for (let k = 0; k < 8; k++) {
       // gewichtete Auswahl per Annahme/Ablehnung
       let c = cells[Math.floor(this.rand() * cells.length)];
-      for (let t = 0; t < 12 && this.rand() * 6 > this.comfort(def.habitat, c.x, c.y); t++) c = cells[Math.floor(this.rand() * cells.length)];
+      for (let t = 0; t < 24 && (!farEnough(c.x, c.y) || this.rand() * 6 > this.comfort(def.habitat, c.x, c.y)); t++) c = cells[Math.floor(this.rand() * cells.length)];
       const d = kin.reduce((mn, o) => Math.min(mn, cheb(o.x, o.y, c.x, c.y)), 99);
       if (d > bestD) {
         bestD = d;
@@ -954,7 +959,7 @@ export class Game {
   private spawnMonster(defId: string, at?: [number, number], minion = false, quiet = false, init?: (e: Entity) => void, area?: [number, number][]): Entity | null {
     const def = MONSTER_DEFS[defId];
     const cells = area ?? this.habitats.get(def.habitat) ?? [];
-    const pos = at ?? (area || !this.roams(def) ? cells[Math.floor(this.rand() * cells.length)] : this.spreadSpot(def));
+    const pos = at ?? (area ? cells[Math.floor(this.rand() * cells.length)] : this.spreadSpot(def) ?? cells[Math.floor(this.rand() * cells.length)]);
     if (!pos) return null;
     const now = this.now();
     const ent = this.add({

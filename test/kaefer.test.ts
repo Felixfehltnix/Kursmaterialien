@@ -32,7 +32,8 @@ const first = (g: G, id: string): Mon => [...g.entities.values()].find((e) => e.
 /** Gegner auf eine freie Stelle setzen und die Figur in Entfernung `d` in gerader Linie daneben. */
 function place(game: Game, me: Mon, m: Mon, d: number): void {
   const free = (x: number, y: number): boolean => {
-    for (let k = -1; k <= d + 1; k++) if (!isWalkable(game.map, x + k, y)) return false;
+    // die Linie samt Reihe darüber und darunter (Platz für Mauern, Ausweichen)
+    for (let k = -1; k <= d + 1; k++) for (let r = -1; r <= 1; r++) if (!isWalkable(game.map, x + k, y + r)) return false;
     return true;
   };
   if (!free(m.x, m.y)) {

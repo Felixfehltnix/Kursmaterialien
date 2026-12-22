@@ -309,4 +309,6 @@ Leuchtpilz-Anhänger, Wurzelstiefel, Myzelkrone) ist im Katalog; die Pilzkerne k
   dorthin, wo sie sich wohlfühlen. So wandern sie mit der Zeit über die ganze Karte.
 - Weglaufen klappt: Ist die Figur mehr als 12 Felder weg (etwa aus dem Bild), hört der Gegner auf
   zu verfolgen und bleibt, wo er ist. Nach 30 Feldern Jagd gibt er ebenfalls auf.
-- Bosse und festsitzende Gegner (Kokons) behalten ihren festen Ort und kehren nach der Jagd heim.
+- Auch Bosse erscheinen irgendwo auf der Karte (mindestens 15 Felder vom Startpunkt) und ziehen
+  umher – man muss sie suchen, statt am immer gleichen Ort zu warten.
+- Festsitzende Gegner (Kokons) erscheinen ebenfalls irgendwo, bleiben dann aber an ihrem Platz.
