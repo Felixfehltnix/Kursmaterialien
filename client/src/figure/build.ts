@@ -36,7 +36,7 @@ function materials(look: Look): Record<string, Material> {
     pants: mk(O.pants), boots: mk(O.boots, { shine: true, edge: true }), belt: mk([24, 30, 30], { edge: true }),
     buckle: mk([45, 62, 64], { shine: true }), bracer: mk([28, 34, 42], { edge: true }), tie: mk([350, 50, 56]),
     wood: mk([30, 42, 48]), woodD: mk([22, 40, 34]), leather: mk([20, 34, 32], { edge: true }), metal: mk([212, 12, 66], { shine: true, edge: true }),
-    blade: mk([205, 16, 80], { shine: true }), gold: mk([42, 72, 58], { shine: true }), crystal: mk([190, 66, 62], { shine: true }),
+    blade: mk([205, 16, 80], { shine: true }), bladeDark: mk([210, 14, 58], { shine: true }), bladeEdge: mk([200, 22, 93], { shine: true }), leatherDark: mk([18, 36, 21], { edge: true }), leatherLight: mk([24, 40, 44]), gold: mk([42, 72, 58], { shine: true }), crystal: mk([190, 66, 62], { shine: true }),
     // Holzschild: warme Bretter mit dunklen Fugen, Eisenrand mit hellen Nieten, dunkle Rückseite
     shieldWood: mk([30, 44, 54]), shieldSeam: mk([24, 42, 36]), shieldBack: mk([24, 34, 38]),
     iron: mk([34, 9, 56], { shine: true, edge: true }), rivet: mk([40, 10, 84], { shine: true }),
@@ -480,7 +480,31 @@ const perp = (cd: Vec3): Vec3 => {
 interface Weapon { len: number; build: (h: Vec3, cd: Vec3, k: WeaponKit) => void }
 const WEAPONS: Record<WeaponKind, Weapon | null> = {
   none: null,
-  dagger: { len: 9, build: (h, cd, k) => { const p = perp(cd); k.chain(add(h, cd, -1.6), add(h, cd, 1.2), 0.9, 0.9, 'leather', k.g); k.chain(add(add(h, cd, 1.7), p, -2), add(add(h, cd, 1.7), p, 2), 0.7, 0.7, 'gold', k.g); k.chain(add(h, cd, 2.2), add(h, cd, 9), 1.15, 0.4, 'blade', k.g); } },
+  // Dolch: Messingknauf, Griff mit Lederwicklung, zur Klinge gebogene Parierstange mit Kugelenden,
+  // spitz zulaufende Klinge mit dunkler Hohlkehle in der Mitte und heller Schneide
+  dagger: { len: 10, build: (h, cd, k) => {
+    // Querachse in der Bildebene (quer zur Klinge, nicht zum Betrachter hin), damit Parierstange,
+    // Hohlkehle und Schneide von vorn zu sehen sind
+    const pz = cross(cd, [0, 0, 1]);
+    const p = Math.hypot(pz[0], pz[1], pz[2]) > 0.3 ? norm(pz) : perp(cd);
+    const along = (q: Vec3): number => { const v = sub(q, h); return v[0] * cd[0] + v[1] * cd[1] + v[2] * cd[2]; };
+    const across = (q: Vec3): number => { const v = sub(q, h); return v[0] * p[0] + v[1] * p[1] + v[2] * p[2]; };
+    k.S(add(h, cd, -2.3), 0.95, 'gold', k.g);
+    k.S(add(h, cd, -3.0), 0.5, 'gold', k.g);
+    // schräg gewickelte Lederriemen: helle Bahnen mit dunklen Fugen
+    k.chain(add(h, cd, -1.7), add(h, cd, 1.3), 0.8, 0.86, (q) => ((along(q) + across(q) * 0.7 + 6) % 1.0 < 0.3 ? 'leatherDark' : 'leatherLight'), k.g);
+    const guard = (sd: number): Vec3 => add(add(h, cd, 1.8 + Math.abs(sd) * 0.13), p, sd);
+    k.poly([guard(-2.9), guard(-1.5), guard(0), guard(1.5), guard(2.9)], 0.72, 0.72, 'gold', k.g);
+    k.S(guard(-3.1), 0.78, 'gold', k.g);
+    k.S(guard(3.1), 0.78, 'gold', k.g);
+    const t0 = 2.5, t1 = 10, r0 = 1.15, r1 = 0.22;
+    k.chain(add(h, cd, t0), add(h, cd, t1), r0, r1, (q) => {
+      const t = along(q), a = Math.abs(across(q));
+      const r = r0 + ((r1 - r0) * (t - t0)) / (t1 - t0);
+      if (a > r * 0.7) return 'bladeEdge';
+      return t < 7.8 && a < 0.32 ? 'bladeDark' : 'blade';
+    }, k.g);
+  } },
   sword: { len: 15.5, build: (h, cd, k) => { const p = perp(cd); k.S(add(h, cd, -2.6), 1.1, 'gold', k.g); k.chain(add(h, cd, -2), add(h, cd, 1.4), 0.9, 0.9, 'leather', k.g); k.chain(add(add(h, cd, 1.9), p, -3.2), add(add(h, cd, 1.9), p, 3.2), 0.85, 0.85, 'gold', k.g); k.chain(add(h, cd, 2.4), add(h, cd, 15.5), 1.25, 0.5, 'blade', k.g); } },
   greatsword: { len: 23, build: (h, cd, k) => { const p = perp(cd); k.S(add(h, cd, -5), 1.3, 'gold', k.g); k.chain(add(h, cd, -4.4), add(h, cd, 1.4), 1.0, 1.0, 'leather', k.g); k.chain(add(add(h, cd, 2), p, -4.4), add(add(h, cd, 2), p, 4.4), 1.0, 1.0, 'gold', k.g); k.chain(add(h, cd, 2.6), add(h, cd, 23), 1.7, 0.6, 'blade', k.g); } },
   bigclub: { len: 19, build: (h, cd, k) => { const p = perp(cd), q = norm(cross(cd, p)); k.chain(add(h, cd, -5), add(h, cd, 19), 1.1, 3.1, 'wood', k.g); for (const t of [12.5, 16]) for (const d of [p, q, neg(p), neg(q)]) k.S(add(add(h, cd, t), d, 1.1 + t * 0.105), 0.85, 'metal', k.g); } },

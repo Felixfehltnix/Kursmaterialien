@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Vorschau Holzschild</title>
+    <title>Vorschau Dolch</title>
     <style>
       :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
       @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
@@ -43,20 +43,23 @@
   </head>
   <body>
     <div class="band"><div class="wrap">
-      <h1>Vorschau: Holzschild</h1>
-      <p class="muted">Gerendert mit dem echten Spielcode – genau so käme der Schild ins Spiel. Er sitzt am linken Unterarm, zeigt fast nach vorn (12° nach außen) und dreht beim Schlag mit dem Oberkörper mit.</p>
+      <h1>Vorschau: Dolch</h1>
+      <p class="muted">Die nächste Waffe nach dem Holzknüppel, ausgearbeitet. Gerendert mit dem echten Spielcode – genau so kommt der Dolch ins Spiel. Er wird kurz und schnell geführt und sticht beim Schlag nach vorn.</p>
+      <h2>Vorher und jetzt</h2>
+      <p class="muted">Oben der bisherige Dolch, unten der neue: Stehen in fünf Richtungen, die vier Bilder des Stichs und das Symbol im Inventar (stark vergrößert).</p>
+      <img id="compare" alt="Vergleich: bisheriger Dolch oben, neuer Dolch unten, jeweils Figur in fünf Richtungen, Stich und Symbol" style="width: 100%; height: auto; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line);" />
       <div class="facts" id="facts"></div>
       <div class="controls">
         <div class="group" id="sexes"><span>Geschlecht</span><button type="button" data-v="m" aria-pressed="true">Männlich</button><button type="button" data-v="f" aria-pressed="false">Weiblich</button></div>
         <div class="group" id="builds"><span>Körperbau</span><button type="button" data-v="slim" aria-pressed="true">Schlank</button><button type="button" data-v="strong" aria-pressed="false">Kräftig</button></div>
-        <div class="group" id="shieldOn"><span>Schild</span><button type="button" data-v="on" aria-pressed="true">Mit</button><button type="button" data-v="off" aria-pressed="false">Ohne (Vergleich)</button></div>
+        <div class="group" id="shieldOn"><span>Waffe</span><button type="button" data-v="on" aria-pressed="true">Dolch</button><button type="button" data-v="off" aria-pressed="false">Holzknüppel (Vergleich)</button></div>
       </div>
       <h2>Stehen, fünf Richtungen</h2>
       <div class="row" id="rowIdle"></div>
       <h2>Laufen</h2>
       <div class="row" id="rowWalk"></div>
-      <h2>Schlagen mit dem Holzknüppel</h2>
-      <p class="muted">Schräg von vorn und von hinten, Bild für Bild. Der Schildarm geht beim Schlag leicht nach vorn.</p>
+      <h2>Zustechen</h2>
+      <p class="muted">Schräg von vorn und von hinten, Bild für Bild: bereit, ausholen, Zwischenbild, Stich mit Lichtstern an der Spitze.</p>
       <div class="row" id="rowAtk" style="--n: 4"></div>
       <div class="row" id="rowAtkBack" style="--n: 4"></div>
       <h2>Sitzen</h2>
@@ -65,14 +68,16 @@
       <p class="muted">Symbol im Inventar (in echter Größe und vergrößert) und liegend am Boden, so wie er nach dem Fallenlassen zufällig gedreht im Gras liegt – im Maßstab der Figur.</p>
       <div class="icons" id="icons"></div>
       <h2>In Spielgröße</h2>
-      <p class="muted">Die Figur läuft im Kreis durch alle Richtungen, daneben liegt ein Schild im Gras.</p>
-      <canvas id="scene" aria-label="Figur mit Holzschild läuft im Kreis, daneben liegt ein Schild im Gras"></canvas>
+      <p class="muted">Die Figur läuft im Kreis durch alle Richtungen, daneben liegt ein Dolch im Gras.</p>
+      <canvas id="scene" aria-label="Figur mit Dolch läuft im Kreis, daneben liegt ein Dolch im Gras"></canvas>
       <h2>Aufbau</h2>
       <ul class="muted">
-        <li>Rund, etwa 0,4 m Durchmesser (rund 19 Pixel bei einer 82 Pixel großen Figur).</li>
-        <li>Vorderseite: senkrechte Holzbretter mit dunklen Fugen, Eisenrand mit acht hellen Nieten, gewölbter Eisenbuckel in der Mitte.</li>
-        <li>Rückseite: dunkleres Holz mit einem Lederriemen – von hinten zu sehen.</li>
-        <li>Mit einer Zweihandwaffe kann er nicht getragen werden.</li>
+        <li>Etwa 30 cm lang, davon gut 17 cm Klinge.</li>
+        <li>Knauf: Messingkugel mit kleiner Kappe.</li>
+        <li>Griff: schräg gewickelte Lederriemen, helle Bahnen mit dunklen Fugen.</li>
+        <li>Parierstange: Messing, leicht zur Klinge gebogen, mit Kugeln an beiden Enden.</li>
+        <li>Klinge: läuft zur Spitze schmal zu, dunkle Hohlkehle in der Mitte, helle Schneiden.</li>
+        <li>Einhändig; der Schild kann dazu getragen werden.</li>
       </ul>
     </div></div>
     <script type="module" src="/src/vorschau.ts"></script>

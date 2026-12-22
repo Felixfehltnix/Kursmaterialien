@@ -10,12 +10,15 @@ import { ICON, METERS_PER_PIXEL, iconFor, iconWorldSize } from './figure/icons.j
 // ---------------------------------------------------------------- Was gezeigt wird
 
 const ITEM = {
-  key: 'vorschau:holzschild',
-  name: 'Holzschild',
-  icon: { shield: 'round' } as ItemIcon,
-  facts: [['Platz', 'Linke Hand'], ['DEF', '3'], ['Gewicht', '50'], ['Klasse', 'alle']] as [string, string][],
-  apply: (l: Look): Look => ({ ...l, shield: 'round' }),
+  key: 'vorschau:dolch',
+  name: 'Dolch',
+  icon: { weapon: 'dagger' } as ItemIcon,
+  facts: [['Platz', 'Rechte Hand'], ['ATK', '17'], ['Gewicht', '40'], ['Tempo', 'schnell'], ['Preis bei Brom', '50 G']] as [string, string][],
+  apply: (l: Look): Look => ({ ...l, weapon: 'dagger' }),
 };
+
+// Vergleichsbild (vorher/jetzt) liegt als Datei neben der Seite
+(document.getElementById('compare') as HTMLImageElement | null)?.setAttribute('src', 'dolch-vergleich.png');
 
 const state = { sex: 'm' as Look['sex'], build: 'slim' as Look['build'], on: true };
 const look = (): Look => {
