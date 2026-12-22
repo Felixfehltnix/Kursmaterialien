@@ -27,6 +27,8 @@ const inEll = (x: number, y: number, cx: number, cy: number, rx: number, ry: num
 // Weg vom Westtor (Perseia y 26–29) nach Westen, Abzweig nach Süden
 const PATH: P[] = [[72, 27.5], [63, 28], [54, 29.5], [46, 25], [36, 20.5], [24, 19], [12, 21], [0, 20]];
 const SOUTH: P[] = [[47, 26], [44, 36], [41, 47], [38, 58], [35, 72]];
+// Abzweig nach Norden
+const NORTH: P[] = [[26, 19.2], [25, 12], [27, 5], [26, 0]];
 // Moosbach: kommt bei y ≈ 49 aus dem Kanal unter Perseias Mauer
 const BACH: P[] = [[72, 49], [64, 49.5], [55, 51], [46, 48.5], [36, 48], [27, 47.5], [20, 47], [13, 50], [6, 57], [0, 61]];
 const POND = { x: 20, y: 46, rx: 6.5, ry: 4.2 };
@@ -38,6 +40,7 @@ const HUT = { x: 55, y: 40 };
 const OUTLET = { x: 66, y: 46 };
 const BLOCK_W = { x: 2.5, y: 20 };
 const BLOCK_S = { x: 35.5, y: 69 };
+const BLOCK_N = { x: 26.5, y: 3 };
 const LOG = { from: [26, 30] as P, to: [39, 36] as P };
 
 type Cell = 'forest' | 'moss' | 'meadow' | 'path' | 'water' | 'pond' | 'mud' | 'dead';
@@ -45,7 +48,7 @@ function cell(x: number, y: number): Cell {
   const px = x + 0.5, py = y + 0.5;
   if (inEll(px, py, POND.x, POND.y, POND.rx, POND.ry)) return 'pond';
   if (dist(px, py, BACH) < 1.2) return 'water';
-  if (dist(px, py, PATH) < 1.1 || dist(px, py, SOUTH) < 1.0) return 'path';
+  if (dist(px, py, PATH) < 1.1 || dist(px, py, SOUTH) < 1.0 || dist(px, py, NORTH) < 1.0) return 'path';
   if (inEll(px, py, POND.x, POND.y, POND.rx + 3, POND.ry + 3) || dist(px, py, BACH) < 2.4) return 'mud';
   if (inEll(px, py, DEADWOOD.x, DEADWOOD.y, DEADWOOD.rx, DEADWOOD.ry) || inEll(px, py, PINCER.x, PINCER.y, PINCER.rx, PINCER.ry)) return 'dead';
   if (inEll(px, py, EAST.x, EAST.y, EAST.rx, EAST.ry)) return 'meadow';
@@ -141,7 +144,7 @@ g.fillStyle = '#9aa3ad'; for (let i = 0; i < 4; i++) g.fillRect((OUTLET.x - 1 + 
 // Steg über den Bach am Südweg
 g.fillStyle = '#9b7650'; g.fillRect(39.5 * C, 46.4 * C, 3 * C, 3.4 * C);
 // Gesperrte Wege: umgestürzte Bäume quer
-for (const b of [BLOCK_W, BLOCK_S]) {
+for (const b of [BLOCK_W, BLOCK_S, BLOCK_N]) {
   log([b.x - 2.2, b.y - 1.2], [b.x + 2.2, b.y + 1.2], 1.1);
   g.fillStyle = '#e9b76a'; g.fillRect((b.x - 0.4) * C, (b.y - 2.6) * C, 0.8 * C, 0.8 * C);
 }
@@ -154,10 +157,10 @@ const label = (t: string, x: number, y: number, size: number, color = '#fff', we
   g.strokeText(t, x * C, y * C); g.fillStyle = color; g.fillText(t, x * C, y * C);
 };
 label('Totholzlichtung', DEADWOOD.x, DEADWOOD.y - 4.6, 16);
-label('Kugelkäfer · Borkenkäfer', DEADWOOD.x, DEADWOOD.y + 5.2, 12, '#f0c98a', 600);
+label('Kullerkäfer · Kugelkäfer', DEADWOOD.x, DEADWOOD.y + 5.2, 12, '#f0c98a', 600);
 label('Uralter Stamm', 33, 30.2, 11, '#f2e2b8', 600);
-label('Zangengrund', PINCER.x, PINCER.y - 4.2, 15);
-label('Zangenkäfer', PINCER.x, PINCER.y + 4.4, 12, '#f0c98a', 600);
+label('Wälzergrund', PINCER.x, PINCER.y - 4.2, 15);
+label('Mooswälzer', PINCER.x, PINCER.y + 4.4, 12, '#f0c98a', 600);
 label('Moderweiher', POND.x, POND.y, 14, '#d7eef6');
 label('Moosglibber', POND.x, POND.y + 6.4, 12, '#bfe0a8', 600);
 label('Waldrand am Tor', EAST.x - 1, EAST.y - 3, 14);
@@ -170,6 +173,7 @@ label('Moosbach', 51, 53.4, 12, '#d7eef6', 600);
 label('Steg', 41, 51.2, 11, '#f2e2b8', 600);
 label('Weg nach Westen – gesperrt', BLOCK_W.x + 7.5, BLOCK_W.y - 2.6, 11, '#ffe7a8', 600);
 label('Weg nach Süden – gesperrt', BLOCK_S.x + 8, BLOCK_S.y - 1, 11, '#ffe7a8', 600);
+label('Weg nach Norden – gesperrt', BLOCK_N.x + 8.5, BLOCK_N.y + 0.4, 11, '#ffe7a8', 600);
 label('Westtor', N + 3.6, 24.4, 13, '#ffe7a8');
 label('Perseia', N + 6, 10, 15, '#fff');
 label('Bachgitter', N + 4.2, 52.6, 11, '#d7eef6', 600);
@@ -178,13 +182,13 @@ label('Bachgitter', N + 4.2, 52.6, 11, '#d7eef6', 600);
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PLACES: [string, string, string][] = [
   ['Waldrand am Tor', 'Gleich hinter Perseias Westtor: lichter Wald mit Wiese, der Einstieg. Glibber und Stachelraupen wie auf der Lichtung.', ''],
-  ['Totholzlichtung', 'Mitte der Karte: umgestürzte Bäume, Stümpfe und ein uralter Stamm, um den man herumlaufen muss. Hier leben die ersten Käfer.', 'beetle'],
+  ['Totholzlichtung', 'Mitte der Karte: umgestürzte Bäume, Stümpfe und ein uralter Stamm, um den man herumlaufen muss. Hier rollen die Kuller- und Kugelkäfer ihre Moosballen.', 'beetle'],
   ['Moderweiher', 'Ein trüber Weiher im Westen, ringsum Schlamm und Schilf. Moosglibber.', ''],
-  ['Zangengrund', 'Ganz im Westen, tief im Totholz: die stärksten Käfer der Karte.', 'beetle'],
+  ['Wälzergrund', 'Ganz im Westen, tief im Totholz: die Mooswälzer mit ihren großen Moosballen, die stärksten Käfer der Karte.', 'beetle'],
   ['Kanalauslass', 'Wo der Moosbach unter Perseias Mauer hervorkommt, mündet ein steinerner Kanal mit Eisengitter. Später der Eingang zur Unterstadt (2 Ebenen).', 'lock'],
   ['Verlassene Köhlerhütte', 'Zerfallene Hütte mit kaltem Kohlenmeiler am Weg. Erst Kulisse, später vielleicht eine Quest.', ''],
   ['Pilzkreis', 'Ein Ring aus roten und weißen Pilzen auf einer kleinen Lichtung südlich des Bachs.', ''],
-  ['Wege nach Westen und Süden', 'Von umgestürzten Bäumen versperrt, bis dort neue Karten entstehen.', 'lock'],
+  ['Wege nach Westen, Norden und Süden', 'Von umgestürzten Bäumen versperrt, bis dort neue Karten entstehen.', 'lock'],
 ];
 const tagOf = (t: string): string => (t === 'beetle' ? '<span class="tag beetle">Käfer</span>' : t === 'lock' ? '<span class="tag lock">später</span>' : '');
 document.querySelector('#places')!.innerHTML = PLACES.map(([n, d, t]) => `<div class="place"><b>${esc(n)} ${tagOf(t)}</b><small>${esc(d)}</small></div>`).join('');
@@ -195,16 +199,16 @@ document.querySelector('#key')!.innerHTML = [
 const MONS: [string, string, string, string, string][] = [
   ['Glibber', '1', '5', 'Waldrand am Tor', 'friedlich, wie auf der Lichtung'],
   ['Stachelraupe', '2', '5', 'Waldrand, Wegränder', 'friedlich, verpuppt sich manchmal'],
-  ['Kugelkäfer (neu)', '3', '8', 'Totholzlichtung', 'friedlich, rollt Moosballen vor sich her; flüchtet bei wenig HP kurz'],
-  ['Borkenkäfer (neu)', '4', '6', 'Totholz, Waldboden', 'friedlich; sitzt getarnt am Totholz und wird erst sichtbar, wenn man nah ist'],
+  ['Kullerkäfer (neu)', '2', '7', 'Totholzlichtung', 'Kugelkäfer-Familie · Entwurf folgt'],
+  ['Kugelkäfer (neu)', '3', '6', 'Totholzlichtung', 'Kugelkäfer-Familie · Entwurf folgt'],
   ['Moosglibber', '5', '4', 'Moderweiher', 'helfen einander'],
-  ['Zangenkäfer (neu)', '6', '3', 'Zangengrund', 'greift an, wenn man ihm zu nahe kommt; kneift und hält kurz fest'],
+  ['Mooswälzer (neu)', '5', '3', 'Wälzergrund', 'Kugelkäfer-Familie · Entwurf folgt'],
 ];
 document.querySelector('#mons')!.innerHTML = MONS.map(([n, l, c, w, v]) => `<tr><td>${esc(n)}</td><td class="n">${l}</td><td class="n">${c}</td><td>${esc(w)}</td><td>${esc(v)}</td></tr>`).join('');
 
 const STEPS: [string, string][] = [
   ['1 · Dieser Plan', 'Wege, Orte, Lebensräume und Anschluss an Perseia festlegen.'],
-  ['2 · Die Käfer', 'Kugelkäfer, Borkenkäfer und Zangenkäfer mit eigener Vorschau: Aussehen, Bewegung, Beute.'],
+  ['2 · Kugelkäfer-Familie', 'Eine Familie, mit so viel Liebe wie Glibber und Raupen: erst der Entwurf, dann die Vorschau mit Aussehen, Bewegung, Fähigkeiten, Beute und Boss.'],
   ['3 · Karte begehbar', 'Moderbruch im Spiel, Perseias Westtor geht auf, Mauer und Tor als Kulisse am Ostrand.'],
   ['4 · Später', 'Unterstadt (Kanaldungeon, 2 Ebenen) mit Maden und weiteren Käfern; die gesperrten Wege führen zu neuen Karten.'],
 ];
