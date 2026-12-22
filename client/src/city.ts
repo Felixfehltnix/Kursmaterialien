@@ -585,34 +585,49 @@ function waterTexture(): THREE.CanvasTexture {
 export function buildCanal(stream: { pts: [number, number][]; half: number }, width: number, waterLevel: number, bridges: Structure[]): { group: THREE.Group; tex: THREE.Texture } {
   const P = new Parts();
   const { pts, half } = stream;
-  const underBridge = (x: number): boolean => bridges.some((b) => x > b.x - 0.1 && x < b.x + b.w + 0.1);
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-    const mx = (x0 + x1) / 2;
-    if (mx < 1.5 || mx > width - 1.5) continue;
-    // unter der Brücke läuft die Mauer niedriger durch (unter den Planken), ohne Abdeckung
-    const under = underBridge(mx);
-    const len = Math.hypot(x1 - x0, y1 - y0) + 0.04;
-    const ang = Math.atan2(-(y1 - y0), x1 - x0);
-    const nx = -(y1 - y0) / len, ny = (x1 - x0) / len; // Normale (nach Süden positiv)
+  // Um jede Brücke: unter dem Deck nur eine niedrige Mauer, davor und dahinter Platz für die Pfeiler
+  const PILLAR = 0.5;
+  const zone = (x0: number, x1: number): 'free' | 'under' | 'gap' => {
+    for (const b of bridges) {
+      if (x0 >= b.x && x1 <= b.x + b.w) return 'under';
+      if (x1 > b.x - PILLAR - 0.05 && x0 < b.x + b.w + PILLAR + 0.05) return 'gap';
+    }
+    return 'free';
+  };
+  // Lage der Kaimauer: von der Mittellinie um die halbe Breite nach außen versetzt (in Kurven auch
+  // seitlich, daher wird für Brücken und Pfeiler immer die tatsächliche Mauerlage genommen)
+  const off = half + 0.13;
+  const quay = (x: number, side: number): [number, number] => {
+    const ax = x - 0.1, bx = x + 0.1, ay = streamCenter(pts, ax), by = streamCenter(pts, bx);
+    const l = Math.hypot(bx - ax, by - ay);
+    return [x - ((by - ay) / l) * off * side, streamCenter(pts, x) + ((bx - ax) / l) * off * side];
+  };
+  // Mauerstücke von 0,25 Feldern, damit sie der Kurve eng folgen
+  for (let x = 1.5; x < width - 1.5; x += 0.25) {
     for (const side of [-1, 1]) {
-      const off = half + 0.13;
-      const cx = mx + nx * off * side, cz = (y0 + y1) / 2 + ny * off * side;
-      if (under) P.box('stoneDark', cx, -0.55, cz, len, 0.82, 0.26, ang);
+      const [x0, z0] = quay(x, side), [x1, z1] = quay(x + 0.25, side);
+      const kind = zone(Math.min(x0, x1), Math.max(x0, x1));
+      if (kind === 'gap') continue;
+      const len = Math.hypot(x1 - x0, z1 - z0) + 0.03;
+      const ang = Math.atan2(-(z1 - z0), x1 - x0);
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      if (kind === 'under') P.box('stoneDark', cx, -0.55, cz, len, 0.82, 0.26, ang);
       else {
-        P.box((i + (side > 0 ? 1 : 0)) % 3 ? 'stone' : 'stoneDark', cx, -0.42, cz, len, 1.08, 0.26, ang);
+        P.box(Math.floor(x * 2 + (side > 0 ? 1 : 0)) % 3 ? 'stone' : 'stoneDark', cx, -0.42, cz, len, 1.08, 0.26, ang);
         P.box('stoneLight', cx, 0.15, cz, len, 0.07, 0.36, ang);
       }
     }
   }
-  // Brückenpfeiler: wo die Kaimauern an eine Brücke stoßen, steht an jeder Ecke ein Steinpfosten
+  // Brückenpfeiler in den Lücken vor und hinter jeder Brücke, genau auf der Mauerlinie
   for (const b of bridges) {
-    for (const x of [b.x - 0.22, b.x + b.w + 0.22]) {
-      const c = streamCenter(pts, x);
+    for (const target of [b.x - PILLAR / 2 - 0.03, b.x + b.w + PILLAR / 2 + 0.03]) {
       for (const side of [-1, 1]) {
-        const z = c + side * (half + 0.13);
-        P.box('stone', x, -0.3, z, 0.46, 1.2, 0.46);
-        P.box('stoneLight', x, 0.33, z, 0.54, 0.08, 0.54);
+        // den Punkt der Mauer suchen, der bei x = target liegt
+        let x = target;
+        for (let k = 0; k < 4; k++) x += target - quay(x, side)[0];
+        const [, z] = quay(x, side);
+        P.box('stone', target, -0.3, z, PILLAR, 1.2, 0.5);
+        P.box('stoneLight', target, 0.33, z, PILLAR + 0.06, 0.08, 0.58);
       }
     }
   }

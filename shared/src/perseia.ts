@@ -83,7 +83,8 @@ export function generatePerseia(seed = 1907): MapData {
     decorations: [],
     playerSpawn: { x: 31, y: 58 },
     dummySpawns: [],
-    waterLevel: -0.35,
+    // Kanal: Wasser fast bis an die Abdeckung der Kaimauern
+    waterLevel: -0.15,
     structures: [],
     exits: [],
     npcs: [
@@ -136,7 +137,11 @@ export function generatePerseia(seed = 1907): MapData {
       let h = 0;
       // Bachbett: weich nach der Mittellinie vertieft (die Kaimauern stehen bei STREAM_HALF), auch
       // unter den Brücken, damit das Wasser durchfließt; dort läuft man auf dem Brückendeck
-      if (Math.abs(y - bachY(x)) < 1.05) h = -0.9;
+      // (Abstand senkrecht zur Bachlinie; flach bis zur Mitte, dann weich zur Mauer hin, damit
+      // außerhalb der Kaimauern nichts einsinkt)
+      const slope = 0.408 * Math.cos(x * 0.17 + 0.6);
+      const dp = Math.abs(y - bachY(x)) / Math.sqrt(1 + slope * slope);
+      if (dp < 1.45) h = dp < 0.5 ? -0.9 : (-0.9 * (1.45 - dp)) / 0.95;
       if (x >= TERRACE[0] && x <= TERRACE[2] + 1 && y >= TERRACE[1] && y <= TERRACE[3] + 1) h = TERRACE_H;
       heights[y * (W + 1) + x] = h;
     }
