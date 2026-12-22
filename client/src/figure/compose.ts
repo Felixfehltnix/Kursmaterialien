@@ -30,7 +30,7 @@ function cached(key: string, make: () => SpriteCanvas): SpriteCanvas {
   return c;
 }
 
-const bodyKey = (l: Look): string => `${l.sex}|${l.build}|${l.weapon}|${l.shield}|${l.apron ? 'a' : ''}`;
+const bodyKey = (l: Look): string => `${l.sex}|${l.build}|${l.weapon}|${l.shield}|${l.apron ? 'a' : ''}|${l.outfit ?? 'novice'}`;
 const headKey = (l: Look): string => `${l.sex}|${l.hair}|${l.hue}|${l.top}|${l.mid}|${l.low}`;
 
 function bodyLayer(look: Look, anim: Anim, f: number, view: number): SpriteCanvas {

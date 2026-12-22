@@ -9,6 +9,8 @@ export const SHIELD_KINDS = ['none', 'round', 'chitin', 'dorn', 'hut'] as const;
 export const HEAD_TOP = ['none', 'band', 'cap', 'hat', 'ribbon', 'borstenkrone', 'kokonkappe', 'fuehlerreif', 'asselhelm', 'waelzerhelm', 'schalenhelm', 'pilzhut', 'giftlingskappe', 'myzelkrone'] as const;
 export const HEAD_MID = ['none', 'glasses', 'patch', 'elf'] as const;
 export const HEAD_LOW = ['none', 'pipe', 'scarf', 'straw'] as const;
+/** Gewand der Klasse: kommt vom Job, nicht von der Ausrüstung. */
+export const OUTFITS = ['novice', 'schwert'] as const;
 
 export type Sex = (typeof SEXES)[number];
 export type Build = (typeof BUILDS)[number];
@@ -18,6 +20,7 @@ export type ShieldKind = (typeof SHIELD_KINDS)[number];
 export type HeadTop = (typeof HEAD_TOP)[number];
 export type HeadMid = (typeof HEAD_MID)[number];
 export type HeadLow = (typeof HEAD_LOW)[number];
+export type Outfit = (typeof OUTFITS)[number];
 
 export interface Look {
   sex: Sex;
@@ -32,6 +35,8 @@ export interface Look {
   low: HeadLow;
   /** Nur für Händler und andere Figuren der Welt: Schürze über der Kleidung */
   apron?: boolean;
+  /** Klassengewand, vom Server aus dem Job gesetzt; fehlt es, trägt die Figur das Novice-Gewand */
+  outfit?: Outfit;
 }
 
 /** Waffen, die beide Hände brauchen: dann gibt es keinen Schild. */

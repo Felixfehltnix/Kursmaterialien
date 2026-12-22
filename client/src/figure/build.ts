@@ -22,9 +22,17 @@ const PR = { leg: 12.3, up: 9.4, fore: 8.6, HS: 1.3, eyeX: 2.9, eyeY: 65.7, jaw:
 
 /** Novice-Gewand: hängt an der Klasse, nicht an der Ausrüstung. */
 const NOVICE = { shirt: [42, 34, 84], vest: [26, 36, 46], cape: [100, 24, 46], trim: [44, 50, 66], pants: [220, 12, 46], boots: [22, 34, 32] } as const;
+/** Schwertkämpfer: blauer Waffenrock, Kettenhemd am Ausschnitt, Stahlschultern, roter Kragen und Saum. */
+const SCHWERT = { shirt: [216, 40, 42], vest: [216, 40, 42], cape: [358, 54, 42], trim: [358, 54, 42], pants: [26, 14, 30], boots: [22, 38, 28] } as const;
 
 function materials(look: Look): Record<string, Material> {
-  const O = NOVICE;
+  const m = baseMaterials(look);
+  if (look.outfit === 'schwert') Object.assign(m, { bracer: m.steel, belt: m.strap, buckle: m.steelHi });
+  return m;
+}
+
+function baseMaterials(look: Look): Record<string, Material> {
+  const O = look.outfit === 'schwert' ? SCHWERT : NOVICE;
   const mk = (c: readonly number[], x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
   return {
     skin: { r: ramp(26, 44, 82, 0.2) },
@@ -82,6 +90,9 @@ function materials(look: Look): Record<string, Material> {
     pilzStem: mk([40, 34, 86], { edge: true }), pilzStemShade: mk([36, 26, 72]),
     sporeDust: mk([50, 52, 84]), poisonDust: mk([96, 64, 52], { shine: true }), glowBlue: mk([196, 80, 70], { shine: true }), glowPale: mk([190, 70, 88], { shine: true }),
     root: mk([28, 36, 30], { edge: true }), rootLight: mk([32, 34, 44]), morel: mk([34, 40, 38], { edge: true }), morelPit: mk([30, 40, 18]),
+    // Schwertkämpfer
+    steel: mk([214, 10, 66], { shine: true, edge: true }), steelDark: mk([216, 12, 44], { shine: true, edge: true }), steelHi: mk([210, 14, 86], { shine: true }),
+    mail: mk([214, 8, 58], { shine: true }), mailDark: mk([216, 10, 40]), strap: mk([24, 40, 30], { edge: true }), tunicDark: mk([218, 40, 30], { edge: true }), capeDark: mk([356, 50, 32]), capeBack: mk([358, 54, 42]),
     myzel: mk([40, 18, 90], { shine: true }), kingCap: mk([2, 72, 46], { shine: true, edge: true }), kingRoot: mk([24, 30, 18], { edge: true }), kingRootLight: mk([28, 30, 30]), kingSpot: mk([40, 30, 94]), myzelShade: mk([38, 14, 72]), sack: mk([36, 30, 62], { edge: true }), sackShade: mk([32, 28, 48]),
   };
 }
@@ -285,6 +296,7 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
   const B = BODY[`${look.sex}-${look.build}`];
   const P = pose(anim, f, look);
   const bow = look.weapon === 'bow';
+  const sw = look.outfit === 'schwert';
   const legs = [-1, 1].map((sx) => {
     const lp = P.leg(sx);
     const d1 = dirFrom(sx, lp[0], lp[1]), d2 = dirFrom(sx, lp[2], lp[3]);
@@ -308,12 +320,17 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     S(bootTop, B.boot + 0.45, 'boots', g);
     chain(bootTop, ankle, B.boot, B.boot * 0.9, 'boots', g);
     E([ankle[0], ankle[1] - 2.9, ankle[2] + 1.8], B.foot.map((v) => v * PR.foot) as Vec3, 'boots', g);
+    if (sw) {
+      // Kniekachel aus Stahl, vorn auf dem Knie
+      E(add(knee, [0, 0.3, B.legR * 0.55], 1), [B.legR * 0.95, B.legR * 0.85, B.legR * 0.75], (p) => (p[1] < knee[1] - 0.6 ? 'steelDark' : 'steel'), G());
+    }
   }
   const torsoMat = (p: Vec3): string => {
     const y = p[1] - lift;
     if (y > 41.3 && y < 43.7) return Math.abs(p[0]) < 1.5 && p[2] > 2 ? 'buckle' : 'belt';
     if (y <= 41.3) return y > 35.2 ? 'vest' : 'pants';
-    if (y > 46 && p[2] > 1.2 && Math.abs(p[0]) < 1.4 + (y - 46) * 0.24) return 'shirt';
+    if (y > 46 && p[2] > 1.2 && Math.abs(p[0]) < 1.4 + (y - 46) * 0.24) return sw ? (Math.floor(y * 1.6) % 2 ? 'mail' : 'mailDark') : 'shirt';
+    if (sw && y > 35.2 && y < 41.3 && p[2] > 1.5 && Math.abs(p[0]) < 0.45) return 'tunicDark';
     return 'vest';
   };
   const gT = G();
@@ -323,8 +340,11 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
   E(U(0, 50.5, 0), B.chest, torsoTw, gT, null, tw);
   S(Lw(-B.pel[0] * 0.82, 40.4, 2.2), 2.1, 'belt', G());
   if (look.sex === 'f') {
-    // Rock des weiblichen Novice-Gewands, unten mit Borte
+    // Rock des weiblichen Gewands, unten mit Borte
     E(Lw(0, 35.2, 0.2), [B.pel[0] * 1.24, 6.6, B.pel[2] * 1.34], (p) => (p[1] - lift < 31 ? 'trim' : 'vest'), G(), (p) => p[1] - lift < 29.2 || p[1] - lift > 41.4);
+  } else if (sw) {
+    // Waffenrock: kurze Schöße über der Hüfte, vorn und hinten geschlitzt, roter Saum
+    E(Lw(0, 36.2, 0.1), [B.pel[0] * 1.2, 6.2, B.pel[2] * 1.3], (p) => (p[1] - lift < 32.4 ? 'trim' : 'vest'), G(), (p) => p[1] - lift < 31.2 || p[1] - lift > 41.4 || (Math.abs(p[0]) < 0.7 && p[1] - lift < 37));
   }
   if (look.apron) {
     // Schürze: Rockteil vorn bis übers Knie, Latz über dem Bauch, Band um die Hüfte, Träger zum Hals
@@ -372,6 +392,17 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     chain(A.sh, A.el, B.armR, B.armR * 0.86, 'shirt', g);
     chain(A.el, A.wr, B.armR * 0.82, B.armR * 0.7, 'bracer', g);
     S(A.hand, B.armR * 0.85, 'skin', g);
+  }
+  if (sw) {
+    // Schulterstücke: zwei übereinanderliegende Stahlplatten, die untere ragt über den Oberarm
+    for (const sx of [-1, 1]) {
+      const sh = hands[sx].sh, r = B.armR, g = G();
+      const c2 = add(sh, rotY([sx * 1.1, -1.3, 0], tw), 1);
+      E(c2, [r * 1.75, r * 1.25, r * 1.8], (p) => (p[1] < c2[1] - r * 0.25 ? 'steelDark' : 'steel'), g, (p) => p[1] < c2[1] - r * 0.55, tw);
+      const c1 = add(sh, rotY([sx * 0.5, 0.6, 0], tw), 1);
+      E(c1, [r * 1.6, r * 1.3, r * 1.65], (p) => (p[1] > c1[1] + r * 0.9 ? 'steelHi' : p[1] < c1[1] - r * 0.1 ? 'steelDark' : 'steel'), g, (p) => p[1] < c1[1] - r * 0.35, tw);
+      S(add(c1, rotY([sx * r * 0.9, r * 0.75, r * 0.6], tw), 1), 0.55, 'steelHi', g);
+    }
   }
 
   // Waffe und Comic-Effekte
@@ -439,6 +470,30 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
 
   // Schulterumhang mit Kapuze, Schließe (Mann) oder Schleife (Frau), Hals
   const gC = G();
+  if (sw) {
+    // roter Kragen statt Umhang, hinten ein kurzer Halbumhang bis zur Mitte des Rückens, vorn eine Stahlschließe
+    E(U(0, 56.2, -0.3), [B.sh * 0.72, 2.2, B.chest[2] * 1.02], 'cape', gC, null, tw);
+    // Halbumhang: von den Schultern bis über die Hüfte, unten etwas breiter, dunkler Saum
+    for (let i = 0; i <= 9; i++) {
+      const t = i / 9, y = lerp(55.4, 36.4, t);
+      const back = y > 47 ? B.chest[2] : y > 41 ? B.abd[2] * 1.05 : B.pel[2] * 1.05;
+      E(U(0, y, -back - 0.35 - t * 1.1), [lerp(B.sh * 0.86, B.sh * 1.02, t), 2.6, 1.1], t > 0.86 ? 'capeDark' : 'capeBack', gC, (p) => rotY(p, -tw)[2] > -back + 0.6, tw);
+    }
+    S(U(0, 56.4, B.chest[2] * 0.98 + 0.5), 1.15, 'steelHi', gC);
+    // Schwertgurt quer über die Brust, von der linken Schulter zur rechten Hüfte
+    const gs = G();
+    const pts: Vec3[] = [];
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8, x = lerp(B.sh * 0.62, -B.pel[0] * 0.78, t), y = lerp(55.2, 41.2, t);
+      const R = y > 47 ? B.chest : B.abd, cy = y > 47 ? 50.5 : 44;
+      const q = 1 - (x / (R[0] * 1.02)) ** 2 - ((y - cy) / (R[1] * 1.08)) ** 2;
+      pts.push(U(x, y, Math.sqrt(Math.max(0.05, q)) * R[2] + 0.35));
+    }
+    poly(pts, 0.75, 0.75, 'strap', gs);
+    S(pts[4], 0.8, 'steelHi', gs);
+    chain(U(0, 55.5, -0.6), U(0, 61.5, -0.3), 2.5, 2.4, 'skin', G());
+    return { prims, eyes: [], mats, anchor: lift + br, weaponG, fx };
+  }
   E(U(0, 54.6, -0.3), B.cape, (p) => (p[1] - lift - br < 52.3 ? 'trim' : 'cape'), gC, null, tw);
   E(U(0, 57.8, -6.2), [6.2, 3.2, 3.2], 'cape', gC, null, tw);
   if (look.sex === 'f') {
