@@ -4,7 +4,7 @@
 // Wege nach Norden (Käferwald), Westen (Pilzwelten) und Süden sind vorerst versperrt.
 // Wie alle Karten aus dem Seed erzeugt, auf Server und Client gleich.
 
-import { Ground, type MapData, type Structure, idx, inBounds } from './map.js';
+import { Ground, type MapData, type Structure, idx, inBounds, placeAppleTrees } from './map.js';
 import { PERSEIA_WEST_ARRIVAL, generatePerseia } from './perseia.js';
 import { Rng, fbm, hash2 } from './rng.js';
 
@@ -256,6 +256,9 @@ export function generateModerbruch(seed = 1907): MapData {
     if (hash2(x + 500, y + 500, 77) >= 0.4) continue;
     map.trees.push({ x: x + 0.5, y: y + 0.5, scale: 0.8 + hash2(x, y, 78) * 0.5, variant: fbm(x * 0.05, y * 0.05, 1937, 2) > 0.56 ? 1 : 0, rot: hash2(x, y, 79) * 6.28 });
   }
+
+  // Apfelbäume auf der Wiese am Tor
+  placeAppleTrees(map);
 
   // ---- Gegner: nah am Tor die Einsteiger, im Totholz die Käfer, am Weiher die Moosglibber
   map.spawns = [

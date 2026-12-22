@@ -214,7 +214,9 @@ const DUMMY_EXP = { base: 14, job: 10 };
 export const GROUND_DESPAWN_MS = 60 * 60_000;
 /** Sicherheitsgrenze je Karte: darüber verschwindet das Älteste zuerst */
 export const MAX_GROUND_ITEMS = 20_000;
-const SPOT_RESPAWN_MS = 60_000;
+/** Alle so viele ms fällt ein Apfel vom Baum, bis höchstens APPLES_PER_TREE darunter liegen */
+const APPLE_DROP_MS = 40_000;
+const APPLES_PER_TREE = 5;
 /** So lange liegt ein umgefallener Gegner, bevor er verschwindet (Zerfließen) */
 const MONSTER_CORPSE_MS = 2500;
 /** Helfer in der Nähe (Zellen) */
@@ -238,7 +240,8 @@ export class Game {
   private readonly ground = new Map<number, GroundItem & { despawnAt: number; spot: number | null }>();
   private nextGroundId = 1;
   /** Fundstellen: dort liegt zu Beginn etwas, und es kommt nach dem Aufheben wieder */
-  private readonly spots: { x: number; y: number; itemId: string; count: number; respawnAt: number; current: number | null }[] = [];
+  /** Apfelbäume: wann der nächste Apfel fällt (Äpfel am Boden merken sich ihren Baum über `spot`) */
+  private readonly spots: { x: number; y: number; nextAt: number }[] = [];
   /** Wo welche Gegner auftauchen können, nach Lebensraum */
   private readonly habitats = new Map<string, [number, number][]>();
   /** Arten mit eigenem Gebiet auf dieser Karte */
@@ -1692,11 +1695,8 @@ export class Game {
       this.addItem(p, g.itemId, g.count);
       this.ground.delete(g.id);
       this.broadcast({ t: 'groundRemove', id: g.id });
-      if (g.spot !== null) {
-        const spot = this.spots[g.spot];
-        spot.current = null;
-        spot.respawnAt = this.now() + SPOT_RESPAWN_MS;
-      }
+      // vom Baum: der nächste fällt frühestens nach der üblichen Zeit
+      if (g.spot !== null) this.spots[g.spot].nextAt = Math.max(this.spots[g.spot].nextAt, this.now() + APPLE_DROP_MS);
       p.conn.send({ t: 'info', text: `Aufgehoben: ${ITEMS[g.itemId]?.name ?? g.itemId}${g.count > 1 ? ` × ${g.count}` : ''}` });
       this.sendSelf(e);
       return;
@@ -1855,23 +1855,23 @@ export class Game {
 
   /** Fundstellen rund um den Startpunkt: dort liegt etwas zum Ausprobieren. */
   private placeSpots(): void {
-    // Nur draußen in der Wildnis; in Städten und Häusern liegt nichts herum
-    if (!this.map.monsters) return;
-    // Bis es Monster gibt: ein paar Äpfel rund um den Start
-    const items = ['apfel', 'apfel', 'apfel'];
-    const s = this.map.playerSpawn;
-    const used = new Set<string>();
-    let k = 0;
-    for (let r = 3; r <= 9 && k < items.length; r++) {
-      for (let a = 0; a < 16 && k < items.length; a += 2) {
-        const ang = (a / 16) * Math.PI * 2 + r;
-        const x = Math.round(s.x + Math.cos(ang) * r), y = Math.round(s.y + Math.sin(ang) * r);
-        if (used.has(`${x},${y}`) || !isWalkable(this.map, x, y)) continue;
-        used.add(`${x},${y}`);
-        this.spots.push({ x: x + 0.3 + ((k * 0.37) % 0.4), y: y + 0.3 + ((k * 0.61) % 0.4), itemId: items[k], count: 2, respawnAt: 0, current: null });
-        k++;
-      }
+    // Apfelbäume der Karte; zu Beginn liegen unter jedem schon zwei Äpfel
+    for (const t of this.map.appleTrees ?? []) {
+      const i = this.spots.push({ x: t.x, y: t.y, nextAt: this.now() + APPLE_DROP_MS }) - 1;
+      this.dropApple(i);
+      this.dropApple(i);
     }
+  }
+
+  /** Ein Apfel fällt aus der Krone auf ein freies Feld neben dem Baum. */
+  private dropApple(i: number): void {
+    const t = this.spots[i];
+    const cells: [number, number][] = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && isWalkable(this.map, t.x + dx, t.y + dy)) cells.push([t.x + dx, t.y + dy]);
+    if (!cells.length) return;
+    const [cx, cy] = cells[Math.floor(this.rand() * cells.length)];
+    const x = cx + 0.2 + this.rand() * 0.6, y = cy + 0.2 + this.rand() * 0.6;
+    this.spawnGround('apfel', 1, x, y, Infinity, i, [t.x + 0.5, t.y + 0.5]);
   }
 
   private groundTick(now: number): void {
@@ -1882,7 +1882,11 @@ export class Game {
       }
     }
     this.spots.forEach((s, i) => {
-      if (s.current === null && now >= s.respawnAt) s.current = this.spawnGround(s.itemId, s.count, s.x, s.y, Infinity, i).id;
+      if (now < s.nextAt) return;
+      s.nextAt = now + APPLE_DROP_MS;
+      let lying = 0;
+      for (const g of this.ground.values()) if (g.spot === i) lying++;
+      if (lying < APPLES_PER_TREE) this.dropApple(i);
     });
   }
 

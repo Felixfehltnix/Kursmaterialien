@@ -22,7 +22,7 @@ export interface TreeObject {
   y: number;
   /** Größe 0.8–1.4 */
   scale: number;
-  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke */
+  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke, 3 = Apfelbaum */
   variant: number;
   rot: number;
 }
@@ -124,6 +124,8 @@ export interface MapData {
   indoor?: boolean;
   /** Gemauerter Bach: Mittellinie (Punkte von West nach Ost) und halbe Wasserbreite */
   stream?: { pts: [number, number][]; half: number };
+  /** Apfelbäume: lassen von Zeit zu Zeit Äpfel fallen (höchstens 5 liegen darunter) */
+  appleTrees?: { x: number; y: number }[];
   /** Flächen mit eigener Laufhöhe über dem Gelände (Brückendecks über dem Bach) */
   decks?: { x0: number; y0: number; x1: number; y1: number; h: number }[];
 }
@@ -339,6 +341,7 @@ export function generateForestClearing(seed = 1907): MapData {
   }
   map.shop = placeFruitStand(map);
   addCityView(map);
+  placeAppleTrees(map);
   // Anfängergebiet: Level 1–3, dazu wenige stärkere Moosglibber und ein paar Kokons.
   // Die übrigen Gegner kommen später auf andere Karten.
   map.spawns = [
@@ -385,6 +388,36 @@ export function cityWallsSouth(): Structure[] {
     { kind: 'tower', x: 28.2, y: 63, w: 3.6, h: 3.6 },
     { kind: 'tower', x: 35.8, y: 63, w: 3.6, h: 3.6 },
   ];
+}
+
+/**
+ * Apfelbäume rund um den Startpunkt: auf Wiese oder Gras (nicht auf dem Weg), mit freien Feldern
+ * ringsum, damit die Äpfel daneben liegen können, und mit Abstand zueinander.
+ */
+export function placeAppleTrees(map: MapData, n = 3): void {
+  const s = map.playerSpawn;
+  const free = (x: number, y: number): boolean => inBounds(map, x, y) && map.walkable[idx(map, x, y)] === 1;
+  const placed: { x: number; y: number }[] = [];
+  for (let r = 4; r <= 12 && placed.length < n; r++) {
+    for (let a = 0; a < 24 && placed.length < n; a++) {
+      const ang = (a / 24) * Math.PI * 2 + r * 0.7;
+      const x = Math.round(s.x + Math.cos(ang) * r), y = Math.round(s.y + Math.sin(ang) * r);
+      if (!free(x, y)) continue;
+      const g = map.ground[idx(map, x, y)];
+      if (g !== Ground.Grass && g !== Ground.Meadow && g !== Ground.Moss) continue;
+      let room = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && free(x + dx, y + dy) && map.ground[idx(map, x + dx, y + dy)] !== Ground.Path) room++;
+      if (room < 7 || placed.some((p) => Math.hypot(p.x - x, p.y - y) < 5)) continue;
+      placed.push({ x, y });
+    }
+  }
+  for (const p of placed) {
+    // Platz unter der Krone frei räumen (Büsche, Pilze, Steine)
+    map.decorations = map.decorations.filter((d) => Math.hypot(d.x - p.x - 0.5, d.y - p.y - 0.5) > 1.6);
+    map.trees.push({ x: p.x + 0.5, y: p.y + 0.5, scale: 1.05, variant: 3, rot: (p.x * 7 + p.y * 3) % 6.28 });
+    map.walkable[idx(map, p.x, p.y)] = 0;
+  }
+  map.appleTrees = placed;
 }
 
 /** Ein Laden auf der Karte: Mitte der Theke (Zelle), Ausrichtung nach Süden. */

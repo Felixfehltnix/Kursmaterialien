@@ -2,6 +2,7 @@
 // Koordinaten: Zelle (x, y) liegt in Three.js bei (x, Höhe, y); Süden zeigt zur Kamera.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
 import { buildCanal, buildStructures, streamCenter } from './city.js';
 import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
@@ -345,11 +346,22 @@ export class World {
   // ---------------------------------------------------------------- Bäume
 
   private buildTrees(): void {
+    /** Rote Äpfel rund um die Krone eines Apfelbaums (eine Geometrie, alle Bäume gleich) */
+    function appleCluster(): THREE.BufferGeometry {
+      const parts: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.39996, y = 1.45 + ((i * 0.37) % 1) * 0.6;
+        const r = 0.8 * Math.sqrt(Math.max(0.2, 1 - ((y - 1.75) / 0.66) ** 2));
+        parts.push(new THREE.SphereGeometry(0.085, 6, 5).translate(Math.cos(a) * r, y, Math.sin(a) * r));
+      }
+      return mergeGeometries(parts)!;
+    }
     const trees = this.map.trees;
     const flat = { flatShading: true };
     const mats = {
       trunk: new THREE.MeshLambertMaterial({ color: 0x6b4a30 }),
       birch: new THREE.MeshLambertMaterial({ color: 0xe8e2d6 }),
+      apple: new THREE.MeshLambertMaterial({ color: 0xc8302a }),
       leaf: new THREE.MeshLambertMaterial({ ...flat, color: 0xffffff }),
     };
     const geos = {
@@ -360,6 +372,8 @@ export class World {
       cone2: new THREE.ConeGeometry(0.55, 0.95, 7).translate(0, 1.8, 0),
       cone3: new THREE.ConeGeometry(0.36, 0.8, 7).translate(0, 2.35, 0),
       birchCrown: new THREE.IcosahedronGeometry(0.5, 1).translate(0, 2.0, 0),
+      appleCrown: new THREE.IcosahedronGeometry(0.78, 1).scale(1.1, 0.85, 1.1).translate(0, 1.75, 0),
+      apples: appleCluster(),
       // Birken: schlanker, hoher Stamm, der bis in die Krone reicht (sonst schwebt sie)
       birchTrunk: new THREE.CylinderGeometry(0.07, 0.12, 1.85, 6).translate(0, 0.925, 0),
     };
@@ -373,9 +387,9 @@ export class World {
       g.computeVertexNormals();
     }
 
-    const byVariant = [0, 1, 2].map((v) => trees.filter((t) => t.variant === v));
+    const byVariant = [0, 1, 2, 3].map((v) => trees.filter((t) => t.variant === v));
     const parts: [THREE.BufferGeometry, THREE.Material, typeof trees, (i: number) => THREE.Color | null][] = [
-      [geos.trunk, mats.trunk, [...byVariant[0], ...byVariant[1]], () => null],
+      [geos.trunk, mats.trunk, [...byVariant[0], ...byVariant[1], ...byVariant[3]], () => null],
       [geos.birchTrunk, mats.birch, byVariant[2], () => null],
       [geos.crownA, mats.leaf, byVariant[0], (i) => leafColor(byVariant[0][i], 0)],
       [geos.crownB, mats.leaf, byVariant[0], (i) => leafColor(byVariant[0][i], 0.06)],
@@ -383,6 +397,9 @@ export class World {
       [geos.cone2, mats.leaf, byVariant[1], (i) => pineColor(byVariant[1][i], 0.04)],
       [geos.cone3, mats.leaf, byVariant[1], (i) => pineColor(byVariant[1][i], 0.08)],
       [geos.birchCrown, mats.leaf, byVariant[2], (i) => new THREE.Color().setHSL(0.22, 0.55, 0.42 + hash2(i, 2, 9) * 0.06)],
+      // Apfelbäume: runde, saftig grüne Krone mit roten Äpfeln darin
+      [geos.appleCrown, mats.leaf, byVariant[3], () => new THREE.Color().setHSL(0.27, 0.58, 0.38)],
+      [geos.apples, mats.apple, byVariant[3], () => null],
     ];
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();

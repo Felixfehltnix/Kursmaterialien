@@ -64,5 +64,24 @@ describe('Moderbruch', () => {
     game.handle(id, { t: 'craft', index: 0 });
     expect(count('schalenhelm')).toBe(1);
   });
+
+  it('Apfelbäume auf Lichtung und Moderbruch: höchstens 5 Äpfel darunter, nach dem Aufheben fällt wieder einer', () => {
+    for (const mapId of ['lichtung', 'moderbruch']) {
+      const clock = { t: 1000 };
+      let s = 9;
+      const game = new Game(1907, () => clock.t, () => (s = (s * 16807) % 2147483647) / 2147483647, mapId, []);
+      const trees = game.map.appleTrees ?? [];
+      expect(trees.length, mapId).toBe(3);
+      for (const t of trees) expect(isWalkable(game.map, t.x, t.y)).toBe(false);
+      const ground = (): { id: number; itemId: string; spot: number | null }[] => [...(game as unknown as { ground: Map<number, { id: number; itemId: string; spot: number | null }> }).ground.values()];
+      const under = (i: number): number => ground().filter((g) => g.spot === i).length;
+      expect(under(0)).toBe(2);
+      for (let k = 0; k < 20 * 60 * 10; k++) {
+        clock.t += 50;
+        game.tick();
+      }
+      for (let i = 0; i < trees.length; i++) expect(under(i), `${mapId} Baum ${i}`).toBe(5);
+    }
+  });
 });
 

@@ -76,8 +76,15 @@ describe('Verhalten', () => {
   it('friedliche Glibber greifen nicht von selbst an, schlagen aber zurück', () => {
     const { game, clock, inbox, id, ents } = setup(seeded());
     const g = ents().find((e) => e.mon?.def.id === 'glibber')!;
+    // zäh genug, dass er den Schlagabtausch übersteht (die Würfelfolge hängt von der Karte ab)
+    g.hp = g.maxHp = 100_000;
+    // nicht zu herumliegenden Äpfeln hüpfen
+    (g.mon as unknown as { def: object }).def = { ...g.mon!.def, looter: undefined };
     hold(g);
     placeNext(game, id, g);
+    // robuste Testfigur: auf der Testkarte leben alle Gegner, auch angriffslustige in der Nähe
+    const me = game.getEntity(id) as unknown as Ent;
+    me.hp = me.maxHp = 1_000_000;
     run(game, clock, 5000);
     expect(inbox.some((m) => m.t === 'hit' && m.src === g.id)).toBe(false);
     game.handle(id, { t: 'attack', target: g.id });
