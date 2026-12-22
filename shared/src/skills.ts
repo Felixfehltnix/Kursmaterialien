@@ -1,4 +1,5 @@
-// Fähigkeiten. Für den Anfang nur der Novice.
+// Fähigkeiten. Für den Anfang nur der Novice: Er kann nur schlagen und sich verbinden;
+// Angriffsfertigkeiten bekommen erst die Klassen.
 
 export interface SkillDef {
   id: string;
@@ -20,17 +21,6 @@ export interface SkillDef {
 }
 
 export const SKILLS: Record<string, SkillDef> = {
-  heavyBlow: {
-    id: 'heavyBlow',
-    kind: 'attack',
-    name: 'Wuchtschlag',
-    icon: '💥',
-    description: 'Ein weit ausgeholter Schlag mit 160 % Schaden.',
-    sp: 6,
-    multiplier: 1.6,
-    range: 1,
-    afterDelay: 900,
-  },
   // Die eigene Fertigkeit des Novice: hält ihn ohne Tränke im Wald am Leben
   firstAid: {
     id: 'firstAid',

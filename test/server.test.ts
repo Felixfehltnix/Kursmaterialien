@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerMessage } from '../shared/src/index.js';
+import { SKILLS } from '../shared/src/skills.js';
 import { Game } from '../server/src/game.js';
 
 /** Spiel mit steuerbarer Uhr und festem Zufall */
@@ -43,19 +44,13 @@ describe('Spielserver', () => {
     expect(game.getEntity(dummyId)!.hp).toBeLessThan(400);
   });
 
-  it('Wuchtschlag kostet SP und trifft stärker', () => {
+  it('der Novice hat keine Angriffsfertigkeit: ein Wuchtschlag wird nicht angenommen', () => {
     const { game, clock, inbox, id } = setup();
     const dummyId = [...Array(10).keys()].map((i) => game.getEntity(i + 1)).find((e) => e?.kind === 'dummy')!.id;
-    game.handle(id, { t: 'attack', target: dummyId });
-    run(game, clock, 15000);
-    const normal = inbox.filter((m) => m.t === 'hit' && !m.skill && !m.miss && !m.crit).map((m) => (m.t === 'hit' ? m.damage : 0));
     game.handle(id, { t: 'skill', skill: 'heavyBlow', target: dummyId });
     run(game, clock, 3000);
-    const skillHit = inbox.find((m) => m.t === 'hit' && m.skill === 'heavyBlow');
-    expect(skillHit).toBeDefined();
-    if (skillHit?.t === 'hit') expect(skillHit.damage).toBeGreaterThan(Math.max(...normal));
-    const self = [...inbox].reverse().find((m) => m.t === 'self');
-    if (self?.t === 'self') expect(self.self.sp).toBeLessThan(self.self.maxSp);
+    expect(inbox.some((m) => m.t === 'hit' && m.skill)).toBe(false);
+    expect(Object.values(SKILLS).filter((s) => s.kind === 'attack')).toEqual([]);
   });
 
   it('Puppen fallen um und stehen wieder auf', () => {

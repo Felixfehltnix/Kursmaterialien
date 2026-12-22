@@ -136,9 +136,11 @@ rasend schnell) – die Grenze sind die Statuspunkte, nicht die Formeln.
 - Formeln nach klassischem Vorbild (siehe „Werte“), mindestens 1 Schaden.
 - Trefferanzeige: weiße Zahlen, kritische Treffer gelb auf rotem Zackenstern, „Miss“ bei Fehlschlägen,
   Schaden an der eigenen Figur rot.
-- Novice-Fähigkeiten: **Wuchtschlag** (160 % Schaden für 6 SP) und **Erste Hilfe** (heilt 5 HP und
-  4 % der maximalen HP für 3 SP) – die eigene Fertigkeit des Novice, damit er ohne Tränke im Wald
-  überlebt.
+- Der Novice kann nur schlagen; Angriffsfertigkeiten bekommen erst die Klassen. Seine einzige
+  Fertigkeit ist **Erste Hilfe** (heilt 5 HP und 4 % der maximalen HP für 3 SP), damit er ohne Tränke
+  im Wald überlebt.
+- Novices führen wie im klassischen Vorbild nur Dolche und Einhandschwerter (dazu ihren Knüppel);
+  Job-Level höchstens 10, also 9 Skillpunkte.
 - Hinsetzen verdoppelt die Erholung.
 - Geplant: Elemente, Größen, Rassen, Statuseffekte, Fundstücke in Sockeln.
 

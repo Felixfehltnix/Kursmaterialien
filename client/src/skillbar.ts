@@ -22,7 +22,7 @@ interface Saved { slots: SlotContent[]; keys: string[] }
 
 function load(): Saved {
   const fallback: Saved = {
-    slots: [{ type: 'skill', id: 'heavyBlow' }, { type: 'skill', id: 'firstAid' }, { type: 'item', itemId: 'apfel' }, ...Array(SLOT_COUNT - 3).fill(null)],
+    slots: [{ type: 'skill', id: 'firstAid' }, { type: 'item', itemId: 'apfel' }, ...Array(SLOT_COUNT - 2).fill(null)],
     keys: [...DEFAULT_KEYS],
   };
   try {
