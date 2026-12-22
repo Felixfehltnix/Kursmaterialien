@@ -345,3 +345,11 @@ canvas.coin { width: 16px; height: 16px; image-rendering: pixelated; }
 #item-info .info-stats { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; padding-top: 6px; border-top: 1px solid var(--line); }
 #item-info .info-stats dt { color: var(--muted); }
 #item-info .info-stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* Skillbuch: Punkte, Stufe, Lernen; Ungelerntes blass */
+.skill-points { margin: 0 0 4px; }
+.skill-row { display: flex; gap: 8px; align-items: center; }
+.skill-row .skill-text { flex: 1; min-width: 0; }
+.skill-row.unlearned .skill-icon, .skill-row.unlearned b { opacity: 0.55; }
+.skill-learn { flex: none; }
+.slot.unlearned .icon { opacity: 0.35; filter: grayscale(1); }

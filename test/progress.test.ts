@@ -39,7 +39,11 @@ describe('Laufen', () => {
 describe('Erste Hilfe', () => {
   it('heilt gegen SP und nur bei Verletzung', () => {
     const { game, inbox, id } = setup();
-    const me = game.getEntity(id) as { hp: number; maxHp: number };
+    const me = game.getEntity(id) as { hp: number; maxHp: number; player: { jobLevel: number; skillPoints: number } };
+    // erst lernen (ab Job-Level 3, ein Skillpunkt)
+    me.player.jobLevel = 3;
+    me.player.skillPoints = 1;
+    game.handle(id, { t: 'learnSkill', skill: 'firstAid' });
     game.handle(id, { t: 'skill', skill: 'firstAid', target: id });
     expect(inbox.some((m) => m.t === 'heal')).toBe(false);
     me.hp = 10;

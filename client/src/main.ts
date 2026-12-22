@@ -61,6 +61,7 @@ const hud = new Hud({ raiseStat: (stat) => net.send({ t: 'stat', stat }) });
 // Skillleiste, Skillbuch, Optionen und Inventar
 const countOf = (itemId: string): number => selfState?.inventory.filter((i) => i.itemId === itemId).reduce((n, i) => n + i.count, 0) ?? 0;
 const skillbar = new Skillbar({
+  levelOf: (id) => selfState?.skills[id] ?? 0,
   activate: (c) => {
     if (c.type === 'skill') useSkill(c.id);
     else {
@@ -82,7 +83,7 @@ const shop = new ShopWindow({
   sell: (items) => net.send({ t: 'sell', items }),
   buy: (items) => net.send({ t: 'buy', items }),
 });
-const skillbook = new SkillBook((id) => useSkill(id));
+const skillbook = new SkillBook((id) => useSkill(id), (id) => net.send({ t: 'learnSkill', skill: id }));
 // Hintergrundmusik (startet mit der ersten Eingabe)
 const music = new Music();
 const options = new OptionsWindow(skillbar, music);
@@ -98,6 +99,7 @@ function setSelf(s: SelfState): void {
   hud.setSelf(s);
   inventory.setSelf(s);
   shop.setSelf(s);
+  skillbook.setSelf(s);
   skillbar.refreshCounts();
 }
 
@@ -484,6 +486,10 @@ overlay.append(itemLabel);
 
 /** Fähigkeit: auf das aktuelle Ziel anwenden oder auf den nächsten Klick warten. */
 function useSkill(id: string): void {
+  if (selfState && !selfState.skills[id]) {
+    hud.info(`${SKILLS[id]?.name ?? 'Das'} hast du noch nicht gelernt – im Skillbuch (S), ab Job-Level ${SKILLS[id]?.jobLevel ?? 1}.`);
+    return;
+  }
   if (SKILLS[id]?.kind === 'self') {
     net.send({ t: 'skill', skill: id, target: myId });
     return;

@@ -23,6 +23,7 @@ import {
   type SelfState,
   type ServerMessage,
   SKILLS,
+  learnCheck,
   STAT_KEYS,
   STAT_MAX,
   type StatKey,
@@ -79,6 +80,8 @@ interface PlayerData {
   baseExp: number;
   jobExp: number;
   skillPoints: number;
+  /** Gelernte Fertigkeiten (Kennung → Stufe) */
+  skills: Record<string, number>;
   stats: Stats;
   statPoints: number;
   sp: number;
@@ -282,6 +285,7 @@ export class Game {
     p.baseExp = int(s.baseExp, 0, Number.MAX_SAFE_INTEGER, 0);
     p.jobExp = int(s.jobExp, 0, Number.MAX_SAFE_INTEGER, 0);
     p.skillPoints = int(s.skillPoints, 0, 999, 0);
+    for (const [id, lv] of Object.entries(s.skills ?? {})) if (SKILLS[id]) p.skills[id] = int(lv, 0, SKILLS[id].maxLevel, 0);
     p.statPoints = int(s.statPoints, 0, 9999, 0);
     for (const k of STAT_KEYS) p.stats[k] = int(s.stats?.[k], 1, STAT_MAX, p.stats[k]);
     p.gambila = int(s.gambila, 0, MAX_GAMBILA, 0);
@@ -306,6 +310,7 @@ export class Game {
       baseExp: p.baseExp,
       jobExp: p.jobExp,
       skillPoints: p.skillPoints,
+      skills: { ...p.skills },
       stats: { ...p.stats },
       statPoints: p.statPoints,
       inventory: p.inventory.map((i) => ({ ...i })),
@@ -339,6 +344,7 @@ export class Game {
       baseExp: 0,
       jobExp: 0,
       skillPoints: 0,
+      skills: {},
       stats,
       statPoints: 30,
       sp: 0,
@@ -430,8 +436,25 @@ export class Game {
         p.protectedUntil = 0;
         return;
       }
+      case 'learnSkill': {
+        const ok = learnCheck(msg.skill, p.skills, p.jobLevel, p.skillPoints);
+        if (ok !== true) {
+          p.conn.send({ t: 'info', text: ok });
+          return;
+        }
+        p.skills[msg.skill] = (p.skills[msg.skill] ?? 0) + 1;
+        p.skillPoints--;
+        p.conn.send({ t: 'info', text: `${SKILLS[msg.skill].name} gelernt.` });
+        this.sendSelf(e);
+        return;
+      }
       case 'skill': {
         const skill = SKILLS[msg.skill];
+        // nur, was die Figur gelernt hat
+        if (!skill || !p.skills[skill.id]) {
+          if (skill) p.conn.send({ t: 'info', text: `${skill.name} hast du noch nicht gelernt.` });
+          return;
+        }
         if (skill?.kind === 'self') {
           this.selfSkill(e, p, skill.id);
           return;
@@ -1650,6 +1673,7 @@ export class Game {
       jobExp: p.jobExp,
       jobExpNext: jobExpToNext('Novice', p.jobLevel),
       skillPoints: p.skillPoints,
+      skills: { ...p.skills },
       inventory: p.inventory.map((i) => ({ ...i })),
       equipment: Object.fromEntries(Object.entries(p.equipment).map(([k, v]) => [k, { ...v }])),
       weight: this.weightOf(p),

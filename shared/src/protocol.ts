@@ -63,6 +63,8 @@ export interface SelfState {
   jobExp: number;
   jobExpNext: number;
   skillPoints: number;
+  /** Gelernte Fertigkeiten (Kennung → Stufe) */
+  skills: Record<string, number>;
   /** Taschen (nicht angelegt) und angelegte Ausrüstung */
   inventory: InvItem[];
   equipment: Partial<Record<EquipSlot, InvItem>>;
@@ -131,6 +133,8 @@ export type ClientMessage =
   | { t: 'move'; x: number; y: number }
   | { t: 'attack'; target: number }
   | { t: 'skill'; skill: string; target: number }
+  /** Einen Skillpunkt in eine Fertigkeit stecken */
+  | { t: 'learnSkill'; skill: string }
   | { t: 'sit' }
   | { t: 'respawn' }
   | { t: 'face'; dir: number }

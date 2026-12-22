@@ -1,7 +1,7 @@
 // Skillleiste mit frei belegbaren Slots, Skillbuch zum Hineinziehen und Optionen für die Tasten.
 // Belegung und Tasten merkt sich der Browser.
 
-import { ITEMS, SKILLS } from '../../shared/src/index.js';
+import { ITEMS, learnCheck, type SelfState, SKILLS } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
 
 export type SlotContent = { type: 'skill'; id: string } | { type: 'item'; itemId: string } | null;
@@ -45,6 +45,8 @@ export interface BarActions {
   activate(content: NonNullable<SlotContent>): void;
   /** Wie viele Stück eines Gegenstands liegen in den Taschen? */
   countOf(itemId: string): number;
+  /** Gelernte Stufe einer Fertigkeit (0 = nicht gelernt) */
+  levelOf(skillId: string): number;
   openWindow(which: 'sit' | 'stats' | 'inventory' | 'skills' | 'options'): void;
 }
 
@@ -125,8 +127,13 @@ export class Skillbar {
     r.append(bar, menu);
   }
 
-  /** Mengen in der Leiste auffrischen (nach Änderungen im Inventar). */
+  /** Mengen in der Leiste auffrischen (nach Änderungen im Inventar) und Ungelerntes blass zeigen. */
   refreshCounts(): void {
+    this.root.querySelectorAll<HTMLElement>('.slot[data-skill]').forEach((el) => {
+      const learned = this.actions.levelOf(el.dataset.skill!) > 0;
+      el.classList.toggle('unlearned', !learned);
+      if (!learned) el.title = `${SKILLS[el.dataset.skill!].name}: noch nicht gelernt (Skillbuch, S)`;
+    });
     this.root.querySelectorAll<HTMLElement>('.slot[data-item]').forEach((el) => {
       const n = this.actions.countOf(el.dataset.item!);
       el.querySelector('.cost')!.textContent = String(n);
@@ -146,6 +153,7 @@ export class Skillbar {
       b.title = `${s.name}: ${s.description} (${s.sp} SP)`;
       b.innerHTML = `${key}<span class="icon">${s.icon}</span><span class="cost">${s.sp}</span>`;
       if (this.armed === s.id) b.classList.add('armed');
+      if (this.actions.levelOf(s.id) === 0) b.classList.add('unlearned');
     } else if (c?.type === 'item') {
       const d = ITEMS[c.itemId];
       b.dataset.item = d.id;
@@ -219,11 +227,18 @@ function windowEl(id: string, title: string, key: string): HTMLElement {
   return el;
 }
 
-/** Skillbuch: alle bekannten Fertigkeiten, zum Hineinziehen in die Leiste. */
+/**
+ * Skillbuch: alle Fertigkeiten der Klasse mit Stufe, Voraussetzung und einem Knopf zum Lernen.
+ * Gelerntes kann man in die Leiste ziehen und per Doppelklick benutzen.
+ */
 export class SkillBook {
   readonly el = windowEl('skillbook', 'Skillbuch', 'S');
+  private self: SelfState | null = null;
 
-  constructor(private readonly use: (id: string) => void) {
+  constructor(
+    private readonly use: (id: string) => void,
+    private readonly learn: (id: string) => void,
+  ) {
     this.render();
   }
 
@@ -231,20 +246,36 @@ export class SkillBook {
     this.el.hidden = !show;
   }
 
+  setSelf(s: SelfState): void {
+    this.self = s;
+    this.render();
+  }
+
   private render(): void {
+    const s = this.self;
     const body = this.el.querySelector('.win-body')!;
-    body.innerHTML = '<p class="muted">Fertigkeiten in einen Slot der Leiste ziehen. Doppelklick benutzt sie.</p>';
-    for (const s of Object.values(SKILLS)) {
+    body.innerHTML = `<p class="skill-points">Skillpunkte: <b>${s?.skillPoints ?? 0}</b></p><p class="muted">Mit „Lernen“ einen Punkt hineinstecken. Gelerntes in die Leiste ziehen; Doppelklick benutzt es.</p>`;
+    for (const k of Object.values(SKILLS)) {
+      const lv = s?.skills[k.id] ?? 0;
+      const ok = s ? learnCheck(k.id, s.skills, s.jobLevel, s.skillPoints) : 'Lädt …';
       const row = document.createElement('div');
-      row.className = 'skill-row';
-      row.draggable = true;
-      row.title = 'In die Skillleiste ziehen';
-      row.innerHTML = `<span class="skill-icon">${s.icon}</span><div><b>${s.name}</b> <span class="muted">${s.sp} SP · Novice</span><br><span class="muted">${s.description}</span></div>`;
+      row.className = `skill-row${lv ? '' : ' unlearned'}`;
+      row.draggable = lv > 0;
+      row.title = lv ? 'In die Skillleiste ziehen' : typeof ok === 'string' ? ok : 'Noch nicht gelernt';
+      row.innerHTML = `<span class="skill-icon">${k.icon}</span><div class="skill-text"><b>${k.name}</b> <span class="muted">Stufe ${lv}/${k.maxLevel} · ${k.sp} SP · ab Job-Level ${k.jobLevel}</span><br><span class="muted">${k.description}</span></div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'skill-learn';
+      btn.textContent = lv >= k.maxLevel ? 'Gelernt' : 'Lernen';
+      btn.disabled = ok !== true;
+      if (typeof ok === 'string') btn.title = ok;
+      btn.addEventListener('click', () => this.learn(k.id));
+      row.append(btn);
       row.addEventListener('dragstart', (e) => {
-        e.dataTransfer!.setData(DRAG.skill, s.id);
+        e.dataTransfer!.setData(DRAG.skill, k.id);
         e.dataTransfer!.effectAllowed = 'copy';
       });
-      row.addEventListener('dblclick', () => this.use(s.id));
+      row.addEventListener('dblclick', () => lv && this.use(k.id));
       body.append(row);
     }
   }

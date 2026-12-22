@@ -39,6 +39,8 @@ export interface CharacterProgress {
   baseExp: number;
   jobExp: number;
   skillPoints: number;
+  /** Gelernte Fertigkeiten (Kennung → Stufe) */
+  skills?: Record<string, number>;
   stats: Stats;
   statPoints: number;
   inventory: InvItem[];
