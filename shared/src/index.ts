@@ -15,3 +15,4 @@ export * from './accounts.js';
 export * from './perseia.js';
 export * from './interiors.js';
 export * from './maps.js';
+export * from './lore.js';

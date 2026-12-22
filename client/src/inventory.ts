@@ -5,6 +5,7 @@
 import { type EquipSlot, ITEMS, type InvItem, SLOT_LABELS, STAT_LABELS, type SelfState, type StatKey, isTwoHanded, slotsFor } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
 import { coinCanvas, gambilaAmount } from './gambila.js';
+import { showItemInfo } from './iteminfo.js';
 import { DRAG } from './skillbar.js';
 
 export interface InvActions {
@@ -95,6 +96,11 @@ export class InventoryWindow {
     }
     c.title = tooltip(it);
     c.tabIndex = 0;
+    // Rechtsklick: Info-Dialog mit Geschichte und Werten
+    c.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      showItemInfo(it.itemId, e.clientX, e.clientY);
+    });
     if (drag) {
       c.draggable = true;
       c.addEventListener('dragstart', (e) => {

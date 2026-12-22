@@ -2,6 +2,7 @@
 // was der Händler nimmt).
 // Der Server prüft alles noch einmal; das Fenster zeigt nur an und schickt die Wünsche.
 
+import { showItemInfo } from './iteminfo.js';
 import { ITEMS, SHOPS, type SelfState } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
 import { coinCanvas, gambilaAmount } from './gambila.js';
@@ -100,12 +101,18 @@ export class ShopWindow {
     if (!rows.length) {
       const li = document.createElement('li');
       li.className = 'shop-empty muted';
-      li.textContent = 'Nichts in den Taschen, was Marla nimmt.';
+      li.textContent = `Nichts in den Taschen, was ${def.npc} nimmt.`;
       list.append(li);
     }
     for (const r of rows) {
       const d = ITEMS[r.itemId];
       const li = document.createElement('li');
+      // Rechtsklick: Info-Dialog (beim Kaufen mit Ladenpreis)
+      const offer = this.tab === 'buy' ? def.sells.find((o) => o.itemId === r.itemId)?.price : undefined;
+      li.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        showItemInfo(r.itemId, e.clientX, e.clientY, offer);
+      });
       const cell = document.createElement('span');
       cell.className = 'inv-cell';
       cell.append(iconCanvas(r.itemId, 'item-icon'));
