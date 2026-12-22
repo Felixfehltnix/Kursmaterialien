@@ -306,6 +306,8 @@ export function generateForestClearing(seed = 1907): MapData {
       if (dClear < clearingR + 1 || nearPath(x, y, 2)) continue;
       const chance = g === Ground.Forest ? 0.42 : g === Ground.Moss ? 0.06 : 0.02;
       if (hash2(x, y, seed) >= chance) continue;
+      // Nie zwei Bäume direkt nebeneinander: so bleiben im Wald immer Gänge zum Durchlaufen
+      if (!walkable[i - 1] || (y > 0 && !walkable[i - width])) continue;
       const conifer = fbm(x * 0.05, y * 0.05, seed + 30, 2) > 0.56;
       map.trees.push({
         x: x + 0.5 + (hash2(x, y, seed + 1) - 0.5) * 0.5,
@@ -326,7 +328,10 @@ export function generateForestClearing(seed = 1907): MapData {
     if (!walkable[i] || ground[i] === Ground.Path || reserved.has(i)) continue;
     if (Math.hypot(x + 0.5 - map.playerSpawn.x, y + 0.5 - map.playerSpawn.y) < 3) continue;
     const roll = rng.next();
-    const kind = roll < 0.25 ? 'rock' : roll < 0.6 ? 'bush' : roll < 0.85 ? 'mushroom' : roll < 0.93 ? 'stump' : 'log';
+    let kind = roll < 0.25 ? 'rock' : roll < 0.6 ? 'bush' : roll < 0.85 ? 'mushroom' : roll < 0.93 ? 'stump' : 'log';
+    // Steine und Stümpfe sperren ihr Feld; neben einem anderen Hindernis wird stattdessen ein Busch daraus
+    const blocks = kind === 'rock' || kind === 'stump' || kind === 'log';
+    if (blocks && [i - 1, i + 1, i - width, i + width].some((j) => !walkable[j])) kind = 'bush';
     map.decorations.push({ x: x + 0.5, y: y + 0.5, kind, scale: rng.range(0.7, 1.3), rot: rng.range(0, Math.PI * 2) });
     if (kind === 'rock' || kind === 'stump' || kind === 'log') walkable[i] = 0;
   }

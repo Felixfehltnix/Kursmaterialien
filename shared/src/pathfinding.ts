@@ -108,7 +108,9 @@ export function findPath(map: MapData, sx: number, sy: number, tx: number, ty: n
       const nx = cx + dx;
       const ny = cy + dy;
       if (!isWalkable(map, nx, ny)) continue;
-      if (dx && dy && (!isWalkable(map, cx + dx, cy) || !isWalkable(map, cx, cy + dy))) continue;
+      // Schräg an der Ecke eines Hindernisses vorbei ist erlaubt (ein Baumstamm steht in der
+      // Feldmitte, an der Ecke ist Platz); nur zwischen zwei Hindernissen hindurch nicht
+      if (dx && dy && !isWalkable(map, cx + dx, cy) && !isWalkable(map, cx, cy + dy)) continue;
       const ni = ny * w + nx;
       if (closed.has(ni)) continue;
       const ng = gc + cost;
