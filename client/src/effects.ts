@@ -91,6 +91,35 @@ export class Effects {
     });
   }
 
+  /** Bluten: ein paar rote Tropfen fallen an einer Figur herab. */
+  bleed(x: number, y: number, ms: number, now: number): void {
+    const n = 8, pos = new Float32Array(n * 3), seed: number[] = [];
+    const h = this.world.heightAt(x, y);
+    for (let i = 0; i < n; i++) seed.push(Math.random(), Math.random(), Math.random());
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({ color: 0xc23a30, size: 0.08, transparent: true, depthWrite: false });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    this.scene.add(pts);
+    const start = now;
+    this.list.push({
+      obj: pts,
+      until: now + ms,
+      ms,
+      update: (t, k) => {
+        for (let i = 0; i < n; i++) {
+          const fall = Math.min(1, (t - start) / ms + seed[i * 3 + 2] * 0.3);
+          pos[i * 3] = x + (seed[i * 3] - 0.5) * 0.5;
+          pos[i * 3 + 1] = h + 1.2 - fall * fall * 1.1;
+          pos[i * 3 + 2] = y + (seed[i * 3 + 1] - 0.5) * 0.3;
+        }
+        geo.attributes.position.needsUpdate = true;
+        mat.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      },
+    });
+  }
+
   update(now: number): void {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i];

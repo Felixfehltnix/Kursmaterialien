@@ -3,6 +3,7 @@
 import type { CharacterSummary } from './accounts.js';
 import type { EquipSlot, GroundItem, InvItem } from './items.js';
 import type { Look } from './look.js';
+import type { TransformKind } from './monsters.js';
 import type { Derived, StatKey, Stats } from './stats.js';
 
 export type EntityKind = 'player' | 'dummy' | 'monster' | 'npc';
@@ -27,8 +28,25 @@ export interface EntityState {
   monster?: string;
   /** Händlerin: welcher Laden (siehe SHOPS) */
   shop?: string;
+  /** Käfer: sichtbarer Zustand (eingegraben, Bällchen liegen gelassen, eingerollt) */
+  form?: MonsterForm;
   /** Laufender Weg, falls die Figur sich bewegt */
   walk: WalkState | null;
+}
+
+/** Sichtbarer Zustand eines Käfers. */
+export interface MonsterForm {
+  /** Eingraben, als Erdhügel unterwegs, Auftauchen; `at` Serverzeit des Beginns, `ms` Dauer */
+  burrow?: 'in' | 'under' | 'out';
+  at?: number;
+  ms?: number;
+  /** Bällchen liegt hier am Boden (der Käfer hat es fallen lassen) */
+  ball?: [number, number];
+  /** Ballen ist gerade als Geschoss unterwegs */
+  ballAway?: boolean;
+  /** eingerollt; `roll`: rollt dabei */
+  curl?: boolean;
+  roll?: boolean;
 }
 
 export interface WalkState {
@@ -101,9 +119,13 @@ export type ServerMessage =
   /** Erste Nachricht nach dem Verbinden: Ist eine Anmeldung nötig? */
   | { t: 'hello'; login: boolean }
   /** Ein Gegner verwandelt sich (Einspinnen oder Schlüpfen); danach kommt die neue Gestalt */
-  | { t: 'transform'; id: number; kind: 'spin' | 'hatch'; ms: number }
+  | { t: 'transform'; id: number; kind: TransformKind; ms: number }
+  /** Käfer: neuer sichtbarer Zustand */
+  | { t: 'form'; id: number; form: MonsterForm }
+  /** Ballenstoß: der Ballen rollt von einem Gegner bis zu einer Zelle und zurück (ms je Weg) */
+  | { t: 'ballshot'; id: number; to: [number, number]; ms: number }
   /** Sichtbare Wirkung am Boden: Seidenfleck oder Flügelstaub */
-  | { t: 'effect'; kind: 'silk' | 'dust'; x: number; y: number; ms: number }
+  | { t: 'effect'; kind: 'silk' | 'dust' | 'bleed'; x: number; y: number; ms: number }
   /** Angemeldet: Konto, Schlüssel zum Wiederverbinden und die Figuren */
   | { t: 'auth'; account: string; token: string; characters: CharacterSummary[] }
   | { t: 'authError'; text: string }

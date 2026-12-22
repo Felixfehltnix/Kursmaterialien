@@ -474,9 +474,29 @@ export const KAEFER_MS: Record<MonsterAnim, number[]> = {
 const slower = (ms: Record<MonsterAnim, number[]>, k = 1.45): Record<MonsterAnim, number[]> =>
   Object.fromEntries(Object.entries(ms).map(([a, v]) => [a, v.map((x) => Math.round(x * k))])) as Record<MonsterAnim, number[]>;
 
-export const KAEFER_MONSTERS: Record<string, MonsterDef> = Object.fromEntries(
-  Object.entries(KAEFER_KINDS).map(([id, k]) => [
-    id,
-    { ms: k.boss ? slower(KAEFER_MS) : k.scale > 2 ? slower(KAEFER_MS, 1.2) : KAEFER_MS, build: (a: MonsterAnim, f: number) => buildKaefer(k, a, f), shadow: 0.6 * k.scale, size: k.boss ? KAEFER_BOSS_SIZE : undefined },
-  ]),
-);
+/** Art zu einer Gegnerkennung (die zweite Gestalt des Alten Wälzers ist derselbe Käfer ohne Ballen). */
+export const kaeferKindOf = (id: string): KaeferKind | undefined => KAEFER_KINDS[id === 'alterwaelzer_wild' ? 'alterwaelzer' : id];
+
+/** Ballen zerplatzt (Alter Wälzer, `t` 0–1): der Käfer ohne Ballen, davor fliegen die Brocken auseinander. */
+export function buildWaelzerBurst(t: number): Figure {
+  const kind = KAEFER_KINDS.alterwaelzer;
+  const body = buildKaefer(kind, 'hurt', t < 0.5 ? 0 : 1, { ball: false });
+  const r = ballRadius(kind);
+  // dort, wo der Ballen lag: vor dem Kopf
+  const dz = 6.4 * kind.scale + 2.15 * kind.scale * 0.6 + r - 1.8 * kind.scale * (kind.ballR ?? 1);
+  const burst = buildBallBurst(r, Math.min(1, t * 1.2));
+  const offset = burst.prims.map((q) => ({ ...q, c: [q.c[0], q.c[1], q.c[2] + dz] as Vec3, m: typeof q.m === 'string' ? q.m : ((m) => (p: Vec3) => m([p[0], p[1], p[2] - dz]))(q.m), g: q.g + 1000 }));
+  return { ...body, prims: [...body.prims, ...offset], mats: { ...body.mats, ...burst.mats } };
+}
+
+export const KAEFER_MONSTERS: Record<string, MonsterDef> = {
+  ...Object.fromEntries(
+    Object.entries(KAEFER_KINDS).map(([id, k]) => [
+      id,
+      { ms: k.boss ? slower(KAEFER_MS) : k.scale > 2 ? slower(KAEFER_MS, 1.2) : KAEFER_MS, build: (a: MonsterAnim, f: number) => buildKaefer(k, a, f), shadow: 0.6 * k.scale, size: k.boss ? KAEFER_BOSS_SIZE : undefined },
+    ]),
+  ),
+  // zweite Gestalt: ohne Ballen, schneller
+  alterwaelzer_wild: { ms: slower(KAEFER_MS, 1.1), build: (a, f) => buildKaefer(KAEFER_KINDS.alterwaelzer, a, f, { ball: false }), shadow: 0.6 * KAEFER_KINDS.alterwaelzer.scale, size: KAEFER_BOSS_SIZE },
+};
+KAEFER_MONSTERS.alterwaelzer.burst = buildWaelzerBurst;

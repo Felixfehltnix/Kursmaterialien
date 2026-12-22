@@ -20,6 +20,12 @@ export class LocalNet {
   connect(): void {
     if (!this.realm) {
       this.realm = new Realm(1907);
+      // zum Ausprobieren: ?gegner=kullerkaefer:3,kugelkaefer:2 setzt zusätzliche Gegner auf die Lichtung
+      const extra = new URLSearchParams(location.search).get('gegner');
+      if (extra) this.realm.start.addSpawns(extra.split(',').map((p) => {
+        const [id, n] = p.split(':');
+        return { id, count: Math.min(20, Math.max(1, Number(n) || 1)) };
+      }));
       setInterval(() => this.realm?.tick(), TICK_MS);
     }
     this.onStatus(true);

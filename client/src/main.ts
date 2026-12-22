@@ -142,7 +142,14 @@ function handle(msg: ServerMessage): void {
       return;
     case 'effect':
       if (msg.kind === 'silk') effects?.silk(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'bleed') effects?.bleed(msg.x, msg.y, msg.ms, now);
       else effects?.dust(msg.x, msg.y, msg.ms, now);
+      return;
+    case 'form':
+      entities.get(msg.id)?.setForm(msg.form, now);
+      return;
+    case 'ballshot':
+      entities.get(msg.id)?.ballShot(msg.to, msg.ms, now);
       return;
     case 'hello':
       // Bei jeder (Wieder-)Verbindung: entweder direkt hinein oder anmelden

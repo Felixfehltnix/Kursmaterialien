@@ -42,6 +42,12 @@ import {
   LOOT_SCAN_MS,
   TICK_MS,
   EMERGE_MS,
+  DIG_IN_MS,
+  DIG_OUT_MS,
+  BALL_MS_PER_CELL,
+  ROLL_MS_PER_CELL,
+  type TransformKind,
+  type MonsterForm,
   Ground,
   MONSTER_DEFS,
   type MonsterDef,
@@ -93,6 +99,10 @@ interface PlayerData {
   /** Flügelstaub: so lange schlechter treffen */
   blindUntil?: number;
   hitPenalty?: number;
+  /** Klettenballen: so lange bluten, Schaden je Sekunde */
+  bleedUntil?: number;
+  bleedPerSec?: number;
+  bleedNextAt?: number;
   weaponAtk: number;
   armorDef: number;
   derived: Derived;
@@ -173,6 +183,26 @@ interface MonsterData {
   /** Nächste Seidenspucke und nächster Flügelstaub */
   spitAt: number;
   dustAt: number;
+  /** Käfer: sichtbarer Zustand und seine Zeiten */
+  form: MonsterForm;
+  formUntil: number;
+  /** Graben auf der Flucht: vor dieser Figur weg */
+  burrowFlee: number | null;
+  fledOnce: boolean;
+  /** Kullerkäfer: flieht bis hierhin, dann holt er sein Bällchen */
+  fleeUntil: number;
+  curlUntil: number;
+  curlUsed: boolean;
+  /** Nach dem Einrollen so viele Zellen wegrollen, weg von dieser Figur */
+  rollAway: number;
+  rollFrom: number | null;
+  /** Rollangriff: am Ende des Rollens diese Figur stoßen */
+  rollStrike: number | null;
+  /** Lauftempo, solange gerollt wird */
+  speed?: number;
+  shotAt: number;
+  rollAt: number;
+  wallAt: number;
 }
 
 const REGEN_MS = 4000;
@@ -213,6 +243,8 @@ export class Game {
   private readonly habitats = new Map<string, [number, number][]>();
   /** Gegner, die nach dem Umfallen wiederkommen */
   private readonly respawns: { defId: string; at: number }[] = [];
+  /** Verzögerte Wirkungen (z. B. ein rollender Ballen kommt an) */
+  private readonly later: { at: number; fn: () => void }[] = [];
 
   constructor(
     seed = 1907,
@@ -270,6 +302,11 @@ export class Game {
   readonly transfers: { id: number; exit: MapExit }[] = [];
 
   /** Nimmt eine Figur aus dieser Karte heraus, um sie auf eine andere zu bringen. */
+  /** Zusätzliche Gegner (zum Ausprobieren neuer Arten, z. B. im Einzelspieler mit ?gegner=…). */
+  addSpawns(spawns: { id: string; count: number }[]): void {
+    for (const s of spawns) if (MONSTER_DEFS[s.id]) for (let i = 0; i < s.count; i++) this.spawnMonster(s.id);
+  }
+
   takeOut(id: number): { conn: Connection; name: string; look: Look | null; progress: CharacterProgress; hp: number; sp: number } | null {
     const e = this.entities.get(id);
     const progress = this.progressOf(id);
@@ -553,6 +590,12 @@ export class Game {
         this.respawns.splice(i, 1);
       }
     }
+    for (let i = this.later.length - 1; i >= 0; i--) {
+      if (now >= this.later[i].at) {
+        const [job] = this.later.splice(i, 1);
+        job.fn();
+      }
+    }
     this.groundTick(now);
     if (now - this.lastRegen >= REGEN_MS) {
       this.lastRegen = now;
@@ -561,6 +604,19 @@ export class Game {
   }
 
   private playerTick(e: Entity, p: PlayerData, now: number): void {
+    // Bluten (Klettenballen): jede Sekunde ein wenig Schaden
+    if (!e.dead && (p.bleedUntil ?? 0) > now && now >= (p.bleedNextAt ?? 0)) {
+      p.bleedNextAt = now + 1000;
+      const dmg = p.bleedPerSec ?? 0;
+      e.hp = Math.max(0, e.hp - dmg);
+      this.broadcast({ t: 'hit', src: e.id, dst: e.id, damage: dmg, crit: false, miss: false, skill: 'bluten', hp: e.hp, maxHp: e.maxHp });
+      this.broadcast({ t: 'effect', kind: 'bleed', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+      this.sendSelf(e);
+      if (e.hp <= 0) {
+        this.playerDie(e, p);
+        return;
+      }
+    }
     if (p.pickup !== null) {
       this.tryPickup(e, p);
       return;
@@ -620,7 +676,9 @@ export class Game {
     const blind = (p.blindUntil ?? 0) > now;
     const res = physicalAttack(blind ? { ...p.derived, hit: p.derived.hit - (p.hitPenalty ?? 0) } : p.derived, defense, this.rand, skill?.multiplier ?? 1);
     // Während einer Verwandlung geht jeder Schlag ins Leere; der Riesenkokon nimmt kaum Schaden
-    if (t.mon?.transform) Object.assign(res, { damage: 0, miss: true, crit: false });
+    // Unter der Erde trifft nichts; eingerollte Käfer nehmen kaum Schaden
+    if (t.mon?.transform || t.mon?.form.burrow) Object.assign(res, { damage: 0, miss: true, crit: false });
+    else if (!res.miss && t.mon?.form.curl && t.mon.def.curl) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.curl.damageTaken));
     else if (!res.miss && t.mon?.def.damageTaken !== undefined) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.damageTaken));
     if (skill) {
       p.sp -= skill.sp;
@@ -817,6 +875,8 @@ export class Game {
         damage: new Map(), removeAt: 0, slamAt: 0, summoned: 0, minion,
         stomach: [], lootTarget: null, nextLootScanAt: 0, activeAt: quiet ? now : now + EMERGE_MS,
         bornAt: now, hatchAt: 0, transform: null, spitAt: 0, dustAt: 0,
+        form: {}, formUntil: 0, burrowFlee: null, fledOnce: false, fleeUntil: 0, curlUntil: 0, curlUsed: false,
+        rollAway: 0, rollFrom: null, rollStrike: null, shotAt: 0, rollAt: 0, wallAt: 0,
       },
     });
     init?.(ent);
@@ -840,7 +900,7 @@ export class Game {
   // ------------------------------------------------------------ Verwandlungen
 
   /** Verwandlung beginnen: Der Client zeigt Einspinnen oder Schlüpfen, der Gegner hält still. */
-  private startTransform(e: Entity, m: MonsterData, into: string, kind: 'spin' | 'hatch', ms: number, now: number): void {
+  private startTransform(e: Entity, m: MonsterData, into: string, kind: TransformKind, ms: number, now: number): void {
     if (m.transform) return;
     if (e.walk) this.stopWalk(e);
     m.transform = { at: now + ms, into };
@@ -913,6 +973,7 @@ export class Game {
     // fließt noch zusammen
     if (now < m.activeAt) return;
     if (this.transformTick(e, m, now)) return;
+    if (this.beetleTick(e, m, now)) return;
     // Kokons bewegen sich nicht und wehren sich nicht
     if (m.def.behaviour === 'stationary') return;
     // Angriffslustige bemerken Figuren in der Nähe
@@ -1069,8 +1130,9 @@ export class Game {
     }
   }
 
-  /** Seidenspucke und Flügelstaub. */
+  /** Seidenspucke, Flügelstaub und die Käferangriffe. */
   private abilityTick(e: Entity, m: MonsterData, t: Entity, now: number): void {
+    this.beetleAbility(e, m, t, now);
     const { spit, dust } = m.def;
     if (spit) {
       if (m.spitAt === 0) m.spitAt = now + spit.everyMs * 0.5;
@@ -1110,6 +1172,243 @@ export class Game {
     m.damage.set(by.id, (m.damage.get(by.id) ?? 0) + damage);
     this.monsterProvoked(t, m, by);
     if (m.nextAttackAt < now) m.nextAttackAt = now + 500; // kurz zusammenzucken, dann zurückschlagen
+    if (t.hp > 0) this.beetleHurt(t, m, by, now);
+  }
+
+  // ------------------------------------------------------------ Käfer
+
+  private setForm(e: Entity, m: MonsterData, form: MonsterForm): void {
+    m.form = form;
+    this.broadcast({ t: 'form', id: e.id, form: { ...form } });
+  }
+
+  /** Eingraben: erst Krumen, dann als Erdhügel weiter; auf der Flucht weg von `from`. */
+  private startBurrow(e: Entity, m: MonsterData, now: number, from: number | null): void {
+    if (e.walk) this.stopWalk(e);
+    m.burrowFlee = from;
+    if (from !== null) m.target = null;
+    m.formUntil = now + DIG_IN_MS;
+    this.setForm(e, m, { ...m.form, burrow: 'in', at: now, ms: DIG_IN_MS });
+  }
+
+  /** Ziel eines Tunnels: auf der Flucht weg vom Angreifer, sonst irgendwo rund ums Zuhause. */
+  private tunnelDest(e: Entity, m: MonsterData, from: Entity | undefined, cells: number): [number, number] | null {
+    for (let tries = 0; tries < 10; tries++) {
+      let x: number, y: number;
+      if (from) {
+        const dx = e.x - from.x || (this.rand() - 0.5), dy = e.y - from.y || (this.rand() - 0.5), n = Math.hypot(dx, dy) || 1;
+        const a = Math.atan2(dy / n, dx / n) + (this.rand() - 0.5) * (0.6 + tries * 0.25);
+        x = e.x + Math.round(Math.cos(a) * cells);
+        y = e.y + Math.round(Math.sin(a) * cells);
+      } else {
+        const a = this.rand() * Math.PI * 2, r = cells * (0.6 + this.rand() * 0.4);
+        x = m.home[0] + Math.round(Math.cos(a) * r);
+        y = m.home[1] + Math.round(Math.sin(a) * r);
+      }
+      if (isWalkable(this.map, x, y) && cheb(x, y, m.home[0], m.home[1]) <= m.def.leash && (x !== e.x || y !== e.y)) return [x, y];
+    }
+    return null;
+  }
+
+  /** Graben, Tunnel, Bällchen holen, Einrollen und Rollen. Gibt true zurück, solange der Käfer damit beschäftigt ist. */
+  private beetleTick(e: Entity, m: MonsterData, now: number): boolean {
+    const f = m.form, d = m.def;
+    if (f.burrow === 'in') {
+      if (now < m.formUntil) return true;
+      const from = m.burrowFlee !== null ? this.entities.get(m.burrowFlee) : undefined;
+      const dest = this.tunnelDest(e, m, from, from ? 7 : 6);
+      this.setForm(e, m, { ...f, burrow: 'under', at: now, ms: undefined });
+      m.formUntil = now + 10_000; // spätestens dann wieder auftauchen
+      if (dest) this.walkTo(e, dest[0], dest[1]);
+      return true;
+    }
+    if (f.burrow === 'under') {
+      if (e.walk && now < m.formUntil) return true;
+      if (e.walk) this.stopWalk(e);
+      m.formUntil = now + DIG_OUT_MS;
+      this.setForm(e, m, { ...f, burrow: 'out', at: now, ms: DIG_OUT_MS });
+      return true;
+    }
+    if (f.burrow === 'out') {
+      if (now < m.formUntil) return true;
+      const { burrow: _b, at: _a, ms: _m, ...rest } = f;
+      this.setForm(e, m, rest);
+      m.burrowFlee = null;
+      m.nextMoveAt = now + 2000 + this.rand() * 3000;
+      return true;
+    }
+    if (f.curl) {
+      if (f.roll) {
+        if (e.walk) return true;
+        // Rollangriff angekommen: stoßen, dann kurz eingerollt liegen bleiben
+        if (m.rollStrike !== null) {
+          const t = this.entities.get(m.rollStrike);
+          if (t?.player && !t.dead && cheb(e.x, e.y, t.x, t.y) <= 1) this.monsterStrike(e, m, t, now, d.rollCharge?.factor ?? 1, 'rollangriff');
+          m.rollStrike = null;
+          m.curlUntil = now + 600;
+        }
+        m.speed = undefined;
+        this.setForm(e, m, { ...f, roll: false });
+        return true;
+      }
+      if (now < m.curlUntil) return true;
+      // nach dem Einrollen ein Stück wegrollen
+      if (m.rollAway > 0) {
+        const from = m.rollFrom !== null ? this.entities.get(m.rollFrom) : undefined;
+        const dest = this.tunnelDest(e, m, from, m.rollAway);
+        m.rollAway = 0;
+        if (dest) {
+          m.speed = ROLL_MS_PER_CELL;
+          this.setForm(e, m, { ...f, roll: true });
+          this.walkTo(e, dest[0], dest[1]);
+          return true;
+        }
+      }
+      const { curl: _c, roll: _r, ...rest } = f;
+      this.setForm(e, m, rest);
+      return false;
+    }
+    // Kullerkäfer: erst fliehen, dann das Bällchen holen
+    if (f.ball) {
+      if (now < m.fleeUntil) {
+        m.target = null;
+        return true;
+      }
+      // am Bällchen (oder direkt daneben) angekommen: aufnehmen und weiterschieben
+      if (cheb(e.x, e.y, f.ball[0], f.ball[1]) <= 1 && !e.walk) {
+        const { ball: _b, ...rest } = f;
+        this.setForm(e, m, rest);
+        return false;
+      }
+      if (!e.walk) {
+        const path = findPath(this.map, e.x, e.y, f.ball[0], f.ball[1]);
+        if (path && path.length) this.startWalk(e, path, now);
+        else {
+          const { ball: _b, ...rest } = f;
+          this.setForm(e, m, rest);
+          return false;
+        }
+      }
+      return true;
+    }
+    // in Ruhe ab und zu unter der Erde weiterwandern
+    if (d.burrow && m.target === null && !e.walk && this.rand() < (d.burrow.tunnelPerMin * TICK_MS) / 60_000) {
+      this.startBurrow(e, m, now, null);
+      return true;
+    }
+    return false;
+  }
+
+  /** Getroffen: Bällchen fallen lassen, einrollen oder sich auf der Flucht eingraben. */
+  private beetleHurt(t: Entity, m: MonsterData, by: Entity, now: number): void {
+    const d = m.def, f = m.form;
+    if (f.burrow || m.transform) return;
+    if (d.ballDrop && !f.ball && !f.ballAway) {
+      this.setForm(t, m, { ...f, ball: [t.x, t.y] });
+      m.fleeUntil = now + d.ballDrop.fleeMs;
+      m.target = null;
+      const dest = this.tunnelDest(t, m, by, 4);
+      if (dest) this.walkTo(t, dest[0], dest[1]);
+      return;
+    }
+    const share = t.hp / t.maxHp;
+    const c = d.curl;
+    if (c && !f.curl && ((c.atShare !== undefined && !m.curlUsed && share <= c.atShare) || (c.onHit !== undefined && this.rand() < c.onHit))) {
+      if (c.atShare !== undefined && share <= c.atShare) m.curlUsed = true;
+      if (t.walk) this.stopWalk(t);
+      m.curlUntil = now + c.ms;
+      m.rollAway = c.rollCells;
+      m.rollFrom = by.id;
+      this.setForm(t, m, { ...f, curl: true, roll: false });
+      return;
+    }
+    if (d.burrow?.fleeShare && !m.fledOnce && !f.curl && share < d.burrow.fleeShare) {
+      m.fledOnce = true;
+      this.startBurrow(t, m, now, by.id);
+    }
+  }
+
+  /** Ballenstoß, Rollangriff und Kugelmauer gegen das Ziel. */
+  private beetleAbility(e: Entity, m: MonsterData, t: Entity, now: number): void {
+    const d = m.def, f = m.form, dist = cheb(e.x, e.y, t.x, t.y);
+    const bs = d.ballShot;
+    if (bs && t.player) {
+      if (m.shotAt === 0) m.shotAt = now + bs.everyMs * 0.5;
+      if (!f.ballAway && !f.ball && now >= m.shotAt && dist >= 2 && dist <= bs.range) {
+        m.shotAt = now + bs.everyMs;
+        const to: [number, number] = [t.x, t.y], ms = dist * BALL_MS_PER_CELL, tid = t.id;
+        if (e.walk) this.stopWalk(e);
+        e.dir = directionTo(e.x, e.y, t.x, t.y);
+        this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'ballenstoss' });
+        this.broadcast({ t: 'ballshot', id: e.id, to, ms });
+        this.setForm(e, m, { ...f, ballAway: true });
+        this.later.push({ at: now + ms, fn: () => {
+          const tt = this.entities.get(tid);
+          if (e.dead || !this.entities.has(e.id) || !tt?.player || tt.dead || cheb(tt.x, tt.y, to[0], to[1]) > 1) return;
+          const before = tt.hp;
+          this.monsterStrike(e, m, tt, this.now(), bs.factor, 'ballenstoss');
+          if (tt.hp >= before || tt.dead) return;
+          const p = tt.player;
+          if (bs.slowMs) {
+            p.slowUntil = this.now() + bs.slowMs;
+            p.slowFactor = 1.8;
+            p.conn.send({ t: 'info', text: 'Vom Ballen getroffen – du bist kurz langsamer.' });
+          }
+          if (bs.bleed) {
+            p.bleedUntil = this.now() + bs.bleed.ms;
+            p.bleedPerSec = bs.bleed.perSec;
+            p.bleedNextAt = this.now() + 1000;
+            p.conn.send({ t: 'info', text: 'Dornen! Du blutest.' });
+          }
+        } });
+        this.later.push({ at: now + ms * 2, fn: () => {
+          if (!this.entities.has(e.id) || e.dead) return;
+          const { ballAway: _a, ...rest } = m.form;
+          this.setForm(e, m, rest);
+        } });
+        return;
+      }
+    }
+    const rc = d.rollCharge;
+    if (rc && t.player && !f.curl) {
+      if (m.rollAt === 0) m.rollAt = now + rc.everyMs * 0.5;
+      if (now >= m.rollAt && dist >= 2 && dist <= rc.range) {
+        const [ox, oy] = this.walkOrigin(e);
+        const path = findPath(this.map, ox, oy, t.x, t.y);
+        if (path) {
+          while (path.length && cheb(path[path.length - 1][0], path[path.length - 1][1], t.x, t.y) < 1) path.pop();
+          m.rollAt = now + rc.everyMs;
+          m.rollStrike = t.id;
+          m.rollAway = 0;
+          m.speed = ROLL_MS_PER_CELL;
+          this.setForm(e, m, { ...f, curl: true, roll: true });
+          this.startWalk(e, path, now);
+          return;
+        }
+      }
+    }
+    const wl = d.wall;
+    if (wl && t.player) {
+      if (m.wallAt === 0) m.wallAt = now + wl.everyMs * 0.5;
+      if (now >= m.wallAt && dist >= 3) {
+        m.wallAt = now + wl.everyMs;
+        // quer zur Linie zwischen ihm und dem Ziel, auf halbem Weg
+        const mx = Math.round((e.x + t.x) / 2), my = Math.round((e.y + t.y) / 2);
+        const dx = Math.sign(t.x - e.x), dy = Math.sign(t.y - e.y);
+        const [px, py] = dx !== 0 && dy !== 0 ? [dx, -dy] : [dy, dx];
+        for (let i = 0; i < wl.count; i++) {
+          const k = i - (wl.count - 1) / 2;
+          const x = mx + Math.round(px * k), y = my + Math.round(py * k);
+          if (!isWalkable(this.map, x, y)) continue;
+          this.spawnMonster(wl.id, [x, y], true, true, (ne) => {
+            const n = ne.mon!;
+            n.target = t.id;
+            n.curlUntil = now + 6000;
+            n.form = { curl: true };
+          });
+        }
+      }
+    }
   }
 
   /** Angegriffen (getroffen oder nicht): Angreifer ins Visier nehmen, Artgenossen rufen. */
@@ -1126,6 +1425,8 @@ export class Game {
   private monsterDie(t: Entity, m: MonsterData, now: number): void {
     if (t.walk) t.walk = null;
     m.target = null;
+    if (Object.keys(m.form).length) this.setForm(t, m, {});
+    m.speed = undefined;
     m.removeAt = now + MONSTER_CORPSE_MS;
     const total = [...m.damage.values()].reduce((a, b) => a + b, 0) || 1;
     for (const [pid, dmg] of m.damage) {
@@ -1552,7 +1853,7 @@ export class Game {
   private walkSpeed(e: Entity): number {
     const p = e.player;
     if (p && (p.slowUntil ?? 0) > this.now()) return Math.round(WALK_MS_PER_CELL * (p.slowFactor ?? 1));
-    return e.mon ? e.mon.def.msPerCell : WALK_MS_PER_CELL;
+    return e.mon ? (e.mon.speed ?? e.mon.def.msPerCell) : WALK_MS_PER_CELL;
   }
 
   /** Startet einen Weg, der an walkOrigin(e) beginnt. */
@@ -1647,6 +1948,7 @@ export class Game {
       look: e.look ? { ...e.look } : null,
       ...(e.mon ? { monster: e.mon.def.id } : {}),
       ...(e.npc ? { shop: e.npc.shop } : {}),
+      ...(e.mon && Object.keys(e.mon.form).length ? { form: { ...e.mon.form } } : {}),
       walk: e.walk
         ? { from: e.walk.from, path: e.walk.path, msPerCell: e.walk.msPerCell, startedAt: e.walk.startedAt }
         : null,

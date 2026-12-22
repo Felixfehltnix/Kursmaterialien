@@ -1,5 +1,6 @@
 // Fertige Gegnerbilder für die Welt: Haltung, Bild und Bildrichtung, gespiegelt und mit Effekten.
 
+import type { TransformKind } from '../../../shared/src/monsters.js';
 import { MONSTERS, type MonsterAnim } from './monsters.js';
 import { type Figure, OX, OY, SH, SW, renderSprite } from './render.js';
 
@@ -17,11 +18,16 @@ export function monsterSprite(id: string, anim: MonsterAnim, f: number, dir8: nu
 }
 
 /** Bild einer Verwandlung (Einspinnen oder Schlüpfen) bei Fortschritt 0–1, auf Zehntel gerundet. */
-export function transformSprite(id: string, kind: 'spin' | 'hatch', t: number, dir8: number): HTMLCanvasElement | null {
+export function transformSprite(id: string, kind: TransformKind, t: number, dir8: number): HTMLCanvasElement | null {
   const make = MONSTERS[id]?.[kind];
   if (!make) return null;
   const q = Math.round(Math.max(0, Math.min(1, t)) * 10) / 10;
   return render(`${id}|${kind}|${q}`, id, () => make(q), dir8);
+}
+
+/** Eigenes Bild eines Gegners (z. B. ein Käfer im Boden oder eingerollt), über einen Schlüssel zwischengespeichert. */
+export function customSprite(id: string, key: string, make: () => Figure, dir8: number): HTMLCanvasElement {
+  return render(`${id}|${key}`, id, make, dir8);
 }
 
 function render(base: string, id: string, make: () => Figure, dir8: number): HTMLCanvasElement {

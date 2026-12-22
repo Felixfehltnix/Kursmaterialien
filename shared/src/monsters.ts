@@ -50,7 +50,7 @@ export interface MonsterDef {
   /** Schlüpfen (nur bei Kokons, die aus einer Verwandlung entstanden sind) */
   hatch?: { afterMs: number; into: string; ms: number; maxAlive: number };
   /** Gestaltwechsel im Kampf: bei einem HP-Anteil oder nach einer Zeit; HP und Schaden gehen mit */
-  phase?: { atShare?: number; afterMs?: number; into: string; kind: 'spin' | 'hatch'; ms: number };
+  phase?: { atShare?: number; afterMs?: number; into: string; kind: TransformKind; ms: number };
   /** Nimmt nur diesen Anteil des Schadens (Riesenkokon) */
   damageTaken?: number;
   /** Beim Erscheinen Helfer rufen (Riesenkokon) */
@@ -61,7 +61,32 @@ export interface MonsterDef {
   dust?: { everyMs: number; radius: number; hitPenalty: number; ms: number };
   /** Nach dem Umfallen kehrt stattdessen diese Art wieder (letzte Gestalt eines Bosses) */
   respawnAs?: string;
+  /**
+   * Käfer: graben sich ein und wandern als Erdhügel unter der Erde (wie Maulwürfe). Chance pro
+   * Minute in Ruhe; bei wenig HP graben sie sich ein und fliehen. Unter der Erde trifft sie nichts.
+   */
+  burrow?: { tunnelPerMin: number; fleeShare?: number };
+  /** Kullerkäfer: lässt bei einem Treffer sein Bällchen fallen, flieht und holt es später zurück */
+  ballDrop?: { fleeMs: number };
+  /** Einrollen: bei einem HP-Anteil (einmal) oder mit einer Chance je Treffer; danach rollt er weg */
+  curl?: { atShare?: number; onHit?: number; ms: number; damageTaken: number; rollCells: number };
+  /** Ballenstoß: rollt den Ballen in gerader Linie auf das Ziel; verlangsamt oder lässt bluten */
+  ballShot?: { everyMs: number; range: number; factor: number; slowMs?: number; bleed?: { ms: number; perSec: number } };
+  /** Rollangriff: rollt eingerollt auf das Ziel zu und stößt es */
+  rollCharge?: { everyMs: number; range: number; factor: number };
+  /** Kugelmauer: ruft Artgenossen, die sich zwischen ihm und dem Ziel einrollen */
+  wall?: { everyMs: number; id: string; count: number };
 }
+
+/** Art eines Gestaltwechsels; der Client zeigt die passende Bildfolge. */
+export type TransformKind = 'spin' | 'hatch' | 'burst';
+
+/** Käfer: so lange dauern Eingraben und Auftauchen (ms). */
+export const DIG_IN_MS = 1000;
+export const DIG_OUT_MS = 1200;
+/** Käfer: so schnell rollen Ballen und eingerollte Käfer (ms pro Zelle). */
+export const BALL_MS_PER_CELL = 110;
+export const ROLL_MS_PER_CELL = 150;
 
 /** So lange dauern Einspinnen und Schlüpfen (ms); der Client zeigt die Bildfolge in dieser Zeit. */
 export const SPIN_MS = 2600;
@@ -184,6 +209,93 @@ Object.assign(MONSTER_DEFS, {
     drops: [{ itemId: 'seidenfaden', chance: p(100), min: 5, max: 10 }, { itemId: 'apfel', chance: p(100), min: 3, max: 5 }, { itemId: 'borstenkrone', chance: p(3) }, { itemId: 'koeniginnenfluegel', chance: p(2) }, { itemId: 'mutterkern', chance: p(0.5) }],
     habitat: 'edgeFar', count: 0, respawnMs: 2 * 60 * 60_000, respawnAs: 'borstenmutter',
     dust: { everyMs: 8000, radius: 3, hitPenalty: 30, ms: 6000 },
+  },
+} satisfies Record<string, MonsterDef>);
+
+// ---------------------------------------------------------------- Käfer: zwei Familien
+
+// Tunnel in Ruhe etwa alle paar Minuten
+const BURROW = { tunnelPerMin: 0.3 };
+
+Object.assign(MONSTER_DEFS, {
+  // Kullerkäfer-Familie: rollen Ballen
+  kullerkaefer: {
+    id: 'kullerkaefer', name: 'Kullerkäfer', level: 4, hp: 120, atk: [12, 16], def: 6, flee: 3, hit: 15,
+    attackDelay: 1800, range: 1, msPerCell: 520, behaviour: 'passive', leash: 8,
+    exp: { base: 18, job: 13 },
+    drops: [{ itemId: 'moosbaellchen', chance: p(60) }, { itemId: 'chitinsplitter', chance: p(25) }, { itemId: 'apfel', chance: p(8) }, { itemId: 'fuehlerreif', chance: p(0.5) }, { itemId: 'kullerkern', chance: 1 }],
+    habitat: 'forest', count: 6, respawnMs: 35_000, burrow: BURROW, ballDrop: { fleeMs: 5000 },
+  },
+  mooswaelzer: {
+    id: 'mooswaelzer', name: 'Mooswälzer', level: 10, hp: 360, atk: [30, 40], def: 14, flee: 4, hit: 36,
+    attackDelay: 2100, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 10,
+    exp: { base: 75, job: 52 },
+    drops: [{ itemId: 'waelzerballen', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'moosbaellchen', chance: p(20) }, { itemId: 'moospanzer', chance: p(0.4) }, { itemId: 'waelzerkern', chance: 1 }],
+    habitat: 'forest', count: 4, respawnMs: 50_000, burrow: { ...BURROW, fleeShare: 0.15 },
+    ballShot: { everyMs: 6000, range: 6, factor: 1.3, slowMs: 2500 },
+  },
+  dornwaelzer: {
+    id: 'dornwaelzer', name: 'Dornwälzer', level: 16, hp: 700, atk: [48, 62], def: 18, flee: 5, hit: 52,
+    attackDelay: 2100, range: 1, msPerCell: 600, behaviour: 'aggressive', leash: 10,
+    exp: { base: 210, job: 150 },
+    drops: [{ itemId: 'klette', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'dornenschild', chance: p(0.5) }, { itemId: 'dornkern', chance: 1 }],
+    habitat: 'forest', count: 4, respawnMs: 60_000, burrow: { ...BURROW, fleeShare: 0.15 },
+    ballShot: { everyMs: 6500, range: 6, factor: 1.2, bleed: { ms: 5000, perSec: 9 } },
+  },
+  // Familienboss in zwei Gestalten mit gemeinsamen HP: mit Ballen, dann ohne
+  alterwaelzer: {
+    id: 'alterwaelzer', name: 'Der Alte Wälzer', level: 24, hp: 12_000, atk: [80, 105], def: 22, flee: 6, hit: 80,
+    attackDelay: 2600, range: 2, msPerCell: 800, behaviour: 'aggressive', leash: 10,
+    exp: { base: 4200, job: 2800 }, drops: [],
+    habitat: 'clearing', count: 1, respawnMs: 2 * 60 * 60_000, damageTaken: 0.6,
+    ballShot: { everyMs: 5000, range: 7, factor: 1.5, slowMs: 3000 },
+    phase: { atShare: 0.5, into: 'alterwaelzer_wild', kind: 'burst', ms: 1400 },
+  },
+  alterwaelzer_wild: {
+    id: 'alterwaelzer_wild', name: 'Der Alte Wälzer', level: 24, hp: 12_000, atk: [90, 115], def: 16, flee: 8, hit: 86,
+    attackDelay: 1700, range: 1, msPerCell: 520, behaviour: 'aggressive', leash: 10,
+    exp: { base: 4200, job: 2800 },
+    drops: [{ itemId: 'waelzerballen', chance: p(100), min: 3, max: 5 }, { itemId: 'chitinsplitter', chance: p(100), min: 4, max: 8 }, { itemId: 'waelzerhelm', chance: p(3) }, { itemId: 'uralter_kern', chance: p(0.5) }],
+    habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000, respawnAs: 'alterwaelzer',
+    onEnterSummon: { ids: ['kullerkaefer'], count: [3, 5] },
+  },
+  // Kugelkäfer-Familie: rollen sich ein
+  kugelkaefer: {
+    id: 'kugelkaefer', name: 'Kugelkäfer', level: 5, hp: 160, atk: [14, 19], def: 10, flee: 2, hit: 18,
+    attackDelay: 2000, range: 1, msPerCell: 700, behaviour: 'passive', leash: 8,
+    exp: { base: 26, job: 18 },
+    drops: [{ itemId: 'panzerschale', chance: p(55) }, { itemId: 'chitinsplitter', chance: p(30) }, { itemId: 'chitinschild', chance: p(0.5) }, { itemId: 'kugelkern', chance: 1 }],
+    habitat: 'forest', count: 5, respawnMs: 35_000, burrow: BURROW,
+    curl: { atShare: 0.35, ms: 3000, damageTaken: 0.2, rollCells: 4 },
+  },
+  panzerkugler: {
+    id: 'panzerkugler', name: 'Panzerkugler', level: 11, hp: 400, atk: [32, 42], def: 20, flee: 2, hit: 38,
+    attackDelay: 2200, range: 1, msPerCell: 720, behaviour: 'aggressive', leash: 9,
+    exp: { base: 85, job: 60 },
+    drops: [{ itemId: 'panzerplatte', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'asselhelm', chance: p(0.6) }, { itemId: 'panzerkern', chance: 1 }],
+    habitat: 'forest', count: 4, respawnMs: 50_000, burrow: BURROW,
+    curl: { onHit: 0.2, ms: 2000, damageTaken: 0.25, rollCells: 0 },
+    rollCharge: { everyMs: 7000, range: 6, factor: 1.4 },
+  },
+  steinkugler: {
+    id: 'steinkugler', name: 'Steinkugler', level: 17, hp: 780, atk: [50, 64], def: 30, flee: 1, hit: 50,
+    attackDelay: 2600, range: 1, msPerCell: 950, behaviour: 'passive', leash: 8,
+    exp: { base: 230, job: 165 },
+    drops: [{ itemId: 'steinplatte', chance: p(50) }, { itemId: 'chitinsplitter', chance: p(35) }, { itemId: 'steinpanzer', chance: p(0.4) }, { itemId: 'steinkern', chance: 1 }],
+    habitat: 'forest', count: 3, respawnMs: 60_000, burrow: BURROW,
+    curl: { atShare: 0.4, ms: 4000, damageTaken: 0.15, rollCells: 5 },
+    rollCharge: { everyMs: 9000, range: 7, factor: 1.6 },
+  },
+  kugelkoenig: {
+    id: 'kugelkoenig', name: 'Der Kugelkönig', level: 25, hp: 13_000, atk: [85, 110], def: 34, flee: 2, hit: 84,
+    attackDelay: 2600, range: 2, msPerCell: 800, behaviour: 'aggressive', leash: 10,
+    exp: { base: 4500, job: 3000 },
+    drops: [{ itemId: 'panzerplatte', chance: p(100), min: 3, max: 5 }, { itemId: 'chitinsplitter', chance: p(100), min: 4, max: 8 }, { itemId: 'koenigspanzer', chance: p(3) }, { itemId: 'koenigskern', chance: p(0.5) }],
+    habitat: 'clearing', count: 1, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'kugelkaefer', summonCount: [2, 3] },
+    curl: { onHit: 0.08, ms: 2000, damageTaken: 0.3, rollCells: 0 },
+    rollCharge: { everyMs: 6000, range: 8, factor: 1.8 },
+    wall: { everyMs: 15_000, id: 'kugelkaefer', count: 3 },
   },
 } satisfies Record<string, MonsterDef>);
 

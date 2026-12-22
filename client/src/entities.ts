@@ -1,10 +1,11 @@
 // Figuren in der Welt: 2D-Sprites, die immer zur Kamera zeigen, auf der 3D-Karte.
 
 import * as THREE from 'three';
-import { EMERGE_MS, type EntityState, type Look, WALK_MS_PER_CELL, type WalkState } from '../../shared/src/index.js';
+import { EMERGE_MS, type EntityState, type Look, type MonsterForm, type TransformKind, WALK_MS_PER_CELL, type WalkState } from '../../shared/src/index.js';
 import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, dir8ForAngle, figureSprite, frameAt } from './figure/compose.js';
 import { GLIBBER_KINDS, MONSTERS, type MonsterAnim } from './figure/monsters.js';
-import { monsterAnimMs, monsterFrame, monsterFrameAt, monsterHeightPx, monsterImpactMs, monsterSprite, transformSprite } from './figure/monster-sprites.js';
+import { customSprite, monsterAnimMs, monsterFrame, monsterFrameAt, monsterHeightPx, monsterImpactMs, monsterSprite, transformSprite } from './figure/monster-sprites.js';
+import { ballRadius, buildBall, buildKaefer, kaeferKindOf } from './figure/beetles.js';
 import { FRAME_H, FRAME_W, POSE_FRAMES, type Pose, type SpriteSheet, type View, dummySheet } from './sprites.js';
 import type { World } from './world.js';
 
@@ -91,7 +92,16 @@ export class EntityView {
   /** Gegner: Beginn des Zusammenfließens beim Erscheinen (oder -1) */
   private emergeAt = -1;
   /** Gegner: laufende Verwandlung */
-  private transforming: { kind: 'spin' | 'hatch'; at: number; ms: number } | null = null;
+  private transforming: { kind: TransformKind; at: number; ms: number } | null = null;
+  /** Käfer: sichtbarer Zustand, seit wann (Ortszeit), Ballen als Geschoss und eigenes Ballenbild */
+  private form: MonsterForm = {};
+  private formAt = 0;
+  private shot: { to: [number, number]; at: number; ms: number } | null = null;
+  private prop: THREE.Sprite | null = null;
+  private propCanvas: HTMLCanvasElement | null = null;
+  private propTex: THREE.Texture | null = null;
+  private propKey = '';
+  private readonly scene: THREE.Scene;
   /** Aktuelle Position (Zellkoordinaten, fließend) */
   pos = new THREE.Vector2();
   private walk: WalkState | null = null;
@@ -110,6 +120,8 @@ export class EntityView {
   ) {
     this.id = state.id;
     this.state = state;
+    this.scene = scene;
+    this.form = state.form ?? {};
     if (state.monster) {
       this.monster = state.monster;
       const fr = monsterFrame(state.monster);
@@ -239,8 +251,20 @@ export class EntityView {
   }
 
   /** Gegner verwandelt sich (Einspinnen oder Schlüpfen); danach ersetzt ihn die neue Gestalt. */
-  transform(kind: 'spin' | 'hatch', ms: number, now: number): void {
+  transform(kind: TransformKind, ms: number, now: number): void {
     if (this.monster) this.transforming = { kind, at: now, ms };
+  }
+
+  /** Käfer: neuer sichtbarer Zustand (eingraben, Bällchen liegen lassen, einrollen …). */
+  setForm(form: MonsterForm, now: number): void {
+    if (form.burrow !== this.form.burrow) this.formAt = now;
+    this.form = form;
+    this.figKey = '';
+  }
+
+  /** Ballenstoß: der Ballen rollt bis zur Zelle und wieder zurück. */
+  ballShot(to: [number, number], ms: number, now: number): void {
+    this.shot = { to, at: now, ms };
   }
 
   /** Gegner taucht auf: fließt aus einer Pfütze zusammen (Zerfließen rückwärts). */
@@ -311,6 +335,57 @@ export class EntityView {
     }
     this.sprite.position.set(this.pos.x, h + (lying ? 0.32 : 0), this.pos.y);
     this.shadow.position.set(this.pos.x, h + 0.02, this.pos.y);
+    this.shadow.visible = !this.form.burrow;
+    if (this.monster && kaeferKindOf(this.monster)) this.updateProp(now);
+  }
+
+  /** Ballen außerhalb des Käfers: liegengelassenes Bällchen oder ein rollender Ballen (Ballenstoß). */
+  private updateProp(now: number): void {
+    const kind = kaeferKindOf(this.monster!)!;
+    let at: [number, number] | null = null;
+    let spin = 0;
+    if (this.shot) {
+      const k = (now - this.shot.at) / this.shot.ms;
+      if (k >= 2) this.shot = null;
+      else {
+        const to = [this.shot.to[0] + 0.5, this.shot.to[1] + 0.5];
+        const out = k < 1 ? k : 2 - k;
+        at = [this.pos.x + (to[0] - this.pos.x) * out, this.pos.y + (to[1] - this.pos.y) * out];
+        spin = Math.floor(now / 90) % 8;
+      }
+    }
+    if (!at && this.form.ball && !this.state.dead) at = [this.form.ball[0] + 0.5, this.form.ball[1] + 0.5];
+    if (!at) {
+      if (this.prop) this.prop.visible = false;
+      return;
+    }
+    if (!this.prop) {
+      const big = { w: 160, h: 140 };
+      this.propCanvas = document.createElement('canvas');
+      this.propCanvas.width = big.w;
+      this.propCanvas.height = big.h;
+      this.propTex = pixelTexture(this.propCanvas);
+      const mat = new THREE.SpriteMaterial({ map: this.propTex, transparent: true, alphaTest: 0.02 });
+      footDepth(mat);
+      this.prop = new THREE.Sprite(mat);
+      this.prop.center.set(80 / big.w, 1 - 135 / big.h);
+      this.prop.scale.set(big.w * FIGURE_SCALE, big.h * FIGURE_SCALE, 1);
+      this.scene.add(this.prop);
+    }
+    this.prop.visible = true;
+    const key = `${spin}`;
+    if (key !== this.propKey) {
+      this.propKey = key;
+      const style = kind.ballStyle ?? 'moss', r = ballRadius(kind);
+      const img = customSprite(this.monster!, `ball|${spin}`, () => buildBall(style, r, spin * 0.8), 2);
+      const g = this.propCanvas!.getContext('2d')!;
+      g.clearRect(0, 0, 160, 140);
+      // Gegnerbilder haben den Fußpunkt bei (footX, footY); hier unten mittig bei (80, 135)
+      const fr = monsterFrame(this.monster!);
+      g.drawImage(img, 80 - fr.footX, 135 - fr.footY);
+      this.propTex!.needsUpdate = true;
+    }
+    this.prop.position.set(at[0], this.world.heightAt(at[0], at[1]), at[1]);
   }
 
   /** Blickrichtung im Bild (0–7) für einen Weltvektor, je nach Kameradrehung. */
@@ -367,6 +442,58 @@ export class EntityView {
         g.clearRect(0, 0, c.width, c.height);
         g.drawImage(img, 0, 0);
         this.figKey = '';
+        this.tex.needsUpdate = true;
+        return;
+      }
+    }
+    // Käfer: graben statt zusammenfließen, Erdhügel unter der Erde, eingerollt, ohne Ballen
+    const kind = kaeferKindOf(id);
+    if (kind && !this.state.dead) {
+      const d8 = this.screen8(this.face.x, this.face.y, cameraYaw);
+      let key = '', make: (() => ReturnType<typeof buildKaefer>) | null = null;
+      const q = (v: number): number => Math.round(Math.max(0, Math.min(1, v)) * 20) / 20;
+      const f = this.form;
+      const since = now - this.formAt;
+      if (this.emergeAt >= 0 && sinceEmerge < EMERGE_MS) {
+        const t = q(sinceEmerge / EMERGE_MS);
+        key = `dig|${t}`;
+        make = () => buildKaefer(kind, 'idle', 0, { dig: t, ball: id !== 'alterwaelzer_wild' });
+      } else if (f.burrow === 'in') {
+        const t = q(1 - (since / (f.ms ?? 1000)) * 0.75);
+        key = `dig|${t}`;
+        make = () => buildKaefer(kind, 'idle', 0, { dig: t, ball: !f.ball && !f.ballAway && id !== 'alterwaelzer_wild' });
+      } else if (f.burrow === 'under') {
+        const t = Math.floor(now / 140) % 2 ? 0.2 : 0.27;
+        key = `dig|${t}`;
+        make = () => buildKaefer(kind, 'idle', 0, { dig: t });
+      } else if (f.burrow === 'out') {
+        const t = q(0.3 + (since / (f.ms ?? 1200)) * 0.7);
+        key = `dig|${t}`;
+        make = () => buildKaefer(kind, 'idle', 0, { dig: t, ball: !f.ball && id !== 'alterwaelzer_wild' });
+      } else if (f.curl) {
+        const spin = f.roll && moving ? Math.floor(now / 70) % 12 : 0;
+        key = `curl|${spin}`;
+        make = () => buildKaefer(kind, 'idle', 0, { curl: 1, rollSpin: spin * 0.55 });
+      } else if (kind.ball && (f.ball || f.ballAway) && id !== 'alterwaelzer_wild') {
+        const fr = monsterFrameAt(id, anim, t, hold);
+        key = `bare|${anim}|${fr}`;
+        make = () => buildKaefer(kind, anim, fr, { ball: false });
+      } else if (kind.ball && anim === 'move' && id !== 'alterwaelzer_wild') {
+        // der Ballen dreht sich beim Schieben mit
+        const fr = monsterFrameAt(id, anim, t, hold);
+        key = `push|${fr}`;
+        make = () => buildKaefer(kind, 'move', fr, { ballSpin: fr * 0.9 });
+      }
+      if (make) {
+        mat.opacity = 1;
+        (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.32;
+        const k2 = `${key}|${d8}`;
+        if (k2 === this.figKey) return;
+        this.figKey = k2;
+        const c = this.monCanvas!;
+        const g = c.getContext('2d')!;
+        g.clearRect(0, 0, c.width, c.height);
+        g.drawImage(customSprite(id, key, make, d8), 0, 0);
         this.tex.needsUpdate = true;
         return;
       }
@@ -488,6 +615,11 @@ export class EntityView {
   }
 
   dispose(scene: THREE.Scene): void {
+    if (this.prop) {
+      scene.remove(this.prop);
+      this.propTex?.dispose();
+      (this.prop.material as THREE.SpriteMaterial).dispose();
+    }
     scene.remove(this.sprite);
     scene.remove(this.shadow);
     this.label.remove();

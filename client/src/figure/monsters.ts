@@ -2,6 +2,7 @@
 // in Pixel gerendert. Jede Haltung ist eine Folge von Schlüsselbildern mit Stauchen und Strecken.
 // Koordinaten wie bei der Figur: y nach oben (Boden bei 0), z nach vorn.
 
+import { KAEFER_MONSTERS } from './beetles.js';
 import { INSECT_MONSTERS } from './insects.js';
 import { type Figure, type MatSpec, type Material, type Prim, type Vec3, add, lerp, norm, ramp } from './render.js';
 
@@ -18,6 +19,8 @@ export interface MonsterDef {
   /** Verwandlungen: Bild bei Fortschritt 0–1 (Einspinnen bzw. Schlüpfen) */
   spin?: (t: number) => Figure;
   hatch?: (t: number) => Figure;
+  /** Ballen zerplatzt (Alter Wälzer) */
+  burst?: (t: number) => Figure;
 }
 
 // ---------------------------------------------------------------- Glibber
@@ -283,4 +286,6 @@ export const MONSTERS: Record<string, MonsterDef> = {
 ),
   // Raupen-Familie samt Familienboss
   ...INSECT_MONSTERS,
+  // Kullerkäfer- und Kugelkäfer-Familie samt Bossen
+  ...KAEFER_MONSTERS,
 };
