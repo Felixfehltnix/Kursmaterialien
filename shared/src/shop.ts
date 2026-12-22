@@ -17,18 +17,24 @@ export interface ShopDef {
   look?: Look;
   /** Was man dort kaufen kann (Gambila je Stück) */
   sells: { itemId: string; price: number }[];
+  /** Was die Figur dort anfertigt: aus diesen Zutaten wird der Gegenstand */
+  crafts?: { itemId: string; needs: { itemId: string; count: number }[] }[];
+  /** Was die Figur beim Anfertigen sagt */
+  greetCraft?: string;
 }
 
 export const SHOPS: Record<string, ShopDef> = {
-  // Hutmacher im Moderbruch: tauscht 30 Panzerschalen gegen einen Schalenhelm (Tausch folgt)
+  // Hutmacher im Moderbruch: fertigt aus 30 Panzerschalen einen Schalenhelm
   hutmacher: {
     id: 'hutmacher',
     title: 'Kunos Hutwerkstatt',
     npc: 'Kuno',
     greetSell: 'Schalen, Borsten, Moos – alles kann man auf einen Kopf setzen. Was hast du?',
     greetBuy: 'Bring mir dreißig Panzerschalen von den Kugelkäfern, dann mach ich dir einen Helm, der was aushält.',
+    greetCraft: 'Bring mir dreißig Panzerschalen von den Kugelkäfern, dann mach ich dir einen Helm, der was aushält.',
     look: { sex: 'm', build: 'slim', hair: 'tail', hue: 34, weapon: 'none', shield: 'none', top: 'hat', mid: 'glasses', low: 'none', apron: true },
     sells: [],
+    crafts: [{ itemId: 'schalenhelm', needs: [{ itemId: 'panzerschale', count: 30 }] }],
   },
   obststand: {
     id: 'obststand',

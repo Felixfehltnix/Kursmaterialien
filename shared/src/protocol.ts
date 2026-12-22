@@ -152,6 +152,8 @@ export type ClientMessage =
   | { t: 'talk'; id: number }
   | { t: 'sell'; items: { uid: number; count: number }[] }
   | { t: 'buy'; items: { itemId: string; count: number }[] }
+  /** Beim Händler anfertigen lassen: Nummer des Rezepts in SHOPS[…].crafts */
+  | { t: 'craft'; index: number }
   | { t: 'move'; x: number; y: number }
   | { t: 'attack'; target: number }
   | { t: 'skill'; skill: string; target: number }

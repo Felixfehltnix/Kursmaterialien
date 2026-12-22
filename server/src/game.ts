@@ -583,6 +583,9 @@ export class Game {
       case 'buy':
         this.buy(e, p, msg.items);
         return;
+      case 'craft':
+        this.craft(e, p, msg.index);
+        return;
     }
   }
 
@@ -1767,6 +1770,38 @@ export class Game {
     if (!pieces) return;
     p.gambila = Math.min(MAX_GAMBILA, p.gambila + total);
     p.conn.send({ t: 'info', text: `Verkauft: ${pieces} ${pieces === 1 ? 'Stück' : 'Stücke'} für ${formatGambila(total)} ${CURRENCY}.` });
+    this.sendSelf(e);
+  }
+
+  /** Anfertigen lassen: Zutaten aus den Taschen gegen den fertigen Gegenstand. */
+  private craft(e: Entity, p: PlayerData, index: unknown): void {
+    const shop = this.shopNear(e);
+    const recipe = shop && Number.isInteger(index) ? SHOPS[shop].crafts?.[index as number] : undefined;
+    if (!shop || !recipe || !ITEMS[recipe.itemId]) return;
+    const have = (id: string): number => p.inventory.filter((i) => i.itemId === id).reduce((a, i) => a + i.count, 0);
+    const missing = recipe.needs.find((n) => have(n.itemId) < n.count);
+    if (missing) {
+      p.conn.send({ t: 'info', text: `Dafür fehlen noch ${missing.count - have(missing.itemId)} × ${ITEMS[missing.itemId]?.name ?? missing.itemId}.` });
+      return;
+    }
+    const delta = (ITEMS[recipe.itemId].weight ?? 0) - recipe.needs.reduce((a, n) => a + n.count * (ITEMS[n.itemId]?.weight ?? 0), 0);
+    if (delta > 0 && this.weightOf(p) + delta > this.carryLimit(p)) {
+      p.conn.send({ t: 'info', text: 'Das kannst du nicht mehr tragen.' });
+      return;
+    }
+    for (const n of recipe.needs) {
+      let left = n.count;
+      for (const i of [...p.inventory]) {
+        if (left <= 0) break;
+        if (i.itemId !== n.itemId) continue;
+        const take = Math.min(left, i.count);
+        i.count -= take;
+        left -= take;
+        if (i.count <= 0) p.inventory.splice(p.inventory.indexOf(i), 1);
+      }
+    }
+    this.addItem(p, recipe.itemId, 1);
+    p.conn.send({ t: 'info', text: `${SHOPS[shop].npc}: „Bitte schön – dein ${ITEMS[recipe.itemId].name}!“` });
     this.sendSelf(e);
   }
 

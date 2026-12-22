@@ -10,6 +10,7 @@ import { coinCanvas, gambilaAmount } from './gambila.js';
 export interface ShopActions {
   sell(items: { uid: number; count: number }[]): void;
   buy(items: { itemId: string; count: number }[]): void;
+  craft(index: number): void;
 }
 
 interface Row {
@@ -26,7 +27,7 @@ export class ShopWindow {
   /** Händlerin, bei der das Fenster offen ist */
   npc: number | null = null;
   private shop = '';
-  private tab: 'sell' | 'buy' = 'buy';
+  private tab: 'sell' | 'buy' | 'craft' = 'buy';
   private self: SelfState | null = null;
   private readonly qty = new Map<string, number>();
 
@@ -49,7 +50,8 @@ export class ShopWindow {
     if (this.shop !== shop) this.qty.clear();
     this.shop = shop;
     this.npc = npc;
-    this.tab = 'buy';
+    // Wer etwas anfertigt, zeigt das zuerst; sonst das Angebot
+    this.tab = SHOPS[shop].crafts?.length ? 'craft' : 'buy';
     this.el.hidden = false;
     this.render();
   }
@@ -80,23 +82,22 @@ export class ShopWindow {
     const def = SHOPS[this.shop];
     const s = this.self;
     if (!def || !s) return;
+    if (this.tab === 'craft') {
+      this.renderCraft();
+      return;
+    }
     const rows = this.rows();
     for (const r of rows) this.qty.set(r.key, Math.min(r.max, this.qty.get(r.key) ?? 0));
     const total = rows.reduce((a, r) => a + (this.qty.get(r.key) ?? 0) * r.price, 0);
     const el = this.el;
     el.innerHTML = `<div class="win-head">${def.title}<span class="muted"></span><button type="button" class="close" aria-label="Schließen">×</button></div>
       <p class="shop-say">„${this.tab === 'sell' ? def.greetSell : def.greetBuy}“</p>
-      <div class="shop-tabs" role="tablist"><button type="button" role="tab" data-tab="buy" aria-selected="${this.tab === 'buy'}">Kaufen</button><button type="button" role="tab" data-tab="sell" aria-selected="${this.tab === 'sell'}">Verkaufen</button></div>
+      ${this.tabs()}
       <ul class="shop-list"></ul>
       <div class="shop-foot"><span class="shop-sum"></span><button type="button" class="shop-deal"></button></div>`;
     el.querySelector('.win-head .muted')!.append(coinCanvas(), gambilaAmount(s.gambila));
     el.querySelector('.close')!.addEventListener('click', () => this.close());
-    el.querySelectorAll<HTMLButtonElement>('.shop-tabs button').forEach((b) =>
-      b.addEventListener('click', () => {
-        this.tab = b.dataset.tab as 'sell' | 'buy';
-        this.render();
-      }),
-    );
+    this.bindTabs();
     const list = el.querySelector('.shop-list')!;
     if (!rows.length) {
       const li = document.createElement('li');
@@ -157,6 +158,77 @@ export class ShopWindow {
       else this.actions.buy(chosen.map((r) => ({ itemId: r.itemId, count: this.qty.get(r.key)! })));
       for (const r of chosen) this.qty.set(r.key, 0);
       this.render();
+    });
+  }
+
+  /** Reiter: Anfertigen (falls es Rezepte gibt), Kaufen (falls es ein Angebot gibt), Verkaufen. */
+  private tabs(): string {
+    const def = SHOPS[this.shop];
+    const t: [string, string][] = [];
+    if (def.crafts?.length) t.push(['craft', 'Anfertigen']);
+    if (def.sells.length) t.push(['buy', 'Kaufen']);
+    t.push(['sell', 'Verkaufen']);
+    return `<div class="shop-tabs" role="tablist">${t.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${this.tab === k}">${l}</button>`).join('')}</div>`;
+  }
+
+  private bindTabs(): void {
+    this.el.querySelectorAll<HTMLButtonElement>('.shop-tabs button').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.tab = b.dataset.tab as 'sell' | 'buy' | 'craft';
+        this.render();
+      }),
+    );
+  }
+
+  /** Anfertigen: je Rezept das Ergebnis, die Zutaten mit „hast / brauchst“ und ein Knopf. */
+  private renderCraft(): void {
+    const def = SHOPS[this.shop];
+    const s = this.self!;
+    const el = this.el;
+    el.innerHTML = `<div class="win-head">${def.title}<span class="muted"></span><button type="button" class="close" aria-label="Schließen">×</button></div>
+      <p class="shop-say"></p>
+      ${this.tabs()}
+      <ul class="shop-list craft-list"></ul>`;
+    el.querySelector('.shop-say')!.textContent = `„${def.greetCraft ?? def.greetBuy}“`;
+    el.querySelector('.win-head .muted')!.append(coinCanvas(), gambilaAmount(s.gambila));
+    el.querySelector('.close')!.addEventListener('click', () => this.close());
+    this.bindTabs();
+    const list = el.querySelector('.shop-list')!;
+    const have = (id: string): number => s.inventory.filter((i) => i.itemId === id).reduce((a, i) => a + i.count, 0);
+    (def.crafts ?? []).forEach((r, index) => {
+      const d = ITEMS[r.itemId];
+      const li = document.createElement('li');
+      li.className = 'craft-row';
+      li.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        showItemInfo(r.itemId, e.clientX, e.clientY);
+      });
+      const cell = document.createElement('span');
+      cell.className = 'inv-cell';
+      cell.append(iconCanvas(r.itemId, 'item-icon'));
+      const name = document.createElement('span');
+      name.className = 'shop-name';
+      name.innerHTML = `<b></b><small class="muted"></small><span class="craft-needs"></span>`;
+      name.querySelector('b')!.textContent = d?.name ?? r.itemId;
+      name.querySelector('small')!.textContent = d?.description ?? '';
+      const needs = name.querySelector('.craft-needs')!;
+      let ok = true;
+      for (const n of r.needs) {
+        const h = have(n.itemId), enough = h >= n.count;
+        ok &&= enough;
+        const tag = document.createElement('span');
+        tag.className = `craft-need${enough ? ' ok' : ''}`;
+        tag.append(iconCanvas(n.itemId, 'item-icon small'), `${ITEMS[n.itemId]?.name ?? n.itemId}: ${Math.min(h, n.count)} / ${n.count}`);
+        needs.append(tag);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'shop-deal';
+      btn.textContent = 'Anfertigen';
+      btn.disabled = !ok;
+      btn.addEventListener('click', () => this.actions.craft(index));
+      li.append(cell, name, btn);
+      list.append(li);
     });
   }
 }

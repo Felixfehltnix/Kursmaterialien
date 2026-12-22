@@ -83,6 +83,7 @@ const skillbar = new Skillbar({
 const shop = new ShopWindow({
   sell: (items) => net.send({ t: 'sell', items }),
   buy: (items) => net.send({ t: 'buy', items }),
+  craft: (index) => net.send({ t: 'craft', index }),
 });
 const skillbook = new SkillBook((id) => useSkill(id), (id) => net.send({ t: 'learnSkill', skill: id }));
 // Hintergrundmusik (startet mit der ersten Eingabe)

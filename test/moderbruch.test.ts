@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODERBRUCH_AREAS, MODERBRUCH_ENTRY, findPath, generateModerbruch, isWalkable } from '../shared/src/index.js';
+import { HUTMAKER_SPOT, MODERBRUCH_AREAS, MODERBRUCH_ENTRY, type ServerMessage, findPath, generateModerbruch, isWalkable } from '../shared/src/index.js';
 import { Game } from '../server/src/game.js';
 
 describe('Moderbruch', () => {
@@ -38,4 +38,31 @@ describe('Moderbruch', () => {
     for (const e of [...of('glibber'), ...of('stachelraupe')]) expect(inA(e, MODERBRUCH_AREAS.east)).toBe(true);
     for (const e of of('moosglibber')) expect(inA(e, MODERBRUCH_AREAS.pond)).toBe(true);
   });
+
+  it('Hutmacher Kuno fertigt aus 30 Panzerschalen einen Schalenhelm', () => {
+    const inbox: ServerMessage[] = [];
+    const game = new Game(1907, () => 1000, () => 0.5, 'moderbruch', []);
+    const id = game.join({ send: (m) => inbox.push(m) }, { name: 'Sammler', at: { x: HUTMAKER_SPOT.x, y: HUTMAKER_SPOT.y + 1, dir: 4 } });
+    const p = (game as unknown as { entities: Map<number, { player: { inventory: { uid: number; itemId: string; count: number }[] } }> }).entities.get(id)!.player;
+    const count = (itemId: string): number => p.inventory.filter((i) => i.itemId === itemId).reduce((a, i) => a + i.count, 0);
+    // 29 reichen nicht
+    p.inventory.push({ uid: 900, itemId: 'panzerschale', count: 29 });
+    game.handle(id, { t: 'craft', index: 0 });
+    expect(count('schalenhelm')).toBe(0);
+    expect(count('panzerschale')).toBe(29);
+    expect(inbox.some((m) => m.t === 'info' && m.text.includes('fehlen noch 1'))).toBe(true);
+    // 35 (auf zwei Stapel verteilt): Helm, 5 Schalen bleiben
+    p.inventory.push({ uid: 901, itemId: 'panzerschale', count: 6 });
+    game.handle(id, { t: 'craft', index: 0 });
+    expect(count('schalenhelm')).toBe(1);
+    expect(count('panzerschale')).toBe(5);
+    // weit weg von Kuno geht es nicht
+    p.inventory.push({ uid: 902, itemId: 'panzerschale', count: 30 });
+    const me = (game as unknown as { entities: Map<number, { x: number; y: number }> }).entities.get(id)!;
+    me.x = 40;
+    me.y = 30;
+    game.handle(id, { t: 'craft', index: 0 });
+    expect(count('schalenhelm')).toBe(1);
+  });
 });
+

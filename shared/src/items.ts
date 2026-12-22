@@ -110,6 +110,8 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'steinpanzer', name: 'Steinpanzer', kind: 'armor', icon: { shape: 'armorStone' }, def: 8, weight: 200, sell: 1100, description: 'Schwerer Brustpanzer aus den Platten eines Steinkuglers, grau gesprenkelt, Moos in den Fugen.' },
     { id: 'waelzerhelm', name: 'Wälzerhelm', kind: 'top', icon: { top: 'waelzerhelm' }, def: 5, bonus: { str: 2, vit: 1 }, weight: 40, sell: 2500, description: 'Uralte Käferhaube des Alten Wälzers voller Flechten, mit Stirnkamm, Fächerfühlern und einem kleinen Pilz. STR +2, VIT +1.' },
     { id: 'koenigspanzer', name: 'Königspanzer', kind: 'armor', icon: { shape: 'armorRoyal' }, def: 10, bonus: { vit: 2 }, maxHp: 150, weight: 180, sell: 3000, description: 'Brustpanzer aus den bronzegrünen Platten des Kugelkönigs, die Kanten golden. VIT +2, Max. HP +150.' },
+    // Vom Hutmacher Kuno: aus 30 Panzerschalen
+    { id: 'schalenhelm', name: 'Schalenhelm', kind: 'top', icon: { top: 'schalenhelm' }, def: 2, weight: 25, sell: 200, description: 'Runde Haube aus Kugelkäfer-Schalen mit Schirm, Knauf und Lederriemen. Von Hutmacher Kuno.' },
     { id: 'glibberschleim', name: 'Glibberschleim', kind: 'etc', icon: { shape: 'slime' }, weight: 1, stack: true, sell: 3, description: 'Weiches, minzgrünes Gelee von einem Glibber. Händler nehmen es gern.' },
   ].map((d) => [d.id, d as ItemDef]),
 );

@@ -353,3 +353,10 @@ canvas.coin { width: 16px; height: 16px; image-rendering: pixelated; }
 .skill-row.unlearned .skill-icon, .skill-row.unlearned b { opacity: 0.55; }
 .skill-learn { flex: none; }
 .slot.unlearned .icon { opacity: 0.35; filter: grayscale(1); }
+
+/* Anfertigen beim Händler (z. B. Hutmacher): Zutaten mit „hast / brauchst“ */
+.craft-row { grid-template-columns: auto minmax(0, 1fr) auto !important; align-items: center; }
+.craft-needs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.craft-need { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 1px 8px 1px 2px; border-radius: 999px; background: rgba(160, 60, 40, 0.14); color: #7a3a26; font-weight: 600; }
+.craft-need.ok { background: rgba(70, 130, 60, 0.16); color: #2f6a2a; }
+.craft-need .item-icon.small { width: 20px; height: 20px; }

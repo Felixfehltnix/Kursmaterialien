@@ -39,4 +39,5 @@ export const LORE: Record<string, string> = {
   steinpanzer: 'So schwer, dass man ihn lieber nicht beim Klettern trägt. Wer ihn anhat, steht aber wie ein Fels – genau wie der Käfer, dem er gehörte.',
   waelzerhelm: 'Der Alte Wälzer rollte seinen Ballen schon durch den Wald, als Perseia noch ein Dorf war. Auf seinem Panzer wachsen Flechten, die es sonst nirgends mehr gibt – und ein kleiner Pilz, der einfach nicht abgehen will.',
   koenigspanzer: 'Die goldenen Kanten des Kugelkönigs sind keine Farbe, sondern gewachsen. Wer seinen Panzer trägt, wird von Kugelkäfern seltsam respektvoll beäugt.',
+  schalenhelm: 'Kuno sagt, für einen guten Helm braucht es genau dreißig Schalen – nicht neunundzwanzig, nicht einunddreißig. Warum, verrät er nicht. Er pfeift beim Zusammensetzen immer dasselbe Lied.',
 };
