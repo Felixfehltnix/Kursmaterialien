@@ -60,7 +60,7 @@ export function showItemInfo(itemId: string, x: number, y: number, price?: numbe
   if (d.maxHp) rows.push(['Max. HP', `+${d.maxHp}`]);
   if (d.heal) rows.push(['Heilt', `${d.heal} HP`]);
   if (d.healSp) rows.push(['Gibt zurück', `${d.healSp} SP`]);
-  if (slots.length) rows.push(['Tragbar für', 'alle Klassen']);
+  if (slots.length) rows.push(['Tragbar für', (d.minTier ?? 0) >= 1 ? 'ab der ersten Klasse (nicht Novice)' : 'alle Klassen']);
   if (d.kind === 'etc') rows.push(['Verwendung', 'Material zum Verkaufen']);
   if (d.stack) rows.push(['Stapelbar', 'ja']);
   rows.push(['Gewicht', String(d.weight)]);

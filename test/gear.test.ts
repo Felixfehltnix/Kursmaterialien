@@ -69,3 +69,26 @@ describe('Schlagtempo in der Animation', () => {
     expect(hit && hit.t === 'attack' && hit.ms).toBe(me.player!.derived.attackDelay);
   });
 });
+
+describe('Waffen für Novices', () => {
+  it('Novices führen Knüppel, Dolch und Kurzschwert, aber keinen Streitkolben und kein Beil', () => {
+    const game = new Game(1907, () => 1000, () => 0.5);
+    const inbox: ServerMessage[] = [];
+    const id = game.join({ send: (m) => inbox.push(m) }, { name: 'Neuling' });
+    const me = (game as unknown as { entities: Map<number, { player: { inventory: { uid: number; itemId: string; count: number }[]; equipment: Record<string, { itemId: string } | undefined> } }> }).entities.get(id)!;
+    for (const [uid, itemId, ok] of [[601, 'dolch', true], [602, 'kurzschwert', true], [603, 'streitkolben', false], [604, 'beil', false]] as const) {
+      me.player.inventory.push({ uid, itemId, count: 1 });
+      game.handle(id, { t: 'equip', uid });
+      expect(me.player.equipment.right?.itemId === itemId, itemId).toBe(ok);
+    }
+    expect(inbox.some((m) => m.t === 'info' && m.text.includes('Novice'))).toBe(true);
+  });
+
+  it('gespeicherte, nicht erlaubte Ausrüstung landet beim Einloggen in den Taschen', () => {
+    const game = new Game(1907, () => 1000, () => 0.5);
+    const id = game.join({ send: () => {} }, { name: 'Alt', progress: { baseLevel: 5, jobLevel: 3, baseExp: 0, jobExp: 0, skillPoints: 0, stats: { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 }, statPoints: 0, inventory: [], equipment: { right: { uid: 1, itemId: 'beil', count: 1 } }, gambila: 0 } });
+    const p = game.progressOf(id)!;
+    expect(p.equipment.right).toBeUndefined();
+    expect(p.inventory.some((i) => i.itemId === 'beil')).toBe(true);
+  });
+});

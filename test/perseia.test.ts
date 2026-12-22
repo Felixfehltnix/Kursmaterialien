@@ -168,10 +168,10 @@ describe('Läden in Perseia', () => {
     game.handle(id, { t: 'talk', id: npcs[0].id });
     tick(80);
     pd.gambila = 700;
-    game.handle(id, { t: 'buy', items: [{ itemId: 'streitkolben', count: 1 }] });
-    expect(pd.gambila).toBe(80);
-    game.handle(id, { t: 'equip', uid: pd.inventory.find((i) => i.itemId === 'streitkolben')!.uid });
-    expect(pd.weaponAtk).toBe(37);
+    game.handle(id, { t: 'buy', items: [{ itemId: 'kurzschwert', count: 1 }] });
+    expect(pd.gambila).toBe(600);
+    game.handle(id, { t: 'equip', uid: pd.inventory.find((i) => i.itemId === 'kurzschwert')!.uid });
+    expect(pd.weaponAtk).toBe(25);
   });
 
   it('durch die Ladentür hinein und wieder hinaus', () => {

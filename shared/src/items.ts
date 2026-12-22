@@ -46,6 +46,8 @@ export interface ItemDef {
   bonus?: Partial<Stats>;
   /** Max-HP, solange angelegt */
   maxHp?: number;
+  /** Ab welcher Klassenstufe man es anlegen kann: 0 = alle (auch Novice), 1 = ab der ersten Klasse */
+  minTier?: number;
   /** Verbrauchsgüter: Heilung */
   heal?: number;
   /** Verbrauchsgüter: SP zurück */
@@ -70,8 +72,9 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     // Waffenladen in Perseia (Einkaufspreis im Laden, Verkauf an Händler zum halben Preis)
     { ...w('dolch', 'Dolch', 'dagger', 17, 40, 'Kurze, leichte Klinge. Schnell gezogen und schnell geführt.'), sell: 25 },
     { ...w('kurzschwert', 'Kurzschwert', 'sword', 25, 50, 'Gerades Einhandschwert mit Messingparierstange. Die Waffe der Stadtwache.'), sell: 50 },
-    { ...w('streitkolben', 'Streitkolben', 'mace', 37, 70, 'Eisenkopf mit Stacheln auf dunklem Holzschaft. Schwer, aber er trifft hart.'), sell: 310 },
-    { ...w('beil', 'Beil', 'axe', 38, 80, 'Breites Blatt an einem kurzen Stiel. Spaltet Holz und Panzer.'), sell: 250 },
+    // Novices führen wie im klassischen Vorbild nur Dolche, Einhandschwerter (und ihren Knüppel)
+    { ...w('streitkolben', 'Streitkolben', 'mace', 37, 70, 'Eisenkopf mit Stacheln auf dunklem Holzschaft. Schwer, aber er trifft hart.'), sell: 310, minTier: 1 },
+    { ...w('beil', 'Beil', 'axe', 38, 80, 'Breites Blatt an einem kurzen Stiel. Spaltet Holz und Panzer.'), sell: 250, minTier: 1 },
     // Kräuterstube in Perseia
     { id: 'roter_trank', name: 'Roter Kräutertrank', kind: 'usable', icon: { shape: 'potionRed' }, heal: 45, weight: 7, stack: true, sell: 25, description: 'Aus Hagebutte und Spitzwegerich. Heilt 45 HP.' },
     { id: 'oranger_trank', name: 'Oranger Kräutertrank', kind: 'usable', icon: { shape: 'potionOrange' }, heal: 105, weight: 10, stack: true, sell: 100, description: 'Mit Ringelblume angesetzt. Heilt 105 HP.' },
@@ -91,6 +94,16 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'glibberschleim', name: 'Glibberschleim', kind: 'etc', icon: { shape: 'slime' }, weight: 1, stack: true, sell: 3, description: 'Weiches, minzgrünes Gelee von einem Glibber. Händler nehmen es gern.' },
   ].map((d) => [d.id, d as ItemDef]),
 );
+
+/** Klassenstufe eines Jobs: Novice 0, erste Klassen 1, zweite Klassen 2 */
+export function jobTier(job: string): number {
+  return job === 'Novice' ? 0 : 1;
+}
+
+/** Darf eine Figur mit diesem Job den Gegenstand anlegen? */
+export function canWear(def: ItemDef, job: string): boolean {
+  return jobTier(job) >= (def.minTier ?? 0);
+}
 
 /** Braucht die Waffe beide Hände? */
 export function isTwoHanded(itemId: string): boolean {

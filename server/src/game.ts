@@ -16,6 +16,7 @@ import {
   isTwoHanded,
   isWalkable,
   maxWeight,
+  canWear,
   slotsFor,
   type Look,
   type MapData,
@@ -288,7 +289,10 @@ export class Game {
     for (const i of s.inventory ?? []) if (known(i)) p.inventory.push({ uid: p.nextUid++, itemId: i.itemId, count: i.count });
     for (const slot of EQUIP_SLOTS) {
       const i = s.equipment?.[slot];
-      if (known(i)) p.equipment[slot] = { uid: p.nextUid++, itemId: i.itemId, count: 1 };
+      if (!known(i)) continue;
+      // Was die Figur (noch) nicht tragen darf, kommt in die Taschen
+      if (canWear(ITEMS[i.itemId], 'Novice')) p.equipment[slot] = { uid: p.nextUid++, itemId: i.itemId, count: 1 };
+      else p.inventory.push({ uid: p.nextUid++, itemId: i.itemId, count: 1 });
     }
   }
 
@@ -1230,6 +1234,10 @@ export class Game {
     const slots = def ? slotsFor(def) : [];
     if (slots.length === 0) {
       p.conn.send({ t: 'info', text: `${def?.name ?? 'Das'} kann man nicht anlegen.` });
+      return;
+    }
+    if (!canWear(def, 'Novice')) {
+      p.conn.send({ t: 'info', text: `${def.name} kann ein Novice noch nicht führen – erst nach dem Jobwechsel.` });
       return;
     }
     const slot = slots.find((s) => !p.equipment[s]) ?? slots[0];

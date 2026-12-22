@@ -512,7 +512,7 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
   // Kurzschwert der Stadtwache: Scheibenknauf, langer Griff mit Lederwicklung und Messingringen,
   // gerade Parierstange mit verdickter Mitte und Kugelenden, lange gerade Klinge mit Fehlschärfe
   // an der Wurzel, Hohlkehle über zwei Drittel und Spitze erst ganz vorn
-  sword: { len: 20.5, build: (h, cd, k) => {
+  sword: { len: 30.5, build: (h, cd, k) => {
     const pz = cross(cd, [0, 0, 1]);
     const p = Math.hypot(pz[0], pz[1], pz[2]) > 0.3 ? norm(pz) : perp(cd);
     const along = (q: Vec3): number => { const v = sub(q, h); return v[0] * cd[0] + v[1] * cd[1] + v[2] * cd[2]; };
@@ -533,7 +533,8 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
     k.S(add(add(h, cd, g0), p, -3.6), 0.72, 'gold', k.g);
     k.S(add(add(h, cd, g0), p, 3.6), 0.72, 'gold', k.g);
     // Klinge: parallele Schneiden bis kurz vor die Spitze
-    const t0 = 2.6, tr = 4.0, tm = 17.6, t1 = 20.5, r0 = 1.12, rm = 0.98, r1 = 0.16;
+    // so lang, dass die Spitze im Stehen knapp über dem Boden hängt
+    const t0 = 2.6, tr = 4.2, tm = 27.2, t1 = 30.5, r0 = 1.12, rm = 0.96, r1 = 0.16;
     const rAt = (t: number): number => (t < tm ? r0 + ((rm - r0) * (t - t0)) / (tm - t0) : rm + ((r1 - rm) * (t - tm)) / (t1 - tm));
     const bladeMat = (q: Vec3): string => {
       const t = along(q), a = Math.abs(across(q));

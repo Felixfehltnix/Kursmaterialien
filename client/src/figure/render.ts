@@ -4,9 +4,9 @@
 
 export type Vec3 = [number, number, number];
 
-export const SW = 64; // Spritebreite
+export const SW = 96; // Spritebreite (breit genug für lange Waffen im Schwung)
 export const SH = 100; // Spritehöhe
-export const OX = 32; // Fußpunkt x
+export const OX = 48; // Fußpunkt x
 export const OY = 95; // Fußpunkt y
 
 export const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
