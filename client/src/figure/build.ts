@@ -509,7 +509,42 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
     k.chain(add(h, cd, t0), add(h, cd, tm), r0, rm, bladeMat, k.g);
     k.chain(add(h, cd, tm), add(h, cd, t1), rm, r1, bladeMat, k.g);
   } },
-  sword: { len: 15.5, build: (h, cd, k) => { const p = perp(cd); k.S(add(h, cd, -2.6), 1.1, 'gold', k.g); k.chain(add(h, cd, -2), add(h, cd, 1.4), 0.9, 0.9, 'leather', k.g); k.chain(add(add(h, cd, 1.9), p, -3.2), add(add(h, cd, 1.9), p, 3.2), 0.85, 0.85, 'gold', k.g); k.chain(add(h, cd, 2.4), add(h, cd, 15.5), 1.25, 0.5, 'blade', k.g); } },
+  // Kurzschwert der Stadtwache: Scheibenknauf, langer Griff mit Lederwicklung und Messingringen,
+  // gerade Parierstange mit verdickter Mitte und Kugelenden, lange gerade Klinge mit Fehlschärfe
+  // an der Wurzel, Hohlkehle über zwei Drittel und Spitze erst ganz vorn
+  sword: { len: 20.5, build: (h, cd, k) => {
+    const pz = cross(cd, [0, 0, 1]);
+    const p = Math.hypot(pz[0], pz[1], pz[2]) > 0.3 ? norm(pz) : perp(cd);
+    const along = (q: Vec3): number => { const v = sub(q, h); return v[0] * cd[0] + v[1] * cd[1] + v[2] * cd[2]; };
+    const across = (q: Vec3): number => { const v = sub(q, h); return v[0] * p[0] + v[1] * p[1] + v[2] * p[2]; };
+    // Scheibenknauf: flach, quer zur Klinge, mit kleiner Kappe
+    k.chain(add(add(h, cd, -2.95), p, -0.6), add(add(h, cd, -2.95), p, 0.6), 0.72, 0.72, 'gold', k.g);
+    k.S(add(h, cd, -3.6), 0.38, 'gold', k.g);
+    // Griff mit Messingringen an beiden Enden
+    k.chain(add(h, cd, -2.4), add(h, cd, 1.5), 0.82, 0.86, (q) => {
+      const t = along(q);
+      if (t < -2.0 || t > 1.15) return 'gold';
+      return (t + across(q) * 0.7 + 6) % 0.95 < 0.3 ? 'leatherDark' : 'leatherLight';
+    }, k.g);
+    // gerade Parierstange, in der Mitte dicker, Kugeln an den Enden
+    const g0 = 2.0;
+    k.chain(add(add(h, cd, g0), p, -3.4), add(add(h, cd, g0), p, 0), 0.6, 0.85, 'gold', k.g);
+    k.chain(add(add(h, cd, g0), p, 0), add(add(h, cd, g0), p, 3.4), 0.85, 0.6, 'gold', k.g);
+    k.S(add(add(h, cd, g0), p, -3.6), 0.72, 'gold', k.g);
+    k.S(add(add(h, cd, g0), p, 3.6), 0.72, 'gold', k.g);
+    // Klinge: parallele Schneiden bis kurz vor die Spitze
+    const t0 = 2.6, tr = 4.0, tm = 17.6, t1 = 20.5, r0 = 1.12, rm = 0.98, r1 = 0.16;
+    const rAt = (t: number): number => (t < tm ? r0 + ((rm - r0) * (t - t0)) / (tm - t0) : rm + ((r1 - rm) * (t - tm)) / (t1 - tm));
+    const bladeMat = (q: Vec3): string => {
+      const t = along(q), a = Math.abs(across(q));
+      // Fehlschärfe an der Wurzel: ungeschliffen, dunkler
+      if (t < tr) return a > rAt(t) * 0.7 ? 'blade' : 'bladeDark';
+      if (a > rAt(t) * 0.68) return 'bladeEdge';
+      return t < tr + (tm - tr) * 0.68 && a < 0.3 ? 'bladeDark' : 'blade';
+    };
+    k.chain(add(h, cd, t0), add(h, cd, tm), r0, rm, bladeMat, k.g);
+    k.chain(add(h, cd, tm), add(h, cd, t1), rm, r1, bladeMat, k.g);
+  } },
   greatsword: { len: 23, build: (h, cd, k) => { const p = perp(cd); k.S(add(h, cd, -5), 1.3, 'gold', k.g); k.chain(add(h, cd, -4.4), add(h, cd, 1.4), 1.0, 1.0, 'leather', k.g); k.chain(add(add(h, cd, 2), p, -4.4), add(add(h, cd, 2), p, 4.4), 1.0, 1.0, 'gold', k.g); k.chain(add(h, cd, 2.6), add(h, cd, 23), 1.7, 0.6, 'blade', k.g); } },
   bigclub: { len: 19, build: (h, cd, k) => { const p = perp(cd), q = norm(cross(cd, p)); k.chain(add(h, cd, -5), add(h, cd, 19), 1.1, 3.1, 'wood', k.g); for (const t of [12.5, 16]) for (const d of [p, q, neg(p), neg(q)]) k.S(add(add(h, cd, t), d, 1.1 + t * 0.105), 0.85, 'metal', k.g); } },
   club: { len: 13.5, build: (h, cd, k) => k.chain(add(h, cd, -2.2), add(h, cd, 13.5), 0.95, 1.95, 'wood', k.g) },

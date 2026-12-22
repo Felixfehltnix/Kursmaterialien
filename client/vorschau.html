@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Vorschau Dolch</title>
+    <title>Vorschau Kurzschwert</title>
     <style>
       :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
       @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
@@ -43,23 +43,23 @@
   </head>
   <body>
     <div class="band"><div class="wrap">
-      <h1>Vorschau: Dolch</h1>
-      <p class="muted">Die nächste Waffe nach dem Holzknüppel, ausgearbeitet. Gerendert mit dem echten Spielcode – genau so kommt der Dolch ins Spiel. Er wird kurz und schnell geführt und sticht beim Schlag nach vorn.</p>
+      <h1>Vorschau: Kurzschwert</h1>
+      <p class="muted">Die nächste Waffe nach dem Dolch, ausgearbeitet. Gerendert mit dem echten Spielcode – genau so kommt das Kurzschwert ins Spiel. Es wird im Bogen geführt: ausholen über die Schulter und schräg nach unten durchziehen.</p>
       <h2>Vorher und jetzt</h2>
-      <p class="muted">Oben der bisherige Dolch, unten der neue: Stehen in fünf Richtungen, die vier Bilder des Stichs und das Symbol im Inventar (stark vergrößert).</p>
-      <img id="compare" alt="Vergleich: bisheriger Dolch oben, neuer Dolch unten, jeweils Figur in fünf Richtungen, Stich und Symbol" style="width: 100%; height: auto; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line);" />
+      <p class="muted">Oben das bisherige Kurzschwert, unten das neue: Stehen in fünf Richtungen, die vier Bilder des Hiebs und das Symbol im Inventar (stark vergrößert).</p>
+      <img id="compare" alt="Vergleich: bisheriges Kurzschwert oben, neues unten, jeweils Figur in fünf Richtungen, Hieb und Symbol" style="width: 100%; height: auto; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line);" />
       <div class="facts" id="facts"></div>
       <div class="controls">
         <div class="group" id="sexes"><span>Geschlecht</span><button type="button" data-v="m" aria-pressed="true">Männlich</button><button type="button" data-v="f" aria-pressed="false">Weiblich</button></div>
         <div class="group" id="builds"><span>Körperbau</span><button type="button" data-v="slim" aria-pressed="true">Schlank</button><button type="button" data-v="strong" aria-pressed="false">Kräftig</button></div>
-        <div class="group" id="shieldOn"><span>Waffe</span><button type="button" data-v="on" aria-pressed="true">Dolch</button><button type="button" data-v="off" aria-pressed="false">Holzknüppel (Vergleich)</button></div>
+        <div class="group" id="shieldOn"><span>Waffe</span><button type="button" data-v="on" aria-pressed="true">Kurzschwert</button><button type="button" data-v="off" aria-pressed="false">Holzknüppel (Vergleich)</button></div>
       </div>
       <h2>Stehen, fünf Richtungen</h2>
       <div class="row" id="rowIdle"></div>
       <h2>Laufen</h2>
       <div class="row" id="rowWalk"></div>
-      <h2>Zustechen</h2>
-      <p class="muted">Schräg von vorn und von hinten, Bild für Bild: bereit, ausholen, Zwischenbild, Stich mit Lichtstern an der Spitze.</p>
+      <h2>Hieb</h2>
+      <p class="muted">Schräg von vorn und von hinten, Bild für Bild: bereit, ausholen, Zwischenbild mit Schwungbogen, Treffer mit Lichtstern.</p>
       <div class="row" id="rowAtk" style="--n: 4"></div>
       <div class="row" id="rowAtkBack" style="--n: 4"></div>
       <h2>Sitzen</h2>
@@ -68,15 +68,15 @@
       <p class="muted">Symbol im Inventar (in echter Größe und vergrößert) und liegend am Boden, so wie er nach dem Fallenlassen zufällig gedreht im Gras liegt – im Maßstab der Figur.</p>
       <div class="icons" id="icons"></div>
       <h2>In Spielgröße</h2>
-      <p class="muted">Die Figur läuft im Kreis durch alle Richtungen, daneben liegt ein Dolch im Gras.</p>
-      <canvas id="scene" aria-label="Figur mit Dolch läuft im Kreis, daneben liegt ein Dolch im Gras"></canvas>
+      <p class="muted">Die Figur läuft im Kreis durch alle Richtungen, daneben liegt ein Kurzschwert im Gras.</p>
+      <canvas id="scene" aria-label="Figur mit Kurzschwert läuft im Kreis, daneben liegt ein Kurzschwert im Gras"></canvas>
       <h2>Aufbau</h2>
       <ul class="muted">
-        <li>Etwa 36 cm lang, davon rund 25 cm Klinge.</li>
-        <li>Knauf: Messingkugel mit kleiner Kappe.</li>
-        <li>Griff: schräg gewickelte Lederriemen, helle Bahnen mit dunklen Fugen.</li>
-        <li>Parierstange: Messing, leicht zur Klinge gebogen, mit Kugeln an beiden Enden.</li>
-        <li>Klinge: lang und schlank, die Schneiden laufen fast parallel und erst im letzten Viertel zur Spitze; dunkle Hohlkehle in der Mitte, helle Schneiden.</li>
+        <li>Etwa 52 cm lang, davon rund 38 cm Klinge – deutlich länger als der Dolch (36 cm).</li>
+        <li>Knauf: flache Messingscheibe quer zur Klinge, mit kleiner Kappe.</li>
+        <li>Griff: länger als beim Dolch, schräg gewickeltes Leder, Messingringe an beiden Enden.</li>
+        <li>Parierstange: gerade (der Dolch hat eine gebogene), in der Mitte dicker, Kugeln an den Enden.</li>
+        <li>Klinge: Schneiden laufen parallel bis kurz vor die Spitze; an der Wurzel eine kurze ungeschliffene Fehlschärfe, dann eine Hohlkehle über zwei Drittel der Länge.</li>
         <li>Einhändig; der Schild kann dazu getragen werden.</li>
       </ul>
     </div></div>
