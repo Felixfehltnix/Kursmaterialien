@@ -61,9 +61,9 @@ export class Ambience {
     const hi = this.noise(ac);
     const hp = ac.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.value = 2500;
+    hp.frequency.value = 3200;
     const hiG = ac.createGain();
-    hiG.gain.value = 0.25;
+    hiG.gain.value = 0.55;
     water.connect(bp).connect(this.gains.get('stream')!);
     hi.connect(hp).connect(hiG).connect(this.gains.get('stream')!);
     water.start();

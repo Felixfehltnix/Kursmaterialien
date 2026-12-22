@@ -75,9 +75,12 @@ function ring(c: Ctx, base: number, parts: [number, number, number][], at = 0): 
 const swish = (c: Ctx, f0: number, f1: number, dur: number, vol: number): void => hiss(c, { f0, f1, q: 1.6, vol, attack: dur * 0.45, decay: dur * 0.55 });
 /** Dumpfer Aufprall: tiefer Ton, der absackt, plus etwas tiefes Rauschen. */
 const thud = (c: Ctx, f: number, vol: number, at = 0): void => {
-  tone(c, { f0: f * 1.6, f1: f * 0.6, at, vol, decay: 0.16 });
-  hiss(c, { type: 'lowpass', f0: 900, f1: 200, at, vol: vol * 0.7, decay: 0.09 });
+  tone(c, { type: 'triangle', f0: f * 1.6, f1: f * 0.6, at, vol: vol * 0.8, decay: 0.14 });
+  hiss(c, { f0: 1800, f1: 600, q: 0.7, at, vol: vol * 0.6, decay: 0.08 });
+  snap(c, vol * 0.45, at);
 };
+/** Heller, sehr kurzer Anschlag: macht Treffer knackig statt dumpf. */
+const snap = (c: Ctx, vol: number, at = 0): void => hiss(c, { type: 'highpass', f0: 3800, at, vol, attack: 0.001, decay: 0.014 });
 
 const RECIPES = {
   // ---- Waffen: Schwung (verfehlt nur das)
@@ -100,24 +103,28 @@ const RECIPES = {
   },
   hitClub: (c: Ctx) => {
     thud(c, 110, 0.6);
-    hiss(c, { f0: 700, q: 3, vol: 0.25, decay: 0.06 }); // Holz knockt
-    tone(c, { type: 'triangle', f0: 340, f1: 260, vol: 0.12, decay: 0.07 });
+    hiss(c, { f0: 1300, q: 2.2, vol: 0.4, decay: 0.05 }); // Holz knockt
+    tone(c, { type: 'square', f0: 420, f1: 300, vol: 0.08, decay: 0.05 });
   },
   hitMace: (c: Ctx) => {
     thud(c, 80, 0.7);
-    ring(c, 420, [[1, 0.14, 0.3], [1.49, 0.1, 0.22], [2.17, 0.07, 0.16]], 0.003);
-    hiss(c, { type: 'lowpass', f0: 1800, vol: 0.25, decay: 0.08 });
+    ring(c, 520, [[1, 0.16, 0.3], [1.49, 0.12, 0.22], [2.17, 0.09, 0.16], [3.4, 0.06, 0.1]], 0.003);
+    hiss(c, { f0: 2600, q: 1.2, vol: 0.3, decay: 0.05 });
   },
   hitAxe: (c: Ctx) => {
-    hiss(c, { f0: 1400, f1: 600, q: 2.5, vol: 0.45, decay: 0.09 }); // Hacken
+    hiss(c, { f0: 2400, f1: 900, q: 2, vol: 0.5, decay: 0.08 }); // Hacken
     thud(c, 120, 0.5, 0.01);
     hiss(c, { f0: 3200, q: 6, at: 0.03, vol: 0.12, decay: 0.05 }); // Splittern
   },
-  hitFist: (c: Ctx) => thud(c, 140, 0.45),
+  hitFist: (c: Ctx) => {
+    thud(c, 140, 0.45);
+    hiss(c, { f0: 1500, q: 1.5, vol: 0.2, decay: 0.04 });
+  },
   /** kritischer Treffer: krachender Einschlag obendrauf – tiefer Bums, berstendes Knacken, Nachknirschen */
   crit: (c: Ctx) => {
     tone(c, { f0: 95, f1: 38, vol: 0.341, attack: 0.003, decay: 0.28 }); // Bums
-    hiss(c, { type: 'lowpass', f0: 3500, f1: 400, vol: 0.31, attack: 0.002, decay: 0.16 }); // Krach
+    hiss(c, { f0: 2600, f1: 700, q: 0.6, vol: 0.38, attack: 0.002, decay: 0.15 }); // Krach
+    snap(c, 0.3);
     hiss(c, { f0: 2400, q: 1.2, vol: 0.217, decay: 0.05 }); // Knacken
     hiss(c, { f0: 1600, q: 1.5, at: 0.035, vol: 0.174, decay: 0.06 });
     for (let i = 0; i < 4; i++) hiss(c, { f0: 900 + c.r() * 1500, q: 3, at: 0.07 + i * 0.03 + c.r() * 0.015, vol: 0.074, decay: 0.03 }); // Nachknirschen
@@ -126,21 +133,22 @@ const RECIPES = {
 
   // ---- Glibber
   glibberHop: (c: Ctx) => {
-    tone(c, { f0: 260, f1: 520, vol: 0.18, attack: 0.02, decay: 0.08 }); // Absprung
-    tone(c, { f0: 320, f1: 150, at: 0.16, vol: 0.2, decay: 0.12 }); // Landung
-    hiss(c, { type: 'lowpass', f0: 600, f1: 250, at: 0.16, vol: 0.12, decay: 0.08 });
+    tone(c, { type: 'triangle', f0: 380, f1: 760, vol: 0.18, attack: 0.015, decay: 0.07 }); // Absprung
+    tone(c, { type: 'triangle', f0: 460, f1: 220, at: 0.16, vol: 0.2, decay: 0.1 }); // Landung
+    hiss(c, { f0: 1600, f1: 700, q: 1.8, at: 0.16, vol: 0.18, decay: 0.07 }); // Platsch
   },
   glibberHurt: (c: Ctx) => {
-    tone(c, { f0: 480, f1: 260, vol: 0.22, decay: 0.14 });
-    hiss(c, { f0: 1600, f1: 500, q: 4, vol: 0.18, decay: 0.12 }); // Glitsch
+    tone(c, { type: 'triangle', f0: 620, f1: 330, vol: 0.2, decay: 0.12 });
+    hiss(c, { f0: 2400, f1: 800, q: 2.5, vol: 0.28, decay: 0.1 }); // Glitsch
+    snap(c, 0.15);
   },
   glibberDie: (c: Ctx) => {
-    for (let i = 0; i < 4; i++) tone(c, { f0: 380 - i * 60, f1: 200 - i * 30, at: i * 0.11, vol: 0.18 - i * 0.03, decay: 0.12 });
-    hiss(c, { type: 'lowpass', f0: 500, f1: 120, vol: 0.15, attack: 0.05, decay: 0.45 });
+    for (let i = 0; i < 4; i++) tone(c, { type: 'triangle', f0: 560 - i * 80, f1: 300 - i * 40, at: i * 0.11, vol: 0.18 - i * 0.03, decay: 0.11 });
+    hiss(c, { f0: 1400, f1: 400, q: 1.2, vol: 0.16, attack: 0.05, decay: 0.4 });
   },
   glibberEmerge: (c: Ctx) => {
-    hiss(c, { type: 'lowpass', f0: 150, f1: 600, vol: 0.14, attack: 0.3, decay: 0.3 });
-    tone(c, { f0: 160, f1: 380, at: 0.45, vol: 0.14, decay: 0.14 });
+    hiss(c, { f0: 500, f1: 1800, q: 1, vol: 0.16, attack: 0.3, decay: 0.3 });
+    tone(c, { type: 'triangle', f0: 260, f1: 620, at: 0.45, vol: 0.15, decay: 0.12 });
   },
 
   // ---- Raupen und Falter
@@ -157,7 +165,7 @@ const RECIPES = {
     for (const [at, k] of [[0, 1], [0.24, 0.65]] as const) {
       tone(c, { f0: 75, f1: 52, at, vol: 0.5 * k, attack: 0.02, decay: 0.22 });
       tone(c, { type: 'triangle', f0: 150, f1: 105, at, vol: 0.28 * k, attack: 0.015, decay: 0.16 });
-      hiss(c, { type: 'lowpass', f0: 420, f1: 180, at, vol: 0.3 * k, attack: 0.01, decay: 0.12 });
+      hiss(c, { f0: 700, f1: 300, q: 1, at, vol: 0.32 * k, attack: 0.01, decay: 0.1 });
     }
   },
   falterFlutter: (c: Ctx) => {
@@ -194,7 +202,9 @@ const RECIPES = {
     lfo.start(c.t);
     lfo.stop(c.t + 0.75);
     g.connect(c.out);
-    hiss(c, { type: 'lowpass', f0: 300, f1: 180, vol: 0.875, attack: 0.08, decay: 0.6, dest: g });
+    hiss(c, { f0: 700, f1: 450, q: 0.7, vol: 0.6, attack: 0.08, decay: 0.6, dest: g });
+    // kleine Steinchen knacken unter dem Ballen
+    for (let i = 0; i < 7; i++) hiss(c, { f0: 2500 + c.r() * 2000, q: 4, at: 0.05 + i * 0.09 + c.r() * 0.03, vol: 0.12, decay: 0.012 });
   },
 
   // ---- Figur: vorerst keine Geräusche (kommen später); Schritte gibt es bewusst nie
@@ -214,6 +224,33 @@ const RECIPES = {
 /** Wie stark die Tonhöhe je Wiedergabe schwankt (± Anteil). */
 const JITTER: Partial<Record<SfxName, number>> = { click: 0.01, open: 0, close: 0, error: 0 };
 
+/**
+ * Klangkette am Ausgang: Tiefstes Wummern weg, Präsenz und Höhen angehoben, ein Kompressor macht
+ * alles knackiger und gleichmäßiger laut.
+ */
+function brighten(ac: BaseAudioContext, dest: AudioNode): AudioNode {
+  const hp = ac.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 70;
+  const mid = ac.createBiquadFilter();
+  mid.type = 'peaking';
+  mid.frequency.value = 1600;
+  mid.Q.value = 0.8;
+  mid.gain.value = 3;
+  const hi = ac.createBiquadFilter();
+  hi.type = 'highshelf';
+  hi.frequency.value = 2800;
+  hi.gain.value = 7;
+  const comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -18;
+  comp.ratio.value = 4;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.12;
+  comp.knee.value = 6;
+  hp.connect(mid).connect(hi).connect(comp).connect(dest);
+  return hp;
+}
+
 export class Sfx {
   private ac: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -223,14 +260,14 @@ export class Sfx {
   useContext(ac: AudioContext, dest: AudioNode): void {
     this.ac = ac;
     this.master = ac.createGain();
-    this.master.connect(dest);
+    this.master.connect(brighten(ac, dest));
   }
 
   private ensure(): { ac: AudioContext; master: GainNode } {
     if (!this.ac) {
       this.ac = new AudioContext();
       this.master = this.ac.createGain();
-      this.master.connect(this.ac.destination);
+      this.master.connect(brighten(this.ac, this.ac.destination));
     }
     if (this.ac.state === 'suspended') void this.ac.resume();
     this.master!.gain.value = this.volume;
@@ -260,7 +297,7 @@ export const SFX_NAMES = Object.keys(RECIPES) as SfxName[];
 /** Rendert ein Geräusch ohne Ausgabe (zum Prüfen: Lautstärke, Länge). */
 export async function renderSfx(name: SfxName, seconds = 2): Promise<Float32Array> {
   const ac = new OfflineAudioContext(1, Math.round(44100 * seconds), 44100);
-  RECIPES[name]({ ac, out: ac.destination, t: 0.01, r: Math.random, p: 1 });
+  RECIPES[name]({ ac, out: brighten(ac, ac.destination), t: 0.01, r: Math.random, p: 1 });
   const buf = await ac.startRendering();
   return buf.getChannelData(0);
 }
