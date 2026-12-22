@@ -601,7 +601,7 @@ export class Game {
     } else {
       p.nextActionAt = now + p.derived.attackDelay;
     }
-    this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: skill?.id });
+    this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: skill?.id, ms: p.nextActionAt - now });
     if (!res.miss) t.hp = Math.max(0, t.hp - res.damage);
     // Gestaltwechsel bei einem HP-Anteil (die erste Gestalt eines Bosses fällt nicht um)
     const ph = t.mon?.def.phase;
@@ -1012,7 +1012,7 @@ export class Game {
     const [lo, hi] = m.def.atk;
     const attacker = { statusAtk: 0, weaponAtk: hi, minWeaponAtk: lo, hit: m.def.hit, crit: 1 };
     const res = physicalAttack(attacker, { def: p.derived.def, flee: p.derived.flee, vit: p.stats.vit, lucky: p.derived.lucky }, this.rand, factor);
-    this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill });
+    this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill, ms: m.def.attackDelay });
     if (!res.miss) {
       t.hp = Math.max(0, t.hp - res.damage);
       if (t.sitting) this.setSitting(t, false);

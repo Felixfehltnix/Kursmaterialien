@@ -80,7 +80,8 @@ export type ServerMessage =
   | { t: 'walk'; id: number; walk: WalkState }
   | { t: 'stop'; id: number; x: number; y: number; dir: number }
   | { t: 'face'; id: number; dir: number; head: number }
-  | { t: 'attack'; id: number; target: number; dir: number; skill?: string }
+  /** ms: Pause bis zum nächsten Schlag; so lang (höchstens) dauert die Schlaganimation */
+  | { t: 'attack'; id: number; target: number; dir: number; skill?: string; ms?: number }
   | { t: 'hit'; src: number; dst: number; damage: number; crit: boolean; miss: boolean; skill?: string; hp: number; maxHp: number }
   | { t: 'dead'; id: number }
   | { t: 'revive'; id: number; hp: number; maxHp: number }

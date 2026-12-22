@@ -196,7 +196,7 @@ function handle(msg: ServerMessage): void {
       entities.get(msg.id)?.turn(msg.dir, msg.head);
       return;
     case 'attack': {
-      entities.get(msg.id)?.attack(msg.dir, now, entities.get(msg.target)?.pos);
+      entities.get(msg.id)?.attack(msg.dir, now, entities.get(msg.target)?.pos, msg.ms);
       if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].icon} ${SKILLS[msg.skill].name}!`);
       return;
     }

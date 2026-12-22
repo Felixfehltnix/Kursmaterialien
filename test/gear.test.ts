@@ -48,3 +48,24 @@ describe('Werte-Boni aus der Ausrüstung', () => {
     expect(ITEMS.borstenkrone.bonus).toEqual({ vit: 3 });
   });
 });
+
+describe('Schlagtempo in der Animation', () => {
+  it('der Server schickt mit jedem Schlag die Pause bis zum nächsten mit, passend zu den Werten', () => {
+    const clock = { t: 1000 };
+    const game = new Game(1907, () => clock.t, () => 0.5);
+    const inbox: ServerMessage[] = [];
+    const id = game.join({ send: (m) => inbox.push(m) }, { name: 'Flink' });
+    const ents = (game as unknown as { entities: Map<number, { id: number; kind: string; x: number; y: number; player?: { derived: { attackDelay: number }; stats: { agi: number } } }> }).entities;
+    const me = ents.get(id)!;
+    const dummy = [...ents.values()].find((e) => e.kind === 'dummy')!;
+    me.x = dummy.x;
+    me.y = dummy.y + 1;
+    game.handle(id, { t: 'attack', target: dummy.id });
+    for (let i = 0; i < 5; i++) {
+      clock.t += 50;
+      game.tick();
+    }
+    const hit = inbox.find((m) => m.t === 'attack' && m.id === id);
+    expect(hit && hit.t === 'attack' && hit.ms).toBe(me.player!.derived.attackDelay);
+  });
+});

@@ -197,15 +197,17 @@ export class EntityView {
   }
 
   /** Schlag: Die Figur bleibt stehen und dreht sich genau zum Ziel. */
-  attack(dir: number, now: number, targetPos?: THREE.Vector2): void {
+  attack(dir: number, now: number, targetPos?: THREE.Vector2, pauseMs?: number): void {
     this.dir = dir;
     this.headDir = dir;
     if (targetPos && targetPos.distanceTo(this.pos) > 0.05) this.face.copy(targetPos).sub(this.pos).normalize();
     else this.face.set(...DIR_VEC[dir]).normalize();
-    // Kommen Schläge schneller als die Animation dauert, wird sie entsprechend gestrafft
+    // Ist die Pause bis zum nächsten Schlag kürzer als die Animation, wird sie entsprechend gestrafft –
+    // ohne Untergrenze: wer durch seine Werte rasend schnell zuschlägt, sieht auch so aus. Die Pause
+    // schickt der Server mit; fehlt sie, wird sie aus dem Abstand zum letzten Schlag geschätzt.
     const total = this.attackTotalMs();
-    const interval = now - this.lastAttackAt;
-    this.attackSpeed = interval < total * 1.05 ? Math.max(0.45, interval / (total * 1.05)) : 1;
+    const pause = pauseMs ?? now - this.lastAttackAt;
+    this.attackSpeed = pause < total * 1.05 ? Math.max(0.02, pause / (total * 1.05)) : 1;
     this.lastAttackAt = now;
     this.setPose('attack', now);
   }
