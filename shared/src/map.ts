@@ -47,7 +47,7 @@ export interface SpawnPoint {
  * (0 = Süden, 2 = Westen, 4 = Norden, 6 = Osten). Bauwerke außerhalb der Karte sind nur Kulisse.
  */
 export interface Structure {
-  kind: 'wall' | 'tower' | 'gate' | 'gateShut' | 'grate' | 'house' | 'shop' | 'site' | 'fountain' | 'stall' | 'bridge' | 'stairs' | 'terrace' | 'road'
+  kind: 'wall' | 'tower' | 'gate' | 'gateShut' | 'grate' | 'house' | 'shop' | 'site' | 'fountain' | 'stall' | 'bridge' | 'stairs' | 'terrace' | 'road' | 'culvert'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs';
   x: number;

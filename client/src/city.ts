@@ -43,6 +43,10 @@ const COLORS: Record<string, number> = {
   goods3: 0x9cc24e,
   sand: 0xd8c69a,
   log: 0x8a6440,
+  // Kanaleingang: dunkles Loch, Moos auf Stein und Erdhügel
+  hole: 0x15140f,
+  mossy: 0x55703c,
+  mossyLight: 0x6d8c4a,
   rope: 0xc9b48d,
   // Läden und Innenräume
   plasterSage: 0xc4cfa6,
@@ -314,6 +318,35 @@ function grate(P: Parts, s: Structure, base: number): void {
   merlons(P, s.x + s.w - 0.16, s.y, s.x + s.w - 0.16, s.y + s.h, base + WALL_H);
   for (let z = s.y + 0.2; z < s.y + s.h; z += 0.35) P.box('iron', s.x + s.w / 2, base + 0, z, 0.08, 1.9, 0.08);
   P.box('iron', s.x + s.w / 2, base + 0.6, s.y + s.h / 2, 0.1, 0.08, s.h);
+}
+
+/**
+ * Kanaleingang am Bachufer (Moderbruch): ein bemooster Erdhügel, davor eine Mauer aus Feldsteinen
+ * mit Rundbogen, dahinter Dunkelheit und ein Eisengitter. Die Öffnung zeigt nach Süden (zum Bach).
+ */
+function culvert(P: Parts, s: Structure, base: number): void {
+  const cx = s.x + s.w / 2, front = s.y + s.h;
+  // Erdhügel mit Moos, in den der Tunnel führt
+  P.add('mossy', new THREE.SphereGeometry(1, 12, 7).scale(s.w * 0.62, 1.25, s.h * 0.8), cx, base - 0.4, s.y + s.h * 0.4);
+  // Stirnmauer mit Abdeckung
+  P.block('stone', s.x, front - 0.5, s.x + s.w, front, base - 0.4, base + 1.75);
+  P.block('stoneLight', s.x - 0.05, front - 0.55, s.x + s.w + 0.05, front + 0.05, base + 1.65, base + 1.8);
+  // dunkle Öffnung: Rechteck mit gestuftem Rundbogen
+  const hw = 0.66;
+  P.block('hole', cx - hw, front - 0.02, cx + hw, front + 0.02, base - 0.2, base + 0.95);
+  for (const [w, y0, y1] of [[0.6, 0.95, 1.1], [0.48, 1.1, 1.22], [0.3, 1.22, 1.3]] as const) P.block('hole', cx - w, front - 0.02, cx + w, front + 0.02, base + y0, base + y1);
+  // Bogensteine rund um die Öffnung
+  for (let i = 0; i <= 8; i++) {
+    const a = Math.PI * (i / 8);
+    P.box('stoneDark', cx + Math.cos(a) * (hw + 0.12), base + 0.72 + Math.sin(a) * 0.62, front + 0.04, 0.22, 0.2, 0.1, 0, 0, a - Math.PI / 2);
+  }
+  for (const sx of [-1, 1]) P.box('stoneDark', cx + sx * (hw + 0.12), base + 0.3, front + 0.04, 0.2, 0.8, 0.1);
+  // Eisengitter: senkrechte Stäbe und zwei Querstreben
+  for (let i = 0; i < 6; i++) P.box('iron', cx - hw + 0.12 + (i * (2 * hw - 0.24)) / 5, base + 0.5, front + 0.06, 0.06, 1.5 - Math.abs(i - 2.5) * 0.08, 0.06);
+  for (const y of [0.35, 0.95]) P.box('iron', cx, base + y, front + 0.07, 2 * hw - 0.1, 0.06, 0.06);
+  // Moos auf der Mauer und ein paar Steine im Hügel
+  for (let i = 0; i < 6; i++) P.box(i % 2 ? 'mossy' : 'mossyLight', s.x + 0.3 + i * ((s.w - 0.6) / 5), base + 1.84, front - 0.25 + (i % 3) * 0.05, 0.4 + (i % 2) * 0.2, 0.08, 0.35);
+  for (const [dx, dz] of [[-0.9, -0.9], [0.8, -1.3], [0.1, -1.8]]) P.add('stoneDark', new THREE.DodecahedronGeometry(0.22, 0), cx + dx, base + 0.55, front + dz);
 }
 
 /** Satteldach über einem Rechteck; First entlang der längeren Seite */
@@ -806,6 +839,7 @@ export function buildStructures(list: Structure[], heightAt: Height): THREE.Grou
       case 'gate': gate(P, s, base); break;
       case 'gateShut': gateShut(P, s, base); break;
       case 'grate': grate(P, s, 0); break;
+      case 'culvert': culvert(P, s, base); break;
       case 'house': house(P, s, base, false); break;
       case 'shop': house(P, s, base, true); break;
       case 'site': site(P, s, base); break;

@@ -24,6 +24,8 @@ const DEADWOOD = { x: 32, y: 33, rx: 11, ry: 7.5 };
 const PILZGRUND = { x: 11, y: 33, rx: 7, ry: 6 };
 const EAST = { x: 62, y: 36, rx: 10, ry: 13 };
 const RING = { x: 52, y: 58, r: 3 };
+/** Kanaleingang am Nordufer des Bachs */
+export const CULVERT = { x: 60, y: 46, w: 3, h: 2 };
 /** Uralter Stamm quer über die Totholzlichtung */
 const OLD_LOG: [P, P] = [[26, 30], [39, 36]];
 /** Umgestürzte Bäume, die die Wege nach Westen, Süden und Norden sperren */
@@ -119,15 +121,9 @@ export function generateModerbruch(seed = 1907): MapData {
   const hut: Structure = { kind: 'house', x: 53, y: 38.5, w: 4, h: 3, face: 0, variant: 2, label: 'Verlassene Köhlerhütte' };
   map.structures.push(hut);
   for (let y = Math.floor(hut.y); y < hut.y + hut.h; y++) for (let x = hut.x; x < hut.x + hut.w; x++) block(x, y);
-  // Kanalauslass: Steinbogen mit Gitter, wo der Bach aus dem Kanal unter der Stadt kommt
-  const outletRows = [...Array(H).keys()].filter((y) => ground[y * W + 65] === Ground.Water);
-  if (outletRows.length) {
-    const y0 = outletRows[0] - 1, y1 = outletRows[outletRows.length - 1] + 2;
-    map.structures.push({ kind: 'grate', x: 65, y: y0 + 1, w: 1.4, h: y1 - y0 - 2, face: 2 });
-    map.structures.push({ kind: 'wall', x: 65, y: y0 - 0.6, w: 1.4, h: 1.6 });
-    map.structures.push({ kind: 'wall', x: 65, y: y1 - 1, w: 1.4, h: 1.6 });
-    for (let y = y0 - 1; y <= y1; y++) block(65, y);
-  }
+  // Kanaleingang: gemauerter Tunnel mit Gitter im Hügel am Nordufer des Bachs (später der Weg in die Unterstadt)
+  map.structures.push({ kind: 'culvert', x: CULVERT.x, y: CULVERT.y, w: CULVERT.w, h: CULVERT.h, face: 0, label: 'Kanaleingang' });
+  for (let y = CULVERT.y; y < CULVERT.y + CULVERT.h; y++) for (let x = CULVERT.x; x < CULVERT.x + CULVERT.w; x++) block(x, y);
 
   // ---- Totholz: der uralte Stamm, umgestürzte Bäume und Stümpfe; Sperren auf den Wegen
   const logLine = (a: P, b: P, scale: number): void => {
@@ -174,6 +170,7 @@ export function generateModerbruch(seed = 1907): MapData {
     if (!walkable[i] || g === Ground.Path || g === Ground.Wood || g === Ground.Water || nearPath(x, y)) continue;
     if (ell(px, py, DEADWOOD) < 1.15 || ell(px, py, PILZGRUND) < 1.1 || ell(px, py, POND) < 2.2 || Math.hypot(px - RING.x, py - RING.y) < RING.r + 1.5) continue;
     if (x >= 51 && x <= 58 && y >= 36 && y <= 43) continue; // um die Hütte
+    if (x >= CULVERT.x - 2 && x <= CULVERT.x + CULVERT.w + 1 && y >= CULVERT.y - 3 && y <= CULVERT.y + CULVERT.h) continue; // vor dem Kanaleingang
     const meadow = ell(px, py, EAST) < 1;
     const chance = meadow ? 0.05 : g === Ground.Forest ? 0.42 : 0.2;
     if (hash2(x, y, seed + 400) >= chance) continue;
