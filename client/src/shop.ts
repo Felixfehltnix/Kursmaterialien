@@ -1,4 +1,5 @@
-// Ladenfenster: Verkaufen (alles aus den Taschen, was der Händler nimmt) und Kaufen (Angebot des Ladens).
+// Ladenfenster: Kaufen (Angebot des Ladens, beim Öffnen ausgewählt) und Verkaufen (alles aus den Taschen,
+// was der Händler nimmt).
 // Der Server prüft alles noch einmal; das Fenster zeigt nur an und schickt die Wünsche.
 
 import { ITEMS, SHOPS, type SelfState } from '../../shared/src/index.js';
@@ -24,7 +25,7 @@ export class ShopWindow {
   /** Händlerin, bei der das Fenster offen ist */
   npc: number | null = null;
   private shop = '';
-  private tab: 'sell' | 'buy' = 'sell';
+  private tab: 'sell' | 'buy' = 'buy';
   private self: SelfState | null = null;
   private readonly qty = new Map<string, number>();
 
@@ -47,7 +48,7 @@ export class ShopWindow {
     if (this.shop !== shop) this.qty.clear();
     this.shop = shop;
     this.npc = npc;
-    this.tab = 'sell';
+    this.tab = 'buy';
     this.el.hidden = false;
     this.render();
   }
@@ -84,7 +85,7 @@ export class ShopWindow {
     const el = this.el;
     el.innerHTML = `<div class="win-head">${def.title}<span class="muted"></span><button type="button" class="close" aria-label="Schließen">×</button></div>
       <p class="shop-say">„${this.tab === 'sell' ? def.greetSell : def.greetBuy}“</p>
-      <div class="shop-tabs" role="tablist"><button type="button" role="tab" data-tab="sell" aria-selected="${this.tab === 'sell'}">Verkaufen</button><button type="button" role="tab" data-tab="buy" aria-selected="${this.tab === 'buy'}">Kaufen</button></div>
+      <div class="shop-tabs" role="tablist"><button type="button" role="tab" data-tab="buy" aria-selected="${this.tab === 'buy'}">Kaufen</button><button type="button" role="tab" data-tab="sell" aria-selected="${this.tab === 'sell'}">Verkaufen</button></div>
       <ul class="shop-list"></ul>
       <div class="shop-foot"><span class="shop-sum"></span><button type="button" class="shop-deal"></button></div>`;
     el.querySelector('.win-head .muted')!.append(coinCanvas(), gambilaAmount(s.gambila));
