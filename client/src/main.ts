@@ -174,7 +174,7 @@ function handle(msg: ServerMessage): void {
       for (const g of msg.ground) addGround(g);
       const me = entities.get(myId);
       if (me) cam.target.copy(clampView(new THREE.Vector3(me.pos.x, 0, me.pos.y)));
-      if (changed) hud.info(msg.mapId === 'perseia' ? 'Willkommen in Perseia.' : `Willkommen auf der ${world.map.name}.`);
+      if (changed) hud.info(world.map.indoor ? `Du betrittst ${world.map.name}.` : msg.mapId === 'perseia' ? 'Willkommen in Perseia.' : `Willkommen auf der ${world.map.name}.`);
       return;
     }
     case 'spawn':
@@ -532,13 +532,13 @@ function project(v: THREE.Vector3): { x: number; y: number; visible: boolean } {
 }
 
 /**
- * Auf ummauerten Karten (Stadt) ist die Mauer der Bildrand: Das Kameraziel wird so verschoben,
- * dass die sichtbare Bodenfläche innerhalb der Karte bleibt. Dafür werden die Bildecken auf den
+ * Der Kartenrand ist der Bildrand (überall, wie in der Stadt): Das Kameraziel wird so verschoben,
+ * dass die sichtbare Bodenfläche innerhalb der Karte bleibt (oder innerhalb von map.view). Dafür werden die Bildecken auf den
  * Boden projiziert; die Fläche hängt nur von Drehung, Neigung und Abstand ab, nicht vom Ziel.
  */
 const viewCam = new THREE.PerspectiveCamera();
 function clampView(t: THREE.Vector3): THREE.Vector3 {
-  if (!world?.map.walled) return t;
+  if (!world) return t;
   viewCam.copy(camera);
   const horiz = Math.cos(cam.pitch) * cam.dist;
   viewCam.position.set(t.x + Math.sin(cam.yaw) * horiz, t.y + Math.sin(cam.pitch) * cam.dist, t.z + Math.cos(cam.yaw) * horiz);
@@ -553,9 +553,11 @@ function clampView(t: THREE.Vector3): THREE.Vector3 {
     const hx = viewCam.position.x + dir.x * k, hz = viewCam.position.z + dir.z * k;
     x0 = Math.min(x0, hx); x1 = Math.max(x1, hx); z0 = Math.min(z0, hz); z1 = Math.max(z1, hz);
   }
-  const fit = (lo: number, hi: number, size: number): number => (hi - lo >= size ? size / 2 - (lo + hi) / 2 : lo < 0 ? -lo : hi > size ? size - hi : 0);
-  t.x += fit(x0, x1, world.map.width);
-  t.z += fit(z0, z1, world.map.height);
+  const v = world.map.view ?? { x0: 0, y0: 0, x1: world.map.width, y1: world.map.height };
+  // Passt der Ausschnitt nicht hinein (kleine Räume), wird mittig ausgerichtet
+  const fit = (lo: number, hi: number, a: number, b: number): number => (hi - lo >= b - a ? (a + b) / 2 - (lo + hi) / 2 : lo < a ? a - lo : hi > b ? b - hi : 0);
+  t.x += fit(x0, x1, v.x0, v.x1);
+  t.z += fit(z0, z1, v.y0, v.y1);
   return t;
 }
 
@@ -600,7 +602,8 @@ function frame(now: number): void {
   // Wer vom Stand weggeht, schließt den Laden
   if (shop.open && shop.npc !== null) {
     const n = entities.get(shop.npc), me = entities.get(myId);
-    if (!n || !me || Math.max(Math.abs(n.state.x - me.state.x), Math.abs(n.state.y - me.state.y)) > SHOP_RANGE + 1) shop.close();
+    // (mit der aktuellen Position, nicht mit dem Startpunkt eines Laufwegs)
+    if (!n || !me || Math.max(Math.abs(n.pos.x - me.pos.x), Math.abs(n.pos.y - me.pos.y)) > SHOP_RANGE + 1.5) shop.close();
   }
   for (const e of entities.values()) {
     e.update(now, serverNow, cam.yaw);

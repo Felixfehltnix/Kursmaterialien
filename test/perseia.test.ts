@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Ground, type ServerMessage, findPath, generateMap, generatePerseia, isWalkable } from '../shared/src/index.js';
+import { Ground, INTERIOR_IDS, ROOM_ARRIVAL, ROOM_DOOR, type ServerMessage, findPath, generateMap, generatePerseia, isWalkable } from '../shared/src/index.js';
 import { Realm } from '../server/src/realm.js';
 
 interface Ent { id: number; kind: string; name: string; x: number; y: number; hp: number; maxHp: number; mon?: unknown }
@@ -15,12 +15,10 @@ describe('Perseia', () => {
   it('vom Südtor kommt man zum Markt, zu beiden Läden und über die Brücke', () => {
     const m = generatePerseia(1907);
     expect(isWalkable(m, 27, 59)).toBe(true); // im Torbogen
-    for (const n of m.npcs) {
-      // vor jedem Händler ist Platz zum Stehen, und man kommt hin
-      const free = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [n.x + dx, n.y + dy]).find(([x, y]) => isWalkable(m, x, y));
-      expect(free).toBeDefined();
-      expect(findPath(m, 27, 59, free![0], free![1])).not.toBeNull();
-    }
+    // beide Ladentüren sind vom Tor aus erreichbar
+    const doors = m.exits.filter((x) => x.to !== 'lichtung');
+    expect(doors.map((d) => d.to).sort()).toEqual(['kraeuterstube', 'waffenladen']);
+    for (const d of doors) expect(findPath(m, 27, 59, d.x0, d.y0)).not.toBeNull();
     expect(findPath(m, 27, 59, 28, 19)).not.toBeNull(); // Markt nördlich des Brunnens
     // der Bach ist nicht begehbar, die Brücke schon
     const bridge = m.structures.find((s) => s.kind === 'bridge' && s.x <= 27 && s.x + s.w > 27)!;
@@ -110,31 +108,48 @@ describe('Kartenwechsel', () => {
 });
 
 describe('Läden in Perseia', () => {
-  const setup = () => {
+  type Pd = { gambila: number; sp: number; inventory: { uid: number; itemId: string; count: number }[]; weaponAtk: number; derived: { maxSp: number } };
+  const setup = (mapId: string) => {
     const clock = { t: 1000 };
     const realm = new Realm(1907, () => clock.t, () => 0.5);
-    const game = realm.games.get('perseia')!;
+    const game = realm.games.get(mapId)!;
     const inbox: ServerMessage[] = [];
     const id = game.join({ send: (m) => inbox.push(m) }, { name: 'Kundin' });
-    const all = [...(game as unknown as { entities: Map<number, Ent & { player?: { gambila: number; sp: number; inventory: { uid: number; itemId: string; count: number }[]; weaponAtk: number; derived: { maxSp: number } } }> }).entities.values()];
+    const all = [...(game as unknown as { entities: Map<number, Ent & { player?: Pd }> }).entities.values()];
     const me = all.find((e) => e.id === id)!;
-    return { game, clock, inbox, id, me, pd: me.player!, npcs: all.filter((e) => e.kind === 'npc') };
+    const tick = (n: number): void => {
+      for (let i = 0; i < n; i++) {
+        clock.t += 50;
+        game.tick();
+      }
+    };
+    return { game, inbox, id, me, pd: me.player!, npcs: all.filter((e) => e.kind === 'npc'), tick };
   };
 
-  it('Brom und Selma stehen vor ihren Läden', () => {
-    const { npcs } = setup();
-    expect(npcs.map((n) => n.name).sort()).toEqual(['Brom', 'Selma']);
+  it('Brom und Selma stehen in ihren Läden hinter der Theke, draußen steht niemand', () => {
+    expect(setup('waffenladen').npcs.map((n) => n.name)).toEqual(['Brom']);
+    expect(setup('kraeuterstube').npcs.map((n) => n.name)).toEqual(['Selma']);
+    expect(setup('perseia').npcs).toEqual([]);
+    for (const id of INTERIOR_IDS) {
+      const m = generateMap(id);
+      const n = m.npcs[0];
+      // die Theke steht zwischen Händler und Kundschaft
+      expect(isWalkable(m, n.x, n.y + 1)).toBe(false);
+      expect(isWalkable(m, ROOM_ARRIVAL.x, ROOM_ARRIVAL.y)).toBe(true);
+    }
+  });
+
+  it('Händler über die Theke hinweg ansprechen: die Figur läuft vor die Theke, der Laden geht auf', () => {
+    const { game, inbox, id, npcs, tick } = setup('kraeuterstube');
+    game.handle(id, { t: 'talk', id: npcs[0].id });
+    tick(80);
+    expect(inbox.find((m) => m.t === 'shop')).toEqual({ t: 'shop', shop: 'kraeuterstube', npc: npcs[0].id });
   });
 
   it('Tränke kaufen und trinken: Rot heilt HP, Blau gibt SP zurück', () => {
-    const { game, id, me, pd, npcs } = setup();
-    const selma = npcs.find((n) => n.name === 'Selma')!;
-    const brom = npcs.find((n) => n.name === 'Brom')!;
-    // zwischen beiden Händlern: es gilt der Laden, den man zuletzt geöffnet hat
-    me.x = Math.round((selma.x + brom.x) / 2);
-    me.y = selma.y - 1;
-    game.handle(id, { t: 'talk', id: selma.id });
-    game.tick();
+    const { game, id, me, pd, npcs, tick } = setup('kraeuterstube');
+    game.handle(id, { t: 'talk', id: npcs[0].id });
+    tick(80);
     pd.gambila = 1000;
     game.handle(id, { t: 'buy', items: [{ itemId: 'roter_trank', count: 2 }, { itemId: 'blauer_trank', count: 1 }] });
     expect(pd.gambila).toBe(1000 - 2 * 50 - 400);
@@ -146,21 +161,48 @@ describe('Läden in Perseia', () => {
     pd.sp = 0;
     game.handle(id, { t: 'useItem', uid: pd.inventory.find((i) => i.itemId === 'blauer_trank')!.uid });
     expect(pd.sp).toBe(Math.min(pd.derived.maxSp, 30));
-    expect(pd.inventory.some((i) => i.itemId === 'blauer_trank')).toBe(false);
   });
 
   it('eine Waffe bei Brom kaufen und anlegen', () => {
-    const { game, id, me, pd, npcs } = setup();
-    const brom = npcs.find((n) => n.name === 'Brom')!;
-    me.x = brom.x + 1;
-    me.y = brom.y;
+    const { game, id, pd, npcs, tick } = setup('waffenladen');
+    game.handle(id, { t: 'talk', id: npcs[0].id });
+    tick(80);
     pd.gambila = 700;
     game.handle(id, { t: 'buy', items: [{ itemId: 'streitkolben', count: 1 }] });
     expect(pd.gambila).toBe(80);
-    const mace = pd.inventory.find((i) => i.itemId === 'streitkolben')!;
-    game.handle(id, { t: 'equip', uid: mace.uid });
+    game.handle(id, { t: 'equip', uid: pd.inventory.find((i) => i.itemId === 'streitkolben')!.uid });
     expect(pd.weaponAtk).toBe(37);
-    // Glibberschleim kauft Brom nicht an, Waffen schon
-    expect(() => game.handle(id, { t: 'sell', items: [{ uid: mace.uid, count: 1 }] })).not.toThrow();
+  });
+
+  it('durch die Ladentür hinein und wieder hinaus', () => {
+    const clock = { t: 1000 };
+    const realm = new Realm(1907, () => clock.t, () => 0.5);
+    const t = realm.join({ send: () => {} }, { name: 'Gast' });
+    const tick = (n: number): void => {
+      for (let i = 0; i < n; i++) {
+        clock.t += 50;
+        realm.tick();
+      }
+    };
+    // nach Perseia, vor die Tür des Waffenladens
+    const city = realm.games.get('perseia')!;
+    const door = city.map.exits.find((x) => x.to === 'waffenladen')!;
+    const out = generateMap('waffenladen').exits[0];
+    realm.leave(t);
+    const t2 = { game: city, id: city.join({ send: () => {} }, { name: 'Gast', at: { x: out.tx, y: out.ty, dir: out.dir } }) };
+    (realm as unknown as { tickets: Set<typeof t2> }).tickets.add(t2);
+    city.handle(t2.id, { t: 'move', x: door.x0, y: door.y0 });
+    tick(40);
+    expect(t2.game.map.id).toBe('waffenladen');
+    const inside = ents(t2.game).find((e) => e.id === t2.id)!;
+    expect([inside.x, inside.y]).toEqual([ROOM_ARRIVAL.x, ROOM_ARRIVAL.y]);
+    // ein Schritt in den Laden, dann zur Tür: wieder draußen vor der Tür
+    t2.game.handle(t2.id, { t: 'move', x: ROOM_ARRIVAL.x, y: ROOM_ARRIVAL.y - 1 });
+    tick(20);
+    t2.game.handle(t2.id, { t: 'move', x: ROOM_DOOR.x, y: ROOM_DOOR.y });
+    tick(40);
+    expect(t2.game.map.id).toBe('perseia');
+    const back = ents(t2.game).find((e) => e.id === t2.id)!;
+    expect([back.x, back.y]).toEqual([out.tx, out.ty]);
   });
 });

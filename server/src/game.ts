@@ -1367,19 +1367,20 @@ export class Game {
       p.conn.send({ t: 'shop', shop: n.npc.shop, npc: n.id });
       return;
     }
-    // Zur nächsten freien Zelle neben der Händlerin laufen (auf ihr selbst kann niemand stehen)
+    // Zur nächsten erreichbaren Zelle in Handelsreichweite laufen (z. B. vor die Theke; auf der
+    // Händlerin selbst kann niemand stehen)
     const end = e.walk ? e.walk.path[e.walk.path.length - 1] : null;
-    if (end && cheb(end[0], end[1], n.x, n.y) <= 1) return;
-    let best: [number, number] | null = null, bd = Infinity;
-    for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++) {
+    if (end && cheb(end[0], end[1], n.x, n.y) <= SHOP_RANGE) return;
+    const spots: [number, number, number][] = [];
+    for (let dy = -SHOP_RANGE; dy <= SHOP_RANGE; dy++)
+      for (let dx = -SHOP_RANGE; dx <= SHOP_RANGE; dx++) {
         const x = n.x + dx, y = n.y + dy;
-        if ((dx || dy) && isWalkable(this.map, x, y) && Math.hypot(x - e.x, y - e.y) < bd) {
-          bd = Math.hypot(x - e.x, y - e.y);
-          best = [x, y];
-        }
+        if ((dx || dy) && isWalkable(this.map, x, y)) spots.push([x, y, Math.hypot(dx, dy) * 2 + Math.hypot(x - e.x, y - e.y)]);
       }
-    if (best) this.walkTo(e, best[0], best[1]);
+    spots.sort((a, b) => a[2] - b[2]);
+    const [ox, oy] = this.walkOrigin(e);
+    const reach = spots.find(([x, y]) => findPath(this.map, ox, oy, x, y));
+    if (reach) this.walkTo(e, reach[0], reach[1]);
     else p.talk = null;
   }
 
@@ -1465,6 +1466,8 @@ export class Game {
 
   /** Fundstellen rund um den Startpunkt: dort liegt etwas zum Ausprobieren. */
   private placeSpots(): void {
+    // Nur draußen in der Wildnis; in Städten und Häusern liegt nichts herum
+    if (!this.map.monsters) return;
     // Bis es Monster gibt: ein paar Äpfel rund um den Start
     const items = ['apfel', 'apfel', 'apfel'];
     const s = this.map.playerSpawn;

@@ -13,6 +13,7 @@ export const Ground = {
   Cobble: 6, // Pflaster in Gassen
   Plaza: 7, // helles Pflaster auf Plätzen
   Stone: 8, // Mauerwerk, Fundamente
+  Wood: 9, // Holzdielen (Innenräume)
 } as const;
 export type Ground = (typeof Ground)[keyof typeof Ground];
 
@@ -46,7 +47,9 @@ export interface SpawnPoint {
  * (0 = Süden, 2 = Westen, 4 = Norden, 6 = Osten). Bauwerke außerhalb der Karte sind nur Kulisse.
  */
 export interface Structure {
-  kind: 'wall' | 'tower' | 'gate' | 'gateShut' | 'grate' | 'house' | 'shop' | 'site' | 'fountain' | 'stall' | 'bridge' | 'stairs' | 'terrace' | 'road';
+  kind: 'wall' | 'tower' | 'gate' | 'gateShut' | 'grate' | 'house' | 'shop' | 'site' | 'fountain' | 'stall' | 'bridge' | 'stairs' | 'terrace' | 'road'
+    // Innenräume: Wände und Einrichtung
+    | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs';
   x: number;
   y: number;
   w: number;
@@ -113,6 +116,10 @@ export interface MapData {
   outside: Outside;
   /** Ummauert: Die Kamera zeigt nicht über den Kartenrand hinaus (Stadt) */
   walled?: boolean;
+  /** Was die Kamera höchstens zeigt (Zellen); ohne Angabe die Karte selbst */
+  view?: { x0: number; y0: number; x1: number; y1: number };
+  /** Innenraum: dunkler Hintergrund statt Himmel und Umland */
+  indoor?: boolean;
   /** Gemauerter Bach: Mittellinie (Punkte von West nach Ost) und halbe Wasserbreite */
   stream?: { pts: [number, number][]; half: number };
   /** Flächen mit eigener Laufhöhe über dem Gelände (Brückendecks über dem Bach) */
@@ -342,6 +349,8 @@ function addCityView(map: MapData): void {
   // Wiese vor der Stadt, Weg zum Tor
   map.outside.zones.push({ x0: -60, y0: -80, x1: map.width + 60, y1: 0, ground: Ground.Grass });
   for (const s of cityWallsSouth()) map.structures.push({ ...s, y: s.y - CITY_GAP });
+  // Die Kamera zeigt nicht über die Karte hinaus, im Norden aber noch die Stadtmauer
+  map.view = { x0: 0, y0: -2.5, x1: map.width, y1: map.height };
   // Kulisse: Wald rund um die Lichtung (im Norden steht die Stadtmauer)
   for (let y = 0; y < map.height + 24; y++) for (let x = -24; x < map.width + 24; x++) {
     if (x >= 0 && x < map.width && y >= 0 && y < map.height) continue;

@@ -44,6 +44,28 @@ const COLORS: Record<string, number> = {
   sand: 0xd8c69a,
   log: 0x8a6440,
   rope: 0xc9b48d,
+  // Läden und Innenräume
+  plasterSage: 0xc4cfa6,
+  thatch: 0xc9a14a,
+  thatchDark: 0xa8843a,
+  slateDeep: 0x3f4656,
+  ember: 0xff8a3a,
+  emberDark: 0xb2441e,
+  terracotta: 0xb5653c,
+  leaf: 0x5f9a4c,
+  leafDark: 0x3f7a3a,
+  gold: 0xc99a3c,
+  blade: 0xc9d2da,
+  potRed: 0xc8443a,
+  potOrange: 0xe08a30,
+  potYellow: 0xe6c44a,
+  potBlue: 0x4a78c8,
+  potGreen: 0x6abf5a,
+  cork: 0xa07a4a,
+  parchment: 0xe9d6a8,
+  flower0: 0xe9a0bd,
+  flower1: 0xf3d25b,
+  flower2: 0xb9a6ef,
 };
 
 /** Sammelt Teile je Material und fügt sie am Ende zu wenigen Meshes zusammen. */
@@ -139,6 +161,18 @@ const SIGNS: Record<string, (g: CanvasRenderingContext2D) => void> = {
   potion: (g) => {
     board(g, 24, 24);
     pix(g, ['...cc...', '...ww...', '...ww...', '..wwww..', '.wrrrrw.', 'wrrwrrrw', 'wrrrrrrw', 'wrrrrrrw', '.wrrrrw.', '..wwww..'], 8, 6, { c: '#8a6440', w: '#d8e4ea', r: '#c8443a' });
+  },
+};
+
+/** Große Dachschilder: dasselbe Symbol, aber es füllt fast die ganze Tafel */
+const ROOF_SIGNS: Record<string, (g: CanvasRenderingContext2D) => void> = {
+  weapon: (g) => {
+    board(g, 15, 15);
+    pix(g, ['b.........b', '.b.......b.', '..b.....b..', '...b...b...', '....b.b....', '.....b.....', '....b.b....', '..gb...bg..', '..g.....g..', '.h.......h.', 'h.........h'], 2, 2, { b: '#c9d2da', g: '#c99a3c', h: '#6b4a30' });
+  },
+  potion: (g) => {
+    board(g, 14, 14);
+    pix(g, ['...cc...', '...ww...', '...ww...', '..wwww..', '.wrrrrw.', 'wrrwrrrw', 'wrrrrrrw', 'wrrrrrrw', '.wrrrrw.', '..wwww..'], 3, 2, { c: '#8a6440', w: '#d8e4ea', r: '#c8443a' });
   },
 };
 
@@ -263,7 +297,7 @@ function grate(P: Parts, s: Structure, base: number): void {
 }
 
 /** Satteldach über einem Rechteck; First entlang der längeren Seite */
-function roof(P: Parts, mat: string, x0: number, z0: number, w: number, d: number, y: number, gableMat: string): void {
+function roof(P: Parts, mat: string, x0: number, z0: number, w: number, d: number, y: number, gableMat: string, thick = 0.12): void {
   const alongX = w >= d;
   const span = alongX ? d : w, len = alongX ? w : d;
   const rise = Math.min(1.6, span * 0.42);
@@ -275,8 +309,8 @@ function roof(P: Parts, mat: string, x0: number, z0: number, w: number, d: numbe
   for (const side of [-1, 1]) {
     const off = (span / 4 + over / 2) * side;
     const yy = y + rise / 2 - (over / 2) * Math.tan(slope);
-    if (alongX) P.box(mat, cx, yy, cz + off, len + over * 2, 0.12, plate, 0, side * slope);
-    else P.box(mat, cx + off, yy, cz, plate, 0.12, len + over * 2, 0, 0, -side * slope);
+    if (alongX) P.box(mat, cx, yy, cz + off, len + over * 2, thick, plate, 0, side * slope);
+    else P.box(mat, cx + off, yy, cz, plate, thick, len + over * 2, 0, 0, -side * slope);
   }
   // Giebeldreiecke an den Enden
   const shape = new THREE.Shape([new THREE.Vector2(-span / 2, 0), new THREE.Vector2(span / 2, 0), new THREE.Vector2(0, rise)]);
@@ -303,13 +337,25 @@ const sideLen = (s: Structure, face: number): number => (face === 2 || face === 
 
 function house(P: Parts, s: Structure, base: number, shop: boolean): void {
   const v = s.variant ?? 0;
-  const plaster = `plaster${v % 3}`;
-  const roofMat = shop ? 'roofRed' : ['roofRed', 'roofSlate', 'roofBrown'][v % 3];
+  // Läden sehen schon von außen nach ihrem Handwerk aus: Waffenladen aus Stein mit Schieferdach,
+  // Kräuterstube mit grünem Putz und Strohdach
+  const weapon = shop && s.sign === 'weapon', herbal = shop && s.sign === 'potion';
+  const plaster = weapon ? 'stoneLight' : herbal ? 'plasterSage' : `plaster${v % 3}`;
+  const roofMat = weapon ? 'slateDeep' : herbal ? 'thatch' : ['roofRed', 'roofSlate', 'roofBrown'][v % 3];
   const face = s.face ?? 0;
   const wallH = shop ? 2.3 : 2.0;
   const i = 0.12;
   P.block('stoneDark', s.x + 0.05, s.y + 0.05, s.x + s.w - 0.05, s.y + s.h - 0.05, base - 0.2, base + 0.25);
   P.block(plaster, s.x + i, s.y + i, s.x + s.w - i, s.y + s.h - i, base + 0.25, base + wallH);
+  if (weapon) {
+    // Mauerwerk: dunkle Fugenbänder rundum
+    for (const y of [0.7, 1.15, 1.6, 2.05]) {
+      P.box('stoneDark', s.x + s.w / 2, base + y, s.y + i - 0.01, s.w - 0.24, 0.04, 0.04);
+      P.box('stoneDark', s.x + s.w / 2, base + y, s.y + s.h - i + 0.01, s.w - 0.24, 0.04, 0.04);
+      P.box('stoneDark', s.x + i - 0.01, base + y, s.y + s.h / 2, 0.04, 0.04, s.h - 0.24);
+      P.box('stoneDark', s.x + s.w - i + 0.01, base + y, s.y + s.h / 2, 0.04, 0.04, s.h - 0.24);
+    }
+  }
   // Fachwerk: Eckpfosten und ein umlaufender Balken
   for (const [x, z] of [[s.x + i, s.y + i], [s.x + s.w - i, s.y + i], [s.x + i, s.y + s.h - i], [s.x + s.w - i, s.y + s.h - i]]) P.box('timber', x, base + 0.25 + (wallH - 0.25) / 2, z, 0.2, wallH - 0.25, 0.2);
   for (const y of [base + 1.15, base + wallH - 0.05]) {
@@ -318,15 +364,34 @@ function house(P: Parts, s: Structure, base: number, shop: boolean): void {
     P.box('timber', s.x + i, y, s.y + s.h / 2, 0.06, 0.1, s.h - 0.2);
     P.box('timber', s.x + s.w - i, y, s.y + s.h / 2, 0.06, 0.1, s.h - 0.2);
   }
-  roof(P, roofMat, s.x, s.y, s.w, s.h, base + wallH, plaster);
-  // Schornstein
-  if (!shop || s.sign === 'weapon') P.block('stoneDark', s.x + s.w * 0.7, s.y + s.h * 0.3, s.x + s.w * 0.7 + 0.45, s.y + s.h * 0.3 + 0.45, base + wallH, base + wallH + Math.min(1.6, Math.min(s.w, s.h) * 0.42) + 0.5);
+  roof(P, roofMat, s.x, s.y, s.w, s.h, base + wallH, plaster, herbal ? 0.3 : 0.12);
+  const rise = Math.min(1.6, Math.min(s.w, s.h) * 0.42);
+  // Schornstein; beim Waffenladen groß, mit Glut der Esse oben drin
+  if (weapon) {
+    const cx = s.x + s.w * 0.22, cz = s.y + s.h * 0.3;
+    P.block('stone', cx - 0.4, cz - 0.4, cx + 0.4, cz + 0.4, base + wallH, base + wallH + rise + 0.9);
+    P.block('stoneDark', cx - 0.46, cz - 0.46, cx + 0.46, cz + 0.46, base + wallH + rise + 0.9, base + wallH + rise + 1.02);
+    P.block('ember', cx - 0.24, cz - 0.24, cx + 0.24, cz + 0.24, base + wallH + rise + 0.95, base + wallH + rise + 1.04);
+  } else if (!shop) P.block('stoneDark', s.x + s.w * 0.7, s.y + s.h * 0.3, s.x + s.w * 0.7 + 0.45, s.y + s.h * 0.3 + 0.45, base + wallH, base + wallH + rise + 0.5);
+  if (herbal) {
+    // Strohdach: dunklere Lagen an den Traufen
+    for (const side of [-1, 1]) P.box('thatchDark', s.x + s.w / 2, base + wallH - 0.05, s.y + s.h / 2 + side * (s.h / 2 + 0.2), s.w + 0.6, 0.16, 0.22);
+  }
+  // Großes Schild mit Symbol auf dem Dach, nach Süden zur Kamera
+  if (shop) {
+    const sz = s.sign === 'potion' ? 14 : 15;
+    const big = signBoard(pixelTexture(sz, sz, ROOF_SIGNS[s.sign ?? 'weapon']), 2.1, 2.1);
+    const bz = s.y + s.h / 2 + 0.45, by = base + wallH + rise + 0.95;
+    big.position.set(s.x + s.w / 2, by, bz);
+    P.extra.push(big);
+    for (const dx of [-0.8, 0.8]) P.box('timber', s.x + s.w / 2 + dx, by - 0.9, bz - 0.06, 0.12, 1.6, 0.12);
+  }
   // Tür vorn in der Mitte
   const door = onSide(s, face, 0.5, i - 0.02);
   P.box('door', door.x, base + 0.25 + 0.75, door.z, 0.9, 1.5, 0.1, door.ry);
   P.box('timber', door.x, base + 0.25 + 1.55, door.z, 1.1, 0.12, 0.14, door.ry);
   // Fenster mit Läden auf allen vier Seiten, nicht über der Tür
-  const shutter = `shutter${v % 3}`;
+  const shutter = weapon ? 'iron' : herbal ? 'shutter0' : `shutter${v % 3}`;
   for (const f of [0, 2, 4, 6]) {
     const L = sideLen(s, f);
     const n = Math.max(1, Math.floor(L / 2.2));
@@ -340,6 +405,15 @@ function house(P: Parts, s: Structure, base: number, shop: boolean): void {
         const ox = p.ry ? 0 : sd * 0.4, oz = p.ry ? sd * 0.4 : 0;
         P.box(shutter, p.x + ox, base + 1.55, p.z + oz, 0.24, 0.58, 0.05, p.ry);
       }
+      if (herbal) {
+        // Blumenkasten unter dem Fenster
+        const q = onSide(s, f, t, i + 0.1);
+        P.box('wood', q.x, base + 1.12, q.z, p.ry ? 0.22 : 0.7, 0.16, p.ry ? 0.7 : 0.22);
+        for (let k2 = 0; k2 < 4; k2++) {
+          const o = (k2 - 1.5) * 0.16;
+          P.add(`flower${k2 % 3}`, new THREE.IcosahedronGeometry(0.08, 0), q.x + (p.ry ? 0 : o), base + 1.26, q.z + (p.ry ? o : 0));
+        }
+      }
     }
   }
   if (!shop) return;
@@ -350,8 +424,11 @@ function house(P: Parts, s: Structure, base: number, shop: boolean): void {
     const t = (k - 2.5) * 0.4;
     const x = across ? a.x : a.x + t, z = across ? a.z + t : a.z;
     const tilt = face === 6 ? -0.35 : face === 2 ? 0.35 : 0.35;
-    if (across) P.box(k % 2 ? 'clothLight' : 'cloth0', x, base + 2.05, z, 0.85, 0.05, 0.4, 0, 0, tilt);
-    else P.box(k % 2 ? 'clothLight' : 'cloth0', x, base + 2.05, z, 0.4, 0.05, 0.85, 0, face === 4 ? -0.35 : 0.35);
+    const cloth = k % 2 ? 'clothLight' : herbal ? 'cloth2' : 'slateDeep';
+    if (across) P.box(cloth, x, base + 2.05, z, 0.85, 0.05, 0.4, 0, 0, tilt);
+    else P.box(cloth, x, base + 2.05, z, 0.4, 0.05, 0.85, 0, face === 4 ? -0.35 : 0.35);
+    // Kräuterbüschel am Vordach
+    if (herbal && k % 2 === 0) P.add(k % 4 ? 'leaf' : 'thatchDark', new THREE.ConeGeometry(0.09, 0.32, 5).rotateX(Math.PI), across ? a.x + (face === 2 ? -0.3 : 0.3) : x, base + 1.72, across ? z : a.z + 0.3);
   }
   const arm = onSide(s, face, 0.2, i + 0.5);
   P.box('timber', arm.x, base + 2.35, arm.z, across ? 0.9 : 0.08, 0.08, across ? 0.08 : 0.9, 0);
@@ -367,6 +444,12 @@ function house(P: Parts, s: Structure, base: number, shop: boolean): void {
   if (s.sign === 'weapon') {
     // Schwerter im Fass
     for (const [dx, dz, r] of [[-0.08, 0.05, 0.15], [0.1, -0.06, -0.12], [0, 0.1, 0.05]]) P.box('iron', bp.x + dx, base + 1.0, bp.z + dz, 0.06, 0.7, 0.03, 0, r, r);
+    // Rundschild und gekreuzte Schwerter über der Tür
+    const w = onSide(s, face, 0.5, i + 0.04);
+    const rot = across ? Math.PI / 2 : 0;
+    P.add('wood', new THREE.CylinderGeometry(0.34, 0.34, 0.06, 12).rotateX(Math.PI / 2).rotateY(rot), w.x, base + 2.02, w.z);
+    P.add('iron', new THREE.CylinderGeometry(0.1, 0.1, 0.1, 8).rotateX(Math.PI / 2).rotateY(rot), w.x, base + 2.02, w.z);
+    for (const r of [-0.7, 0.7]) P.box('iron', w.x, base + 2.02, w.z, across ? 0.04 : 0.06, 0.95, across ? 0.06 : 0.04, rot, across ? r : 0, across ? 0 : r);
   } else {
     // Kräuter im Topf
     for (const [dx, dz] of [[-0.1, 0], [0.1, 0.05], [0, -0.1]]) P.add('goods3', new THREE.IcosahedronGeometry(0.16, 0), bp.x + dx, base + 0.85, bp.z + dz);
@@ -512,6 +595,184 @@ function stairsBuild(P: Parts, s: Structure): void {
   for (const x of [s.x - 0.2, s.x + s.w + 0.2]) P.block('stone', x - 0.2, s.y, x + 0.2, s.y + s.h, -0.2, h + 0.1);
 }
 
+// ---------------------------------------------------------------- Innenräume
+
+const ROOM_WALL = 2.6;
+
+/** Raum: Rückwand und Seitenwände hoch, Südwand niedrig (die Kamera schaut von Süden hinein). */
+function room(P: Parts, s: Structure): void {
+  const stone = (s.variant ?? 0) === 0;
+  const wall = stone ? 'stone' : 'plaster0';
+  const x0 = s.x, z0 = s.y, x1 = s.x + s.w, z1 = s.y + s.h;
+  P.block(wall, x0, z0, x1, z0 + 1, -0.2, ROOM_WALL);
+  P.block(wall, x0, z0, x0 + 1, z1, -0.2, ROOM_WALL);
+  P.block(wall, x1 - 1, z0, x1, z1, -0.2, ROOM_WALL);
+  const door = s.face ?? 5;
+  P.block(wall, x0, z1 - 1, x0 + door, z1, -0.2, 0.45);
+  P.block(wall, x0 + door + 1, z1 - 1, x1, z1, -0.2, 0.45);
+  // Türpfosten
+  for (const x of [x0 + door - 0.05, x0 + door + 1.05]) P.block('timber', x - 0.1, z1 - 1, x + 0.1, z1, 0, 2.2);
+  // Abdeckung oben auf den Wänden
+  P.block('stoneDark', x0, z0, x1, z0 + 1.02, ROOM_WALL, ROOM_WALL + 0.08);
+  P.block('stoneDark', x0, z0, x0 + 1.02, z1, ROOM_WALL, ROOM_WALL + 0.08);
+  P.block('stoneDark', x1 - 1.02, z0, x1, z1, ROOM_WALL, ROOM_WALL + 0.08);
+  if (stone) {
+    // Mauerfugen auf der Innenseite und zwei Fackeln an der Rückwand
+    for (const y of [0.6, 1.2, 1.8]) P.box('stoneDark', (x0 + x1) / 2, y, z0 + 1.01, s.w - 2, 0.04, 0.03);
+    for (const x of [x0 + 3.5, x1 - 3.5]) {
+      P.box('timber', x, 1.7, z0 + 1.08, 0.08, 0.4, 0.12);
+      P.box('ember', x, 1.98, z0 + 1.12, 0.14, 0.16, 0.14);
+    }
+  } else {
+    // Holzvertäfelung unten, Fenster mit Licht in der Rückwand
+    P.block('wood', x0 + 1, z0 + 1, x1 - 1, z0 + 1.04, 0, 0.9);
+    P.block('wood', x0 + 1, z0 + 1, x0 + 1.04, z1 - 1, 0, 0.9);
+    P.block('wood', x1 - 1.04, z0 + 1, x1 - 1, z1 - 1, 0, 0.9);
+    for (const x of [x0 + 2.5, x1 - 2.5]) {
+      P.box('parchment', x, 2.05, z0 + 1.02, 0.8, 0.6, 0.03);
+      P.box('timber', x, 2.05, z0 + 1.04, 0.06, 0.6, 0.04);
+      P.box('timber', x, 2.05, z0 + 1.04, 0.8, 0.06, 0.04);
+    }
+  }
+}
+
+function counter(P: Parts, s: Structure): void {
+  P.block('woodDark', s.x + 0.05, s.y + 0.15, s.x + s.w - 0.05, s.y + s.h - 0.15, 0, 0.9);
+  P.block('plank', s.x - 0.02, s.y + 0.08, s.x + s.w + 0.02, s.y + s.h - 0.08, 0.9, 0.98);
+  // Bretter an der Vorderseite
+  for (let x = s.x + 0.5; x < s.x + s.w; x += 0.5) P.box('timber', x, 0.45, s.y + s.h - 0.14, 0.04, 0.8, 0.02);
+}
+
+/** Waffengestell an der Rückwand: Rahmen mit Schwertern, Äxten und Speeren */
+function rack(P: Parts, s: Structure): void {
+  const z = s.y + 0.3;
+  P.block('woodDark', s.x + 0.1, z - 0.12, s.x + 0.2, z + 0.12, 0, 2.0);
+  P.block('woodDark', s.x + s.w - 0.2, z - 0.12, s.x + s.w - 0.1, z + 0.12, 0, 2.0);
+  for (const y of [0.5, 1.55]) P.block('woodDark', s.x + 0.1, z - 0.06, s.x + s.w - 0.1, z + 0.06, y, y + 0.1);
+  const n = Math.round(s.w * 2) - 1;
+  for (let k = 0; k < n; k++) {
+    const x = s.x + 0.5 + k * ((s.w - 1) / (n - 1 || 1));
+    const kind = (k + (s.variant ?? 0)) % 3;
+    if (kind === 0) {
+      // Schwert: Klinge, Parierstange, Griff
+      P.box('blade', x, 1.25, z + 0.1, 0.1, 1.2, 0.03);
+      P.box('gold', x, 0.62, z + 0.1, 0.34, 0.06, 0.06);
+      P.box('timber', x, 0.45, z + 0.1, 0.06, 0.3, 0.06);
+    } else if (kind === 1) {
+      // Axt: Stiel und Blatt
+      P.box('wood', x, 1.0, z + 0.1, 0.07, 1.5, 0.07);
+      P.box('iron', x + 0.15, 1.6, z + 0.1, 0.28, 0.32, 0.04);
+    } else {
+      // Speer: langer Schaft mit Spitze
+      P.box('wood', x, 1.15, z + 0.1, 0.05, 1.9, 0.05);
+      P.add('blade', new THREE.ConeGeometry(0.07, 0.3, 4), x, 2.2, z + 0.1);
+    }
+  }
+}
+
+/** Regal mit Trankflaschen in vier Farben */
+function shelf(P: Parts, s: Structure): void {
+  const z0 = s.y + 0.05, z1 = s.y + 0.5;
+  P.block('woodDark', s.x + 0.05, z0, s.x + 0.15, z1, 0, 2.1);
+  P.block('woodDark', s.x + s.w - 0.15, z0, s.x + s.w - 0.05, z1, 0, 2.1);
+  P.block('woodDark', s.x + 0.05, z0, s.x + s.w - 0.05, z0 + 0.05, 0, 2.1);
+  const pots = ['potRed', 'potOrange', 'potYellow', 'potBlue', 'potGreen'];
+  for (const [r, y] of [0.15, 0.85, 1.55].entries()) {
+    P.block('plank', s.x + 0.1, z0, s.x + s.w - 0.1, z1, y, y + 0.06);
+    for (let x = s.x + 0.35; x < s.x + s.w - 0.25; x += 0.32) {
+      const m = pots[Math.floor((x * 7 + r * 3 + (s.variant ?? 0)) % pots.length)];
+      P.cyl(m, x, y + 0.06, (z0 + z1) / 2, 0.1, 0.1, 0.22, 7);
+      P.cyl('cork', x, y + 0.28, (z0 + z1) / 2, 0.045, 0.045, 0.08, 5);
+    }
+  }
+}
+
+function forge(P: Parts, s: Structure): void {
+  const cx = s.x + s.w / 2, cz = s.y + s.h / 2;
+  P.block('stone', s.x + 0.1, s.y + 0.1, s.x + s.w - 0.1, s.y + s.h - 0.1, 0, 0.85);
+  P.block('emberDark', cx - 0.55, cz - 0.55, cx + 0.55, cz + 0.55, 0.85, 0.9);
+  for (let k = 0; k < 7; k++) P.add('ember', new THREE.IcosahedronGeometry(0.1, 0), cx + Math.cos(k * 2.1) * 0.3, 0.95, cz + Math.sin(k * 2.1) * 0.3);
+  // Rauchfang
+  P.block('stoneDark', s.x + 0.2, s.y + 0.1, s.x + s.w - 0.2, s.y + 0.5, 0.9, 2.6);
+  // Blasebalg
+  P.block('timber', s.x + s.w - 0.1, cz - 0.2, s.x + s.w + 0.25, cz + 0.2, 0.45, 0.6);
+}
+
+function anvil(P: Parts, s: Structure): void {
+  const cx = s.x + 0.5, cz = s.y + 0.5;
+  P.block('woodDark', cx - 0.25, cz - 0.25, cx + 0.25, cz + 0.25, 0, 0.45);
+  P.block('iron', cx - 0.12, cz - 0.1, cx + 0.12, cz + 0.1, 0.45, 0.65);
+  P.block('iron', cx - 0.3, cz - 0.15, cx + 0.22, cz + 0.15, 0.65, 0.8);
+  P.add('iron', new THREE.ConeGeometry(0.12, 0.3, 6).rotateZ(Math.PI / 2), cx + 0.36, 0.73, cz);
+}
+
+function armorStand(P: Parts, s: Structure): void {
+  const cx = s.x + 0.5, cz = s.y + 0.5;
+  P.cyl('woodDark', cx, 0, cz, 0.25, 0.25, 0.06, 8);
+  P.box('woodDark', cx, 0.7, cz, 0.07, 1.4, 0.07);
+  P.box('woodDark', cx, 1.35, cz, 0.7, 0.07, 0.07);
+  P.box('iron', cx, 1.05, cz, 0.5, 0.6, 0.3);
+  P.box('gold', cx, 0.78, cz + 0.12, 0.5, 0.06, 0.08);
+  P.add('iron', new THREE.SphereGeometry(0.2, 8, 6), cx, 1.6, cz);
+}
+
+function barrel(P: Parts, s: Structure): void {
+  const cx = s.x + 0.5, cz = s.y + 0.5;
+  P.cyl('wood', cx, 0, cz, 0.3, 0.32, 0.8, 9);
+  for (const y of [0.15, 0.62]) P.cyl('iron', cx, y, cz, 0.33, 0.33, 0.06, 9);
+  for (const [dx, dz, r] of [[-0.1, 0.05, 0.12], [0.1, -0.06, -0.1], [0.02, 0.12, 0.04]]) {
+    P.box('wood', cx + dx, 1.2, cz + dz, 0.05, 1.3, 0.05, 0, r, r);
+    P.add('blade', new THREE.ConeGeometry(0.06, 0.22, 4), cx + dx + Math.sin(r) * 0.65, 1.92, cz + dz);
+  }
+}
+
+/** Rundschilde an der Innenseite der Ostwand */
+function shieldWall(P: Parts, s: Structure): void {
+  for (let k = 0; k < 3; k++) {
+    const z = s.y + 0.5 + k, x = s.x - 0.05;
+    P.add(k === 1 ? 'roofRed' : 'wood', new THREE.CylinderGeometry(0.38, 0.38, 0.06, 12).rotateZ(Math.PI / 2), x, 1.45, z);
+    P.add('iron', new THREE.CylinderGeometry(0.11, 0.11, 0.1, 8).rotateZ(Math.PI / 2), x - 0.03, 1.45, z);
+  }
+}
+
+function cauldron(P: Parts, s: Structure): void {
+  const cx = s.x + 0.5, cz = s.y + 0.5;
+  for (let k = 0; k < 5; k++) P.add('ember', new THREE.IcosahedronGeometry(0.08, 0), cx + Math.cos(k * 1.3) * 0.15, 0.06, cz + Math.sin(k * 1.3) * 0.15);
+  P.cyl('iron', cx, 0.12, cz, 0.3, 0.42, 0.5, 10);
+  P.cyl('slateDeep', cx, 0.62, cz, 0.44, 0.44, 0.06, 10);
+  P.cyl('potGreen', cx, 0.6, cz, 0.36, 0.36, 0.04, 10);
+  for (let k = 0; k < 3; k++) P.add('potGreen', new THREE.IcosahedronGeometry(0.06, 0), cx + Math.cos(k * 2.2) * 0.18, 0.68, cz + Math.sin(k * 2.2) * 0.18);
+}
+
+function table(P: Parts, s: Structure): void {
+  P.block('plank', s.x + 0.05, s.y + 0.15, s.x + s.w - 0.05, s.y + s.h - 0.15, 0.72, 0.8);
+  for (const [x, z] of [[s.x + 0.15, s.y + 0.25], [s.x + s.w - 0.15, s.y + 0.25], [s.x + 0.15, s.y + s.h - 0.25], [s.x + s.w - 0.15, s.y + s.h - 0.25]]) P.box('woodDark', x, 0.36, z, 0.08, 0.72, 0.08);
+  // Mörser, ein paar Flaschen, ein aufgeschlagenes Buch
+  P.cyl('stoneLight', s.x + 0.45, 0.8, s.y + 0.5, 0.14, 0.1, 0.16, 8);
+  P.box('timber', s.x + 0.52, 0.98, s.y + 0.5, 0.04, 0.24, 0.04, 0, 0, 0.5);
+  for (const [k, m] of ['potRed', 'potBlue', 'potYellow'].entries()) P.cyl(m, s.x + 0.95 + k * 0.2, 0.8, s.y + 0.4, 0.07, 0.07, 0.18, 6);
+  P.box('parchment', s.x + s.w - 0.45, 0.82, s.y + 0.55, 0.5, 0.03, 0.36);
+  P.box('roofRed', s.x + s.w - 0.45, 0.81, s.y + 0.55, 0.52, 0.02, 0.38);
+}
+
+function plant(P: Parts, s: Structure): void {
+  const cx = s.x + 0.5, cz = s.y + 0.5;
+  P.cyl('terracotta', cx, 0, cz, 0.18, 0.24, 0.4, 8);
+  P.add('leaf', new THREE.IcosahedronGeometry(0.32, 0), cx, 0.65, cz);
+  P.add('leafDark', new THREE.IcosahedronGeometry(0.22, 0), cx + 0.12, 0.85, cz - 0.05);
+  for (let k = 0; k < 3; k++) P.add(`flower${(k + (s.variant ?? 0)) % 3}`, new THREE.IcosahedronGeometry(0.06, 0), cx + Math.cos(k * 2.1) * 0.25, 0.8 + k * 0.05, cz + Math.sin(k * 2.1) * 0.25);
+}
+
+/** Balken quer durch den Raum mit hängenden Kräuterbüscheln */
+function herbs(P: Parts, s: Structure): void {
+  P.block('timber', s.x, s.y - 0.06, s.x + s.w, s.y + 0.06, 2.3, 2.42);
+  for (let x = s.x + 0.4; x < s.x + s.w; x += 0.55) {
+    const m = Math.round(x * 3) % 3 === 0 ? 'thatchDark' : Math.round(x * 3) % 3 === 1 ? 'leaf' : 'leafDark';
+    P.box('rope', x, 2.2, s.y, 0.02, 0.2, 0.02);
+    P.add(m, new THREE.ConeGeometry(0.1, 0.38, 5).rotateX(Math.PI), x, 1.92, s.y);
+  }
+}
+
 /** Baut alle Bauwerke einer Karte. */
 export function buildStructures(list: Structure[], heightAt: Height): THREE.Group {
   const P = new Parts();
@@ -534,6 +795,19 @@ export function buildStructures(list: Structure[], heightAt: Height): THREE.Grou
       case 'terrace': terrace(P, s, list); break;
       case 'stairs': stairsBuild(P, s); break;
       case 'road': break;
+      case 'room': room(P, s); break;
+      case 'counter': counter(P, s); break;
+      case 'rack': rack(P, s); break;
+      case 'shelf': shelf(P, s); break;
+      case 'forge': forge(P, s); break;
+      case 'anvil': anvil(P, s); break;
+      case 'armorStand': armorStand(P, s); break;
+      case 'barrel': barrel(P, s); break;
+      case 'shieldWall': shieldWall(P, s); break;
+      case 'cauldron': cauldron(P, s); break;
+      case 'table': table(P, s); break;
+      case 'plant': plant(P, s); break;
+      case 'herbs': herbs(P, s); break;
     }
   }
   return P.finish();

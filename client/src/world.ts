@@ -19,6 +19,7 @@ const GROUND_COLORS: Record<number, RGB> = {
   [Ground.Cobble]: [158, 146, 128],
   [Ground.Plaza]: [196, 184, 158],
   [Ground.Stone]: [150, 144, 132],
+  [Ground.Wood]: [150, 108, 70],
 };
 
 /** Sonne von vorn links oben (relativ zum Blickpunkt) */
@@ -37,8 +38,15 @@ export class World {
   readonly sun: THREE.DirectionalLight;
   map!: MapData;
 
-  constructor(map: MapData, scene: THREE.Scene) {
+  /** Himmel und Nebel draußen (für den Wechsel zwischen draußen und Innenräumen) */
+  private readonly sky: { bg: THREE.Color | null; fog: THREE.Fog | null };
+
+  constructor(
+    map: MapData,
+    private readonly scene: THREE.Scene,
+  ) {
     scene.add(this.group);
+    this.sky = { bg: scene.background instanceof THREE.Color ? scene.background.clone() : null, fog: scene.fog instanceof THREE.Fog ? scene.fog : null };
     this.setMap(map);
 
     // Licht: weicher Himmel, warme tiefstehende Sonne mit Schatten
@@ -77,9 +85,12 @@ export class World {
       });
     }
     this.map = map;
+    // Innenräume: dunkler Hintergrund, kein Nebel, kein Umland
+    this.scene.background = map.indoor ? new THREE.Color(0x1c1712) : this.sky.bg;
+    this.scene.fog = map.indoor ? null : this.sky.fog;
     this.terrain = this.buildTerrain();
     this.group.add(this.terrain);
-    this.group.add(this.buildOutside());
+    if (!map.indoor) this.group.add(this.buildOutside());
     this.buildTrees();
     this.buildDecorations();
     // Gemauerter Bach (Stadt) statt einer Wasserfläche über den ganzen Bereich
@@ -280,7 +291,12 @@ export class World {
         if (n > 0.93) f *= 1.12;
         else if (n < 0.07) f *= 0.86;
         let [r, gg, b] = base;
-        if (g === Ground.Cobble || g === Ground.Plaza || g === Ground.Stone) {
+        if (g === Ground.Wood) {
+          // Dielen: lange Bretter mit dunklen Fugen, versetzte Stöße
+          const board = Math.floor(py / 5);
+          const joint = py % 5 === 0 || (px + board * 23) % 37 === 0;
+          f = joint ? 0.72 : 0.9 + hash2(Math.floor((px + board * 23) / 37), board, 19) * 0.16 + (n > 0.95 ? -0.06 : 0);
+        } else if (g === Ground.Cobble || g === Ground.Plaza || g === Ground.Stone) {
           // Pflaster: Steine in versetzten Reihen mit dunklen Fugen
           const size = g === Ground.Plaza ? 8 : g === Ground.Stone ? 8 : 5;
           const row = Math.floor(py / size);

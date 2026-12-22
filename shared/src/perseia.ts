@@ -11,6 +11,8 @@ const W = 72;
 const H = 72;
 /** Ausschnitt der fertigen Karte im Entwurfsraster: genau die Mauer samt Türmen */
 export const PERSEIA_CROP = { x: 4, y: 3, w: 64, h: 61 };
+/** Ankunft in einem Innenraum (muss zu ROOM_ARRIVAL in interiors.ts passen) */
+const ROOM_ARRIVAL_X = 5, ROOM_ARRIVAL_Y = 7;
 /** Halbe Breite des Wassers zwischen den Kaimauern (Mitte bis Mauer) */
 export const STREAM_HALF = 1.35;
 /** Torbogen des Südtors in Kartenkoordinaten (nach dem Zuschnitt) */
@@ -38,10 +40,25 @@ const TERRACE: Rect = [21, 5, 42, 16];
 const TERRACE_H = 1.0;
 const STAIRS: Rect = [29, 17, 34, 17];
 
-interface Bld { x: number; y: number; w: number; h: number; kind: 'house' | 'shop' | 'site'; face: number; sign?: string; variant?: number }
+/** Gebäude im Entwurfsraster; `interior` macht es betretbar (Kennung des Innenraums) */
+export interface Bld { x: number; y: number; w: number; h: number; kind: 'house' | 'shop' | 'site'; face: number; sign?: string; variant?: number; interior?: string }
+
+/**
+ * Tür eines Gebäudes in Kartenkoordinaten (nach dem Zuschnitt): die Türzelle am Rand des Gebäudes
+ * (Mitte der Vorderseite) und die Zelle davor, auf der man beim Herauskommen steht.
+ */
+export function doorOf(b: Bld, crop: { x: number; y: number }): { door: { x: number; y: number }; outside: { x: number; y: number; dir: number } } {
+  const x = b.x - crop.x, y = b.y - crop.y, mx = x + Math.floor(b.w / 2), my = y + Math.floor(b.h / 2);
+  switch (b.face) {
+    case 2: return { door: { x, y: my }, outside: { x: x - 1, y: my, dir: 2 } };
+    case 4: return { door: { x: mx, y }, outside: { x: mx, y: y - 1, dir: 4 } };
+    case 6: return { door: { x: x + b.w - 1, y: my }, outside: { x: x + b.w, y: my, dir: 6 } };
+    default: return { door: { x: mx, y: y + b.h - 1 }, outside: { x: mx, y: y + b.h, dir: 0 } };
+  }
+}
 export const PERSEIA_BUILDINGS: Bld[] = [
-  { x: 23, y: 37, w: 6, h: 5, kind: 'shop', face: 6, sign: 'weapon' },
-  { x: 35, y: 37, w: 6, h: 5, kind: 'shop', face: 2, sign: 'potion' },
+  { x: 23, y: 37, w: 6, h: 5, kind: 'shop', face: 6, sign: 'weapon', interior: 'waffenladen' },
+  { x: 35, y: 37, w: 6, h: 5, kind: 'shop', face: 2, sign: 'potion', interior: 'kraeuterstube' },
   { x: 22, y: 6, w: 20, h: 10, kind: 'site', face: 0, variant: 2 }, // Ratshof
   { x: 47, y: 20, w: 9, h: 8, kind: 'site', face: 2, variant: 1 }, // Gasthaus
   { x: 7, y: 20, w: 9, h: 8, kind: 'site', face: 6, variant: 1 }, // Lagerhaus
@@ -87,11 +104,8 @@ export function generatePerseia(seed = 1907): MapData {
     waterLevel: -0.15,
     structures: [],
     exits: [],
-    npcs: [
-      // am Rand der Torgasse vor der eigenen Ladentür, nicht unter dem Vordach
-      { x: 30, y: 40, dir: 0, shop: 'waffenladen' },
-      { x: 33, y: 40, dir: 0, shop: 'kraeuterstube' },
-    ],
+    // Händler stehen in ihren Läden (Innenräume)
+    npcs: [],
     monsters: false,
     outside: {
       ground: Ground.Grass,
@@ -236,7 +250,13 @@ export function generatePerseia(seed = 1907): MapData {
     if (!walkable[y * W + x] || (g !== Ground.Grass && g !== Ground.Meadow) || !insideWall(x, y)) continue;
     map.decorations.push({ x: x + 0.5, y: y + 0.5, kind: 'bush', scale: 0.7 + hash2(k, 3, seed) * 0.4, rot: hash2(k, 4, seed) * 6.28 });
   }
-  return crop(map);
+  const out = crop(map);
+  // Türzellen sind begehbar (das Gebäude selbst nicht)
+  for (const b of PERSEIA_BUILDINGS) if (b.interior) {
+    const d = doorOf(b, PERSEIA_CROP);
+    out.walkable[d.door.y * out.width + d.door.x] = 1;
+  }
+  return out;
 }
 
 /**
@@ -270,7 +290,14 @@ function crop(m: MapData): MapData {
     structures: m.structures.map(shift),
     npcs: m.npcs.map(shift),
     playerSpawn: shift(m.playerSpawn),
-    exits: [{ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, to: 'lichtung', tx: 31, ty: 1, dir: 0 }],
+    exits: [
+      { x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, to: 'lichtung', tx: 31, ty: 1, dir: 0 },
+      // Ladentüren: hinein in den Innenraum, Ankunft gleich hinter der Tür
+      ...PERSEIA_BUILDINGS.filter((b) => b.interior).map((b) => {
+        const d = doorOf(b, PERSEIA_CROP);
+        return { x0: d.door.x, y0: d.door.y, x1: d.door.x, y1: d.door.y, to: b.interior!, tx: ROOM_ARRIVAL_X, ty: ROOM_ARRIVAL_Y, dir: 4 };
+      }),
+    ],
     walled: true,
     decks: m.structures.filter((s) => s.kind === 'bridge').map((s) => ({ x0: s.x - ox, y0: s.y - oy - 0.4, x1: s.x - ox + s.w, y1: s.y - oy + s.h + 0.4, h: 0.06 })),
     // Mittellinie des Moosbachs in Kartenkoordinaten, für Kaimauern und Wasser
