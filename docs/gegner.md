@@ -300,3 +300,13 @@ Lichtschein um die Figur.
 
 Die Beute der Pilze (Materialien, Steinpilz, Morchel, Pilzhut, Hutschild, Giftlingskappe,
 Leuchtpilz-Anhänger, Wurzelstiefel, Myzelkrone) ist im Katalog; die Pilzkerne kommen später.
+
+## Verteilung, Umherziehen, Weglaufen
+
+- Gegner erscheinen überall auf der Karte, gewichtet nach ihrem Lieblingsgelände (Wald und Moos,
+  Wiese, Wasser) und möglichst weit weg von Artgenossen – keine Klumpen.
+- In Ruhe hüpfen sie um ihren Platz und ziehen ab und zu bis etwa 10 Felder weiter, wieder bevorzugt
+  dorthin, wo sie sich wohlfühlen. So wandern sie mit der Zeit über die ganze Karte.
+- Weglaufen klappt: Ist die Figur mehr als 12 Felder weg (etwa aus dem Bild), hört der Gegner auf
+  zu verfolgen und bleibt, wo er ist. Nach 30 Feldern Jagd gibt er ebenfalls auf.
+- Bosse und festsitzende Gegner (Kokons) behalten ihren festen Ort und kehren nach der Jagd heim.

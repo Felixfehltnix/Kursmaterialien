@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUTMAKER_SPOT, MODERBRUCH_AREAS, MODERBRUCH_ENTRY, type ServerMessage, findPath, generateModerbruch, isWalkable } from '../shared/src/index.js';
+import { Ground, HUTMAKER_SPOT, MODERBRUCH_ENTRY, type ServerMessage, findPath, generateModerbruch, isWalkable } from '../shared/src/index.js';
 import { Game } from '../server/src/game.js';
 
 describe('Moderbruch', () => {
@@ -26,17 +26,62 @@ describe('Moderbruch', () => {
     expect(m.exits.map((e) => e.to)).toEqual(['perseia']);
   });
 
-  it('Gegner leben in ihren Gebieten: Käfer im Totholz, Einsteiger am Tor, Moosglibber am Weiher', () => {
+  it('Gegner sind über die ganze Karte verteilt, halten sich aber am liebsten in ihrem Gelände auf', () => {
     let s = 3;
     const game = new Game(1907, () => 1000, () => (s = (s * 16807) % 2147483647) / 2147483647, 'moderbruch');
     const mons = [...(game as unknown as { entities: Map<number, { x: number; y: number; mon?: { def: { id: string } } }> }).entities.values()].filter((e) => e.mon);
-    const inA = (e: { x: number; y: number }, a: number[]): boolean => e.x >= a[0] && e.x <= a[2] && e.y >= a[1] && e.y <= a[3];
     const of = (id: string) => mons.filter((e) => e.mon!.def.id === id);
-    expect(of('kullerkaefer')).toHaveLength(6);
-    expect(of('kugelkaefer')).toHaveLength(5);
-    for (const e of [...of('kullerkaefer'), ...of('kugelkaefer')]) expect(inA(e, MODERBRUCH_AREAS.deadwood)).toBe(true);
-    for (const e of [...of('glibber'), ...of('stachelraupe')]) expect(inA(e, MODERBRUCH_AREAS.east)).toBe(true);
-    for (const e of of('moosglibber')) expect(inA(e, MODERBRUCH_AREAS.pond)).toBe(true);
+    const counts: Record<string, number> = { glibber: 6, stachelraupe: 6, kullerkaefer: 7, kugelkaefer: 6, moosglibber: 4, sporling: 7, hutling: 5 };
+    for (const [id, n] of Object.entries(counts)) {
+      const list = of(id);
+      expect(list, id).toHaveLength(n);
+      // kein Klumpen: jede Art überspannt einen großen Teil der Karte
+      const span = Math.max(Math.max(...list.map((e) => e.x)) - Math.min(...list.map((e) => e.x)), Math.max(...list.map((e) => e.y)) - Math.min(...list.map((e) => e.y)));
+      expect(span, id).toBeGreaterThan(20);
+    }
+    // Käfer fühlen sich im Wald wohl: die meisten stehen auf Waldboden oder Moos
+    const beetles = [...of('kullerkaefer'), ...of('kugelkaefer')];
+    const inForest = beetles.filter((e) => [Ground.Forest, Ground.Moss].includes(game.map.ground[e.y * game.map.width + e.x] as 2 | 5)).length;
+    expect(inForest).toBeGreaterThan(beetles.length / 2);
+  });
+
+  it('Gegner ziehen mit der Zeit über die Karte', () => {
+    let s = 4;
+    const clock = { t: 1000 };
+    const game = new Game(1907, () => clock.t, () => (s = (s * 16807) % 2147483647) / 2147483647, 'moderbruch', [{ id: 'glibber', count: 6 }]);
+    const mons = [...(game as unknown as { entities: Map<number, { x: number; y: number; mon?: unknown }> }).entities.values()].filter((e) => e.mon);
+    const start = mons.map((e) => [e.x, e.y]);
+    for (let i = 0; i < (5 * 60_000) / 50; i++) {
+      clock.t += 50;
+      game.tick();
+    }
+    const far = mons.filter((e, i) => Math.max(Math.abs(e.x - start[i][0]), Math.abs(e.y - start[i][1])) > 8).length;
+    expect(far).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Weglaufen: ist die Figur über 12 Felder weg, hört der Gegner auf zu verfolgen', () => {
+    let s = 4;
+    const clock = { t: 1000 };
+    const game = new Game(1907, () => clock.t, () => (s = (s * 16807) % 2147483647) / 2147483647, 'moderbruch', [{ id: 'kullerkaefer', count: 1 }]);
+    const id = game.join({ send: () => {} }, { name: 'Flitzer' });
+    const ents = (game as unknown as { entities: Map<number, { x: number; y: number; hp: number; maxHp: number; mon?: { target: number | null } }> }).entities;
+    const me = ents.get(id)!;
+    me.hp = me.maxHp = 1e6;
+    const k = [...ents.values()].find((e) => e.mon)!;
+    for (let i = 0; i < 60; i++) {
+      clock.t += 50;
+      game.tick();
+    }
+    k.mon!.target = id;
+    me.x = k.x + 6;
+    me.y = k.y;
+    clock.t += 50;
+    game.tick();
+    expect(k.mon!.target).toBe(id);
+    me.x = k.x + 14;
+    clock.t += 50;
+    game.tick();
+    expect(k.mon!.target).toBeNull();
   });
 
   it('Hutmacher Kuno fertigt aus 30 Panzerschalen einen Schalenhelm', () => {

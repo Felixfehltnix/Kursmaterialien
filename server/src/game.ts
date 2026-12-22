@@ -227,6 +227,10 @@ export const MAX_GROUND_ITEMS = 20_000;
 /** Alle so viele ms fällt ein Apfel vom Baum, bis höchstens APPLES_PER_TREE darunter liegen */
 const APPLE_DROP_MS = 40_000;
 const APPLES_PER_TREE = 5;
+/** Verfolgung endet, wenn die Figur so weit weg ist (etwa außerhalb des Bildschirms) */
+const CHASE_SIGHT = 12;
+/** …oder der Gegner sich so weit von dort entfernt hat, wo die Jagd begann */
+const CHASE_MAX = 30;
 /** So lange liegt ein umgefallener Gegner, bevor er verschwindet (Zerfließen) */
 const MONSTER_CORPSE_MS = 2500;
 /** Helfer in der Nähe (Zellen) */
@@ -254,6 +258,9 @@ export class Game {
   private readonly spots: { x: number; y: number; nextAt: number }[] = [];
   /** Wo welche Gegner auftauchen können, nach Lebensraum */
   private readonly habitats = new Map<string, [number, number][]>();
+  /** Alle Felder, auf denen Gegner erscheinen dürfen, mit ihrer Geländeart (für Vorlieben) */
+  private wildCells: { x: number; y: number; kind: 'meadow' | 'forest' | 'water'; edge: boolean }[] = [];
+  private wildKind = new Map<number, { kind: 'meadow' | 'forest' | 'water'; edge: boolean }>();
   /** Gegner, die nach dem Umfallen wiederkommen */
   private readonly respawns: { defId: string; at: number; cells?: [number, number][] }[] = [];
   /** Verzögerte Wirkungen (z. B. ein rollender Ballen kommt an) */
@@ -876,6 +883,12 @@ export class Game {
       for (let x = 1; x < m.width - 1; x++) {
         if (!isWalkable(m, x, y) || cheb(s.x, s.y, x, y) < 5 || nearDummy(x, y) || nearShop(x, y)) continue;
         const g = m.ground[y * m.width + x];
+        {
+          const kind = nearWater(x, y) ? 'water' : g === Ground.Forest || g === Ground.Moss ? 'forest' : 'meadow';
+          const info = { kind, edge: kind === 'meadow' && nearForest(x, y) } as const;
+          this.wildCells.push({ x, y, ...info });
+          this.wildKind.set(y * m.width + x, info);
+        }
         if (nearWater(x, y)) water.push([x, y]);
         else if (g === Ground.Forest || g === Ground.Moss) forest.push([x, y]);
         else if (g === Ground.Grass || g === Ground.Meadow) {
@@ -896,10 +909,52 @@ export class Game {
     this.habitats.set('edgeFar', edgeFar.length ? edgeFar : edge.length ? edge : meadow);
   }
 
+  /**
+   * Wie wohl sich eine Art auf einem Feld fühlt: im Lieblingsgelände deutlich lieber, aber nirgends
+   * ganz ausgeschlossen – so verteilen sich Gegner über die ganze Karte.
+   */
+  private comfort(habitat: string, x: number, y: number): number {
+    const c = this.wildKind.get(y * this.map.width + x);
+    if (!c) return 0;
+    switch (habitat) {
+      case 'forest': return c.kind === 'forest' ? 4 : c.edge ? 2 : 1;
+      case 'water': return c.kind === 'water' ? 6 : c.kind === 'forest' ? 1.5 : 0.6;
+      case 'edge': return c.edge ? 4 : c.kind === 'meadow' ? 2 : 1;
+      default: return c.kind === 'meadow' ? (c.edge ? 3 : 4) : c.kind === 'water' ? 1.5 : 1;
+    }
+  }
+
+  /** Bosse und weit draußen lebende Arten behalten ihren festen Ort */
+  private roams(def: MonsterDef): boolean {
+    return !def.boss && !def.respawnAs && def.behaviour !== 'stationary' && def.habitat !== 'clearing' && def.habitat !== 'edgeFar';
+  }
+
+  /**
+   * Erscheinungsort: über die ganze Karte nach Vorliebe gewichtet; aus ein paar Vorschlägen wird der
+   * genommen, der am weitesten von Artgenossen entfernt ist, damit sie nicht in Klumpen auftauchen.
+   */
+  private spreadSpot(def: MonsterDef): [number, number] | undefined {
+    const cells = this.wildCells;
+    if (!cells.length) return undefined;
+    const kin = [...this.entities.values()].filter((o) => o.mon && !o.dead && o.mon.def.id === def.id);
+    let best: [number, number] | undefined, bestD = -1;
+    for (let k = 0; k < 8; k++) {
+      // gewichtete Auswahl per Annahme/Ablehnung
+      let c = cells[Math.floor(this.rand() * cells.length)];
+      for (let t = 0; t < 12 && this.rand() * 6 > this.comfort(def.habitat, c.x, c.y); t++) c = cells[Math.floor(this.rand() * cells.length)];
+      const d = kin.reduce((mn, o) => Math.min(mn, cheb(o.x, o.y, c.x, c.y)), 99);
+      if (d > bestD) {
+        bestD = d;
+        best = [c.x, c.y];
+      }
+    }
+    return best;
+  }
+
   private spawnMonster(defId: string, at?: [number, number], minion = false, quiet = false, init?: (e: Entity) => void, area?: [number, number][]): Entity | null {
     const def = MONSTER_DEFS[defId];
     const cells = area ?? this.habitats.get(def.habitat) ?? [];
-    const pos = at ?? cells[Math.floor(this.rand() * cells.length)];
+    const pos = at ?? (area || !this.roams(def) ? cells[Math.floor(this.rand() * cells.length)] : this.spreadSpot(def));
     if (!pos) return null;
     const now = this.now();
     const ent = this.add({
@@ -1038,12 +1093,15 @@ export class Game {
     if (m.target !== null && m.form.hidden) this.reveal(e, m, now);
     if (m.target !== null) {
       const t = this.entities.get(m.target);
-      const tooFar = !t || t.dead || cheb(m.home[0], m.home[1], t.x, t.y) > m.def.leash + 4 || cheb(e.x, e.y, m.home[0], m.home[1]) > m.def.leash;
-      if (!t || tooFar) {
-        // aufgeben und heimkehren
+      // Weglaufen klappt: Ist die Figur aus dem Blickfeld (gut 12 Felder), gibt der Gegner auf.
+      // Wer umherzieht, bleibt dann einfach dort; Bosse und Festsitzende kehren heim.
+      const lost = !t || t.dead || cheb(e.x, e.y, t.x, t.y) > CHASE_SIGHT;
+      const strayed = this.roams(m.def) && !m.area ? cheb(e.x, e.y, m.home[0], m.home[1]) > CHASE_MAX : cheb(m.home[0], m.home[1], t?.x ?? 0, t?.y ?? 0) > m.def.leash + 4 || cheb(e.x, e.y, m.home[0], m.home[1]) > m.def.leash;
+      if (!t || lost || strayed) {
         m.target = null;
         m.rehideAt = now + 8000;
-        this.walkTo(e, m.home[0], m.home[1]);
+        if (this.roams(m.def) && !m.area) m.home = [e.x, e.y];
+        else this.walkTo(e, m.home[0], m.home[1]);
         m.nextMoveAt = now + 3000;
         return;
       }
@@ -1075,9 +1133,19 @@ export class Game {
         return;
       }
     }
-    // Herumhüpfen rund um das Zuhause, mit Pausen
+    // Herumhüpfen rund um das Zuhause, mit Pausen; ab und zu weiterziehen an einen neuen Platz,
+    // bevorzugt dorthin, wo die Art sich wohlfühlt
     if (!e.walk && now >= m.nextMoveAt) {
       m.nextMoveAt = now + 2500 + this.rand() * 4500;
+      if (!m.area && this.roams(m.def) && this.rand() < 0.3) {
+        for (let tries = 0; tries < 10; tries++) {
+          const x = m.home[0] + Math.round((this.rand() - 0.5) * 20), y = m.home[1] + Math.round((this.rand() - 0.5) * 20);
+          if (this.rand() * 6 <= this.comfort(m.def.habitat, x, y)) {
+            m.home = [x, y];
+            break;
+          }
+        }
+      }
       for (let tries = 0; tries < 6; tries++) {
         const x = m.home[0] + Math.round((this.rand() - 0.5) * 8), y = m.home[1] + Math.round((this.rand() - 0.5) * 8);
         if (isWalkable(this.map, x, y) && (x !== e.x || y !== e.y)) {

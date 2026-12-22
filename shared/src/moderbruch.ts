@@ -261,17 +261,17 @@ export function generateModerbruch(seed = 1907): MapData {
   // Apfelbäume auf der Wiese am Tor
   placeAppleTrees(map);
 
-  // ---- Gegner: nah am Tor die Einsteiger, im Totholz die Käfer, am Weiher die Moosglibber
+  // ---- Gegner: über die ganze Karte verteilt; jede Art zieht umher und hält sich am liebsten dort
+  // auf, wo sie sich wohlfühlt (Käfer und Pilze im Wald, Moosglibber am Wasser, Glibber und Raupen
+  // auf der Wiese)
   map.spawns = [
-    { id: 'glibber', count: 5, area: MODERBRUCH_AREAS.east },
-    { id: 'stachelraupe', count: 5, area: MODERBRUCH_AREAS.east },
-    { id: 'kullerkaefer', count: 6, area: MODERBRUCH_AREAS.deadwood },
-    { id: 'kugelkaefer', count: 5, area: MODERBRUCH_AREAS.deadwood },
-    { id: 'moosglibber', count: 3, area: MODERBRUCH_AREAS.pond },
-    // die ersten Pilze: Sporlinge im Pilzgrund und am Pilzkreis, getarnte Hutlinge im Pilzgrund
-    { id: 'sporling', count: 3, area: MODERBRUCH_AREAS.pilzgrund },
-    { id: 'sporling', count: 3, area: MODERBRUCH_AREAS.pilzkreis },
-    { id: 'hutling', count: 4, area: MODERBRUCH_AREAS.pilzgrund },
+    { id: 'glibber', count: 6 },
+    { id: 'stachelraupe', count: 6 },
+    { id: 'kullerkaefer', count: 7 },
+    { id: 'kugelkaefer', count: 6 },
+    { id: 'moosglibber', count: 4 },
+    { id: 'sporling', count: 7 },
+    { id: 'hutling', count: 5 },
   ];
   return map;
 }

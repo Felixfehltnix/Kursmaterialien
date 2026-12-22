@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITEMS, LORE, MODERBRUCH_AREAS, MONSTER_DEFS, type MonsterForm, type ServerMessage, isWalkable } from '../shared/src/index.js';
+import { ITEMS, LORE, MONSTER_DEFS, type MonsterForm, type ServerMessage, isWalkable } from '../shared/src/index.js';
 import { Game } from '../server/src/game.js';
 
 interface Mon {
@@ -49,18 +49,12 @@ function place(game: Game, me: Mon, m: Mon, d: number): void {
 }
 
 describe('Pilzfamilie', () => {
-  it('im Moderbruch: Sporlinge im Pilzgrund und am Pilzkreis, getarnte Hutlinge im Pilzgrund', () => {
+  it('im Moderbruch: Sporlinge und getarnte Hutlinge, über die Karte verteilt', () => {
     const { g } = setup('moderbruch', undefined);
-    const inA = (e: Mon, a: number[]): boolean => e.x >= a[0] && e.x <= a[2] && e.y >= a[1] && e.y <= a[3];
-    const sp = all(g, 'sporling'), hu = all(g, 'hutling');
-    expect(sp).toHaveLength(6);
-    expect(sp.filter((e) => inA(e, MODERBRUCH_AREAS.pilzgrund))).toHaveLength(3);
-    expect(sp.filter((e) => inA(e, MODERBRUCH_AREAS.pilzkreis))).toHaveLength(3);
-    expect(hu).toHaveLength(4);
-    for (const h of hu) {
-      expect(inA(h, MODERBRUCH_AREAS.pilzgrund)).toBe(true);
-      expect(h.mon!.form.hidden).toBe(true);
-    }
+    expect(all(g, 'sporling')).toHaveLength(7);
+    const hu = all(g, 'hutling');
+    expect(hu).toHaveLength(5);
+    for (const h of hu) expect(h.mon!.form.hidden).toBe(true);
   });
 
   it('Hutling bleibt getarnt, bis man auf 2 Felder herankommt – dann springt er auf und greift an', () => {

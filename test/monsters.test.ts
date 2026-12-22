@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_SPAWNS, EMERGE_MS, Ground, MONSTER_DEFS, type SelfState, type ServerMessage, isWalkable } from '../shared/src/index.js';
+import { ALL_SPAWNS, EMERGE_MS, MONSTER_DEFS, type SelfState, type ServerMessage, isWalkable } from '../shared/src/index.js';
 import { Game, RESPAWN_PROTECT_MS } from '../server/src/game.js';
 
 interface Ent { id: number; kind: string; x: number; y: number; hp: number; maxHp: number; dead: boolean; mon?: { def: { id: string }; target: number | null; home: [number, number] } }
@@ -68,7 +68,10 @@ describe('Gegner auf der Karte', () => {
       expect(isWalkable(game.map, m.x, m.y)).toBe(true);
       expect(Math.max(Math.abs(m.x - s.x), Math.abs(m.y - s.y))).toBeGreaterThanOrEqual(5);
     }
-    for (const m of mons.filter((x) => x.mon!.def.id === 'glibber')) expect([Ground.Grass, Ground.Meadow]).toContain(game.map.ground[m.y * game.map.width + m.x]);
+    // über die Karte verteilt statt in einem Klumpen
+    const gl = mons.filter((x) => x.mon!.def.id === 'glibber');
+    const spanX = Math.max(...gl.map((m) => m.x)) - Math.min(...gl.map((m) => m.x)), spanY = Math.max(...gl.map((m) => m.y)) - Math.min(...gl.map((m) => m.y));
+    expect(Math.max(spanX, spanY)).toBeGreaterThan(15);
   });
 });
 
@@ -141,6 +144,9 @@ describe('Kampf und Folgen', () => {
     // andere Sammler sollen die Beute hier nicht wegschlucken
     for (const o of ents()) if (o.mon) (o.mon as unknown as { nextLootScanAt: number }).nextLootScanAt = Infinity;
     placeNext(game, id, g);
+    // robuste Testfigur: bei festem Zufall stehen alle Gegner beieinander
+    const meT = game.getEntity(id) as unknown as Ent;
+    meT.hp = meT.maxHp = 1_000_000;
     const exp = self().baseExp;
     for (let k = 0; k < 20 && !g.dead; k++) {
       game.handle(id, { t: 'attack', target: g.id });
