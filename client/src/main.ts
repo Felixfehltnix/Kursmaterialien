@@ -173,7 +173,7 @@ function handle(msg: ServerMessage): void {
       ground.clear();
       for (const g of msg.ground) addGround(g);
       const me = entities.get(myId);
-      if (me) cam.target.set(me.pos.x, 0, me.pos.y);
+      if (me) cam.target.copy(clampView(new THREE.Vector3(me.pos.x, 0, me.pos.y)));
       if (changed) hud.info(msg.mapId === 'perseia' ? 'Willkommen in Perseia.' : `Willkommen auf der ${world.map.name}.`);
       return;
     }
@@ -531,13 +531,42 @@ function project(v: THREE.Vector3): { x: number; y: number; visible: boolean } {
   };
 }
 
+/**
+ * Auf ummauerten Karten (Stadt) ist die Mauer der Bildrand: Das Kameraziel wird so verschoben,
+ * dass die sichtbare Bodenfläche innerhalb der Karte bleibt. Dafür werden die Bildecken auf den
+ * Boden projiziert; die Fläche hängt nur von Drehung, Neigung und Abstand ab, nicht vom Ziel.
+ */
+const viewCam = new THREE.PerspectiveCamera();
+function clampView(t: THREE.Vector3): THREE.Vector3 {
+  if (!world?.map.walled) return t;
+  viewCam.copy(camera);
+  const horiz = Math.cos(cam.pitch) * cam.dist;
+  viewCam.position.set(t.x + Math.sin(cam.yaw) * horiz, t.y + Math.sin(cam.pitch) * cam.dist, t.z + Math.cos(cam.yaw) * horiz);
+  viewCam.lookAt(t.x, t.y + 0.6, t.z);
+  viewCam.updateMatrixWorld();
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  // Bildmitte links/rechts und oben/unten: so bleibt die eigene Figur (nahe der Mitte) immer im Bild
+  for (const [nx, ny] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
+    const dir = new THREE.Vector3(nx, ny, 0.5).unproject(viewCam).sub(viewCam.position);
+    // über dem Horizont: so weit wie die Sicht reicht
+    const k = dir.y < -1e-3 ? (t.y - viewCam.position.y) / dir.y : 60 / dir.length();
+    const hx = viewCam.position.x + dir.x * k, hz = viewCam.position.z + dir.z * k;
+    x0 = Math.min(x0, hx); x1 = Math.max(x1, hx); z0 = Math.min(z0, hz); z1 = Math.max(z1, hz);
+  }
+  const fit = (lo: number, hi: number, size: number): number => (hi - lo >= size ? size / 2 - (lo + hi) / 2 : lo < 0 ? -lo : hi > size ? size - hi : 0);
+  t.x += fit(x0, x1, world.map.width);
+  t.z += fit(z0, z1, world.map.height);
+  return t;
+}
+
 function frame(now: number): void {
   const serverNow = net.serverNow();
   const me = entities.get(myId);
   if (me && world) {
-    // Kamera folgt weich der eigenen Figur
-    cam.target.lerp(new THREE.Vector3(me.pos.x, world.heightAt(me.pos.x, me.pos.y), me.pos.y), 0.12);
+    // Kamera folgt weich der eigenen Figur (in der Stadt nicht über die Mauer hinaus)
+    cam.target.lerp(clampView(new THREE.Vector3(me.pos.x, world.heightAt(me.pos.x, me.pos.y), me.pos.y)), 0.12);
     world.follow(cam.target.x, cam.target.z);
+    world.fadeAround(me.pos.x, me.pos.y);
   }
   if (camReset) {
     const k = Math.min(1, (now - camReset.at) / CAM_RESET_MS), ease = 1 - (1 - k) ** 3;

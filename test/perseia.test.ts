@@ -14,29 +14,33 @@ describe('Perseia', () => {
 
   it('vom Südtor kommt man zum Markt, zu beiden Läden und über die Brücke', () => {
     const m = generatePerseia(1907);
-    expect(isWalkable(m, 31, 70)).toBe(true);
+    expect(isWalkable(m, 27, 59)).toBe(true); // im Torbogen
     for (const n of m.npcs) {
       // vor jedem Händler ist Platz zum Stehen, und man kommt hin
       const free = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [n.x + dx, n.y + dy]).find(([x, y]) => isWalkable(m, x, y));
       expect(free).toBeDefined();
-      expect(findPath(m, 31, 70, free![0], free![1])).not.toBeNull();
+      expect(findPath(m, 27, 59, free![0], free![1])).not.toBeNull();
     }
-    expect(findPath(m, 31, 70, 32, 22)).not.toBeNull(); // Markt nördlich des Brunnens
+    expect(findPath(m, 27, 59, 28, 19)).not.toBeNull(); // Markt nördlich des Brunnens
     // der Bach ist nicht begehbar, die Brücke schon
-    const bridge = m.structures.find((s) => s.kind === 'bridge' && s.x <= 31 && s.x + s.w > 31)!;
+    const bridge = m.structures.find((s) => s.kind === 'bridge' && s.x <= 27 && s.x + s.w > 27)!;
     expect(bridge).toBeDefined();
-    expect(isWalkable(m, 31, bridge.y)).toBe(true);
-    expect(m.ground[bridge.y * m.width + 25]).toBe(Ground.Water);
-    expect(isWalkable(m, 25, bridge.y + 1)).toBe(false);
+    expect(isWalkable(m, 27, bridge.y)).toBe(true);
+    expect(m.ground[bridge.y * m.width + 21]).toBe(Ground.Water);
+    expect(isWalkable(m, 21, bridge.y + 1)).toBe(false);
   });
 
-  it('Mauer, Türme und geschlossene Tore sperren; nur das Südtor ist offen', () => {
+  it('die Mauer ist der Kartenrand: Mauer, Türme und geschlossene Tore sperren, nur das Südtor ist offen', () => {
     const m = generatePerseia(1907);
-    expect(isWalkable(m, 20, 62)).toBe(false);
-    expect(isWalkable(m, 31, 62)).toBe(true);
-    expect(isWalkable(m, 4, 30)).toBe(false);
-    expect(isWalkable(m, 67, 30)).toBe(false);
-    expect(isWalkable(m, 40, 3)).toBe(false);
+    for (let x = 0; x < m.width; x++) {
+      expect(isWalkable(m, x, 0)).toBe(false);
+      if (x < 26 || x > 29) expect(isWalkable(m, x, m.height - 1)).toBe(false);
+    }
+    for (let y = 0; y < m.height; y++) {
+      expect(isWalkable(m, 0, y)).toBe(false);
+      expect(isWalkable(m, m.width - 1, y)).toBe(false);
+    }
+    for (let x = 26; x <= 29; x++) expect(isWalkable(m, x, m.height - 1)).toBe(true);
   });
 
   it('die Lichtung hat einen Ausgang nach Norden, Perseia einen nach Süden', () => {
@@ -46,7 +50,9 @@ describe('Perseia', () => {
     for (let x = north.x0; x <= north.x1; x++) expect(isWalkable(l, x, 0)).toBe(true);
     expect(isWalkable(p, north.tx, north.ty)).toBe(true);
     const south = p.exits.find((e) => e.to === 'lichtung')!;
-    expect(south.y0).toBe(p.height - 1);
+    expect(south.y1).toBe(p.height - 1);
+    // man kommt im Torbogen an
+    expect(north.tx >= south.x0 && north.tx <= south.x1 && north.ty >= south.y0 && north.ty <= south.y1).toBe(true);
     expect(isWalkable(l, south.tx, south.ty)).toBe(true);
   });
 });
@@ -80,13 +86,25 @@ describe('Kartenwechsel', () => {
     expect(welcome && welcome.t === 'welcome' && welcome.mapId).toBe('perseia');
     // in der Stadt gibt es keine Gegner, aber die beiden Händler
     expect(ents(t.game).some((e) => e.kind === 'monster')).toBe(false);
-    // zurück nach Süden
-    t.game.handle(t.id, { t: 'move', x: 31, y: 71 });
-    for (let i = 0; i < 60; i++) {
-      clock.t += 50;
-      realm.tick();
-    }
+    const tick = (n: number): void => {
+      for (let i = 0; i < n; i++) {
+        clock.t += 50;
+        realm.tick();
+      }
+    };
+    // im Torbogen herumgehen löst nichts aus
+    t.game.handle(t.id, { t: 'move', x: exit.tx - 1, y: exit.ty + 1 });
+    tick(40);
+    expect(t.game.map.id).toBe('perseia');
+    // in die Stadt hinein und wieder in den Torbogen: zurück vor die Stadt
+    t.game.handle(t.id, { t: 'move', x: exit.tx, y: exit.ty - 3 });
+    tick(80);
+    expect(t.game.map.id).toBe('perseia');
+    t.game.handle(t.id, { t: 'move', x: exit.tx, y: exit.ty });
+    tick(80);
     expect(t.game.map.id).toBe('lichtung');
+    const back = ents(t.game).find((e) => e.id === t.id)!;
+    expect(back.y).toBe(1);
     realm.leave(t);
   });
 });

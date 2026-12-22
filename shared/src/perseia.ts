@@ -5,8 +5,14 @@
 import { Ground, type MapData, type Structure, type TreeObject, cityWallsSouth, idx, inBounds } from './map.js';
 import { hash2 } from './rng.js';
 
+// Entworfen wird auf einem Raster von 72 × 72 Feldern; danach wird die Karte auf die Stadtmauer
+// zugeschnitten (CROP), damit die Mauer der Kartenrand ist. Alles außerhalb bleibt Kulisse.
 const W = 72;
 const H = 72;
+/** Ausschnitt der fertigen Karte im Entwurfsraster: genau die Mauer samt Türmen */
+export const PERSEIA_CROP = { x: 4, y: 3, w: 64, h: 61 };
+/** Torbogen des Südtors in Kartenkoordinaten (nach dem Zuschnitt) */
+export const PERSEIA_GATE = { x0: 26, y0: 59, x1: 29, y1: 60 };
 
 /** Mittellinie des Moosbachs (y abhängig von x, Zellmitten) */
 export const bachY = (x: number): number => 50 + 2.4 * Math.sin(x * 0.17 + 0.6);
@@ -77,7 +83,7 @@ export function generatePerseia(seed = 1907): MapData {
     dummySpawns: [],
     waterLevel: -0.35,
     structures: [],
-    exits: [{ x0: 30, y0: H - 1, x1: 33, y1: H - 1, to: 'lichtung', tx: 31, ty: 1, dir: 0 }],
+    exits: [],
     npcs: [
       // am Rand der Torgasse vor der eigenen Ladentür, nicht unter dem Vordach
       { x: 30, y: 40, dir: 0, shop: 'waffenladen' },
@@ -223,7 +229,49 @@ export function generatePerseia(seed = 1907): MapData {
     if (!walkable[y * W + x] || (g !== Ground.Grass && g !== Ground.Meadow) || !insideWall(x, y)) continue;
     map.decorations.push({ x: x + 0.5, y: y + 0.5, kind: 'bush', scale: 0.7 + hash2(k, 3, seed) * 0.4, rot: hash2(k, 4, seed) * 6.28 });
   }
-  // Ankunft und Ausgang frei halten
-  for (const [x, y] of [[31, 70], [32, 70], [31, 71], [32, 71]]) walkable[idx(map, x, y)] = 1;
-  return map;
+  return crop(map);
+}
+
+/**
+ * Schneidet die Karte auf die Mauer zu und verschiebt alles in die neuen Koordinaten. Bäume und
+ * Bauwerke außerhalb bleiben als Kulisse erhalten. Wer den Torbogen betritt, ist wieder auf der
+ * Lichtung vor dem Tor; wer von dort kommt, steht im Torbogen.
+ */
+function crop(m: MapData): MapData {
+  const { x: ox, y: oy, w, h } = PERSEIA_CROP;
+  const ground = new Uint8Array(w * h), walkable = new Uint8Array(w * h);
+  const heights = new Float32Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    ground[y * w + x] = m.ground[(y + oy) * m.width + x + ox];
+    walkable[y * w + x] = m.walkable[(y + oy) * m.width + x + ox];
+  }
+  for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) heights[y * (w + 1) + x] = m.heights[(y + oy) * (m.width + 1) + x + ox];
+  const shift = <T extends { x: number; y: number }>(o: T): T => ({ ...o, x: o.x - ox, y: o.y - oy });
+  // Der Bach fließt unter der Mauer hindurch weiter ins Umland
+  const water = (x: number): number[] => [...Array(m.height).keys()].filter((y) => m.ground[y * m.width + x] === Ground.Water).map((y) => y - oy);
+  const wl = water(ox), wr = water(ox + w - 1);
+  const g = PERSEIA_GATE;
+  return {
+    ...m,
+    width: w,
+    height: h,
+    ground,
+    walkable,
+    heights,
+    trees: m.trees.map(shift),
+    decorations: m.decorations.map(shift),
+    structures: m.structures.map(shift),
+    npcs: m.npcs.map(shift),
+    playerSpawn: shift(m.playerSpawn),
+    exits: [{ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, to: 'lichtung', tx: 31, ty: 1, dir: 0 }],
+    walled: true,
+    outside: {
+      ground: Ground.Grass,
+      zones: [
+        { x0: g.x0, y0: h, x1: g.x1 + 1, y1: h + 10, ground: Ground.Path },
+        ...(wl.length ? [{ x0: -60, y0: Math.min(...wl), x1: 0, y1: Math.max(...wl) + 1, ground: Ground.Water }] : []),
+        ...(wr.length ? [{ x0: w, y0: Math.min(...wr), x1: w + 60, y1: Math.max(...wr) + 1, ground: Ground.Water }] : []),
+      ],
+    },
+  };
 }

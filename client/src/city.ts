@@ -75,13 +75,14 @@ class Parts {
   cyl(mat: string, x: number, y: number, z: number, r0: number, r1: number, h: number, seg = 10): void {
     this.add(mat, new THREE.CylinderGeometry(r1, r0, h, seg), x, y + h / 2, z);
   }
-  finish(): THREE.Group {
+  /** fade: Teile können durchscheinend werden (Torsturz, wenn man darunter steht) */
+  finish(fade = false): THREE.Group {
     const g = new THREE.Group();
     for (const [mat, list] of this.geos) {
       const merged = mergeGeometries(list, false);
       if (!merged) continue;
       merged.computeVertexNormals();
-      const mesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ color: COLORS[mat] ?? 0xff00ff, flatShading: true }));
+      const mesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ color: COLORS[mat] ?? 0xff00ff, flatShading: true, transparent: fade }));
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       g.add(mesh);
@@ -214,13 +215,17 @@ function tower(P: Parts, s: Structure, base: number): void {
 
 function gate(P: Parts, s: Structure, base: number): void {
   const H = 2.1; // lichte Höhe
-  // Sturz über der Öffnung mit Zinnen
-  P.block('stone', s.x, s.y, s.x + s.w, s.y + s.h, base + H, base + WALL_H + 0.4);
-  P.block('stoneLight', s.x - 0.05, s.y - 0.05, s.x + s.w + 0.05, s.y + s.h + 0.05, base + WALL_H + 0.28, base + WALL_H + 0.4);
-  merlons(P, s.x, s.y + 0.16, s.x + s.w, s.y + 0.16, base + WALL_H + 0.4);
-  merlons(P, s.x, s.y + s.h - 0.16, s.x + s.w, s.y + s.h - 0.16, base + WALL_H + 0.4);
-  // Bogenkante innen
-  P.block('stoneDark', s.x, s.y - 0.03, s.x + s.w, s.y + s.h + 0.03, base + H - 0.08, base + H);
+  // Sturz über der Öffnung mit Zinnen. Er wird durchscheinend, solange jemand im Torbogen steht
+  // (die Kamera schaut von Süden, sonst wäre die eigene Figur dort verdeckt).
+  const L = new Parts();
+  L.block('stone', s.x, s.y, s.x + s.w, s.y + s.h, base + H, base + WALL_H + 0.4);
+  L.block('stoneLight', s.x - 0.05, s.y - 0.05, s.x + s.w + 0.05, s.y + s.h + 0.05, base + WALL_H + 0.28, base + WALL_H + 0.4);
+  merlons(L, s.x, s.y + 0.16, s.x + s.w, s.y + 0.16, base + WALL_H + 0.4);
+  merlons(L, s.x, s.y + s.h - 0.16, s.x + s.w, s.y + s.h - 0.16, base + WALL_H + 0.4);
+  L.block('stoneDark', s.x, s.y - 0.03, s.x + s.w, s.y + s.h + 0.03, base + H - 0.08, base + H);
+  const lintel = L.finish(true);
+  lintel.userData.fade = { x0: s.x, y0: s.y - 1, x1: s.x + s.w, y1: s.y + s.h };
+  P.extra.push(lintel);
   // offene Torflügel, an die Laibung geklappt
   for (const side of [0, 1]) {
     const x = side ? s.x + s.w - 0.08 : s.x + 0.08;

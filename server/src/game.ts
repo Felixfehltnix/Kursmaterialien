@@ -1545,6 +1545,7 @@ export class Game {
     const w = e.walk!;
     while (w.next < w.path.length && now >= w.nextAt) {
       const [nx, ny] = w.path[w.next];
+      const [px, py] = [e.x, e.y];
       e.dir = directionTo(e.x, e.y, nx, ny);
       e.headDir = e.dir;
       e.x = nx;
@@ -1552,7 +1553,9 @@ export class Game {
       w.next++;
       if (w.next < w.path.length) w.nextAt += stepCost([nx, ny], w.path[w.next], w.msPerCell);
       // Kartenausgang betreten: stehen bleiben, die Welt bringt die Figur hinüber
-      const exit = e.player && !e.dead ? this.map.exits.find((x) => nx >= x.x0 && nx <= x.x1 && ny >= x.y0 && ny <= x.y1) : undefined;
+      // (nur beim Hineingehen: wer im Ausgang ankommt oder darin herumläuft, bleibt hier)
+      const inExit = (x: MapExit, cx: number, cy: number): boolean => cx >= x.x0 && cx <= x.x1 && cy >= x.y0 && cy <= x.y1;
+      const exit = e.player && !e.dead ? this.map.exits.find((x) => inExit(x, nx, ny) && !inExit(x, px, py)) : undefined;
       if (exit) {
         if (!this.transfers.some((t) => t.id === e.id)) this.transfers.push({ id: e.id, exit });
         w.next = w.path.length;

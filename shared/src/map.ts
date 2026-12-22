@@ -111,6 +111,8 @@ export interface MapData {
   /** Gibt es hier Gegner? (in der Stadt nicht) */
   monsters: boolean;
   outside: Outside;
+  /** Ummauert: Die Kamera zeigt nicht über den Kartenrand hinaus (Stadt) */
+  walled?: boolean;
 }
 
 export function idx(map: { width: number }, x: number, y: number): number {
@@ -329,7 +331,8 @@ export const CITY_GAP = 64;
 function addCityView(map: MapData): void {
   const xs = [...Array(map.width).keys()].filter((x) => map.ground[x] === Ground.Path);
   const x0 = Math.min(...xs), x1 = Math.max(...xs);
-  map.exits.push({ x0, y0: 0, x1, y1: 0, to: 'perseia', tx: 31, ty: 70, dir: 4 });
+  // Ankunft in Perseia: im Torbogen (siehe PERSEIA_GATE), Blick in die Stadt
+  map.exits.push({ x0, y0: 0, x1, y1: 0, to: 'perseia', tx: 27, ty: 59, dir: 4 });
   // Wiese vor der Stadt, Weg zum Tor
   map.outside.zones.push({ x0: -60, y0: -80, x1: map.width + 60, y1: 0, ground: Ground.Grass });
   for (const s of cityWallsSouth()) map.structures.push({ ...s, y: s.y - CITY_GAP });

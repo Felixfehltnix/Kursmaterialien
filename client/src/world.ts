@@ -86,7 +86,31 @@ export class World {
       stand.position.set(x, heightAt(map, x, z), z);
       this.group.add(stand);
     }
-    if (map.structures.length) this.group.add(buildStructures(map.structures, (x, y) => heightAt(map, x, y)));
+    this.faders = [];
+    if (map.structures.length) {
+      const city = buildStructures(map.structures, (x, y) => heightAt(map, x, y));
+      city.traverse((o) => {
+        if (o.userData.fade) this.faders.push(o);
+      });
+      this.group.add(city);
+    }
+  }
+
+  /** Bauteile, die durchscheinend werden, wenn die eigene Figur darunter steht (Torsturz) */
+  private faders: THREE.Object3D[] = [];
+
+  /** Blendet Bauteile über der eigenen Figur weich aus und wieder ein. */
+  fadeAround(x: number, y: number): void {
+    for (const f of this.faders) {
+      const r = f.userData.fade as { x0: number; y0: number; x1: number; y1: number };
+      const want = x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 ? 0.28 : 1;
+      f.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (!m) return;
+        m.opacity += (want - m.opacity) * 0.15;
+        m.depthWrite = m.opacity > 0.95;
+      });
+    }
   }
 
   /** Umland rund um die Karte: flacher Boden in den Farben des Geländes (nur Kulisse). */
