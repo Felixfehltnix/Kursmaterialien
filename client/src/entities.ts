@@ -95,6 +95,8 @@ export class EntityView {
   private transforming: { kind: TransformKind; at: number; ms: number } | null = null;
   /** Käfer: sichtbarer Zustand, seit wann (Ortszeit), Ballen als Geschoss und eigenes Ballenbild */
   private form: MonsterForm = {};
+  /** Bewegt sich gerade (für Geräusche) */
+  moving = false;
   private formAt = 0;
   private shot: { to: [number, number]; at: number; ms: number } | null = null;
   private prop: THREE.Sprite | null = null;
@@ -256,6 +258,11 @@ export class EntityView {
   }
 
   /** Käfer: neuer sichtbarer Zustand (eingraben, Bällchen liegen lassen, einrollen …). */
+  /** Aktueller sichtbarer Zustand (Käfer) */
+  get currentForm(): MonsterForm {
+    return this.form;
+  }
+
   setForm(form: MonsterForm, now: number): void {
     if (form.burrow !== this.form.burrow) this.formAt = now;
     this.form = form;
@@ -318,6 +325,7 @@ export class EntityView {
       this.pos.lerp(new THREE.Vector2(this.state.x + 0.5, this.state.y + 0.5), 0.2);
     }
 
+    this.moving = moving;
     if (this.monCanvas) {
       this.drawMonster(now, moving, cameraYaw);
     } else if (this.figCanvas && this.state.look) {

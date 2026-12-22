@@ -219,6 +219,13 @@ export class Sfx {
   private master: GainNode | null = null;
   volume = 0.8;
 
+  /** Gemeinsamen Audio-Ausgang nutzen (Spiel: ein Regler für Geräusche und Umgebung). */
+  useContext(ac: AudioContext, dest: AudioNode): void {
+    this.ac = ac;
+    this.master = ac.createGain();
+    this.master.connect(dest);
+  }
+
   private ensure(): { ac: AudioContext; master: GainNode } {
     if (!this.ac) {
       this.ac = new AudioContext();

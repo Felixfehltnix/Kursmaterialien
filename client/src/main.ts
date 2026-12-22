@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { type EntityState, type GroundItem, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateMap } from '../../shared/src/index.js';
 import { AccountScreens } from './account.js';
 import { Music } from './music.js';
+import { GameSound } from './sound/game-sound.js';
 import { type Character, createCharacter, loadCharacter, saveCharacter } from './create.js';
 import { EntityView } from './entities.js';
 import { Effects } from './effects.js';
@@ -86,7 +87,8 @@ const shop = new ShopWindow({
 const skillbook = new SkillBook((id) => useSkill(id), (id) => net.send({ t: 'learnSkill', skill: id }));
 // Hintergrundmusik (startet mit der ersten Eingabe)
 const music = new Music();
-const options = new OptionsWindow(skillbar, music);
+const sound = new GameSound();
+const options = new OptionsWindow(skillbar, music, sound);
 const inventory = new InventoryWindow({
   equip: (uid) => net.send({ t: 'equip', uid }),
   unequip: (slot) => net.send({ t: 'unequip', slot }),
@@ -151,12 +153,18 @@ function handle(msg: ServerMessage): void {
       else if (msg.kind === 'bleed') effects?.bleed(msg.x, msg.y, msg.ms, now);
       else effects?.dust(msg.x, msg.y, msg.ms, now);
       return;
-    case 'form':
-      entities.get(msg.id)?.setForm(msg.form, now);
+    case 'form': {
+      const e = entities.get(msg.id);
+      if (e) sound.form(e, e.currentForm, msg.form);
+      e?.setForm(msg.form, now);
       return;
-    case 'ballshot':
-      entities.get(msg.id)?.ballShot(msg.to, msg.ms, now);
+    }
+    case 'ballshot': {
+      const e = entities.get(msg.id);
+      e?.ballShot(msg.to, msg.ms, now);
+      if (e) sound.ballShot(e);
       return;
+    }
     case 'hello':
       // Bei jeder (Wieder-)Verbindung: entweder direkt hinein oder anmelden
       if (msg.login) accounts.start();
@@ -179,6 +187,7 @@ function handle(msg: ServerMessage): void {
       const changed = !world || world.map.id !== msg.mapId;
       if (!world) world = new World(generateMap(msg.mapId, msg.seed), scene);
       else if (changed) world.setMap(generateMap(msg.mapId, msg.seed));
+      if (changed) sound.setMap(world.map);
       target = null;
       myId = msg.you;
       for (const e of msg.entities) addEntity(e);
@@ -195,7 +204,11 @@ function handle(msg: ServerMessage): void {
     case 'spawn':
       addEntity(msg.e);
       // neue Gegner fließen zusammen statt aufzuploppen – außer sie entstehen aus einer Verwandlung
-      if (msg.e.monster && !msg.quiet) entities.get(msg.e.id)?.emerge(now);
+      if (msg.e.monster && !msg.quiet) {
+        const e = entities.get(msg.e.id);
+        e?.emerge(now);
+        if (e) sound.emerged(e);
+      }
       return;
     case 'despawn':
       entities.get(msg.id)?.dispose(scene);
@@ -211,7 +224,9 @@ function handle(msg: ServerMessage): void {
       entities.get(msg.id)?.turn(msg.dir, msg.head);
       return;
     case 'attack': {
-      entities.get(msg.id)?.attack(msg.dir, now, entities.get(msg.target)?.pos, msg.ms);
+      const a = entities.get(msg.id);
+      a?.attack(msg.dir, now, entities.get(msg.target)?.pos, msg.ms);
+      if (a && msg.skill !== 'ballenstoss') sound.attack(a);
       if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].icon} ${SKILLS[msg.skill].name}!`);
       return;
     }
@@ -223,6 +238,7 @@ function handle(msg: ServerMessage): void {
       setTimeout(() => {
         t.updateHp(msg.hp, msg.maxHp);
         if (!msg.miss) t.hurt(performance.now());
+        sound.hit(entities.get(msg.src), t, msg.miss, msg.crit, msg.skill);
         const p = project(t.headPosition(camUp));
         const text = msg.miss ? 'Miss' : String(msg.damage);
         // Schaden an der eigenen Figur rot, damit man ihn sofort von eigenen Treffern unterscheidet;
@@ -235,6 +251,7 @@ function handle(msg: ServerMessage): void {
     case 'dead': {
       const e = entities.get(msg.id);
       e?.setDead(true, now);
+      if (e) sound.died(e);
       if (msg.id === target) target = null;
       if (msg.id === myId) {
         target = null;
@@ -624,6 +641,7 @@ function frame(now: number): void {
     // (mit der aktuellen Position, nicht mit dem Startpunkt eines Laufwegs)
     if (!n || !me || Math.max(Math.abs(n.pos.x - me.pos.x), Math.abs(n.pos.y - me.pos.y)) > SHOP_RANGE + 1.5) shop.close();
   }
+  sound.update(now, entities.get(myId)?.pos ?? null, cam.yaw, entities.values());
   for (const e of entities.values()) {
     e.update(now, serverNow, cam.yaw);
     // Namen bei Ziel, Maus und eigener Figur; HP-Balken bei verletzten Puppen und Gegnern, dem Ziel und der eigenen Figur
@@ -653,5 +671,5 @@ net.connect();
 
 // Nur im Entwicklungsmodus: Zugriff für automatische Tests und die Browser-Konsole
 if (import.meta.env.DEV) {
-  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, music, useSkill, get myId() { return myId; }, renderer, scene, THREE };
+  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, music, useSkill, get myId() { return myId; }, renderer, scene, THREE, sound };
 }

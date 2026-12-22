@@ -7,6 +7,14 @@ export class Ambience {
   private ac: AudioContext | null = null;
   private readonly gains = new Map<AmbienceLayer, GainNode>();
   private birdTimer: number | null = null;
+  private dest: AudioNode | null = null;
+
+  /** Gemeinsamen Audio-Ausgang nutzen. */
+  useContext(ac: AudioContext, dest: AudioNode): void {
+    this.ac = ac;
+    this.dest = dest;
+    this.build(ac);
+  }
 
   private ensure(): AudioContext {
     if (!this.ac) {
@@ -36,7 +44,7 @@ export class Ambience {
     for (const l of ['birds', 'stream', 'wind'] as AmbienceLayer[]) {
       const g = ac.createGain();
       g.gain.value = 0;
-      g.connect(ac.destination);
+      g.connect(this.dest ?? ac.destination);
       this.gains.set(l, g);
     }
     // Bach: Rauschen durch einen wandernden Bandpass – plätschert ungleichmäßig
