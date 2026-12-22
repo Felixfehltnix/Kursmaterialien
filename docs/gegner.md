@@ -249,7 +249,11 @@ nicht treffen. Auf der Flucht graben sie sich gern ein.
 | Steinkugler | 13 | 560 | Panzer wie Stein, sehr hohe DEF, langsam | später |
 | **Der Kugelkönig** | 18 | 7 000 | Boss: rollt als riesige Kugel durch die Lichtung, ruft Kugelkäfer, die sich zu Mauern einrollen | Käferwald |
 
-Beute (Entwurf): Moosbällchen, Panzerschale, Wälzerballen, Panzerplatte, Steinplatte, Chitinsplitter;
+Alle acht Arten samt Bossen sind als Figuren fertig (`client/src/figure/beetles.ts`), mit Ballen-
+und Rollangriffen, zerplatzendem Ballen und Kugelmauer in der Vorschau. Wo sie leben, wird später
+festgelegt.
+
+Beute (Entwurf): Moosbällchen, Panzerschale, Wälzerballen, Klette, Panzerplatte, Steinplatte, Chitinsplitter;
 Chitinschild (Schild, auch für Novices) vom Kugelkäfer 0,5 %, Wälzerhelm und Königspanzer von den
 Bossen 3 %; je Art ein Kern (sehr selten). Weitere Käfer (Hornkäfer, Glanzkäfer) werden eigene
 Familien.

@@ -1,10 +1,10 @@
-// Vorschau für die Käfer-Familie (die Kleinen aus dem Moderbruch): Größenvergleich, Werte und Beute,
-// Ausgraben, Kullerkäfer mit Moosbällchen, Kugelkäfer beim Einrollen, jede Art in allen Haltungen und
-// eine Szene im Totholz.
+// Vorschau für die beiden Käferfamilien (Kullerkäfer und Kugelkäfer, je vier Arten mit Boss):
+// Größenvergleich, Werte und Beute, Ausgraben und Wandern unter der Erde, Ballen- und Rollangriffe,
+// die Bosse, jede Art in allen Haltungen und eine Szene im Totholz.
 // Gebaut mit: npm run build:vorschau:kaefer
 
 import { defaultLook } from '../../shared/src/look.js';
-import { KAEFER_KINDS, KAEFER_MONSTERS, buildKaefer, buildMoosball } from './figure/beetles.js';
+import { KAEFER_KINDS, KAEFER_MONSTERS, ballRadius, buildBall, buildBallBurst, buildKaefer, buildMoosball } from './figure/beetles.js';
 import { OX, OY, SH, SW, figureSprite } from './figure/compose.js';
 import { INSECT_MONSTERS } from './figure/insects.js';
 import { MONSTERS, type MonsterAnim, type MonsterDef } from './figure/monsters.js';
@@ -12,19 +12,18 @@ import { type Figure, renderSprite } from './figure/render.js';
 
 // ---------------------------------------------------------------- Werte und Beute (Entwurf)
 
-interface Info { name: string; level: number; hp: string; behaviour: string; area: string; special: string; loot: string; exp: string; size: string; later?: boolean }
+interface Info { name: string; level: number; hp: string; behaviour: string; area: string; special: string; loot: string; exp: string; size: string }
 const INFO: Record<string, Info> = {
   kullerkaefer: { name: 'Kullerkäfer', level: 2, hp: '55', behaviour: 'friedlich, schiebt sein Moosbällchen umher', area: 'Moderbruch, Totholzlichtung', special: 'Lässt bei einem Treffer das Bällchen fallen und flüchtet kurz; holt es danach zurück', loot: 'Moosbällchen 60 % · Chitinsplitter 25 % · Apfel 8 % · Kullerkern 0,01 %', exp: '8 / 6', size: '0,35 m' },
+  mooswaelzer: { name: 'Mooswälzer', level: 8, hp: '260', behaviour: 'greift an, wer ihm zu nahe kommt', area: 'Käferwald (später)', special: 'Ballenstoß: rollt seinen Ballen in gerader Linie auf dich zu, ein Treffer verlangsamt kurz', loot: 'Wälzerballen 50 % · Chitinsplitter 35 % · Moosbällchen 20 % · Wälzerkern 0,01 %', exp: '70 / 48', size: '0,6 m' },
+  dornwaelzer: { name: 'Dornwälzer', level: 13, hp: '520', behaviour: 'greift an', area: 'später', special: 'Klettenballen: rollt einen Ballen voller Dornen; wer getroffen wird, blutet ein paar Sekunden', loot: 'Klette 50 % · Chitinsplitter 35 % · Dornenschild 0,5 % · Dornkern 0,01 %', exp: '170 / 120', size: '0,7 m' },
+  alterwaelzer: { name: 'Der Alte Wälzer', level: 18, hp: '7 000', behaviour: 'Familienboss; greift an, wer ihm zu nahe kommt', area: 'Käferwald, etwa alle 2 Stunden', special: 'Mit Ballen nimmt er weniger Schaden und rollt ihn quer über die Lichtung; bei halber HP zerplatzt der Ballen, Kullerkäfer krabbeln heraus, er wird schneller', loot: 'Wälzerballen 100 % (3–5) · Wälzerhelm 3 % · Uralter Kern 0,5 %', exp: '2 800 / 1 900', size: 'etwa 1,1 m, Ballen 1,3 m' },
   kugelkaefer: { name: 'Kugelkäfer', level: 3, hp: '85', behaviour: 'friedlich, krabbelt bedächtig', area: 'Moderbruch, Totholzlichtung', special: 'Rollt sich bei wenig HP ein (ein paar Sekunden sehr hohe DEF), rollt weg und entrollt sich', loot: 'Panzerschale 55 % · Chitinsplitter 30 % · Chitinschild 0,5 % · Kugelkern 0,01 %', exp: '13 / 9', size: '0,45 m' },
+  panzerkugler: { name: 'Panzerkugler', level: 8, hp: '280', behaviour: 'greift an, wer ihm zu nahe kommt', area: 'Käferwald (später)', special: 'Rollt sich schon bei Treffern kurz ein; Rollangriff: rollt eingerollt auf dich zu und stößt dich um', loot: 'Panzerplatte 50 % · Chitinsplitter 35 % · Chitinschild 0,8 % · Panzerkern 0,01 %', exp: '75 / 52', size: '0,55 m' },
+  steinkugler: { name: 'Steinkugler', level: 13, hp: '560', behaviour: 'friedlich, sehr langsam', area: 'später', special: 'Panzer wie Stein: sehr hohe DEF; rollt eingerollt in langen Bahnen und überrollt alles im Weg', loot: 'Steinplatte 50 % · Chitinsplitter 35 % · Steinschild 0,5 % · Steinkern 0,01 %', exp: '180 / 130', size: '0,65 m' },
+  kugelkoenig: { name: 'Der Kugelkönig', level: 18, hp: '7 000', behaviour: 'Familienboss; greift an, wer ihm zu nahe kommt', area: 'Käferwald, etwa alle 2 Stunden', special: 'Rollt als riesige Kugel durch die Lichtung; ruft Kugelkäfer, die sich zu einer Mauer einrollen; zerbricht man die Mauer nicht, rollt er hindurch', loot: 'Panzerplatte 100 % (3–5) · Königspanzer 3 % · Königskern 0,5 %', exp: '2 800 / 1 900', size: 'etwa 1,1 m' },
 };
-const LATER: [string, number, string, string, string][] = [
-  ['Mooswälzer', 8, 'greift an; rollt seinen großen Ballen auf dich zu, verlangsamt', 'Wälzerballen', 'Kuller'],
-  ['Dornwälzer', 13, 'Ballen voller Dornen und Kletten; wer getroffen wird, blutet kurz', 'Klettenballen', 'Kuller'],
-  ['Der Alte Wälzer', 18, 'Familienboss: Riesenballen, der bei halber HP zerplatzt – Kullerkäfer krabbeln heraus', 'Wälzerhelm 3 %', 'Kuller'],
-  ['Panzerkugler', 8, 'rollt sich schon bei Treffern ein; rollt als Angriff auf dich zu', 'Panzerplatte', 'Kugel'],
-  ['Steinkugler', 13, 'Panzer wie Stein, rollt Hänge hinab; sehr hohe DEF, langsam', 'Steinplatte · Chitinschild 1 %', 'Kugel'],
-  ['Der Kugelkönig', 18, 'Familienboss: rollt als riesige Kugel durch die Lichtung, ruft Kugelkäfer, die sich zu Mauern einrollen', 'Königspanzer 3 %', 'Kugel'],
-];
+const FAMILY: Record<string, string> = { kullerkaefer: 'Kuller', mooswaelzer: 'Kuller', dornwaelzer: 'Kuller', alterwaelzer: 'Kuller', kugelkaefer: 'Kugel', panzerkugler: 'Kugel', steinkugler: 'Kugel', kugelkoenig: 'Kugel' };
 const ORDER = Object.keys(INFO);
 let key = 'kullerkaefer';
 
@@ -32,11 +31,11 @@ let key = 'kullerkaefer';
 
 const DEFS: Record<string, MonsterDef> = { ...KAEFER_MONSTERS, glibber: MONSTERS.glibber, stachelraupe: INSECT_MONSTERS.stachelraupe };
 const cache = new Map<string, HTMLCanvasElement>();
-function cached(ck: string, make: () => Figure, dir8: number): HTMLCanvasElement {
+function cached(ck: string, make: () => Figure, dir8: number, size?: MonsterDef['size']): HTMLCanvasElement {
   let c = cache.get(ck);
   if (c) return c;
   const i = ((dir8 % 8) + 8) % 8, view = i <= 4 ? i : 8 - i, mirror = i > 4;
-  const base = renderSprite(make(), view, {});
+  const base = renderSprite(make(), view, size ?? {});
   c = document.createElement('canvas');
   c.width = base.width;
   c.height = base.height;
@@ -50,7 +49,20 @@ function cached(ck: string, make: () => Figure, dir8: number): HTMLCanvasElement
   cache.set(ck, c);
   return c;
 }
-const sprite = (id: string, anim: MonsterAnim, f: number, dir8: number): HTMLCanvasElement => cached(`${id}|${anim}|${f}|${dir8}`, () => DEFS[id].build(anim, f), dir8);
+const sprite = (id: string, anim: MonsterAnim, f: number, dir8: number): HTMLCanvasElement => cached(`${id}|${anim}|${f}|${dir8}`, () => DEFS[id].build(anim, f), dir8, DEFS[id].size);
+/** Fußpunkt eines Bildes (Bosse haben ein größeres Bild). */
+const footOf = (id: string): [number, number] => {
+  const z = DEFS[id]?.size;
+  return z ? [z.originX, z.h - (SH - OY)] : [OX, OY];
+};
+const BIG = KAEFER_MONSTERS.alterwaelzer.size;
+/** Beliebige Art mit Ballen schiebt (Ballen dreht sich mit), ohne Ballen, eingerollt, im Boden. */
+const push = (id: string, f: number, d: number): HTMLCanvasElement => cached(`push|${id}|${f}|${d}`, () => buildKaefer(KAEFER_KINDS[id], 'move', f, { ballSpin: f * 0.9 }), d, DEFS[id].size);
+const bare = (id: string, anim: MonsterAnim, f: number, d: number): HTMLCanvasElement => cached(`bare|${id}|${anim}|${f}|${d}`, () => buildKaefer(KAEFER_KINDS[id], anim, f, { ball: false }), d, DEFS[id].size);
+const curlOf = (id: string, c: number, spin: number, d: number): HTMLCanvasElement => cached(`curlof|${id}|${c}|${spin}|${d}`, () => buildKaefer(KAEFER_KINDS[id], 'idle', 0, { curl: c, rollSpin: spin * 0.7 }), d, DEFS[id].size);
+/** Rollender Ballen einer Art (Angriff). */
+const rollBall = (id: string, s: number): HTMLCanvasElement => cached(`rb|${id}|${s}`, () => buildBall(KAEFER_KINDS[id].ballStyle ?? 'moss', ballRadius(KAEFER_KINDS[id]), s * 0.8), 2, DEFS[id].size);
+const burst = (t: number): HTMLCanvasElement => cached(`burst|${t}`, () => buildBallBurst(ballRadius(KAEFER_KINDS.alterwaelzer), t), 2, BIG);
 const kullerK = KAEFER_KINDS.kullerkaefer, kugelK = KAEFER_KINDS.kugelkaefer;
 /** Kullerkäfer ohne Bällchen (nach dem Fallenlassen). */
 const kullerBare = (anim: MonsterAnim, f: number, d: number): HTMLCanvasElement => cached(`kb|${anim}|${f}|${d}`, () => buildKaefer(kullerK, anim, f, { ball: false }), d);
@@ -77,7 +89,7 @@ function shadow(g: CanvasRenderingContext2D, x: number, y: number, rx: number, a
     g.fillRect(Math.round(x) - w, Math.round(y) + dy, w * 2, 1);
   }
 }
-const shadowSize = (id: string): number => (id === 'kugelkaefer' ? 12 : id === 'kullerkaefer' ? 10 : id === 'glibber' ? 12 : 9);
+const shadowSize = (id: string): number => (KAEFER_KINDS[id] ? Math.round(KAEFER_KINDS[id].scale * 6.6 + (KAEFER_KINDS[id].ballR ?? 0) * 2) : id === 'glibber' ? 12 : 9);
 
 /** Waldboden: dunkles Moos, Laub und Erde. */
 function makeGround(w: number, h: number, seed = 7): HTMLCanvasElement {
@@ -99,10 +111,15 @@ function makeGround(w: number, h: number, seed = 7): HTMLCanvasElement {
 
 // ---------------------------------------------------------------- Einzelansicht
 
-const VB = { w: SW, h: 64, top: SH - 64 };
+/** Ausschnitt der Einzelansicht: klein für die Familie, groß für die Bosse. */
+const vbOf = (id: string): { w: number; h: number; top: number } => {
+  const z = DEFS[id].size;
+  return z ? { w: z.w, h: z.h - 10, top: 0 } : { w: SW, h: 64, top: SH - 64 };
+};
 function makeCells(rowId: string, names: string[], sub?: (i: number) => string): HTMLCanvasElement[] {
   const row = document.getElementById(rowId)!;
   row.innerHTML = '';
+  const VB = vbOf(key);
   return names.map((n, i) => {
     const cell = document.createElement('div');
     cell.className = 'cell';
@@ -110,6 +127,7 @@ function makeCells(rowId: string, names: string[], sub?: (i: number) => string):
     c.width = VB.w;
     c.height = VB.h;
     c.style.maxWidth = `${VB.w * 3}px`;
+    c.style.aspectRatio = `${VB.w} / ${VB.h}`;
     c.setAttribute('aria-label', n);
     const s = document.createElement('span');
     s.textContent = n;
@@ -126,7 +144,8 @@ function makeCells(rowId: string, names: string[], sub?: (i: number) => string):
 function drawCell(c: HTMLCanvasElement, img: HTMLCanvasElement, id = key, alpha = 1): void {
   const g = c.getContext('2d')!;
   g.clearRect(0, 0, c.width, c.height);
-  shadow(g, OX, OY - VB.top, shadowSize(id), 0.32 * alpha);
+  const VB = vbOf(id), [fx, fy] = footOf(id);
+  shadow(g, fx, fy - VB.top, shadowSize(id), 0.32 * alpha);
   g.globalAlpha = alpha;
   g.drawImage(img, 0, -VB.top);
   g.globalAlpha = 1;
@@ -166,9 +185,8 @@ document.getElementById('table')!.innerHTML =
   '<thead><tr><th>Art</th><th>Lvl</th><th>HP</th><th>Verhalten</th><th>Gebiet</th><th>Besonderheit</th><th>Beute (Entwurf)</th><th>EXP</th></tr></thead><tbody>' +
   ORDER.map((id) => {
     const i = INFO[id];
-    return `<tr><td><b>${i.name}</b></td><td>${i.level}</td><td>${i.hp}</td><td>${i.behaviour}</td><td>${i.area}</td><td>${i.special}</td><td>${i.loot}</td><td>${i.exp}</td></tr>`;
+    return `<tr><td><b>${i.name}</b><br><small>${FAMILY[id]}käfer-Familie</small></td><td>${i.level}</td><td>${i.hp}</td><td>${i.behaviour}</td><td>${i.area}</td><td>${i.special}</td><td>${i.loot}</td><td>${i.exp}</td></tr>`;
   }).join('') +
-  LATER.map(([n, l, b, loot, fam]) => `<tr class="later"><td>${n} <small>(${fam}käfer-Familie)</small></td><td>${l}</td><td>–</td><td>${b}</td><td>Käferwald (später)</td><td>–</td><td>${loot}</td><td>–</td></tr>`).join('') +
   '</tbody>';
 
 // ---------------------------------------------------------------- Abläufe als Bildreihe und Schleife
@@ -321,12 +339,121 @@ const drawCurl = loop('curl-anim', 200, 76, (g, t) => {
   else put(g, sprite('kugelkaefer', 'idle', frameAt('kugelkaefer', 'idle', t), 2), 140, y, 9);
 });
 
+// ---------------------------------------------------------------- Angriffe der Großen und die Bosse
+
+/** Blutstropfen (Dornwälzer): kleine rote Pünktchen über einer Figur. */
+function bleed(g: CanvasRenderingContext2D, x: number, y: number, t: number): void {
+  for (let i = 0; i < 5; i++) {
+    const k = ((t / 700 + i * 0.23) % 1);
+    g.globalAlpha = 1 - k;
+    g.fillStyle = i % 2 ? '#b8322c' : '#e0564a';
+    g.fillRect(Math.round(x - 6 + i * 3), Math.round(y - 30 + k * 14), 2, 2);
+  }
+  g.globalAlpha = 1;
+}
+const playerAt = (g: CanvasRenderingContext2D, x: number, y: number, hit = false): void => {
+  shadow(g, x, y, 11);
+  // getroffen: kurz zurückgestoßen und rot aufblitzend
+  const dx = hit ? 3 : 0;
+  g.drawImage(figureSprite({ ...defaultLook('m'), weapon: 'club' }, 'idle', 0, 6), Math.round(x - OX + dx), Math.round(y - OY));
+  if (hit) {
+    g.fillStyle = '#fff3c4';
+    g.fillRect(Math.round(x - 8), Math.round(y - 34), 3, 3);
+  }
+};
+strip('ballatk', [
+  ['Mooswälzer', 'Lvl 8, wälzt seinen Ballen', (g) => at(g, push('mooswaelzer', 1, 2), OX - 10, 14)],
+  ['Ballenstoß', 'der Ballen rollt los', (g) => { at(g, bare('mooswaelzer', 'attack', 2, 2), OX - 22, 13); at(g, rollBall('mooswaelzer', 2), OX + 20, 10); }],
+  ['Dornwälzer', 'Lvl 13, Klettenballen', (g) => at(g, push('dornwaelzer', 1, 2), OX - 12, 16)],
+  ['Klettenballen', 'Treffer: Bluten', (g) => { at(g, rollBall('dornwaelzer', 3), OX + 6, 11); bleed(g, OX + 6, 60, 300); }],
+]);
+strip('rollatk', [
+  ['Panzerkugler', 'Lvl 8, dicke Platten', (g) => at(g, sprite('panzerkugler', 'idle', 0, 1), OX, 14)],
+  ['Einrollen', 'schon bei Treffern', (g) => at(g, curlOf('panzerkugler', 1, 0, 2), OX, 12)],
+  ['Rollangriff', 'rollt auf dich zu', (g) => at(g, curlOf('panzerkugler', 1, 3, 2), OX, 12)],
+  ['Steinkugler', 'Lvl 13, Panzer wie Stein', (g) => at(g, sprite('steinkugler', 'idle', 0, 1), OX, 16)],
+  ['Steinkugel', 'überrollt alles', (g) => at(g, curlOf('steinkugler', 1, 2, 2), OX, 14)],
+]);
+
+const drawBallAtk = loop('ballatk-anim', 240, 110, (g, t) => {
+  // Mooswälzer stößt den Ballen auf die Figur, holt ihn zurück; dann der Dornwälzer mit Bluten
+  const [ph, k] = phase(t, [1400, 900, 1100, 1400, 900, 1400]);
+  const y = 100, px = 200;
+  const id = ph < 3 ? 'mooswaelzer' : 'dornwaelzer', q = ph % 3;
+  const hit = q === 1 && k > 0.8 || q === 2 && k < 0.3;
+  playerAt(g, px, y, hit);
+  if (q === 0) put(g, push(id, frameAt(id, 'move', t), 2), 30 + k * 50, y, shadowSize(id));
+  else if (q === 1) {
+    put(g, bare(id, 'attack', Math.min(3, Math.floor(k * 5)), 2), 70, y, shadowSize(id) - 4);
+    put(g, rollBall(id, Math.floor(k * 10)), 102 + k * 80, y, 9);
+  } else {
+    put(g, bare(id, 'move', frameAt(id, 'move', t), 2), 70 + k * 80, y, shadowSize(id) - 4);
+    put(g, rollBall(id, 0), 182, y, 9);
+  }
+  if (id === 'dornwaelzer' && (q === 2 || (q === 1 && k > 0.8))) bleed(g, px, y, t);
+});
+
+const drawRollAtk = loop('rollatk-anim', 240, 110, (g, t) => {
+  const [ph, k] = phase(t, [1200, 500, 1300, 700, 1200]);
+  const y = 100, px = 200;
+  playerAt(g, px, y, ph === 2 && k > 0.85 || ph === 3 && k < 0.4);
+  if (ph === 0) put(g, sprite('panzerkugler', 'move', frameAt('panzerkugler', 'move', t), 2), 30 + k * 30, y, 13);
+  else if (ph === 1) put(g, curlOf('panzerkugler', Math.round(k * 10) / 10, 0, 2), 60, y, 13);
+  else if (ph === 2) put(g, curlOf('panzerkugler', 1, Math.floor(k * 14), 2), 60 + k * 118, y, 12);
+  else if (ph === 3) put(g, curlOf('panzerkugler', Math.round((1 - k) * 10) / 10, 0, 6), 170 - k * 6, y, 13);
+  else put(g, sprite('panzerkugler', 'idle', frameAt('panzerkugler', 'idle', t), 2), 164, y, 13);
+});
+
+strip('bosskuller', [
+  ['Der Alte Wälzer', 'Phase 1, mit Riesenballen', (g) => g.drawImage(sprite('alterwaelzer', 'idle', 0, 1), -32, -80)],
+  ['Ballen zerplatzt', 'bei halber HP', (g) => g.drawImage(burst(0.5), -32, -80)],
+  ['Phase 2', 'ohne Ballen, schneller', (g) => g.drawImage(bare('alterwaelzer', 'idle', 0, 1), -32, -80)],
+]);
+strip('bosskugel', [
+  ['Der Kugelkönig', 'mit Zackenkrone', (g) => g.drawImage(sprite('kugelkoenig', 'idle', 0, 1), -32, -80)],
+  ['Riesenkugel', 'rollt durch die Lichtung', (g) => g.drawImage(curlOf('kugelkoenig', 1, 2, 2), -32, -80)],
+  ['Kugelmauer', 'gerufene Kugelkäfer', (g) => { for (const x of [16, 40, 64, 88]) at(g, curlOf('kugelkaefer', 1, 0, 1), x, 10); }],
+]);
+
+const drawBossKuller = loop('bosskuller-anim', 300, 150, (g, t) => {
+  // schiebt den Riesenballen, Ballen zerplatzt, Kullerkäfer krabbeln heraus, Phase 2
+  const [ph, k] = phase(t, [2600, 1300, 2400]);
+  const y = 135, [fx, fy] = footOf('alterwaelzer');
+  const boss = (img: HTMLCanvasElement, x: number): void => {
+    shadow(g, x, y, shadowSize('alterwaelzer'));
+    g.drawImage(img, Math.round(x - fx), Math.round(y - fy));
+  };
+  if (ph === 0) boss(push('alterwaelzer', frameAt('alterwaelzer', 'move', t), 2), 70 + k * 40);
+  else if (ph === 1) {
+    boss(bare('alterwaelzer', 'idle', 0, 2), 110);
+    g.drawImage(burst(Math.round(k * 10) / 10), Math.round(110 + 62 - fx), Math.round(y - fy));
+  } else {
+    boss(bare('alterwaelzer', 'move', frameAt('alterwaelzer', 'move', t * 1.4), 2), 110 + k * 30);
+    [[180, 120], [210, 140], [240, 128]].forEach(([x, yy], i) => put(g, bare('kullerkaefer', 'move', frameAt('kullerkaefer', 'move', t + i * 120), 2), x + k * 30, yy, 10));
+  }
+});
+
+const drawBossKugel = loop('bosskugel-anim', 300, 150, (g, t) => {
+  const [ph, k] = phase(t, [1800, 2600, 2200]);
+  const y = 130, [fx, fy] = footOf('kugelkoenig');
+  const boss = (img: HTMLCanvasElement, x: number): void => {
+    shadow(g, x, y, shadowSize('kugelkoenig'));
+    g.drawImage(img, Math.round(x - fx), Math.round(y - fy));
+  };
+  // Kugelkäfer rollen sich zur Mauer ein
+  const wall = ph >= 1;
+  if (wall) for (const [x, yy] of [[220, 96], [224, 116], [228, 136]]) put(g, curlOf('kugelkaefer', ph === 1 ? Math.min(1, k * 3) : 1, 0, 6), x, yy, 10);
+  if (ph === 0) boss(sprite('kugelkoenig', 'idle', frameAt('kugelkoenig', 'idle', t), 2), 80);
+  else if (ph === 1) boss(curlOf('kugelkoenig', Math.min(1, k * 2), 0, 2), 80);
+  else boss(curlOf('kugelkoenig', 1, Math.floor(k * 16), 2), 80 + k * 100);
+});
+
 // ---------------------------------------------------------------- Familienbild und Szene
 
 const novice = figureSprite({ ...defaultLook('m'), weapon: 'club' }, 'idle', 0, 0);
 const family = document.getElementById('family') as HTMLCanvasElement;
-family.width = 400;
-family.height = 110;
+family.width = 560;
+family.height = 262;
 const fg = family.getContext('2d')!;
 const familyGround = makeGround(family.width, family.height, 3);
 const scene = document.getElementById('scene') as HTMLCanvasElement;
@@ -360,9 +487,9 @@ function stump(g: CanvasRenderingContext2D, x: number, y: number): void {
 const t0 = performance.now();
 function frame(now: number): void {
   const t = reduce ? 0 : Math.max(0, now - t0);
-  if (key === 'kullerkaefer') {
+  if (KAEFER_KINDS[key].ball) {
     idle.forEach((c, v) => drawCell(c, sprite(key, 'idle', frameAt(key, 'idle', t), v)));
-    move.forEach((c, v) => drawCell(c, kullerPush(frameAt(key, 'move', t), v)));
+    move.forEach((c, v) => drawCell(c, push(key, frameAt(key, 'move', t), v)));
   } else {
     idle.forEach((c, v) => drawCell(c, sprite(key, 'idle', frameAt(key, 'idle', t), v)));
     move.forEach((c, v) => drawCell(c, sprite(key, 'move', frameAt(key, 'move', t), v)));
@@ -373,28 +500,29 @@ function frame(now: number): void {
   drawTunnel(t);
   drawDrop(t);
   drawCurl(t);
+  drawBallAtk(t);
+  drawRollAtk(t);
+  drawBossKuller(t);
+  drawBossKugel(t);
 
-  // Familie im Größenvergleich
+  // Beide Familien im Größenvergleich, je eine Reihe
   fg.imageSmoothingEnabled = false;
   fg.drawImage(familyGround, 0, 0);
-  const gy = 100;
-  let x = 26;
-  shadow(fg, x, gy, 11);
-  fg.drawImage(novice, x - OX, gy - OY);
-  x += 34;
-  const line: [string, number, () => HTMLCanvasElement][] = [
-    ['glibber', 34, () => sprite('glibber', 'idle', 0, 0)],
-    ['stachelraupe', 52, () => sprite('stachelraupe', 'idle', frameAt('stachelraupe', 'idle', t), 1)],
-    ['kullerkaefer', 52, () => sprite('kullerkaefer', 'idle', frameAt('kullerkaefer', 'idle', t + 300), 1)],
-    ['kugelkaefer', 52, () => sprite('kugelkaefer', 'idle', frameAt('kugelkaefer', 'idle', t + 700), 1)],
-    ['kugelkaefer', 40, () => curlImg(1, 0, 1)],
-  ];
-  for (const [id, w, img] of line) {
-    x += w / 2;
-    shadow(fg, x, gy, shadowSize(id));
-    fg.drawImage(img(), Math.round(x - OX), Math.round(gy - OY));
-    x += w / 2 + 8;
-  }
+  const rows: [number, string[]][] = [[118, ['kullerkaefer', 'mooswaelzer', 'dornwaelzer', 'alterwaelzer']], [250, ['kugelkaefer', 'panzerkugler', 'steinkugler', 'kugelkoenig']]];
+  const widths: Record<string, number> = { kullerkaefer: 40, mooswaelzer: 66, dornwaelzer: 76, alterwaelzer: 130, kugelkaefer: 40, panzerkugler: 50, steinkugler: 58, kugelkoenig: 90 };
+  rows.forEach(([gy, ids], r) => {
+    let x = 26;
+    shadow(fg, x, gy, 11);
+    fg.drawImage(novice, x - OX, gy - OY);
+    x += 30;
+    for (const id of ids) {
+      x += widths[id] / 2;
+      const [fx, fy] = footOf(id);
+      shadow(fg, x, gy, shadowSize(id));
+      fg.drawImage(sprite(id, 'idle', frameAt(id, 'idle', t + x * 11 + r * 500), 1), Math.round(x - fx), Math.round(gy - fy));
+      x += widths[id] / 2 + 14;
+    }
+  });
 
   // Spielszene auf der Totholzlichtung
   const lw = Math.max(160, Math.floor(scene.clientWidth / 2)), lh = Math.max(140, Math.floor(scene.clientHeight / 2));

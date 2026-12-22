@@ -166,6 +166,8 @@ export function renderSprite(fig: Figure, view: number, opts: RenderOpts = {}): 
         }
       }
     } else {
+      // flache Ellipsoide (eine Achse ~0) würden durch null teilen und das Bild schwärzen
+      if (Math.min(P.R[0], P.R[1], P.R[2]) < 0.05) continue;
       const v = rot(P.c), R = P.R, rm = Math.max(R[0], R[1], R[2]) * Z, cx = OXL + v[0] * Z, cy = OYZ - v[1] * Z;
       // Lage des Ellipsoids: erst um die Längsachse (z) gerollt, dann um die Hochachse gedreht
       const yaw = P.yaw ?? 0, roll = P.roll ?? 0;

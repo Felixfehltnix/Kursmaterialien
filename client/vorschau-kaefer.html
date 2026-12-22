@@ -62,6 +62,7 @@
       .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
       tr.later td { color: var(--muted); }
       .cell canvas { aspect-ratio: 96 / 64; }
+      .meta.boss .cell { width: 200px; } .meta.boss .cell canvas { width: 200px; aspect-ratio: 96 / 70; }
     </style>
   </head>
   <body>
@@ -69,8 +70,8 @@
       <h1>Vorschau: Kullerkäfer und Kugelkäfer</h1>
       <p class="muted">Zwei Käferfamilien, deren Kleinste im Moderbruch leben: die Kullerkäfer, die Moosbällchen rollen, und die Kugelkäfer, die sich bei Gefahr einrollen. Jede Familie hat ihre eigenen Weiterentwicklungen. Gerendert mit dem echten Spielcode. Alle Käfer teilen Körperbau und Bewegungen – sechs Beine, Halsschild, Deckflügel –, Farbe, Größe und Panzer unterscheiden sie.</p>
       <h2>Im Größenvergleich</h2>
-      <p class="muted">Von links: Novice, Glibber und Stachelraupe zum Vergleich, dann Kullerkäfer mit Bällchen, Kugelkäfer und Kugelkäfer eingerollt. Doppelt vergrößert.</p>
-      <canvas id="family" aria-label="Kullerkäfer und Kugelkäfer neben Novice, Glibber und Stachelraupe"></canvas>
+      <p class="muted">Oben die Kullerkäfer-Familie, unten die Kugelkäfer-Familie, jeweils mit Novice zum Vergleich und dem Boss am Ende. Doppelt vergrößert.</p>
+      <canvas id="family" aria-label="Beide Käferfamilien nebeneinander mit Novice zum Größenvergleich"></canvas>
       <div class="tablewrap"><table id="table"></table></div>
       <h2>Erscheinen: Ausgraben</h2>
       <p class="muted">Glibber fließen aus einer Pfütze zusammen – Käfer graben sich aus dem Boden: Die Erde wölbt sich, der Käfer krabbelt heraus und schüttelt die Krumen ab.</p>
@@ -88,6 +89,22 @@
       <p class="muted">Bei wenig HP rollt sich der Kugelkäfer zur Kugel ein: ein paar Sekunden lang sehr hohe Verteidigung. Dann rollt er ein Stück weg und entrollt sich wieder.</p>
       <div class="meta" id="curl"></div>
       <canvas class="loop" id="curl-anim" aria-label="Kugelkäfer rollt sich ein, rollt davon und entrollt sich"></canvas>
+      <h2>Kullerkäfer-Familie: Ballenangriffe</h2>
+      <p class="muted">Die Großen der Familie greifen mit ihrem Ballen an: Der Mooswälzer stößt ihn in gerader Linie auf dich zu (ein Treffer verlangsamt kurz) und holt ihn sich zurück. Der Dornwälzer rollt einen Ballen aus Kletten und Dornen – wer getroffen wird, blutet ein paar Sekunden.</p>
+      <div class="meta" id="ballatk"></div>
+      <canvas class="loop" id="ballatk-anim" aria-label="Mooswälzer und Dornwälzer stoßen ihre Ballen auf eine Figur"></canvas>
+      <h2>Kugelkäfer-Familie: Rollangriffe</h2>
+      <p class="muted">Der Panzerkugler rollt sich schon bei Treffern kurz ein und rollt eingerollt auf dich zu. Der Steinkugler hat einen Panzer wie Stein und überrollt in langen Bahnen alles, was im Weg steht.</p>
+      <div class="meta" id="rollatk"></div>
+      <canvas class="loop" id="rollatk-anim" aria-label="Panzerkugler rollt sich ein und rollt auf eine Figur zu"></canvas>
+      <h2>Boss der Kullerkäfer: Der Alte Wälzer</h2>
+      <p class="muted">Uralt, mit Flechten und kleinen Pilzen auf dem Panzer und einem riesigen Ballen, in dem Blüten und Pilze wachsen. Solange er den Ballen hat, nimmt er weniger Schaden und rollt ihn quer über die Lichtung. Bei halber HP zerplatzt der Ballen, Kullerkäfer krabbeln heraus, und der Alte wird schneller.</p>
+      <div class="meta boss" id="bosskuller"></div>
+      <canvas class="loop" id="bosskuller-anim" aria-label="Der Alte Wälzer schiebt seinen Riesenballen, der Ballen zerplatzt, Kullerkäfer krabbeln heraus"></canvas>
+      <h2>Boss der Kugelkäfer: Der Kugelkönig</h2>
+      <p class="muted">Bronzegrüne Platten mit goldenen Kanten und eine Zackenkrone auf dem Halsschild. Er rollt als riesige Kugel durch die Lichtung und ruft Kugelkäfer, die sich zu einer Mauer einrollen – wer die Mauer nicht zerbricht, wird von ihm überrollt.</p>
+      <div class="meta boss" id="bosskugel"></div>
+      <canvas class="loop" id="bosskugel-anim" aria-label="Der Kugelkönig ruft Kugelkäfer als Mauer und rollt als Riesenkugel"></canvas>
       <h2>Einzeln ansehen</h2>
       <div class="controls"><div class="group" id="kinds"><span>Art</span></div></div>
       <div class="facts" id="facts"></div>
