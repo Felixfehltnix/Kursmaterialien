@@ -114,9 +114,13 @@ const RECIPES = {
     hiss(c, { f0: 3200, q: 6, at: 0.03, vol: 0.12, decay: 0.05 }); // Splittern
   },
   hitFist: (c: Ctx) => thud(c, 140, 0.45),
-  /** kritischer Treffer: heller Glanz obendrauf */
+  /** kritischer Treffer: krachender Einschlag obendrauf – tiefer Bums, berstendes Knacken, Nachknirschen */
   crit: (c: Ctx) => {
-    for (const [f, at] of [[1568, 0], [2093, 0.04], [2637, 0.08]] as const) tone(c, { type: 'triangle', f0: f, at, vol: 0.135, decay: 0.18 });
+    tone(c, { f0: 95, f1: 38, vol: 0.341, attack: 0.003, decay: 0.28 }); // Bums
+    hiss(c, { type: 'lowpass', f0: 3500, f1: 400, vol: 0.31, attack: 0.002, decay: 0.16 }); // Krach
+    hiss(c, { f0: 2400, q: 1.2, vol: 0.217, decay: 0.05 }); // Knacken
+    hiss(c, { f0: 1600, q: 1.5, at: 0.035, vol: 0.174, decay: 0.06 });
+    for (let i = 0; i < 4; i++) hiss(c, { f0: 900 + c.r() * 1500, q: 3, at: 0.07 + i * 0.03 + c.r() * 0.015, vol: 0.074, decay: 0.03 }); // Nachknirschen
   },
   miss: (c: Ctx) => swish(c, 1800, 900, 0.18, 0.18),
 

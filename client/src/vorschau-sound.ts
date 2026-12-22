@@ -24,7 +24,7 @@ const GROUPS: [string, string, [SfxName, string, string][]][] = [
     ['hitMace', 'Streitkolben', 'Eisen mit Wumms'],
     ['hitAxe', 'Beil', 'Hacken und Splittern'],
     ['hitFist', 'Faust', 'Faustschlag'],
-    ['crit', 'Kritisch', 'Glanz obendrauf'],
+    ['crit', 'Kritisch', 'krachender Einschlag'],
     ['miss', 'Verfehlt', 'Luftzug ins Leere'],
   ]],
   ['Glibber', 'Weich, glitschig, ein bisschen albern.', [
@@ -73,7 +73,7 @@ const COMBOS: [string, string, () => void][] = [
   ['Dolch: drei schnelle Stiche', 'Schwung und Treffer, mehrmals', () => [0, 0.32, 0.64].forEach((d) => { sfx.play('swingDagger', { delay: d }); sfx.play('hitDagger', { delay: d + 0.1 }); })],
   ['Schwert gegen Glibber', 'Klinge, Glibber getroffen', () => { sfx.play('swingSword'); sfx.play('hitSword', { delay: 0.16 }); sfx.play('glibberHurt', { delay: 0.2 }); }],
   ['Keule gegen Käfer', 'Holz auf Panzer', () => { sfx.play('swingClub'); sfx.play('hitClub', { delay: 0.18 }); sfx.play('kaeferHurt', { delay: 0.2 }); }],
-  ['Streitkolben, kritisch', 'Wumms mit Glanz', () => { sfx.play('swingMace'); sfx.play('hitMace', { delay: 0.22 }); sfx.play('crit', { delay: 0.24 }); }],
+  ['Streitkolben, kritisch', 'Wumms mit Krachen', () => { sfx.play('swingMace'); sfx.play('hitMace', { delay: 0.22 }); sfx.play('crit', { delay: 0.24 }); }],
   ['Beil, daneben, dann Treffer', 'Luftzug, dann Hieb', () => { sfx.play('swingAxe'); sfx.play('miss', { delay: 0.12 }); sfx.play('swingAxe', { delay: 0.6 }); sfx.play('hitAxe', { delay: 0.78 }); }],
   ['Glibber hüpft vorbei', 'dreimal hüpfen, links nach rechts', () => [0, 0.55, 1.1].forEach((d, i) => sfx.play('glibberHop', { delay: d, pan: -0.7 + i * 0.7, vol: 0.7 + i * 0.15 }))],
   ['Käfer gräbt sich aus und krabbelt los', '', () => { sfx.play('kaeferDig'); [0.9, 1.1, 1.3, 1.5].forEach((d) => sfx.play('kaeferWalk', { delay: d })); }],
