@@ -95,7 +95,7 @@ export class Hud {
       const can = v < STAT_MAX && s.statPoints >= cost;
       const l = STAT_LABELS[k];
       return `<div class="stat-row" title="${l.name}: ${l.hint}">
-        <span class="stat-key">${l.short}</span><span class="stat-val">${v}</span>
+        <span class="stat-key">${l.short}</span><span class="stat-val">${v}${s.bonus?.[k] ? ` <small class="stat-bonus">+${s.bonus[k]}</small>` : ''}</span>
         <button type="button" data-stat="${k}" ${can ? '' : 'disabled'} aria-label="${l.name} erhöhen">+</button>
         <span class="stat-cost">${v < STAT_MAX ? cost : '–'}</span></div>`;
     }).join('');

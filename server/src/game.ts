@@ -686,7 +686,7 @@ export class Game {
     if (jobExpToNext('Novice', p.jobLevel) === 0) p.jobExp = 0;
     if (baseUp) {
       // Neues Level: Werte neu berechnen und vollständig erholen
-      p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: e.look?.weapon });
+      p.derived = this.deriveFor(e, p);
       e.maxHp = p.derived.maxHp;
       e.hp = e.maxHp;
       p.sp = p.derived.maxSp;
@@ -1175,6 +1175,24 @@ export class Game {
   }
 
   /** Ausrüstung auf Werte und Aussehen übertragen. */
+  /** Werte-Boni und feste Max-HP aus allem, was angelegt ist */
+  private gearBonus(p: PlayerData): { bonus: Partial<Stats>; maxHp: number } {
+    const bonus: Partial<Stats> = {};
+    let maxHp = 0;
+    for (const i of Object.values(p.equipment)) {
+      const d = i ? ITEMS[i.itemId] : undefined;
+      if (!d) continue;
+      maxHp += d.maxHp ?? 0;
+      for (const [k, v] of Object.entries(d.bonus ?? {}) as [StatKey, number][]) bonus[k] = (bonus[k] ?? 0) + v;
+    }
+    return { bonus, maxHp };
+  }
+
+  private deriveFor(e: Entity, p: PlayerData): Derived {
+    const g = this.gearBonus(p);
+    return derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: e.look?.weapon, bonus: g.bonus, maxHpBonus: g.maxHp });
+  }
+
   private applyGear(e: Entity, announce = true): void {
     const p = e.player!;
     const eq = p.equipment;
@@ -1194,7 +1212,7 @@ export class Game {
     });
     const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 1;
     const spRatio = p.derived.maxSp > 0 ? p.sp / p.derived.maxSp : 1;
-    p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: e.look?.weapon });
+    p.derived = this.deriveFor(e, p);
     e.maxHp = p.derived.maxHp;
     e.hp = Math.max(1, Math.round(e.maxHp * hpRatio));
     p.sp = Math.round(p.derived.maxSp * spRatio);
@@ -1565,7 +1583,7 @@ export class Game {
     p.statPoints -= cost;
     const hpRatio = e.hp / e.maxHp;
     const spRatio = p.sp / p.derived.maxSp;
-    p.derived = derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: e.look?.weapon });
+    p.derived = this.deriveFor(e, p);
     e.maxHp = p.derived.maxHp;
     e.hp = Math.round(e.maxHp * hpRatio);
     p.sp = Math.round(p.derived.maxSp * spRatio);
@@ -1609,6 +1627,7 @@ export class Game {
       sp: p.sp,
       maxSp: p.derived.maxSp,
       stats: { ...p.stats },
+      bonus: this.gearBonus(p).bonus,
       statPoints: p.statPoints,
       derived: { ...p.derived },
       sitting: e.sitting,

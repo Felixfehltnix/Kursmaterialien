@@ -2,7 +2,7 @@
 // Taschen → Ausrüstungsplatz: anlegen · Ausrüstung → Taschen: ablegen · in die Welt: auf den Boden werfen.
 // Doppelklick: anlegen, ablegen oder benutzen.
 
-import { type EquipSlot, ITEMS, type InvItem, SLOT_LABELS, type SelfState, isTwoHanded, slotsFor } from '../../shared/src/index.js';
+import { type EquipSlot, ITEMS, type InvItem, SLOT_LABELS, STAT_LABELS, type SelfState, type StatKey, isTwoHanded, slotsFor } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
 import { coinCanvas, gambilaAmount } from './gambila.js';
 import { DRAG } from './skillbar.js';
@@ -30,7 +30,10 @@ function tooltip(it: InvItem): string {
   const parts = [d.name + (it.count > 1 ? ` × ${it.count}` : ''), d.description];
   if (d.atk) parts.push(`ATK ${d.atk}`);
   if (d.def) parts.push(`DEF ${d.def}`);
+  if (d.maxHp) parts.push(`Max. HP +${d.maxHp}`);
+  for (const [k, v] of Object.entries(d.bonus ?? {})) parts.push(`${STAT_LABELS[k as StatKey].short} +${v}`);
   if (d.heal) parts.push(`Heilt ${d.heal} HP`);
+  if (d.healSp) parts.push(`Gibt ${d.healSp} SP zurück`);
   parts.push(`Gewicht ${d.weight}${it.count > 1 ? ` (zusammen ${d.weight * it.count})` : ''}`);
   return parts.join('\n');
 }

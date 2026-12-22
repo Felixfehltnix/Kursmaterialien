@@ -52,6 +52,8 @@ export interface SelfState {
   sp: number;
   maxSp: number;
   stats: Stats;
+  /** Werte-Boni aus der Ausrüstung */
+  bonus: Partial<Stats>;
   statPoints: number;
   derived: Derived;
   sitting: boolean;

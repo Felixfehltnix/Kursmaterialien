@@ -70,13 +70,19 @@ export interface Combatant {
   weapon?: WeaponKind;
   /** Tempo-Boni (z. B. später aus Kernen oder Tränken), als Anteil: 0,1 = 10 % kürzere Pause */
   speedBonus?: number;
+  /** Werte-Boni aus der Ausrüstung (zählen für alles, aber nicht für die Kosten beim Erhöhen) */
+  bonus?: Partial<Stats>;
+  /** Feste Max-HP aus der Ausrüstung, nach VIT dazugerechnet */
+  maxHpBonus?: number;
 }
 
 /** Werte nach dem klassischen Vorbild. Die einzige feste Grenze ist 99 je Wert. */
 export function derive(c: Combatant): Derived {
-  const { str, agi, vit, int, dex, luk } = c.stats;
+  const b = c.bonus ?? {};
+  const str = c.stats.str + (b.str ?? 0), agi = c.stats.agi + (b.agi ?? 0), vit = c.stats.vit + (b.vit ?? 0);
+  const int = c.stats.int + (b.int ?? 0), dex = c.stats.dex + (b.dex ?? 0), luk = c.stats.luk + (b.luk ?? 0);
   const lvl = c.baseLevel;
-  const maxHp = Math.floor((40 + lvl * 9) * (1 + vit / 100));
+  const maxHp = Math.floor((40 + lvl * 9) * (1 + vit / 100)) + (c.maxHpBonus ?? 0);
   const maxSp = Math.floor((10 + lvl * 2) * (1 + int / 100));
   const statusAtk = str + Math.floor(str / 10) ** 2 + Math.floor(dex / 5) + Math.floor(luk / 5);
   // Pause zwischen Schlägen: Grundtempo der Waffe, AGI kürzt stark, DEX ein wenig

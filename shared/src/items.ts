@@ -1,6 +1,7 @@
 // Gegenstände: Katalog, Ausrüstungsplätze, Gewicht.
 // Client und Server teilen den Katalog; über das Netz gehen nur Kennungen und Mengen.
 
+import type { Stats } from './stats.js';
 import { type HeadLow, type HeadMid, type HeadTop, type ShieldKind, TWO_HANDED, type WeaponKind } from './look.js';
 
 // Zwei Hände statt fester Waffen- und Schildplätze: rechts die Hauptwaffe, links Schild oder
@@ -41,6 +42,10 @@ export interface ItemDef {
   icon: ItemIcon;
   atk?: number;
   def?: number;
+  /** Werte-Boni, solange angelegt (z. B. VIT +3) */
+  bonus?: Partial<Stats>;
+  /** Max-HP, solange angelegt */
+  maxHp?: number;
   /** Verbrauchsgüter: Heilung */
   heal?: number;
   /** Verbrauchsgüter: SP zurück */
@@ -72,6 +77,17 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'oranger_trank', name: 'Oranger Kräutertrank', kind: 'usable', icon: { shape: 'potionOrange' }, heal: 105, weight: 10, stack: true, sell: 100, description: 'Mit Ringelblume angesetzt. Heilt 105 HP.' },
     { id: 'gelber_trank', name: 'Gelber Kräutertrank', kind: 'usable', icon: { shape: 'potionYellow' }, heal: 175, weight: 13, stack: true, sell: 275, description: 'Johanniskraut und Honig, lange gezogen. Heilt 175 HP.' },
     { id: 'blauer_trank', name: 'Blauer Manatrank', kind: 'usable', icon: { shape: 'potionBlue' }, healSp: 30, weight: 15, stack: true, sell: 200, description: 'Kühl und nach Minze. Gibt 30 SP zurück.' },
+    // Beute der Raupen-Familie
+    { id: 'raupenborste', name: 'Raupenborste', kind: 'etc', icon: { shape: 'bristleGreen' }, weight: 1, stack: true, sell: 3, description: 'Ein grünes Büschel steifer Borsten von einer Stachelraupe. Pikst ein bisschen.' },
+    { id: 'distelborste', name: 'Distelborste', kind: 'etc', icon: { shape: 'bristleViolet' }, weight: 1, stack: true, sell: 6, description: 'Violette Borsten einer Distelraupe, an den Spitzen hell.' },
+    { id: 'rostborste', name: 'Rostborste', kind: 'etc', icon: { shape: 'bristleRust' }, weight: 1, stack: true, sell: 11, description: 'Harte, rostrote Borsten. Schmiede mischen sie in Bürsten für Eisen.' },
+    { id: 'distelbluete', name: 'Distelblüte', kind: 'etc', icon: { shape: 'thistle' }, weight: 1, stack: true, sell: 8, description: 'Eine purpurne Distelblüte mit stacheligem Kelch. Distelraupen tragen sie mit sich herum.' },
+    { id: 'harzklumpen', name: 'Harzklumpen', kind: 'etc', icon: { shape: 'resin' }, weight: 2, stack: true, sell: 12, description: 'Bernsteinfarbenes Harz, klebrig und duftend. Rostraupen kauen darauf.' },
+    { id: 'seidenfaden', name: 'Seidenfaden', kind: 'etc', icon: { shape: 'silkSkein' }, weight: 1, stack: true, sell: 9, description: 'Ein Strang heller Raupenseide, fest und glänzend.' },
+    { id: 'falterstaub', name: 'Falterstaub', kind: 'etc', icon: { shape: 'dustVial' }, weight: 1, stack: true, sell: 35, description: 'Schimmernder Staub von Dämmerfaltern, in einem Fläschchen gesammelt.' },
+    { id: 'fluegelschuppe', name: 'Flügelschuppe', kind: 'etc', icon: { shape: 'wingScale' }, weight: 1, stack: true, sell: 22, description: 'Ein Stück Falterflügel mit Augenfleck. Leicht wie Papier.' },
+    { id: 'kokonhuelle', name: 'Kokonhülle', kind: 'top', icon: { top: 'kokonkappe' }, def: 1, maxHp: 100, weight: 20, sell: 120, description: 'Die leere Hülle eines Seidenkokons als Kappe. Hält erstaunlich viel aus. Max. HP +100.' },
+    { id: 'borstenkrone', name: 'Borstenkrone', kind: 'top', icon: { top: 'borstenkrone' }, def: 3, bonus: { vit: 3 }, weight: 30, sell: 900, description: 'Olivfarbenes Band mit Goldrand, drei Steinen und sieben Stacheln. Von der Dämmerkönigin. VIT +3.' },
     { id: 'glibberschleim', name: 'Glibberschleim', kind: 'etc', icon: { shape: 'slime' }, weight: 1, stack: true, sell: 3, description: 'Weiches, minzgrünes Gelee von einem Glibber. Händler nehmen es gern.' },
   ].map((d) => [d.id, d as ItemDef]),
 );

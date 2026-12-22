@@ -32,7 +32,7 @@ export const SHOPS: Record<string, ShopDef> = {
     id: 'waffenladen',
     title: 'Broms Waffenladen',
     npc: 'Brom',
-    greetSell: 'Altes Eisen? Ich schau es mir an. Für Glibberschleim hab ich aber keine Verwendung, das bring zu Marla.',
+    greetSell: 'Altes Eisen, Borsten, Harz? Zeig her, ich zahl einen fairen Preis.',
     greetBuy: 'Alles frisch geschliffen. Für den Anfang reicht ein Dolch, wer kräftig ist, nimmt den Kolben.',
     look: { sex: 'm', build: 'strong', hair: 'short', hue: 20, weapon: 'none', shield: 'none', top: 'none', mid: 'none', low: 'none', apron: true },
     sells: [
