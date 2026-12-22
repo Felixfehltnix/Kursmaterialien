@@ -110,7 +110,7 @@ export function buildKaefer(kind: KaeferKind, anim: MonsterAnim, f: number, o: K
 
   // ---- Körper
   const sq = 1 - P.squeeze * 0.12;
-  const lift = 1.7 * K * (1 - curl);
+  const lift = 1.15 * K * (1 - curl);
   const Z = P.fwd * K - (hasBall ? 1.8 * K : 0);
   const shellR: Vec3 = [4.6 * K, 3.3 * K * dome * sq, 5.6 * K];
   const shellC: Vec3 = [0, lift + shellR[1] * 0.92, Z - 1.0 * K];
@@ -168,7 +168,7 @@ export function buildKaefer(kind: KaeferKind, anim: MonsterAnim, f: number, o: K
 
   // Beine: drei Paare, Dreifußgang (vorn links, Mitte rechts, hinten links heben zugleich)
   if (curl < 0.45) {
-    const pairs: [number, number][] = [[3.4, 2.2], [0.6, 0], [-2.6, -2.0]];
+    const pairs: [number, number][] = [[3.0, 2.6], [0.4, 0.3], [-2.4, -2.8]];
     pairs.forEach(([zAt, spread], i) => {
       for (const sd of [-1, 1]) {
         const group = (i + (sd > 0 ? 1 : 0)) % 2;
@@ -176,10 +176,10 @@ export function buildKaefer(kind: KaeferKind, anim: MonsterAnim, f: number, o: K
         const up = P.stride > 0 ? Math.max(0, Math.sin(ph)) * 1.4 * K : 0;
         const swing = P.stride * Math.cos(ph) * 1.3 * K;
         const inn = 1 - curl * 1.8;
-        const hip: Vec3 = [sd * 3.0 * K, lift + 1.4 * K, Z + zAt * K];
+        const hip: Vec3 = [sd * 2.6 * K, lift + 0.9 * K, Z + zAt * K];
         hip[1] += rearLift(hip[2]);
-        let knee: Vec3 = [sd * 5.2 * K * inn, lift + 2.0 * K + up * 0.5, Z + (zAt + spread * 0.4) * K + swing * 0.5];
-        let foot: Vec3 = [sd * 5.9 * K * inn, 0.35 * K + up, Z + (zAt + spread) * K + swing];
+        let knee: Vec3 = [sd * 4.3 * K * inn, lift + 0.9 * K + up * 0.6, Z + (zAt + spread * 0.45) * K + swing * 0.5];
+        let foot: Vec3 = [sd * 4.6 * K * inn, 0.3 * K + up, Z + (zAt + spread) * K + swing];
         // vorn beim Bällchenschieben: Vorderbeine greifen nach vorn ans Bällchen
         if (hasBall && i === 0) {
           knee = [sd * 4.2 * K, lift + 2.6 * K, Z + 6.0 * K];
@@ -192,8 +192,8 @@ export function buildKaefer(kind: KaeferKind, anim: MonsterAnim, f: number, o: K
           foot = [sd * 3.4 * K, lift - 3.2 * K, Z + (zAt + spread * 0.5) * K + k];
         }
         const g = G();
-        chain(hip, knee, 0.55 * K, 0.45 * K, 'leg', g);
-        chain(knee, foot, 0.45 * K, 0.32 * K, 'leg', g);
+        chain(hip, knee, 0.5 * K, 0.42 * K, 'leg', g);
+        chain(knee, foot, 0.42 * K, 0.3 * K, 'leg', g);
       }
     });
   }
