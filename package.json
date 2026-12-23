@@ -31,7 +31,8 @@
     "start": "node --disable-warning=ExperimentalWarning dist/server/src/main.js",
     "test": "vitest run",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:vorschau:holz": "PAGE=vorschau-holz vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-holz.html vorschau-holz-einzeln.html"
   },
   "dependencies": {
     "three": "0.180.0",
