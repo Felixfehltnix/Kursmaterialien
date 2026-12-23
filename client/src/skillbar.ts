@@ -215,7 +215,7 @@ export class Skillbar {
 
 // ---------------------------------------------------------------- Fenster
 
-function windowEl(id: string, title: string, key: string): HTMLElement {
+export function windowEl(id: string, title: string, key: string): HTMLElement {
   const el = document.createElement('section');
   el.id = id;
   el.className = 'window float-window';

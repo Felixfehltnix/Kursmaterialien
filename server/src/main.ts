@@ -12,6 +12,8 @@ import { Sessions } from './session.js';
 const port = Number(process.env.PORT ?? SERVER_PORT);
 const publicDir = resolve(process.env.PUBLIC_DIR ?? 'dist/client');
 const realm = new Realm(Number(process.env.SEED ?? 1907));
+// Entwickler-Optionen (Klasse und Stufen per Klick) nur, wenn ausdrücklich erlaubt
+realm.devTools = process.env.SWIFT_DEV === '1';
 // Konten liegen in DATA_DIR/accounts.json. Anmeldepflicht nur mit SWIFT_LOGIN=1 –
 // solange wir entwickeln, geht es ohne Anmeldung direkt ins Spiel.
 const store = new AccountStore(join(resolve(process.env.DATA_DIR ?? 'data'), 'accounts.json'));

@@ -24,6 +24,11 @@ export class Realm {
     for (const id of MAP_IDS) this.games.set(id, new Game(seed, now, rand, id));
   }
 
+  /** Entwickler-Optionen auf allen Karten erlauben */
+  set devTools(on: boolean) {
+    for (const g of this.games.values()) g.devTools = on;
+  }
+
   /** Startkarte für neue Figuren */
   get start(): Game {
     return this.games.get('lichtung')!;

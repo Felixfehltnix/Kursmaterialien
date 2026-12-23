@@ -8,6 +8,10 @@ import {
   type EntityState,
   type EquipSlot,
   EQUIP_SLOTS,
+  JOB_OUTFIT,
+  type Job,
+  isJob,
+  MAX_JOB_LEVEL,
   type GroundItem,
   TOSS_RANGE,
   groundCell,
@@ -81,6 +85,7 @@ interface Walk extends WalkState {
 
 interface PlayerData {
   conn: Connection;
+  job: Job;
   baseLevel: number;
   jobLevel: number;
   baseExp: number;
@@ -249,6 +254,8 @@ const cheb = (ax: number, ay: number, bx: number, by: number): number => Math.ma
 export class Game {
   readonly map: MapData;
   readonly seed: number;
+  /** Entwickler-Optionen erlauben (Klasse und Stufen per Klick setzen) */
+  devTools = false;
   private readonly entities = new Map<number, Entity>();
   private nextId = 1;
   private lastRegen = 0;
@@ -354,8 +361,9 @@ export class Game {
   /** Gespeicherten Fortschritt übernehmen; Unbekanntes (z. B. entfernte Gegenstände) fällt weg. */
   private restore(p: PlayerData, s: CharacterProgress): void {
     const int = (v: unknown, lo: number, hi: number, d: number): number => (Number.isInteger(v) ? Math.max(lo, Math.min(hi, v as number)) : d);
+    p.job = isJob(s.job) ? s.job : 'Novice';
     p.baseLevel = int(s.baseLevel, 1, MAX_BASE_LEVEL, 1);
-    p.jobLevel = int(s.jobLevel, 1, 50, 1);
+    p.jobLevel = int(s.jobLevel, 1, MAX_JOB_LEVEL[p.job] ?? 50, 1);
     p.baseExp = int(s.baseExp, 0, Number.MAX_SAFE_INTEGER, 0);
     p.jobExp = int(s.jobExp, 0, Number.MAX_SAFE_INTEGER, 0);
     p.skillPoints = int(s.skillPoints, 0, 999, 0);
@@ -369,7 +377,7 @@ export class Game {
       const i = s.equipment?.[slot];
       if (!known(i)) continue;
       // Was die Figur (noch) nicht tragen darf, kommt in die Taschen
-      if (canWear(ITEMS[i.itemId], 'Novice')) p.equipment[slot] = { uid: p.nextUid++, itemId: i.itemId, count: 1 };
+      if (canWear(ITEMS[i.itemId], p.job)) p.equipment[slot] = { uid: p.nextUid++, itemId: i.itemId, count: 1 };
       else p.inventory.push({ uid: p.nextUid++, itemId: i.itemId, count: 1 });
     }
   }
@@ -379,6 +387,7 @@ export class Game {
     const p = this.entities.get(id)?.player;
     if (!p) return null;
     return {
+      job: p.job,
       baseLevel: p.baseLevel,
       jobLevel: p.jobLevel,
       baseExp: p.baseExp,
@@ -413,6 +422,7 @@ export class Game {
     const stats: Stats = { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 };
     const player: PlayerData = {
       conn,
+      job: 'Novice',
       baseLevel: 1,
       jobLevel: 1,
       baseExp: 0,
@@ -551,6 +561,9 @@ export class Game {
         this.setSitting(e, !e.sitting);
         return;
       }
+      case 'dev':
+        if (this.devTools) this.devSet(e, p, msg);
+        return;
       case 'stat': {
         if (!STAT_KEYS.includes(msg.stat)) return;
         this.raiseStat(e, msg.stat);
@@ -798,6 +811,46 @@ export class Game {
     this.sendSelf(e);
   }
 
+  /** Entwickler-Optionen: Klasse und Stufen direkt setzen; Punkte wachsen oder schrumpfen mit. */
+  private devSet(e: Entity, p: PlayerData, msg: Extract<ClientMessage, { t: 'dev' }>): void {
+    const int = (v: unknown, lo: number, hi: number): number | null => (Number.isInteger(v) ? Math.max(lo, Math.min(hi, v as number)) : null);
+    if (isJob(msg.job) && msg.job !== p.job) {
+      // Neue Klasse beginnt bei Job-Level 1; was sie nicht tragen darf, kommt in die Taschen
+      p.skillPoints = Math.max(0, p.skillPoints - (p.jobLevel - 1));
+      p.job = msg.job;
+      p.jobLevel = 1;
+      p.jobExp = 0;
+      for (const slot of EQUIP_SLOTS) {
+        const it = p.equipment[slot];
+        if (it && !canWear(ITEMS[it.itemId], p.job)) this.toBag(p, slot);
+      }
+    }
+    const jl = int(msg.jobLevel, 1, MAX_JOB_LEVEL[p.job] ?? 50);
+    if (jl !== null && jl !== p.jobLevel) {
+      p.skillPoints = Math.max(0, p.skillPoints + jl - p.jobLevel);
+      p.jobLevel = jl;
+      p.jobExp = 0;
+    }
+    const bl = int(msg.baseLevel, 1, MAX_BASE_LEVEL);
+    if (bl !== null && bl !== p.baseLevel) {
+      let diff = 0;
+      for (let l = Math.min(bl, p.baseLevel) + 1; l <= Math.max(bl, p.baseLevel); l++) diff += statPointsForLevel(l);
+      p.statPoints = Math.max(0, p.statPoints + (bl > p.baseLevel ? diff : -diff));
+      p.baseLevel = bl;
+      p.baseExp = 0;
+    }
+    if (msg.points) {
+      p.statPoints += 100;
+      p.skillPoints += 10;
+    }
+    this.applyGear(e, false);
+    e.hp = e.maxHp;
+    p.sp = p.derived.maxSp;
+    this.broadcast({ t: 'look', id: e.id, look: { ...e.look! } });
+    this.broadcast({ t: 'heal', id: e.id, amount: 0, hp: e.hp, maxHp: e.maxHp });
+    this.sendSelf(e);
+  }
+
   /** Erfahrung gutschreiben, Stufenaufstiege auslösen. */
   gainExp(e: Entity, base: number, job: number): void {
     const p = e.player;
@@ -814,13 +867,13 @@ export class Game {
     }
     if (p.baseLevel >= MAX_BASE_LEVEL) p.baseExp = 0;
     p.jobExp += job;
-    for (let need = jobExpToNext('Novice', p.jobLevel); need > 0 && p.jobExp >= need; need = jobExpToNext('Novice', p.jobLevel)) {
+    for (let need = jobExpToNext(p.job, p.jobLevel); need > 0 && p.jobExp >= need; need = jobExpToNext(p.job, p.jobLevel)) {
       p.jobExp -= need;
       p.jobLevel++;
       p.skillPoints++;
       this.broadcast({ t: 'levelup', id: e.id, kind: 'job', level: p.jobLevel });
     }
-    if (jobExpToNext('Novice', p.jobLevel) === 0) p.jobExp = 0;
+    if (jobExpToNext(p.job, p.jobLevel) === 0) p.jobExp = 0;
     if (baseUp) {
       // Neues Level: Werte neu berechnen und vollständig erholen
       p.derived = this.deriveFor(e, p);
@@ -1646,7 +1699,7 @@ export class Game {
     // Umfallen kostet 1 % der Erfahrung, die zum nächsten Level fehlt; ein Level geht dabei nie verloren
     const lose = (need: number, have: number): number => (need > 0 ? Math.min(have, Math.ceil(need * DEATH_EXP_SHARE)) : 0);
     const lostBase = lose(baseExpToNext(p.baseLevel), p.baseExp);
-    const lostJob = lose(jobExpToNext('Novice', p.jobLevel), p.jobExp);
+    const lostJob = lose(jobExpToNext(p.job, p.jobLevel), p.jobExp);
     p.baseExp -= lostBase;
     p.jobExp -= lostJob;
     this.broadcast({ t: 'dead', id: e.id });
@@ -1731,6 +1784,7 @@ export class Game {
       top: icon('top', 'top') ?? 'none',
       mid: icon('mid', 'mid') ?? 'none',
       low: icon('low', 'low') ?? 'none',
+      outfit: JOB_OUTFIT[p.job],
     });
     const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 1;
     const spRatio = p.derived.maxSp > 0 ? p.sp / p.derived.maxSp : 1;
@@ -1754,7 +1808,7 @@ export class Game {
       p.conn.send({ t: 'info', text: `${def?.name ?? 'Das'} kann man nicht anlegen.` });
       return;
     }
-    if (!canWear(def, 'Novice')) {
+    if (!canWear(def, p.job)) {
       p.conn.send({ t: 'info', text: `${def.name} kann ein Novice noch nicht führen – erst nach dem Jobwechsel.` });
       return;
     }
@@ -2187,7 +2241,7 @@ export class Game {
     return {
       id: e.id,
       name: e.name,
-      job: 'Novice',
+      job: p.job,
       baseLevel: p.baseLevel,
       jobLevel: p.jobLevel,
       hp: e.hp,
@@ -2202,8 +2256,9 @@ export class Game {
       baseExp: p.baseExp,
       baseExpNext: baseExpToNext(p.baseLevel),
       jobExp: p.jobExp,
-      jobExpNext: jobExpToNext('Novice', p.jobLevel),
+      jobExpNext: jobExpToNext(p.job, p.jobLevel),
       skillPoints: p.skillPoints,
+      ...(this.devTools ? { dev: true } : {}),
       skills: { ...p.skills },
       inventory: p.inventory.map((i) => ({ ...i })),
       equipment: Object.fromEntries(Object.entries(p.equipment).map(([k, v]) => [k, { ...v }])),

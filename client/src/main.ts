@@ -14,6 +14,7 @@ import { InventoryWindow, type ItemDrag } from './inventory.js';
 import { LocalNet } from './localnet.js';
 import { Net } from './net.js';
 import { ShopWindow } from './shop.js';
+import { DevWindow } from './devtools.js';
 import { DRAG, OptionsWindow, SkillBook, Skillbar } from './skillbar.js';
 import { World } from './world.js';
 
@@ -90,6 +91,7 @@ const skillbook = new SkillBook((id) => useSkill(id), (id) => net.send({ t: 'lea
 const music = new Music();
 const sound = new GameSound();
 const options = new OptionsWindow(skillbar, music, sound);
+const dev = new DevWindow((m) => net.send({ t: 'dev', ...m }));
 const inventory = new InventoryWindow({
   equip: (uid) => net.send({ t: 'equip', uid }),
   unequip: (slot) => net.send({ t: 'unequip', slot }),
@@ -103,6 +105,7 @@ function setSelf(s: SelfState): void {
   inventory.setSelf(s);
   shop.setSelf(s);
   skillbook.setSelf(s);
+  dev.setSelf(s);
   skillbar.refreshCounts();
 }
 
@@ -504,12 +507,16 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'i' || e.key === 'I' || e.key === 'e' || e.key === 'E') inventory.toggle();
   else if (e.key === 's' || e.key === 'S') skillbook.toggle();
   else if (e.key === 'o' || e.key === 'O') options.toggle();
-  else if (e.key === 'Escape') {
+  else if (e.key === 'F2') {
+    e.preventDefault();
+    dev.toggle();
+  } else if (e.key === 'Escape') {
     hud.setArmedSkill(null);
     hud.toggleStats(false);
     inventory.toggle(false);
     skillbook.toggle(false);
     options.toggle(false);
+    dev.toggle(false);
     shop.close();
   }
 });

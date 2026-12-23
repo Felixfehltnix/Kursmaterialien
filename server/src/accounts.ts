@@ -109,7 +109,7 @@ export class AccountStore {
     const acc = this.data.accounts[account];
     if (!acc) return [];
     return acc.characters
-      .map((c) => ({ id: c.id, slot: c.slot, name: c.name, look: c.look, job: 'Novice', baseLevel: c.progress?.baseLevel ?? 1, jobLevel: c.progress?.jobLevel ?? 1 }))
+      .map((c) => ({ id: c.id, slot: c.slot, name: c.name, look: c.look, job: c.progress?.job ?? 'Novice', baseLevel: c.progress?.baseLevel ?? 1, jobLevel: c.progress?.jobLevel ?? 1 }))
       .sort((a, b) => a.slot - b.slot);
   }
 

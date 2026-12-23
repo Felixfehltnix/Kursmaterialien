@@ -79,6 +79,7 @@ export function sanitizeLook(raw: unknown): Look {
     top: pick(HEAD_TOP, r.top, 'none'),
     mid: pick(HEAD_MID, r.mid, 'none'),
     low: pick(HEAD_LOW, r.low, 'none'),
+    ...(r.outfit && r.outfit !== 'novice' ? { outfit: pick(OUTFITS, r.outfit, 'novice') } : {}),
   };
 }
 

@@ -34,6 +34,8 @@ export interface CharacterSummary {
 
 /** Gespeicherter Fortschritt einer Figur (Position wird nicht gespeichert: man startet am Startpunkt). */
 export interface CharacterProgress {
+  /** Klasse; fehlt sie (ältere Spielstände), ist die Figur Novice */
+  job?: string;
   baseLevel: number;
   jobLevel: number;
   baseExp: number;

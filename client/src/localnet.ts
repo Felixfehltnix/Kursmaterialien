@@ -20,6 +20,8 @@ export class LocalNet {
   connect(): void {
     if (!this.realm) {
       this.realm = new Realm(1907);
+      // Einzelspieler: Entwickler-Optionen immer erlaubt
+      this.realm.devTools = true;
       // zum Ausprobieren: ?gegner=kullerkaefer:3,kugelkaefer:2 setzt zusätzliche Gegner auf die Lichtung
       const extra = new URLSearchParams(location.search).get('gegner');
       if (extra) this.realm.start.addSpawns(extra.split(',').map((p) => {

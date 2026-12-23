@@ -2,7 +2,7 @@
 // steigen getrennt. Die Kurven sind eigene, sanft ansteigende Formeln.
 
 export const MAX_BASE_LEVEL = 99;
-export const MAX_JOB_LEVEL: Record<string, number> = { Novice: 10 };
+export const MAX_JOB_LEVEL: Record<string, number> = { Novice: 10, Schwertkämpfer: 50 };
 
 /** Erfahrung, die von einem Base-Level zum nächsten nötig ist. */
 export function baseExpToNext(level: number): number {

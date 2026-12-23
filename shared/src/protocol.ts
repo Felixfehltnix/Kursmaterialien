@@ -83,6 +83,8 @@ export interface SelfState {
   jobExp: number;
   jobExpNext: number;
   skillPoints: number;
+  /** Entwickler-Optionen sind erlaubt (Einzelspieler oder Server mit SWIFT_DEV=1) */
+  dev?: boolean;
   /** Gelernte Fertigkeiten (Kennung → Stufe) */
   skills: Record<string, number>;
   /** Taschen (nicht angelegt) und angelegte Ausrüstung */
@@ -164,7 +166,9 @@ export type ClientMessage =
   | { t: 'sit' }
   | { t: 'respawn' }
   | { t: 'face'; dir: number }
-  | { t: 'stat'; stat: StatKey };
+  | { t: 'stat'; stat: StatKey }
+  /** Entwickler-Optionen (nur wenn der Server sie erlaubt): Klasse und Stufen direkt setzen */
+  | { t: 'dev'; job?: string; baseLevel?: number; jobLevel?: number; points?: boolean };
 
 export const SERVER_PORT = 7400;
 export const TICK_MS = 50;
