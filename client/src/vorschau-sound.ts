@@ -27,6 +27,13 @@ const GROUPS: [string, string, [SfxName, string, string][]][] = [
     ['crit', 'Kritisch', 'krachender Einschlag'],
     ['miss', 'Verfehlt', 'Luftzug ins Leere'],
   ]],
+  ['Fertigkeiten: Schwertkämpfer', 'Neu: eigene Geräusche für die Fertigkeiten.', [
+    ['wuchtSwing', 'Wuchtschlag: Ausholen', 'langer, tiefer Luftzug'],
+    ['wuchtHit', 'Wuchtschlag: Treffer', 'schwerer Einschlag, Klinge klirrt'],
+    ['flammenstoss', 'Flammenstoß', 'Knall, Fauchen, Knistern'],
+    ['herausfordern', 'Herausfordern', 'Klinge auf Schild, Grollen'],
+    ['standhaft', 'Standhaft', 'Rüstung, Gong, Schimmer'],
+  ]],
   ['Glibber', 'Weich, glitschig, ein bisschen albern.', [
     ['glibberHop', 'Hüpfen', 'Absprung und Landung'],
     ['glibberHurt', 'Getroffen', 'Glitsch'],
@@ -58,6 +65,9 @@ const GROUPS: [string, string, [SfxName, string, string][]][] = [
 
 /** Ganze Abläufe: Schwung, dann der Treffer im Trefferbild. */
 const COMBOS: [string, string, () => void][] = [
+  ['Wuchtschlag gegen Glibber', 'Ausholen, Einschlag, Glibber getroffen', () => { sfx.play('wuchtSwing'); sfx.play('hitSword', { delay: 0.3 }); sfx.play('wuchtHit', { delay: 0.3 }); sfx.play('glibberHurt', { delay: 0.34 }); }],
+  ['Schlag, Wuchtschlag, Schlag', 'so klingt es im Wechsel', () => { sfx.play('swingSword'); sfx.play('hitSword', { delay: 0.16 }); sfx.play('wuchtSwing', { delay: 0.5 }); sfx.play('hitSword', { delay: 0.8 }); sfx.play('wuchtHit', { delay: 0.8 }); sfx.play('swingSword', { delay: 1.2 }); sfx.play('hitSword', { delay: 1.36 }); }],
+  ['Flammenstoß in drei Glibber', 'Knall, dann drei Treffer', () => { sfx.play('flammenstoss'); [0.1, 0.13, 0.17].forEach((d, i) => sfx.play('glibberHurt', { delay: d, pan: -0.6 + i * 0.6 })); }],
   ['Dolch: drei schnelle Stiche', 'Schwung und Treffer, mehrmals', () => [0, 0.32, 0.64].forEach((d) => { sfx.play('swingDagger', { delay: d }); sfx.play('hitDagger', { delay: d + 0.1 }); })],
   ['Schwert gegen Glibber', 'Klinge, Glibber getroffen', () => { sfx.play('swingSword'); sfx.play('hitSword', { delay: 0.16 }); sfx.play('glibberHurt', { delay: 0.2 }); }],
   ['Keule gegen Käfer', 'Holz auf Panzer', () => { sfx.play('swingClub'); sfx.play('hitClub', { delay: 0.18 }); sfx.play('kaeferHurt', { delay: 0.2 }); }],

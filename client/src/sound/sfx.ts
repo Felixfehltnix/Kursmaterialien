@@ -131,6 +131,47 @@ const RECIPES = {
   },
   miss: (c: Ctx) => swish(c, 1800, 900, 0.18, 0.18),
 
+  // ---- Fertigkeiten des Schwertkämpfers
+  /** Wuchtschlag, Ausholen: tiefer, langer Luftzug mit Anlauf */
+  wuchtSwing: (c: Ctx) => {
+    hiss(c, { f0: 500, f1: 3200, q: 1.3, vol: 0.5, attack: 0.2, decay: 0.12 });
+    hiss(c, { type: 'lowpass', f0: 300, vol: 0.25, attack: 0.18, decay: 0.1 });
+  },
+  /** Wuchtschlag, Treffer: schwerer Einschlag, Klinge klirrt tief nach, Erde spritzt */
+  wuchtHit: (c: Ctx) => {
+    tone(c, { f0: 120, f1: 42, vol: 0.5, attack: 0.002, decay: 0.32 }); // Wumms
+    hiss(c, { f0: 2000, f1: 500, q: 0.7, vol: 0.45, attack: 0.002, decay: 0.12 }); // Krach
+    snap(c, 0.35);
+    ring(c, 760, [[1, 0.12, 0.55], [1.51, 0.08, 0.4], [2.27, 0.05, 0.28], [3.05, 0.03, 0.18]], 0.006);
+    for (let i = 0; i < 5; i++) hiss(c, { f0: 700 + c.r() * 900, q: 2.5, at: 0.06 + i * 0.035 + c.r() * 0.02, vol: 0.07, decay: 0.035 }); // Brocken
+  },
+  /** Flammenstoß: Ansaugen, dumpfer Knall, Feuer faucht und knistert aus */
+  flammenstoss: (c: Ctx) => {
+    hiss(c, { type: 'lowpass', f0: 300, f1: 1400, vol: 0.25, attack: 0.08, decay: 0.03 }); // Ansaugen
+    tone(c, { f0: 85, f1: 30, at: 0.09, vol: 0.6, attack: 0.004, decay: 0.55 }); // Knall
+    tone(c, { type: 'triangle', f0: 160, f1: 50, at: 0.09, vol: 0.25, attack: 0.004, decay: 0.3 });
+    hiss(c, { type: 'lowpass', f0: 2600, f1: 380, at: 0.09, vol: 0.55, attack: 0.01, decay: 0.9 }); // Fauchen
+    hiss(c, { f0: 900, f1: 260, q: 0.8, at: 0.12, vol: 0.3, attack: 0.05, decay: 1.1 }); // Grollen
+    for (let i = 0; i < 12; i++) hiss(c, { type: 'highpass', f0: 2500 + c.r() * 3000, at: 0.18 + c.r() * 0.9, vol: 0.05 + c.r() * 0.06, decay: 0.012 + c.r() * 0.02 }); // Knistern
+  },
+  /** Herausfordern: Klinge zweimal gegen den Schild geschlagen, dann ein tiefes Grollen */
+  herausfordern: (c: Ctx) => {
+    for (const at of [0, 0.17]) {
+      thud(c, 160, 0.2, at);
+      ring(c, 620, [[1, 0.08, 0.35], [1.47, 0.06, 0.25], [2.2, 0.04, 0.18], [2.9, 0.03, 0.12]], at + 0.003);
+    }
+    tone(c, { type: 'sawtooth', f0: 95, f1: 70, at: 0.32, vol: 0.06, attack: 0.08, decay: 0.45 });
+    hiss(c, { type: 'lowpass', f0: 400, at: 0.32, vol: 0.12, attack: 0.08, decay: 0.4 });
+  },
+  /** Standhaft: Rüstung rastet ein, tiefer Gong, ein Schimmer steigt auf */
+  standhaft: (c: Ctx) => {
+    for (let i = 0; i < 3; i++) hiss(c, { f0: 3000 + c.r() * 1500, q: 4, at: i * 0.04, vol: 0.12, decay: 0.03 }); // Rüstung
+    thud(c, 90, 0.4, 0.1);
+    ring(c, 196, [[1, 0.16, 1.1], [2.01, 0.07, 0.8], [2.76, 0.05, 0.6], [4.07, 0.03, 0.4]], 0.1); // Gong
+    tone(c, { f0: 660, f1: 1320, at: 0.18, vol: 0.05, attack: 0.25, decay: 0.45 }); // Schimmer
+    tone(c, { f0: 990, f1: 1980, at: 0.22, vol: 0.03, attack: 0.25, decay: 0.4 });
+  },
+
   // ---- Glibber
   glibberHop: (c: Ctx) => {
     tone(c, { type: 'triangle', f0: 380, f1: 760, vol: 0.18, attack: 0.015, decay: 0.07 }); // Absprung

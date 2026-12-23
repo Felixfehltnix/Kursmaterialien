@@ -178,9 +178,16 @@ function handle(msg: ServerMessage): void {
       else if (msg.kind === 'glow') effects?.glow(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'roots') effects?.roots(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'dust') effects?.dust(msg.x, msg.y, msg.ms, now);
-      else if (msg.kind === 'flame') effects?.flame(msg.x, msg.y, msg.ms, now);
-      else if (msg.kind === 'provoke') effects?.provoke(msg.x, msg.y, msg.ms, now);
-      else if (msg.kind === 'endure') effects?.endure(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'flame') {
+        effects?.flame(msg.x, msg.y, msg.ms, now);
+        sound.skill('flammenstoss', msg);
+      } else if (msg.kind === 'provoke') {
+        effects?.provoke(msg.x, msg.y, msg.ms, now);
+        sound.skill('herausfordern', msg);
+      } else if (msg.kind === 'endure') {
+        effects?.endure(msg.x, msg.y, msg.ms, now);
+        sound.skill('standhaft', msg);
+      }
       return;
     case 'form': {
       const e = entities.get(msg.id);
@@ -255,7 +262,7 @@ function handle(msg: ServerMessage): void {
     case 'attack': {
       const a = entities.get(msg.id);
       a?.attack(msg.dir, now, entities.get(msg.target)?.pos, msg.ms);
-      if (a && msg.skill !== 'ballenstoss') sound.attack(a);
+      if (a && msg.skill !== 'ballenstoss') sound.attack(a, msg.skill);
       if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].icon} ${SKILLS[msg.skill].name}!`);
       return;
     }

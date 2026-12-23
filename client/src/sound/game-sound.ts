@@ -143,9 +143,11 @@ export class GameSound {
     this.sfx.play(name, { vol: vol * fall, pan: Math.max(-0.8, Math.min(0.8, right / 8)), delay });
   }
 
-  /** Jemand holt zum Schlag aus. */
-  attack(e: Hearable): void {
-    if (e.monster) {
+  /** Jemand holt zum Schlag aus (mit Fertigkeit eigener Schwung). */
+  attack(e: Hearable, skill?: string): void {
+    if (skill === 'wuchtschlag') this.at('wuchtSwing', e.pos);
+    else if (skill === 'flammenstoss' || skill === 'herausfordern' || skill === 'standhaft') return; // eigene Geräusche über skill()
+    else if (e.monster) {
       const f = FAMILY[e.monster];
       if (f) this.at(ATTACK[f], e.pos, 0.7);
     } else this.at(weaponSounds(e.state.look?.weapon)[0], e.pos);
@@ -160,8 +162,14 @@ export class GameSound {
     }
     this.at(src && !src.monster ? weaponSounds(src.state.look?.weapon)[1] : 'hitFist', dst.pos);
     if (crit) this.at('crit', dst.pos, 1, 0.015);
+    if (skill === 'wuchtschlag') this.at('wuchtHit', dst.pos, 1, 0.005);
     const f = dst.monster ? FAMILY[dst.monster] : undefined;
     if (f) this.at(HURT[f], dst.pos, 0.9, 0.03);
+  }
+
+  /** Fertigkeit mit eigenem Geräusch an einer Stelle (Flammenstoß, Herausfordern, Standhaft). */
+  skill(name: 'flammenstoss' | 'herausfordern' | 'standhaft', p: { x: number; y: number }): void {
+    this.at(name, p);
   }
 
   died(e: Hearable): void {
