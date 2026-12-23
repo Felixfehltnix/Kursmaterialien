@@ -175,6 +175,32 @@ function starTexture(): THREE.Texture {
   return tex;
 }
 
+/** Flammenzunge: Tropfenform mit Spitze oben, innen weiß-gelb, außen orange bis rot. */
+function tongueTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 32; x++) {
+      const v = 1 - y / 63; // 0 unten, 1 oben
+      // Breite: unten rund und breit, nach oben spitz, leicht geschwungen
+      const w = v < 0.25 ? Math.sqrt(1 - ((0.25 - v) / 0.25) ** 2) : (1 - (v - 0.25) / 0.75) ** 1.3;
+      const cx = 15.5 + Math.sin(v * 5) * 2.5 * v;
+      const dx = Math.abs(x - cx) / (14 * Math.max(0.001, w));
+      if (dx > 1 || w <= 0) continue;
+      const k = Math.max(dx, v * 0.9);
+      const col = k < 0.22 ? [255, 236, 160] : k < 0.5 ? [255, 150, 45] : k < 0.78 ? [235, 80, 20] : [160, 30, 10];
+      const a = (1 - dx ** 3) * (v < 0.08 ? v / 0.08 : 1);
+      g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${a.toFixed(3)})`;
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class Effects {
   private readonly list: Effect[] = [];
   private silkTex: THREE.Texture | null = null;
@@ -182,6 +208,7 @@ export class Effects {
   private angerTex: THREE.Texture | null = null;
   private flameTex: THREE.Texture | null = null;
   private slashTex: THREE.Texture | null = null;
+  private tongueTex: THREE.Texture | null = null;
   private starTex: THREE.Texture | null = null;
 
   constructor(
@@ -394,7 +421,49 @@ export class Effects {
         mat.opacity = k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55;
       },
     });
-    this.particles(x, y, ms, now, { n: 32, color: 0xffb04a, size: 0.11, rise: 1.3, spread: 1.4, base: 0.15, additive: true });
+    // Flammenzungen: schlagen rund um die Figur hoch, laufen nach außen und sinken wieder zusammen
+    this.tongueTex ??= tongueTexture();
+    const N = 16;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + Math.random() * 0.3;
+      const delay = Math.random() * 0.12, tall = 0.9 + Math.random() * 0.7, ph = Math.random() * 6;
+      const fm = new THREE.SpriteMaterial({ map: this.tongueTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      const f = new THREE.Sprite(fm);
+      f.center.set(0.5, 0.05);
+      this.scene.add(f);
+      this.list.push({
+        obj: f,
+        until: now + ms,
+        ms,
+        update: (t, k0) => {
+          const k = Math.max(0, (k0 - delay) / (1 - delay));
+          const out = 1 - (1 - Math.min(1, k * 2.4)) ** 3; // schnell nach außen
+          const r = 0.25 + 1.15 * out;
+          const up = k < 0.25 ? k / 0.25 : k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45; // hoch, halten, zusammensinken
+          const flick = 1 + 0.15 * Math.sin(t / 45 + ph);
+          f.position.set(x + Math.cos(a) * r, h, y + Math.sin(a) * r);
+          f.scale.set(0.42 * (0.6 + 0.4 * up), Math.max(0.01, tall * up * flick), 1);
+          fm.opacity = k <= 0 ? 0 : 0.8;
+        },
+      });
+    }
+    // eine kurze Stichflamme in der Mitte
+    const cm = new THREE.SpriteMaterial({ map: this.tongueTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const core = new THREE.Sprite(cm);
+    core.center.set(0.5, 0.05);
+    core.position.set(x, h, y + 0.05);
+    this.scene.add(core);
+    this.list.push({
+      obj: core,
+      until: now + ms * 0.45,
+      ms: ms * 0.45,
+      update: (_t, k) => {
+        const up = k < 0.3 ? k / 0.3 : 1 - (k - 0.3) / 0.7;
+        core.scale.set(0.9 * up + 0.1, 2.1 * up + 0.01, 1);
+        cm.opacity = 0.6;
+      },
+    });
+    this.particles(x, y, ms, now, { n: 40, color: 0xffb04a, size: 0.11, rise: 2.2, spread: 1.5, base: 0.3, additive: true });
     this.particles(x, y, ms, now, { n: 12, color: 0xff5a2a, size: 0.15, rise: 0.8, spread: 1, base: 0.1, additive: true });
   }
 
