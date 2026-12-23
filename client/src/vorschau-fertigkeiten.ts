@@ -87,11 +87,11 @@ const ACTIONS: Record<string, () => void> = {
     setHero('attack', 2);
     heroPoseUntil = now + 500;
     fx.flame(0.5, 0.5, 900, now);
-    // Gegner im 3 × 3-Feld: zwei Felder zurückgestoßen
+    // Gegner im 3 × 3-Feld: ein Feld zurückgestoßen
     for (const m of mobs) {
       const d = m.home.clone().sub(new THREE.Vector2(0.5, 0.5));
       if (Math.max(Math.abs(d.x), Math.abs(d.y)) > 1) continue;
-      const step = new THREE.Vector2(Math.sign(d.x), Math.sign(d.y)).multiplyScalar(2);
+      const step = new THREE.Vector2(Math.sign(d.x), Math.sign(d.y)).multiplyScalar(1);
       m.push = { from: m.home.clone(), to: m.home.clone().add(step), at: now };
     }
   },
