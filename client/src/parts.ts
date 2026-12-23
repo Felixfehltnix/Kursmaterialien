@@ -2,6 +2,7 @@
 // Mesh zusammenfügt (wenige Zeichenaufrufe auch bei großen Städten).
 
 import * as THREE from 'three';
+import { SURFACE, boxUV, textures } from './textures.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const COLORS: Record<string, number> = {
@@ -121,7 +122,13 @@ export class Parts {
       const merged = mergeGeometries(list, false);
       if (!merged) continue;
       merged.computeVertexNormals();
-      const mesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ color: COLORS[mat] ?? 0xff00ff, flatShading: true, transparent: fade }));
+      const surf = SURFACE[mat];
+      let material: THREE.MeshLambertMaterial;
+      if (surf) {
+        boxUV(merged, surf[1]);
+        material = new THREE.MeshLambertMaterial({ color: new THREE.Color(COLORS[mat] ?? 0xff00ff).multiplyScalar(1.1), map: textures()[surf[0]], flatShading: true, transparent: fade });
+      } else material = new THREE.MeshLambertMaterial({ color: COLORS[mat] ?? 0xff00ff, flatShading: true, transparent: fade });
+      const mesh = new THREE.Mesh(merged, material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       g.add(mesh);

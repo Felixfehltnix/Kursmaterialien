@@ -2,10 +2,11 @@
 // Koordinaten: Zelle (x, y) liegt in Three.js bei (x, Höhe, y); Süden zeigt zur Kamera.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
 import { buildCanal, buildStructures, streamCenter } from './city.js';
 import { buildGulls, buildScatter, lumpyStone } from './scatter.js';
+import { boxUV, textures } from './textures.js';
 import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
 
 const PX = 16; // Texturpixel pro Zelle
@@ -377,18 +378,38 @@ export class World {
           const joint = py % 5 === 0 || (px + board * 23) % 37 === 0;
           f = joint ? 0.72 : 0.9 + hash2(Math.floor((px + board * 23) / 37), board, 19) * 0.16 + (n > 0.95 ? -0.06 : 0);
         } else if (g === Ground.Cobble || g === Ground.Plaza || g === Ground.Stone) {
-          // Pflaster: Steine in versetzten Reihen mit dunklen Fugen
-          const size = g === Ground.Plaza ? 8 : g === Ground.Stone ? 8 : 5;
-          const row = Math.floor(py / size);
-          const sx = px + (row % 2) * Math.floor(size / 2);
-          const fuge = py % size === 0 || sx % size === 0;
-          const stone = hash2(Math.floor(sx / size), row, 17);
-          f = fuge ? 0.78 : 0.93 + stone * 0.12 + broad * 0.04;
-          if (!fuge && n > 0.97) f *= 0.94;
+          // Pflaster: unregelmäßige, gewölbte Steine mit Fugen (Zellen um verschobene Mittelpunkte)
+          const size = g === Ground.Plaza ? 9 : g === Ground.Stone ? 8 : 6;
+          const cx = px / size, cy = py / (size * 0.8);
+          const ix = Math.floor(cx), iy = Math.floor(cy);
+          let d1 = 9, d2 = 9, id = 0, ox = 0, oy = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const qx = ix + dx, qy = iy + dy;
+            const fx = qx + 0.15 + hash2(qx, qy, 61) * 0.7, fy = qy + 0.15 + hash2(qx, qy, 62) * 0.7;
+            const dd = Math.hypot(cx - fx, cy - fy);
+            if (dd < d1) { d2 = d1; d1 = dd; id = hash2(qx, qy, 63); ox = cx - fx; oy = cy - fy; } else if (dd < d2) d2 = dd;
+          }
+          const edge = d2 - d1;
+          if (edge < 0.09) f = 0.66 + broad * 0.06;
+          else {
+            // Licht von oben links: obere linke Steinseite heller, untere rechte dunkler
+            f = 0.88 + id * 0.14 + broad * 0.04 - (ox + oy) * 0.12 + (edge < 0.16 ? -0.06 : 0);
+            if (n > 0.97) f *= 0.93;
+          }
         }
         if (g === Ground.Path) {
-          if (n > 0.965) [r, gg, b] = [140, 132, 118]; // Kiesel
-          f = 0.92 + broad * 0.12 + (n > 0.9 ? 0.05 : 0);
+          // Erdweg: helle und dunkle Stellen, kleine Kiesel mit Lichtpunkt, Risse, zum Rand hin dunkler
+          const patch = valueNoise(wx * 1.4, wy * 1.4, 71);
+          f = 0.86 + broad * 0.1 + patch * 0.12;
+          const pb = hash2(Math.floor(px / 2), Math.floor(py / 2), 72);
+          if (pb > 0.955) {
+            [r, gg, b] = [150, 142, 128];
+            f = px % 2 === 0 && py % 2 === 0 ? 1.08 : 0.92;
+          } else if (pb < 0.02) f *= 0.82;
+          if (Math.abs(valueNoise(wx * 2.4, wy * 2.4, 73) - 0.5) < 0.01) f *= 0.86;
+          let edgeN = 0;
+          for (const [ex, ey] of [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]]) if (groundAt(wx + jx + ex, wy + jy + ey) !== Ground.Path) edgeN++;
+          f *= 1 - edgeN * 0.035;
         }
         if (g === Ground.Leaves) {
           // Laub: einzelne Blätter in Herbstfarben auf brauner Erde, in sanften Flecken mal wärmer, mal grüner
@@ -458,23 +479,64 @@ export class World {
       return mergeGeometries(parts)!;
     }
     const trees = this.map.trees;
-    const flat = { flatShading: true };
+    const tx = textures();
+    const bark = (color: number, rep = 2): THREE.MeshLambertMaterial => {
+      const t = tx.bark.clone();
+      t.repeat.set(rep, 1.5);
+      t.needsUpdate = true;
+      return new THREE.MeshLambertMaterial({ color: new THREE.Color(color).multiplyScalar(1.15), map: t });
+    };
     const mats = {
-      trunk: new THREE.MeshLambertMaterial({ color: 0x6b4a30 }),
-      birch: new THREE.MeshLambertMaterial({ color: 0xe8e2d6 }),
+      trunk: bark(0x6b4a30),
+      birch: new THREE.MeshLambertMaterial({ color: 0xe8e2d6, map: birchTexture() }),
       apple: new THREE.MeshLambertMaterial({ color: 0xc8302a }),
-      oak: new THREE.MeshLambertMaterial({ flatShading: true, color: 0x5e4630 }),
-      leaf: new THREE.MeshLambertMaterial({ ...flat, color: 0xffffff }),
+      oak: bark(0x5e4630, 3),
+      leaf: new THREE.MeshLambertMaterial({ color: 0xffffff, map: tx.leaves, vertexColors: true }),
+      needle: new THREE.MeshLambertMaterial({ color: 0xffffff, map: tx.needles, vertexColors: true }),
+    };
+    /** Laubballen: feine Kugel, deren Oberfläche zu Büscheln ausgebeult ist */
+    const clump = (r: number, seed: number): THREE.BufferGeometry => {
+      const ico = new THREE.IcosahedronGeometry(r, 3);
+      ico.deleteAttribute('uv');
+      ico.deleteAttribute('normal');
+      const g = mergeVertices(ico); // weiche Schattierung statt Facetten
+      const p = g.getAttribute('position') as THREE.BufferAttribute;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).normalize();
+        const bump = Math.sin(v.x * 7 + seed) * Math.sin(v.y * 6 + seed * 2) * Math.sin(v.z * 7 - seed) * 0.5 + 0.5;
+        const k = r * (0.9 + bump * 0.2 + (Math.sin(v.x * 17 + v.z * 13 + seed) * 0.5 + 0.5) * 0.05);
+        p.setXYZ(i, v.x * k, v.y * k * 0.92, v.z * k);
+      }
+      g.computeVertexNormals();
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2));
+      return g;
+    };
+    const crown = (lumps: [number, number, number, number][]): THREE.BufferGeometry =>
+      mergeGeometries(lumps.map(([r, x, y, z], k) => clump(r, k * 1.7 + x * 3).translate(x, y, z)))!;
+    /** Tannenstufe: Kegel mit gezacktem, leicht hängendem Rand */
+    const tier = (r: number, h: number, y: number, seed: number): THREE.BufferGeometry => {
+      const g = new THREE.ConeGeometry(r, h, 16, 3);
+      const p = g.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const py = p.getY(i);
+        const ring = 1 - (py + h / 2) / h; // 1 = unten
+        const a = Math.atan2(p.getZ(i), p.getX(i));
+        const jag = 1 + Math.sin(a * 8 + seed) * 0.12 * ring;
+        p.setXYZ(i, p.getX(i) * jag, py - (ring > 0.99 ? (Math.sin(a * 8 + seed) * 0.5 + 0.5) * 0.12 : 0), p.getZ(i) * jag);
+      }
+      g.computeVertexNormals();
+      return g.translate(0, y, 0);
     };
     const geos = {
-      trunk: new THREE.CylinderGeometry(0.09, 0.14, 1.2, 6).translate(0, 0.6, 0),
-      crownA: new THREE.IcosahedronGeometry(0.68, 1).translate(0, 1.7, 0),
-      crownB: new THREE.IcosahedronGeometry(0.48, 1).translate(0.28, 2.15, -0.12),
-      cone1: new THREE.ConeGeometry(0.72, 1.1, 7).translate(0, 1.2, 0),
-      cone2: new THREE.ConeGeometry(0.55, 0.95, 7).translate(0, 1.8, 0),
-      cone3: new THREE.ConeGeometry(0.36, 0.8, 7).translate(0, 2.35, 0),
-      birchCrown: new THREE.IcosahedronGeometry(0.5, 1).translate(0, 2.0, 0),
-      appleCrown: new THREE.IcosahedronGeometry(0.78, 1).scale(1.1, 0.85, 1.1).translate(0, 1.75, 0),
+      trunk: new THREE.CylinderGeometry(0.08, 0.15, 1.2, 9).translate(0, 0.6, 0),
+      crownA: crown([[0.6, 0, 1.68, 0], [0.42, 0.38, 1.55, 0.18], [0.4, -0.34, 1.6, -0.12], [0.38, 0.05, 2.0, -0.05]]),
+      crownB: crown([[0.4, 0.28, 2.2, -0.12], [0.3, -0.12, 2.32, 0.2]]),
+      cone1: tier(0.74, 1.1, 1.2, 1),
+      cone2: tier(0.56, 0.95, 1.8, 2),
+      cone3: tier(0.37, 0.8, 2.35, 3),
+      birchCrown: crown([[0.42, 0, 2.05, 0], [0.3, 0.22, 1.82, 0.15], [0.28, -0.2, 2.3, -0.08]]),
+      appleCrown: crown([[0.66, 0, 1.75, 0], [0.44, 0.45, 1.65, 0.1], [0.42, -0.42, 1.7, -0.15], [0.4, 0.1, 1.68, 0.48], [0.4, 0, 2.1, -0.2]]),
       apples: appleCluster(),
       // Birken: schlanker, hoher Stamm, der bis in die Krone reicht (sonst schwebt sie)
       birchTrunk: new THREE.CylinderGeometry(0.07, 0.12, 1.85, 6).translate(0, 0.925, 0),
@@ -484,18 +546,25 @@ export class World {
         new THREE.CylinderGeometry(0.07, 0.12, 0.8, 5).rotateZ(0.85).translate(0.36, 1.25, 0.05),
         new THREE.CylinderGeometry(0.06, 0.11, 0.75, 5).rotateZ(-0.8).rotateY(0.6).translate(-0.3, 1.2, -0.15),
       ])!,
-      oakCrownA: new THREE.IcosahedronGeometry(0.78, 1).scale(1.35, 0.62, 1.2).translate(0, 1.72, 0),
-      oakCrownB: new THREE.IcosahedronGeometry(0.5, 1).scale(1.2, 0.7, 1.1).translate(0.62, 1.52, 0.18),
-      oakCrownC: new THREE.IcosahedronGeometry(0.46, 1).scale(1.2, 0.7, 1.1).translate(-0.58, 1.5, -0.22),
+      oakCrownA: crown([[0.62, 0, 1.75, 0], [0.5, 0.55, 1.68, 0.2], [0.5, -0.5, 1.7, -0.1], [0.42, 0.1, 1.72, 0.55], [0.44, -0.1, 1.95, -0.4]]).scale(1, 0.72, 1).translate(0, 0.5, 0),
+      oakCrownB: crown([[0.42, 0.72, 1.55, 0.2], [0.3, 0.95, 1.45, -0.15]]),
+      oakCrownC: crown([[0.4, -0.66, 1.5, -0.25], [0.3, -0.9, 1.42, 0.12]]),
     };
-    // Kronen leicht unregelmäßig formen
-    for (const g of [geos.crownA, geos.crownB, geos.birchCrown, geos.oakCrownA, geos.oakCrownB, geos.oakCrownC]) {
+    // Laub: Texturkoordinaten rundherum, unten dunkel (Eigenschatten), oben vom Licht aufgehellt
+    for (const g of [geos.crownA, geos.crownB, geos.birchCrown, geos.appleCrown, geos.oakCrownA, geos.oakCrownB, geos.oakCrownC, geos.cone1, geos.cone2, geos.cone3]) {
       const p = g.getAttribute('position') as THREE.BufferAttribute;
+      const uv = new Float32Array(p.count * 2), col = new Float32Array(p.count * 3);
       for (let i = 0; i < p.count; i++) {
-        const k = 1 + (hash2(Math.round(p.getX(i) * 10), Math.round(p.getY(i) * 10), Math.round(p.getZ(i) * 10)) - 0.5) * 0.25;
-        p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k);
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        // Projektion von oben schräg (wie die Kamera blickt): keine Naht und kein Wirbel am Pol
+        uv[i * 2] = x * 1.5 + z * 1.0;
+        uv[i * 2 + 1] = z * 1.3 - y * 1.1;
+        const h = (y - 1.0) / 1.6;
+        const k = Math.min(1.08, 0.55 + Math.max(0, h) * 0.45 + (x < 0 ? 0.03 : 0) + (z > 0 ? 0.04 : 0));
+        col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = Math.max(0.5, k);
       }
-      g.computeVertexNormals();
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     }
 
     const byVariant = [0, 1, 2, 3, 4].map((v) => trees.filter((t) => t.variant === v));
@@ -504,9 +573,9 @@ export class World {
       [geos.birchTrunk, mats.birch, byVariant[2], () => null],
       [geos.crownA, mats.leaf, byVariant[0], (i) => leafColor(byVariant[0][i], 0)],
       [geos.crownB, mats.leaf, byVariant[0], (i) => leafColor(byVariant[0][i], 0.06)],
-      [geos.cone1, mats.leaf, byVariant[1], (i) => pineColor(byVariant[1][i], 0)],
-      [geos.cone2, mats.leaf, byVariant[1], (i) => pineColor(byVariant[1][i], 0.04)],
-      [geos.cone3, mats.leaf, byVariant[1], (i) => pineColor(byVariant[1][i], 0.08)],
+      [geos.cone1, mats.needle, byVariant[1], (i) => pineColor(byVariant[1][i], 0)],
+      [geos.cone2, mats.needle, byVariant[1], (i) => pineColor(byVariant[1][i], 0.04)],
+      [geos.cone3, mats.needle, byVariant[1], (i) => pineColor(byVariant[1][i], 0.08)],
       [geos.birchCrown, mats.leaf, byVariant[2], (i) => new THREE.Color().setHSL(0.22, 0.55, 0.42 + hash2(i, 2, 9) * 0.06)],
       // Apfelbäume: runde, saftig grüne Krone mit roten Äpfeln darin
       [geos.appleCrown, mats.leaf, byVariant[3], () => new THREE.Color().setHSL(0.27, 0.58, 0.38)],
@@ -539,19 +608,39 @@ export class World {
   // ---------------------------------------------------------------- Dekoration
 
   private buildDecorations(): void {
+    const tx = textures();
+    const stoneGeo = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+      const n = g.index ? g.toNonIndexed() : g;
+      boxUV(n, 0.9);
+      return n;
+    };
+    const rockMat = (): THREE.MeshLambertMaterial => new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff, map: tx.rock });
+    const barkMat = (color: number): THREE.MeshLambertMaterial => {
+      const t = tx.bark.clone();
+      t.repeat.set(2, 1);
+      t.needsUpdate = true;
+      return new THREE.MeshLambertMaterial({ color: new THREE.Color(color).multiplyScalar(1.15), map: t });
+    };
+    const bushGeo = (): THREE.BufferGeometry => {
+      const g = new THREE.IcosahedronGeometry(0.42, 2).scale(1, 0.75, 1).translate(0, 0.28, 0);
+      const p = g.getAttribute('position') as THREE.BufferAttribute;
+      const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 1.6 + p.getZ(i) * 1.0, p.getZ(i) * 1.4 - p.getY(i) * 1.2);
+      return g;
+    };
     const kinds: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material; color?: (i: number) => THREE.Color }[]> = {
       rock: [
         {
-          geo: lumpyStone(0.35, 1, 1, 0.7, 1).translate(0, 0.15, 0),
-          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
-          color: (i) => new THREE.Color().setHSL(0.1, 0.06, 0.52 + hash2(i, 1, 2) * 0.1),
+          geo: stoneGeo(lumpyStone(0.35, 1, 1, 0.7, 1).translate(0, 0.15, 0)),
+          mat: rockMat(),
+          color: (i) => new THREE.Color().setHSL(0.1, 0.06, 0.6 + hash2(i, 1, 2) * 0.1),
         },
       ],
       bush: [
         {
-          geo: new THREE.IcosahedronGeometry(0.42, 1).scale(1, 0.75, 1).translate(0, 0.28, 0),
-          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
-          color: (i) => new THREE.Color().setHSL(0.27 + hash2(i, 3, 2) * 0.04, 0.42, 0.32 + hash2(i, 4, 2) * 0.08),
+          geo: bushGeo(),
+          mat: new THREE.MeshLambertMaterial({ color: 0xffffff, map: tx.leaves }),
+          color: (i) => new THREE.Color().setHSL(0.27 + hash2(i, 3, 2) * 0.04, 0.45, 0.42 + hash2(i, 4, 2) * 0.08),
         },
       ],
       mushroom: [
@@ -562,24 +651,27 @@ export class World {
           color: (i) => new THREE.Color(hash2(i, 5, 2) > 0.5 ? 0xc0483a : 0xc98a4a),
         },
       ],
-      stump: [{ geo: new THREE.CylinderGeometry(0.22, 0.28, 0.32, 8).translate(0, 0.16, 0), mat: new THREE.MeshLambertMaterial({ color: 0x7a5636 }) }],
+      stump: [
+        { geo: new THREE.CylinderGeometry(0.22, 0.28, 0.32, 10, 1, true).translate(0, 0.16, 0), mat: barkMat(0x7a5636) },
+        { geo: new THREE.CircleGeometry(0.22, 10).rotateX(-Math.PI / 2).translate(0, 0.32, 0), mat: new THREE.MeshLambertMaterial({ color: 0xd6b27a }) },
+      ],
       log: [
         {
-          geo: new THREE.CylinderGeometry(0.17, 0.17, 1.4, 8).rotateZ(Math.PI / 2).translate(0, 0.17, 0),
-          mat: new THREE.MeshLambertMaterial({ color: 0x6e4c30 }),
+          geo: new THREE.CylinderGeometry(0.17, 0.17, 1.4, 10).rotateZ(Math.PI / 2).translate(0, 0.17, 0),
+          mat: barkMat(0x6e4c30),
         },
       ],
       // Felsbrocken im Gebirge: groß, kantig, halb im Boden
       boulder: [
         {
-          geo: lumpyStone(0.62, 2, 1.15, 0.8, 1).translate(0, 0.28, 0),
-          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
-          color: (i) => new THREE.Color().setHSL(0.09, 0.05, 0.5 + hash2(i, 6, 2) * 0.1),
+          geo: stoneGeo(lumpyStone(0.62, 2, 1.15, 0.8, 1).translate(0, 0.28, 0)),
+          mat: rockMat(),
+          color: (i) => new THREE.Color().setHSL(0.09, 0.05, 0.58 + hash2(i, 6, 2) * 0.1),
         },
         {
-          geo: lumpyStone(0.34, 3).translate(0.42, 0.14, 0.22),
-          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
-          color: (i) => new THREE.Color().setHSL(0.09, 0.05, 0.45 + hash2(i, 7, 2) * 0.1),
+          geo: stoneGeo(lumpyStone(0.34, 3).translate(0.42, 0.14, 0.22)),
+          mat: rockMat(),
+          color: (i) => new THREE.Color().setHSL(0.09, 0.05, 0.53 + hash2(i, 7, 2) * 0.1),
         },
       ],
       // Farn: ein Büschel flacher Wedel
@@ -759,6 +851,25 @@ function fernGeometry(): THREE.BufferGeometry {
   const m = mergeGeometries(parts)!;
   m.computeVertexNormals();
   return m;
+}
+
+/** Birkenrinde: weiß mit schwarzen Querstrichen */
+function birchTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f2eee6';
+  g.fillRect(0, 0, 32, 64);
+  for (let k = 0; k < 22; k++) {
+    g.fillStyle = k % 3 ? '#3a3530' : '#8a847a';
+    g.fillRect(Math.floor(hash2(k, 1, 91) * 28), Math.floor(hash2(k, 2, 91) * 62), 2 + Math.floor(hash2(k, 3, 91) * 6), 1 + (k % 2));
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.NearestFilter;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
 }
 
 function leafColor(t: { x: number; y: number }, shift: number): THREE.Color {
