@@ -13,7 +13,11 @@ export const Ground = {
   Cobble: 6, // Pflaster in Gassen
   Plaza: 7, // helles Pflaster auf Plätzen
   Stone: 8, // Mauerwerk, Fundamente
-  Wood: 9, // Holzdielen (Innenräume)
+  Wood: 9, // Holzdielen (Innenräume, Stege)
+  Leaves: 10, // Laub auf dem Waldboden
+  Rock: 11, // Fels und Geröll im Gebirge
+  Sand: 12, // Sand am Strand
+  Heath: 13, // Bergwiese mit Heidekraut
 } as const;
 export type Ground = (typeof Ground)[keyof typeof Ground];
 
@@ -22,7 +26,7 @@ export interface TreeObject {
   y: number;
   /** Größe 0.8–1.4 */
   scale: number;
-  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke, 3 = Apfelbaum */
+  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke, 3 = Apfelbaum, 4 = Knorreiche */
   variant: number;
   rot: number;
 }
@@ -48,6 +52,10 @@ export interface SpawnPoint {
  */
 export interface Structure {
   kind: 'wall' | 'tower' | 'gate' | 'gateShut' | 'grate' | 'house' | 'shop' | 'site' | 'fountain' | 'stall' | 'bridge' | 'stairs' | 'terrace' | 'road' | 'culvert' | 'workbench' | 'stonecircle'
+    // Wahrzeichen draußen (client/src/landmarks.ts)
+    | 'bigtree' | 'woodpile' | 'signpost' | 'cave' | 'lift' | 'cablecar' | 'cable' | 'barrier' | 'ruin' | 'lighthouse' | 'bench' | 'flag'
+    | 'quay' | 'hangbridge' | 'pier' | 'trialgate' | 'steps' | 'guild' | 'weaponrack' | 'crates' | 'ship' | 'boat' | 'windmill' | 'planter' | 'lantern'
+    | 'dais' | 'brazier' | 'banner' | 'rocks' | 'cairn' | 'breaker'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs';
   x: number;
@@ -61,6 +69,10 @@ export interface Structure {
   sign?: string;
   /** Aufschrift (z. B. auf dem Schild einer Baustelle oder über dem Tor) */
   label?: string;
+  /** Feste Höhe des Fußpunkts (statt der Geländehöhe), z. B. für Seile und Stege */
+  z?: number;
+  /** Höhe am Endpunkt (Seile: Ende bei x + w, y + h) */
+  z2?: number;
 }
 
 /** Übergang zu einer anderen Karte: Wer eine dieser Zellen betritt, wechselt dorthin. */
@@ -120,6 +132,10 @@ export interface MapData {
   walled?: boolean;
   /** Was die Kamera höchstens zeigt (Zellen); ohne Angabe die Karte selbst */
   view?: { x0: number; y0: number; x1: number; y1: number };
+  /** Höhe des Umlands (Kulisse); im Gebirge liegt es tief unten */
+  outsideHeight?: number;
+  /** Meer: eine große Wasserfläche auf dieser Höhe reicht weit über die Karte hinaus (Küste, Hafen) */
+  sea?: { level: number };
   /** Innenraum: dunkler Hintergrund statt Himmel und Umland */
   indoor?: boolean;
   /** Gemauerter Bach: Mittellinie (Punkte von West nach Ost) und halbe Wasserbreite */

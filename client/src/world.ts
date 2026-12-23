@@ -21,6 +21,10 @@ const GROUND_COLORS: Record<number, RGB> = {
   [Ground.Plaza]: [196, 184, 158],
   [Ground.Stone]: [150, 144, 132],
   [Ground.Wood]: [150, 108, 70],
+  [Ground.Leaves]: [128, 104, 64],
+  [Ground.Rock]: [138, 132, 124],
+  [Ground.Sand]: [214, 196, 150],
+  [Ground.Heath]: [118, 140, 86],
 };
 
 /** Sonne von vorn links oben (relativ zum Blickpunkt) */
@@ -91,6 +95,9 @@ export class World {
     this.scene.fog = map.indoor ? null : this.sky.fog;
     this.terrain = this.buildTerrain();
     this.group.add(this.terrain);
+    // Liegt das Umland tiefer (Gebirge), fällt der Kartenrand als Felswand dorthin ab
+    if (map.outsideHeight !== undefined && !map.indoor) this.group.add(this.buildSkirt(map.outsideHeight));
+    if (map.sea) this.group.add(this.buildSea(map.sea.level));
     if (!map.indoor) this.group.add(this.buildOutside());
     this.buildTrees();
     this.buildDecorations();
@@ -101,7 +108,7 @@ export class World {
       this.flow = canal.tex;
       this.water = null;
       this.group.add(canal.group);
-    } else this.water = this.buildWater();
+    } else this.water = map.sea ? null : this.buildWater();
     if (map.shop) {
       // Obststand: Mitte der Zelle, etwas nach Süden versetzt
       const stand = buildFruitStand();
@@ -110,10 +117,13 @@ export class World {
       this.group.add(stand);
     }
     this.faders = [];
+    this.tickers = [];
+    if (!map.sea) this.seaMesh = null;
     if (map.structures.length) {
       const city = buildStructures(map.structures, (x, y) => heightAt(map, x, y));
       city.traverse((o) => {
         if (o.userData.fade) this.faders.push(o);
+        if (o.userData.tick) this.tickers.push(o.userData.tick as (t: number) => void);
       });
       this.group.add(city);
     }
@@ -122,6 +132,9 @@ export class World {
   /** Textur des fließenden Wassers im Kanal (wird verschoben) */
   private flow: THREE.Texture | null = null;
 
+  /** Bewegte Teile (z. B. Gondeln der Seilbahn), bekommen jedes Bild die Zeit */
+  private tickers: ((time: number) => void)[] = [];
+
   /** Bauteile, die durchscheinend werden, wenn die eigene Figur darunter steht (Torsturz) */
   private faders: THREE.Object3D[] = [];
 
@@ -129,7 +142,7 @@ export class World {
   fadeAround(x: number, y: number): void {
     for (const f of this.faders) {
       const r = f.userData.fade as { x0: number; y0: number; x1: number; y1: number };
-      const want = x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 ? 0.28 : 1;
+      const want = x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 ? ((f.userData.fadeTo as number | undefined) ?? 0.28) : 1;
       f.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.Material | undefined;
         if (!m) return;
@@ -138,6 +151,54 @@ export class World {
       });
     }
   }
+
+  /** Felswand rund um den Kartenrand bis hinunter zum Umland. */
+  private buildSkirt(bottom: number): THREE.Mesh {
+    const { width: w, height: h, heights } = this.map;
+    const pos: number[] = [];
+    const col: number[] = [];
+    const hAt = (x: number, z: number): number => heights[z * (w + 1) + x];
+    const quad = (ax: number, az: number, bx: number, bz: number): void => {
+      const ha = hAt(ax, az), hb = hAt(bx, bz);
+      if (ha <= bottom + 0.05 && hb <= bottom + 0.05) return;
+      pos.push(ax, ha, az, bx, hb, bz, bx, bottom - 0.5, bz, ax, ha, az, bx, bottom - 0.5, bz, ax, bottom - 0.5, az);
+      for (let k = 0; k < 6; k++) {
+        const s = 0.42 + hash2(ax * 3 + bx, az * 3 + bz + k, 5) * 0.08;
+        col.push(s, s * 0.96, s * 0.9);
+      }
+    };
+    for (let x = 0; x < w; x++) {
+      quad(x, 0, x + 1, 0);
+      quad(x + 1, h, x, h);
+    }
+    for (let z = 0; z < h; z++) {
+      quad(0, z + 1, 0, z);
+      quad(w, z, w, z + 1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true }));
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  /** Meer: weite Wasserfläche, die bis an den Horizont reicht. */
+  private buildSea(level: number): THREE.Mesh {
+    const { width: w, height: h } = this.map;
+    const geo = new THREE.PlaneGeometry(w + OUT * 6, h + OUT * 6);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x3f86a6, transparent: true, opacity: 0.86, roughness: 0.2, metalness: 0.1 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(w / 2, level, h / 2);
+    mesh.receiveShadow = true;
+    mesh.userData.sea = level;
+    this.seaMesh = mesh;
+    return mesh;
+  }
+
+  private seaMesh: THREE.Mesh | null = null;
 
   /** Umland rund um die Karte: flacher Boden in den Farben des Geländes (nur Kulisse). */
   private buildOutside(): THREE.Group {
@@ -177,7 +238,7 @@ export class World {
     const strip = (x0: number, z0: number, x1: number, z1: number): void => {
       const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
       geo.rotateX(-Math.PI / 2);
-      geo.translate((x0 + x1) / 2, -0.01, (z0 + z1) / 2);
+      geo.translate((x0 + x1) / 2, (this.map.outsideHeight ?? 0) - 0.01, (z0 + z1) / 2);
       const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
       const pos = geo.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + OUT) / W, 1 - (pos.getZ(i) + OUT) / H);
@@ -210,6 +271,9 @@ export class World {
   }
 
   update(time: number): void {
+    for (const t of this.tickers) t(time);
+    // Das Meer hebt und senkt sich ein wenig
+    if (this.seaMesh) this.seaMesh.position.y = (this.seaMesh.userData.sea as number) + Math.sin(time * 0.0007) * 0.04;
     // Strömung von West nach Ost
     if (this.flow) this.flow.offset.x = -time * 0.00012;
     if (this.water) {
@@ -230,6 +294,13 @@ export class World {
 
   heightAt(x: number, y: number): number {
     return heightAt(this.map, x, y);
+  }
+
+  /** Bodenhöhe auch außerhalb der Karte (dort das Umland, falls es tiefer liegt) */
+  private groundY(x: number, y: number): number {
+    const m = this.map;
+    if (m.outsideHeight !== undefined && (x < 0 || y < 0 || x > m.width || y > m.height)) return m.outsideHeight;
+    return heightAt(m, x, y);
   }
 
   // ---------------------------------------------------------------- Gelände
@@ -311,7 +382,29 @@ export class World {
           if (n > 0.965) [r, gg, b] = [140, 132, 118]; // Kiesel
           f = 0.92 + broad * 0.12 + (n > 0.9 ? 0.05 : 0);
         }
-        if (g === Ground.Grass || g === Ground.Meadow || g === Ground.Moss || g === Ground.Forest) {
+        if (g === Ground.Leaves) {
+          // Laub: einzelne Blätter in Herbstfarben auf brauner Erde, in sanften Flecken mal wärmer, mal grüner
+          const warm = valueNoise(wx * 0.6, wy * 0.6, 41);
+          r += (warm - 0.5) * 24;
+          gg += (0.5 - warm) * 10;
+          if (n > 0.9) [r, gg, b] = warm > 0.55 ? [176, 108, 46] : [160, 132, 58];
+          else if (n > 0.84) [r, gg, b] = [146, 116, 62];
+          else if (n < 0.05) [r, gg, b] = [96, 76, 50];
+        } else if (g === Ground.Rock) {
+          // Fels: breite helle und dunkle Platten mit Rissen
+          const slab = valueNoise(wx * 1.3, wy * 1.3, 29);
+          f = 0.86 + slab * 0.22 + broad * 0.06;
+          if (Math.abs(valueNoise(wx * 1.6, wy * 1.6, 31) - 0.5) < 0.012) f *= 0.84;
+          if (n > 0.96) [r, gg, b] = [118, 126, 96];
+        } else if (g === Ground.Sand) {
+          f = 0.94 + broad * 0.1 + (n > 0.93 ? 0.05 : 0);
+          if (n < 0.03) [r, gg, b] = [176, 164, 140];
+        } else if (g === Ground.Heath) {
+          const h = hash2(Math.floor(px / 2), Math.floor(py / 2), 37);
+          if (h > 0.88) [r, gg, b] = [150, 96, 140];
+          else if (h > 0.8) [r, gg, b] = [96, 112, 70];
+        }
+        if (g === Ground.Grass || g === Ground.Meadow || g === Ground.Moss || g === Ground.Forest || g === Ground.Heath) {
           // Grashalme: kurze, hellere senkrechte Striche
           if (hash2(Math.floor(px / 2), Math.floor(py / 3), 9) > 0.86 && py % 3 !== 0) f *= 1.13;
         }
@@ -362,6 +455,7 @@ export class World {
       trunk: new THREE.MeshLambertMaterial({ color: 0x6b4a30 }),
       birch: new THREE.MeshLambertMaterial({ color: 0xe8e2d6 }),
       apple: new THREE.MeshLambertMaterial({ color: 0xc8302a }),
+      oak: new THREE.MeshLambertMaterial({ flatShading: true, color: 0x5e4630 }),
       leaf: new THREE.MeshLambertMaterial({ ...flat, color: 0xffffff }),
     };
     const geos = {
@@ -376,9 +470,18 @@ export class World {
       apples: appleCluster(),
       // Birken: schlanker, hoher Stamm, der bis in die Krone reicht (sonst schwebt sie)
       birchTrunk: new THREE.CylinderGeometry(0.07, 0.12, 1.85, 6).translate(0, 0.925, 0),
+      // Knorreiche: dicker, kurzer Stamm mit zwei schrägen Ästen und breiter, flacher Krone
+      oakTrunk: mergeGeometries([
+        new THREE.CylinderGeometry(0.17, 0.3, 1.15, 7).translate(0, 0.575, 0),
+        new THREE.CylinderGeometry(0.07, 0.12, 0.8, 5).rotateZ(0.85).translate(0.36, 1.25, 0.05),
+        new THREE.CylinderGeometry(0.06, 0.11, 0.75, 5).rotateZ(-0.8).rotateY(0.6).translate(-0.3, 1.2, -0.15),
+      ])!,
+      oakCrownA: new THREE.IcosahedronGeometry(0.78, 1).scale(1.35, 0.62, 1.2).translate(0, 1.72, 0),
+      oakCrownB: new THREE.IcosahedronGeometry(0.5, 1).scale(1.2, 0.7, 1.1).translate(0.62, 1.52, 0.18),
+      oakCrownC: new THREE.IcosahedronGeometry(0.46, 1).scale(1.2, 0.7, 1.1).translate(-0.58, 1.5, -0.22),
     };
     // Kronen leicht unregelmäßig formen
-    for (const g of [geos.crownA, geos.crownB, geos.birchCrown]) {
+    for (const g of [geos.crownA, geos.crownB, geos.birchCrown, geos.oakCrownA, geos.oakCrownB, geos.oakCrownC]) {
       const p = g.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < p.count; i++) {
         const k = 1 + (hash2(Math.round(p.getX(i) * 10), Math.round(p.getY(i) * 10), Math.round(p.getZ(i) * 10)) - 0.5) * 0.25;
@@ -387,7 +490,7 @@ export class World {
       g.computeVertexNormals();
     }
 
-    const byVariant = [0, 1, 2, 3].map((v) => trees.filter((t) => t.variant === v));
+    const byVariant = [0, 1, 2, 3, 4].map((v) => trees.filter((t) => t.variant === v));
     const parts: [THREE.BufferGeometry, THREE.Material, typeof trees, (i: number) => THREE.Color | null][] = [
       [geos.trunk, mats.trunk, [...byVariant[0], ...byVariant[1], ...byVariant[3]], () => null],
       [geos.birchTrunk, mats.birch, byVariant[2], () => null],
@@ -400,6 +503,10 @@ export class World {
       // Apfelbäume: runde, saftig grüne Krone mit roten Äpfeln darin
       [geos.appleCrown, mats.leaf, byVariant[3], () => new THREE.Color().setHSL(0.27, 0.58, 0.38)],
       [geos.apples, mats.apple, byVariant[3], () => null],
+      [geos.oakTrunk, mats.oak, byVariant[4], () => null],
+      [geos.oakCrownA, mats.leaf, byVariant[4], (i) => oakColor(byVariant[4][i], 0)],
+      [geos.oakCrownB, mats.leaf, byVariant[4], (i) => oakColor(byVariant[4][i], 0.04)],
+      [geos.oakCrownC, mats.leaf, byVariant[4], (i) => oakColor(byVariant[4][i], -0.03)],
     ];
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -412,7 +519,7 @@ export class World {
       list.forEach((t, i) => {
         const s = t.scale;
         q.setFromAxisAngle(up, t.rot);
-        m.compose(new THREE.Vector3(t.x, this.heightAt(t.x, t.y) - 0.05, t.y), q, new THREE.Vector3(s, s * (0.9 + (t.scale - 0.8) * 0.3), s));
+        m.compose(new THREE.Vector3(t.x, this.groundY(t.x, t.y) - 0.05, t.y), q, new THREE.Vector3(s, s * (0.9 + (t.scale - 0.8) * 0.3), s));
         inst.setMatrixAt(i, m);
         const c = color(i);
         if (c) inst.setColorAt(i, c);
@@ -454,6 +561,73 @@ export class World {
           mat: new THREE.MeshLambertMaterial({ color: 0x6e4c30 }),
         },
       ],
+      // Felsbrocken im Gebirge: groß, kantig, halb im Boden
+      boulder: [
+        {
+          geo: new THREE.DodecahedronGeometry(0.62, 0).scale(1.15, 0.8, 1).translate(0, 0.28, 0),
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
+          color: (i) => new THREE.Color().setHSL(0.09, 0.05, 0.5 + hash2(i, 6, 2) * 0.1),
+        },
+        {
+          geo: new THREE.DodecahedronGeometry(0.34, 0).translate(0.42, 0.14, 0.22),
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
+          color: (i) => new THREE.Color().setHSL(0.09, 0.05, 0.45 + hash2(i, 7, 2) * 0.1),
+        },
+      ],
+      // Farn: ein Büschel flacher Wedel
+      fern: [
+        {
+          geo: fernGeometry(),
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff, side: THREE.DoubleSide }),
+          color: (i) => new THREE.Color().setHSL(0.25 + hash2(i, 8, 2) * 0.04, 0.5, 0.3 + hash2(i, 9, 2) * 0.06),
+        },
+      ],
+      // Laubhaufen: flacher Hügel aus Herbstlaub
+      leafpile: [
+        {
+          geo: new THREE.SphereGeometry(0.42, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.2, 0.38, 1),
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
+          color: (i) => new THREE.Color().setHSL(0.07 + hash2(i, 10, 2) * 0.04, 0.55, 0.38 + hash2(i, 11, 2) * 0.08),
+        },
+      ],
+      // Steinmann: aufgeschichtete Steine, die den Weg im Gebirge zeigen
+      cairn: [
+        {
+          geo: mergeGeometries([0.3, 0.24, 0.18, 0.12].map((r, k) => new THREE.DodecahedronGeometry(r, 0).scale(1, 0.55, 1).rotateY(k * 0.9).translate(0, 0.12 + k * 0.24 - k * k * 0.02, 0)))!,
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
+          color: (i) => new THREE.Color().setHSL(0.1, 0.05, 0.55 + hash2(i, 12, 2) * 0.08),
+        },
+      ],
+      // Adlernest: ein Kranz aus Zweigen auf einem Felsen
+      nest: [
+        {
+          geo: new THREE.DodecahedronGeometry(0.55, 0).scale(1.1, 0.9, 1).translate(0, 0.3, 0),
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0x8a8378 }),
+        },
+        {
+          geo: new THREE.TorusGeometry(0.32, 0.12, 5, 10).rotateX(Math.PI / 2).translate(0, 0.78, 0),
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0x7b5a36 }),
+        },
+        {
+          geo: mergeGeometries([0, 1, 2].map((k) => new THREE.SphereGeometry(0.075, 6, 4).scale(1, 1.25, 1).translate(Math.cos(k * 2.1) * 0.09, 0.78, Math.sin(k * 2.1) * 0.09)))!,
+          mat: new THREE.MeshLambertMaterial({ color: 0xefe6d4 }),
+        },
+      ],
+      // Poller am Kai: schwarzer Eisenpilz
+      bollard: [
+        {
+          geo: mergeGeometries([new THREE.CylinderGeometry(0.13, 0.16, 0.5, 8).translate(0, 0.25, 0), new THREE.CylinderGeometry(0.22, 0.15, 0.12, 8).translate(0, 0.55, 0)])!,
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0x3a3836 }),
+        },
+      ],
+      // Heidekraut: niedrige violette Polster
+      heather: [
+        {
+          geo: mergeGeometries([[0, 0, 0.13], [0.13, 0.05, 0.1], [-0.1, -0.06, 0.1], [0.02, 0.12, 0.09]].map(([x, z, r]) => new THREE.IcosahedronGeometry(r, 0).scale(1, 0.75, 1).translate(x, r * 0.55, z)))!,
+          mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
+          color: (i) => new THREE.Color().setHSL(0.82 + hash2(i, 13, 2) * 0.05, 0.28, 0.36 + hash2(i, 14, 2) * 0.06),
+        },
+      ],
     };
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -467,7 +641,7 @@ export class World {
         inst.receiveShadow = true;
         list.forEach((d, i) => {
           q.setFromAxisAngle(up, d.rot);
-          m.compose(new THREE.Vector3(d.x, this.heightAt(d.x, d.y) - 0.02, d.y), q, new THREE.Vector3(d.scale, d.scale, d.scale));
+          m.compose(new THREE.Vector3(d.x, this.groundY(d.x, d.y) - 0.02, d.y), q, new THREE.Vector3(d.scale, d.scale, d.scale));
           inst.setMatrixAt(i, m);
           if (part.color) inst.setColorAt(i, part.color(i));
         });
@@ -559,9 +733,38 @@ export class World {
   }
 }
 
+/** Farnbüschel: sechs schmale, nach außen gebogene Wedel */
+function fernGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 6; k++) {
+    const g = new THREE.PlaneGeometry(0.16, 0.62, 1, 3).translate(0, 0.31, 0);
+    const p = g.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      // spitz zulaufend und nach außen gebogen
+      p.setX(i, p.getX(i) * (1 - y / 0.7));
+      p.setZ(i, (y / 0.62) ** 2 * 0.32);
+    }
+    g.rotateX(-0.35).rotateY((k / 6) * Math.PI * 2);
+    parts.push(g);
+  }
+  const m = mergeGeometries(parts)!;
+  m.computeVertexNormals();
+  return m;
+}
+
 function leafColor(t: { x: number; y: number }, shift: number): THREE.Color {
   const h = 0.26 + (hash2(Math.floor(t.x * 3), Math.floor(t.y * 3), 1) - 0.5) * 0.06;
   return new THREE.Color().setHSL(h, 0.55, 0.3 + shift + hash2(Math.floor(t.x * 3), Math.floor(t.y * 3), 2) * 0.06);
+}
+
+/** Knorreichen: sattes Olivgrün, einzelne schon goldgelb oder rostrot */
+function oakColor(t: { x: number; y: number }, shift: number): THREE.Color {
+  const k = hash2(Math.floor(t.x * 3), Math.floor(t.y * 3), 4);
+  if (k > 0.9) return new THREE.Color().setHSL(0.085, 0.72, 0.3 + shift * 0.5); // rostrot
+  if (k > 0.8) return new THREE.Color().setHSL(0.12, 0.7, 0.32 + shift * 0.5); // goldgelb
+  const h = 0.21 + (hash2(Math.floor(t.x * 3), Math.floor(t.y * 3), 5) - 0.5) * 0.05;
+  return new THREE.Color().setHSL(h, 0.48, 0.28 + shift + hash2(Math.floor(t.x * 3), Math.floor(t.y * 3), 6) * 0.05);
 }
 
 function pineColor(t: { x: number; y: number }, shift: number): THREE.Color {

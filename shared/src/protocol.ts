@@ -122,6 +122,8 @@ export type ServerMessage =
   | { t: 'info'; text: string }
   /** Ladenfenster öffnen: die Figur steht jetzt bei der Händlerin */
   | { t: 'shop'; shop: string; npc: number }
+  /** Gespräch mit einer Figur der Welt: Text und Antworten (leere Liste: nur Schließen) */
+  | { t: 'dialog'; npc: number; name: string; role: string; text: string; options: { id: string; label: string }[] }
   /** Erste Nachricht nach dem Verbinden: Ist eine Anmeldung nötig? */
   /** Erste Nachricht: Anmeldung nötig? Dazu die Version des Servers; passt sie nicht zum Client, lädt er neu */
   | { t: 'hello'; login: boolean; version?: string }
@@ -134,7 +136,7 @@ export type ServerMessage =
   /** Ballenstoß: der Ballen rollt von einem Gegner bis zu einer Zelle und zurück (ms je Weg) */
   | { t: 'ballshot'; id: number; to: [number, number]; ms: number }
   /** Sichtbare Wirkung am Boden: Seidenfleck oder Flügelstaub */
-  | { t: 'effect'; kind: 'silk' | 'dust' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure'; x: number; y: number; ms: number }
+  | { t: 'effect'; kind: 'silk' | 'dust' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure' | 'splash'; x: number; y: number; ms: number }
   /** Angemeldet: Konto, Schlüssel zum Wiederverbinden und die Figuren */
   | { t: 'auth'; account: string; token: string; characters: CharacterSummary[] }
   | { t: 'authError'; text: string }
@@ -159,6 +161,8 @@ export type ClientMessage =
   | { t: 'useItem'; uid: number }
   /** Händlerin ansprechen: hinlaufen und das Ladenfenster öffnen */
   | { t: 'talk'; id: number }
+  /** Antwort im Gespräch (eine der angebotenen Möglichkeiten) */
+  | { t: 'answer'; npc: number; option: string }
   | { t: 'sell'; items: { uid: number; count: number }[] }
   | { t: 'buy'; items: { itemId: string; count: number }[] }
   /** Beim Händler anfertigen lassen: Nummer des Rezepts in SHOPS[…].crafts */
@@ -173,7 +177,7 @@ export type ClientMessage =
   | { t: 'face'; dir: number }
   | { t: 'stat'; stat: StatKey }
   /** Entwickler-Optionen (nur wenn der Server sie erlaubt): Klasse und Stufen direkt setzen */
-  | { t: 'dev'; job?: string; baseLevel?: number; jobLevel?: number; points?: boolean };
+  | { t: 'dev'; job?: string; baseLevel?: number; jobLevel?: number; points?: boolean; map?: string; x?: number; y?: number };
 
 export const SERVER_PORT = 7400;
 export const TICK_MS = 50;

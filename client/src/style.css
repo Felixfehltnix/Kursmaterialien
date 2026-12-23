@@ -377,3 +377,9 @@ canvas.coin { width: 16px; height: 16px; image-rendering: pixelated; }
 .buff b { font-size: 18px; }
 /* Neustart-Ansage: oben in der Mitte, gut sichtbar, aber ohne Klicks abzufangen */
 #restart-banner { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 50; pointer-events: none; padding: 8px 16px; border-radius: 8px; background: #7a2e1c; color: #fff6e6; font-weight: 700; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+
+/* Gesprächsfenster: unten in der Mitte, über der Leiste */
+#dialog-window { left: 50%; bottom: 76px; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); }
+#dialog-window .dialog-text { line-height: 1.45; }
+#dialog-window .dialog-options { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+#dialog-window .dialog-options button { text-align: left; }

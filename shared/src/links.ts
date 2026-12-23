@@ -1,0 +1,32 @@
+// Ankunftspunkte zwischen den Karten (Zelle und Blickrichtung). Liegen hier gesammelt, damit sich
+// die Karten gegenseitig finden, ohne sich gegenseitig zu importieren.
+
+export interface Arrival {
+  x: number;
+  y: number;
+  /** Blickrichtung (0 = Süden, 2 = Westen, 4 = Norden, 6 = Osten) */
+  dir: number;
+}
+
+/** Perseia, im Osttor (vom Knorrhain kommend) */
+export const PERSEIA_EAST_ARRIVAL: Arrival = { x: 62, y: 27, dir: 2 };
+/** Knorrhain: am Westrand (von Perseia) und am Ostrand (vom Adlerstieg) */
+export const KNORRHAIN_WEST: Arrival = { x: 1, y: 27, dir: 6 };
+export const KNORRHAIN_EAST: Arrival = { x: 70, y: 34, dir: 2 };
+/** Adlerstieg: am Westrand (vom Knorrhain) und unten am Lastenaufzug (vom Windkamm) */
+export const ADLERSTIEG_WEST: Arrival = { x: 1, y: 34, dir: 6 };
+export const ADLERSTIEG_LIFT: Arrival = { x: 57, y: 38, dir: 2 };
+/** Windkamm: oben am Lastenaufzug (vom Adlerstieg) und am Ostrand (vom Möwenkap) */
+export const WINDKAMM_LIFT: Arrival = { x: 6, y: 40, dir: 6 };
+export const WINDKAMM_EAST: Arrival = { x: 70, y: 30, dir: 2 };
+/** Möwenkap: am Westrand (vom Windkamm) und an der Bergstation der Seilbahn (aus Brandungswacht) */
+export const MOEWENKAP_WEST: Arrival = { x: 1, y: 30, dir: 6 };
+export const MOEWENKAP_CABLE: Arrival = { x: 44, y: 60, dir: 4 };
+/** Brandungswacht: an der Talstation der Seilbahn (vom Möwenkap) */
+export const BRANDUNGSWACHT_CABLE: Arrival = { x: 40, y: 6, dir: 0 };
+/** Gildenhalle: gleich hinter der Tür */
+export const GILDENHALLE_ARRIVAL: Arrival = { x: 9, y: 12, dir: 4 };
+/** Brandungswacht: am Prüfungssteg (vom Brandungslauf zurück) */
+export const TRIAL_RETURN: Arrival = { x: 40, y: 50, dir: 4 };
+/** Brandungslauf: am Start auf dem ersten Steg */
+export const BRANDUNGSLAUF_START: Arrival = { x: 3, y: 20, dir: 6 };

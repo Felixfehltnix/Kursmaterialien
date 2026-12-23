@@ -1,8 +1,17 @@
 // Der Spielserver ist die einzige Instanz, die den Zustand ändert.
 // Clients schicken nur Wünsche (laufen, angreifen, …); der Server prüft und entscheidet.
 
+import { dialogFor } from './dialogs.js';
 import {
   type AttackResult,
+  BREAKERS,
+  CHECKPOINTS,
+  GOAL,
+  QUEST_SCHWERT,
+  TALKERS,
+  TRIAL_RETURN,
+  breakerPhase,
+  jobBonus,
   ENDURE_HITS,
   MASTERY_ATK,
   type SkillDef,
@@ -27,6 +36,7 @@ import {
   type InvItem,
   isTwoHanded,
   isWalkable,
+  MAP_IDS,
   maxWeight,
   canWear,
   slotsFor,
@@ -146,6 +156,12 @@ interface PlayerData {
   shopOpen: string | null;
   /** Geld in der Börse */
   gambila: number;
+  /** Stand der Aufgaben (Kennung → Schritt) */
+  quests: Record<string, number>;
+  /** Offenes Gespräch: mit wem und welche Antworten angeboten sind */
+  dialog: { npc: number; options: string[] } | null;
+  /** Brandungslauf: zuletzt erreichter Wegstein */
+  checkpoint: number;
   nextActionAt: number;
   lastRepathAt: number;
 }
@@ -346,8 +362,9 @@ export class Game {
     // Händler, die fest auf der Karte stehen
     for (const s of this.map.npcs) {
       const shop = SHOPS[s.shop];
-      if (!shop?.look) continue;
-      this.add({ kind: 'npc', name: shop.npc, x: s.x, y: s.y, dir: s.dir, hp: 1, maxHp: 1, look: { ...shop.look }, npc: { shop: shop.id } });
+      const talker = TALKERS[s.shop];
+      if (shop?.look) this.add({ kind: 'npc', name: shop.npc, x: s.x, y: s.y, dir: s.dir, hp: 1, maxHp: 1, look: { ...shop.look }, npc: { shop: shop.id } });
+      else if (talker) this.add({ kind: 'npc', name: talker.name, x: s.x, y: s.y, dir: s.dir, hp: 1, maxHp: 1, look: { ...talker.look }, npc: { shop: s.shop } });
     }
     if (this.map.monsters) {
       this.findHabitats();
@@ -399,6 +416,7 @@ export class Game {
     p.statPoints = int(s.statPoints, 0, 9999, 0);
     for (const k of STAT_KEYS) p.stats[k] = int(s.stats?.[k], 1, STAT_MAX, p.stats[k]);
     p.gambila = int(s.gambila, 0, MAX_GAMBILA, 0);
+    for (const [id, step] of Object.entries(s.quests ?? {})) if (typeof id === 'string' && id.length <= 40) p.quests[id] = int(step, 0, 999, 0);
     const known = (i: InvItem | undefined): i is InvItem => !!i && !!ITEMS[i.itemId] && Number.isInteger(i.count) && i.count > 0;
     for (const i of s.inventory ?? []) if (known(i)) p.inventory.push({ uid: p.nextUid++, itemId: i.itemId, count: i.count });
     for (const slot of EQUIP_SLOTS) {
@@ -417,7 +435,8 @@ export class Game {
     if (!e || !p) return null;
     return {
       // Wer gerade umgefallen ist, beginnt wieder am Start und mit vollen HP
-      ...(e.dead ? {} : { place: { map: this.map.id, x: e.x, y: e.y, dir: e.dir }, hp: e.hp, sp: p.sp }),
+      // Mitten im Brandungslauf gespeichert: beim nächsten Mal am Prüfungssteg
+      ...(e.dead ? {} : { place: this.map.id === 'brandungslauf' ? { map: 'brandungswacht', ...TRIAL_RETURN } : { map: this.map.id, x: e.x, y: e.y, dir: e.dir }, hp: e.hp, sp: p.sp }),
       job: p.job,
       baseLevel: p.baseLevel,
       jobLevel: p.jobLevel,
@@ -430,6 +449,7 @@ export class Game {
       inventory: p.inventory.map((i) => ({ ...i })),
       equipment: Object.fromEntries(Object.entries(p.equipment).map(([k, v]) => [k, { ...v }])),
       gambila: p.gambila,
+      quests: { ...p.quests },
     };
   }
 
@@ -477,6 +497,9 @@ export class Game {
       talk: null,
       shopOpen: null,
       gambila: 0,
+      quests: {},
+      dialog: null,
+      checkpoint: 0,
       nextActionAt: 0,
       lastRepathAt: 0,
     };
@@ -656,6 +679,9 @@ export class Game {
         this.tryTalk(e, p);
         return;
       }
+      case 'answer':
+        this.answer(e, p, msg.npc, msg.option);
+        return;
       case 'sell':
         this.sell(e, p, msg.items);
         return;
@@ -691,6 +717,7 @@ export class Game {
       }
     }
     this.groundTick(now);
+    if (this.map.id === 'brandungslauf') this.surfTick(now);
     if (now - this.lastRegen >= REGEN_MS) {
       this.lastRegen = now;
       for (const e of this.entities.values()) if (e.player && !e.dead) this.regen(e, e.player);
@@ -965,6 +992,16 @@ export class Game {
     this.sendSelf(e);
   }
 
+  /**
+   * Figur auf eine andere Karte bringen (Aufzug, Seilbahn, Prüfung). Ankunft an (x, y); liegt die
+   * Zelle nicht frei (oder ist sie -1), an der Startzelle der Zielkarte.
+   */
+  warp(e: Entity, to: string, x: number, y: number, dir: number): void {
+    if (this.transfers.some((t) => t.id === e.id)) return;
+    if (e.walk) this.stopWalk(e);
+    this.transfers.push({ id: e.id, exit: { x0: e.x, y0: e.y, x1: e.x, y1: e.y, to, tx: x, ty: y, dir } });
+  }
+
   /** Entwickler-Optionen: Klasse und Stufen direkt setzen; Punkte wachsen oder schrumpfen mit. */
   private devSet(e: Entity, p: PlayerData, msg: Extract<ClientMessage, { t: 'dev' }>): void {
     const int = (v: unknown, lo: number, hi: number): number | null => (Number.isInteger(v) ? Math.max(lo, Math.min(hi, v as number)) : null);
@@ -1004,6 +1041,11 @@ export class Game {
       p.statPoints += 100;
       p.skillPoints += 10;
     }
+    // Auf eine andere Karte springen (Ankunft an der Startzelle oder an x, y)
+    if (typeof msg.map === 'string' && MAP_IDS.includes(msg.map)) {
+      const x = Number.isInteger(msg.x) ? (msg.x as number) : -1, y = Number.isInteger(msg.y) ? (msg.y as number) : -1;
+      this.warp(e, msg.map, x, y, 0);
+    }
     this.applyGear(e, false);
     e.hp = e.maxHp;
     p.sp = p.derived.maxSp;
@@ -1028,6 +1070,7 @@ export class Game {
     }
     if (p.baseLevel >= MAX_BASE_LEVEL) p.baseExp = 0;
     p.jobExp += job;
+    const jobBefore = p.jobLevel;
     for (let need = jobExpToNext(p.job, p.jobLevel); need > 0 && p.jobExp >= need; need = jobExpToNext(p.job, p.jobLevel)) {
       p.jobExp -= need;
       p.jobLevel++;
@@ -1035,6 +1078,13 @@ export class Game {
       this.broadcast({ t: 'levelup', id: e.id, kind: 'job', level: p.jobLevel });
     }
     if (jobExpToNext(p.job, p.jobLevel) === 0) p.jobExp = 0;
+    if (!baseUp && p.jobLevel !== jobBefore) {
+      // Neues Job-Level: Job-Boni können dazukommen
+      p.derived = this.deriveFor(e, p);
+      e.maxHp = p.derived.maxHp;
+      e.hp = Math.min(e.hp, e.maxHp);
+      this.broadcast({ t: 'heal', id: e.id, amount: 0, hp: e.hp, maxHp: e.maxHp });
+    }
     if (baseUp) {
       // Neues Level: Werte neu berechnen und vollständig erholen
       p.derived = this.deriveFor(e, p);
@@ -1103,14 +1153,14 @@ export class Game {
         if (!isWalkable(m, x, y) || cheb(s.x, s.y, x, y) < 5 || nearDummy(x, y) || nearShop(x, y)) continue;
         const g = m.ground[y * m.width + x];
         {
-          const kind = nearWater(x, y) ? 'water' : g === Ground.Forest || g === Ground.Moss ? 'forest' : 'meadow';
+          const kind = nearWater(x, y) ? 'water' : g === Ground.Forest || g === Ground.Moss || g === Ground.Leaves ? 'forest' : 'meadow';
           const info = { kind, edge: kind === 'meadow' && nearForest(x, y) } as const;
           this.wildCells.push({ x, y, ...info });
           this.wildKind.set(y * m.width + x, info);
         }
         if (nearWater(x, y)) water.push([x, y]);
-        else if (g === Ground.Forest || g === Ground.Moss) forest.push([x, y]);
-        else if (g === Ground.Grass || g === Ground.Meadow) {
+        else if (g === Ground.Forest || g === Ground.Moss || g === Ground.Leaves) forest.push([x, y]);
+        else if (g === Ground.Grass || g === Ground.Meadow || g === Ground.Heath || g === Ground.Rock || g === Ground.Sand) {
           meadow.push([x, y]);
           const d = cheb(s.x, s.y, x, y);
           if (d >= 12 && d <= 24) clearing.push([x, y]);
@@ -1923,6 +1973,8 @@ export class Game {
   private gearBonus(p: PlayerData): { bonus: Partial<Stats>; maxHp: number; maxSp: number } {
     const bonus: Partial<Stats> = {};
     let maxHp = 0, maxSp = 0;
+    // Job-Boni kommen erst mit der echten Klasse
+    for (const [k, v] of Object.entries(jobBonus(p.job, p.jobLevel)) as [StatKey, number][]) bonus[k] = (bonus[k] ?? 0) + v;
     for (const i of Object.values(p.equipment)) {
       const d = i ? ITEMS[i.itemId] : undefined;
       if (!d) continue;
@@ -2101,6 +2153,122 @@ export class Game {
   // ------------------------------------------------------------ Laden
 
   /** Hinlaufen und den Laden öffnen, sobald die Figur nah genug bei der Händlerin steht. */
+  // ------------------------------------------------------------ Gespräche und Aufgaben
+
+  /** Gespräch mit einer Figur führen: ansprechen (option null) oder eine Antwort geben. */
+  private converse(e: Entity, p: PlayerData, n: Entity, option: string | null): void {
+    const who = n.npc!.shop;
+    const talker = TALKERS[who];
+    p.dialog = null;
+    const step = dialogFor(who, option, {
+      job: p.job,
+      jobLevel: p.jobLevel,
+      mapId: this.map.id,
+      quest: (id) => p.quests[id] ?? 0,
+      setQuest: (id, v) => {
+        p.quests[id] = v;
+      },
+      rest: () => {
+        e.hp = e.maxHp;
+        p.sp = p.derived.maxSp;
+        this.broadcast({ t: 'heal', id: e.id, amount: 0, hp: e.hp, maxHp: e.maxHp });
+        this.broadcast({ t: 'effect', kind: 'glow', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+        this.sendSelf(e);
+      },
+      changeJob: (job) => this.changeJob(e, p, job),
+      warp: (map, x, y, dir) => this.warp(e, map, x, y, dir),
+    });
+    if (!step || !talker) return;
+    p.dialog = { npc: n.id, options: step.options.map((o) => o.id) };
+    p.conn.send({ t: 'dialog', npc: n.id, name: talker.name, role: talker.role, text: step.text, options: step.options });
+  }
+
+  private answer(e: Entity, p: PlayerData, npc: unknown, option: unknown): void {
+    const d = p.dialog;
+    if (!d || d.npc !== npc || typeof option !== 'string' || !d.options.includes(option)) return;
+    const n = this.entities.get(d.npc);
+    // Wer weggelaufen ist, führt das Gespräch nicht weiter
+    if (!n?.npc || e.dead || cheb(e.x, e.y, n.x, n.y) > SHOP_RANGE + 1) {
+      p.dialog = null;
+      return;
+    }
+    this.converse(e, p, n, option);
+  }
+
+  /** Echter Jobwechsel (nach einer Prüfung): neue Klasse ab Job-Level 1, Novizen-Fertigkeiten bleiben. */
+  private changeJob(e: Entity, p: PlayerData, job: string): boolean {
+    if (!isJob(job) || job === p.job || p.job !== 'Novice') return false;
+    p.job = job;
+    p.jobLevel = 1;
+    p.jobExp = 0;
+    for (const slot of EQUIP_SLOTS) {
+      const it = p.equipment[slot];
+      if (it && !canWear(ITEMS[it.itemId], p.job)) this.toBag(p, slot);
+    }
+    this.applyGear(e, false);
+    e.hp = e.maxHp;
+    p.sp = p.derived.maxSp;
+    this.broadcast({ t: 'look', id: e.id, look: { ...e.look! } });
+    this.broadcast({ t: 'heal', id: e.id, amount: 0, hp: e.hp, maxHp: e.maxHp });
+    this.broadcast({ t: 'levelup', id: e.id, kind: 'job', level: 1 });
+    this.broadcast({ t: 'effect', kind: 'glow', x: e.x + 0.5, y: e.y + 0.5, ms: 1400 });
+    p.conn.send({ t: 'info', text: `Du bist jetzt ${job}!` });
+    this.sendSelf(e);
+    return true;
+  }
+
+  /** Darf die Figur durch diesen Ausgang? Der Brandungslauf ist nur für Prüflinge und Schwertkämpfer. */
+  private mayPass(e: Entity, to: string): boolean {
+    const p = e.player;
+    if (!p || to !== 'brandungslauf') return true;
+    const q = p.quests[QUEST_SCHWERT] ?? 0;
+    if (p.job === 'Schwertkämpfer' || (p.job === 'Novice' && (q === 1 || q === 2))) return true;
+    p.conn.send({ t: 'info', text: 'Hauke: „Halt! Hinaus in den Brandungslauf geht es nur mit Erlaubnis der Gilde.“' });
+    return false;
+  }
+
+  /**
+   * Brandungslauf: Brecher brechen im festen Takt. Wer dann in ihrer Bahn steht, wird zum zuletzt
+   * erreichten Wegstein gespült. Am Ziel ist die Prüfung bestanden.
+   */
+  private surfTick(now: number): void {
+    const last = this.lastSurf || now;
+    this.lastSurf = now;
+    const broke = BREAKERS.filter((b) => breakerPhase(b, now) < breakerPhase(b, last) || now - last >= b.period);
+    for (const e of this.entities.values()) {
+      const p = e.player;
+      if (!p || e.dead) continue;
+      for (let k = CHECKPOINTS.length - 1; k > p.checkpoint; k--) if (e.x >= CHECKPOINTS[k].x) {
+        p.checkpoint = k;
+        p.conn.send({ t: 'info', text: 'Wegstein erreicht.' });
+        break;
+      }
+      const inGoal = e.x >= GOAL.x0 && e.x <= GOAL.x1 && e.y >= GOAL.y0 && e.y <= GOAL.y1;
+      if (inGoal && p.job === 'Novice' && p.quests[QUEST_SCHWERT] === 1) {
+        p.quests[QUEST_SCHWERT] = 2;
+        p.conn.send({ t: 'info', text: 'Geschafft! Du hast das Ende des Brandungslaufs erreicht. Sprich mit Hauke.' });
+        this.broadcast({ t: 'effect', kind: 'glow', x: e.x + 0.5, y: e.y + 0.5, ms: 1200 });
+      }
+      if (inGoal) continue;
+      const hit = broke.find((b) => e.x >= b.x0 && e.x <= b.x1);
+      if (!hit) continue;
+      const c = CHECKPOINTS[p.checkpoint];
+      this.broadcast({ t: 'effect', kind: 'splash', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+      e.walk = null;
+      p.target = null;
+      p.talk = null;
+      p.pickup = null;
+      e.x = c.x;
+      e.y = c.y;
+      e.dir = 6;
+      e.headDir = 6;
+      this.broadcast({ t: 'stop', id: e.id, x: e.x, y: e.y, dir: e.dir });
+      p.conn.send({ t: 'info', text: 'Ein Brecher spült dich zurück zum Wegstein!' });
+    }
+  }
+
+  private lastSurf = 0;
+
   private tryTalk(e: Entity, p: PlayerData): void {
     const n = p.talk !== null ? this.entities.get(p.talk) : undefined;
     if (!n?.npc) {
@@ -2113,6 +2281,10 @@ export class Game {
       e.dir = directionTo(e.x, e.y, n.x, n.y);
       e.headDir = e.dir;
       this.broadcast({ t: 'face', id: e.id, dir: e.dir, head: e.headDir });
+      if (TALKERS[n.npc.shop]) {
+        this.converse(e, p, n, null);
+        return;
+      }
       p.shopOpen = n.npc.shop;
       p.conn.send({ t: 'shop', shop: n.npc.shop, npc: n.id });
       return;
@@ -2349,6 +2521,15 @@ export class Game {
       // (nur beim Hineingehen: wer im Ausgang ankommt oder darin herumläuft, bleibt hier)
       const inExit = (x: MapExit, cx: number, cy: number): boolean => cx >= x.x0 && cx <= x.x1 && cy >= x.y0 && cy <= x.y1;
       const exit = e.player && !e.dead ? this.map.exits.find((x) => inExit(x, nx, ny) && !inExit(x, px, py)) : undefined;
+      if (exit && !this.mayPass(e, exit.to)) {
+        // Gesperrt (z. B. Brandungslauf ohne Anmeldung): einen Schritt zurück, stehen bleiben
+        e.x = px;
+        e.y = py;
+        w.next = w.path.length;
+        e.walk = null;
+        this.broadcast({ t: 'stop', id: e.id, x: e.x, y: e.y, dir: e.dir });
+        break;
+      }
       if (exit) {
         if (!this.transfers.some((t) => t.id === e.id)) this.transfers.push({ id: e.id, exit });
         w.next = w.path.length;

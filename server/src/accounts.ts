@@ -109,6 +109,12 @@ CREATE TABLE IF NOT EXISTS character_skills (
   level        INTEGER NOT NULL CHECK (level > 0),
   PRIMARY KEY (character_id, skill_id)
 );
+CREATE TABLE IF NOT EXISTS character_quests (
+  character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  quest_id     TEXT NOT NULL,
+  step         INTEGER NOT NULL,        -- Stand der Aufgabe (je Aufgabe eigene Bedeutung)
+  PRIMARY KEY (character_id, quest_id)
+);
 `;
 
 interface CharRow {
@@ -182,6 +188,9 @@ export class AccountStore {
       insertItem: this.db.prepare('INSERT INTO character_items (character_id, pos, item_id, count, equip_slot) VALUES (?, ?, ?, ?, ?)'),
       clearSkills: this.db.prepare('DELETE FROM character_skills WHERE character_id = ?'),
       insertSkill: this.db.prepare('INSERT INTO character_skills (character_id, skill_id, level) VALUES (?, ?, ?)'),
+      getQuests: this.db.prepare('SELECT quest_id, step FROM character_quests WHERE character_id = ?'),
+      clearQuests: this.db.prepare('DELETE FROM character_quests WHERE character_id = ?'),
+      insertQuest: this.db.prepare('INSERT INTO character_quests (character_id, quest_id, step) VALUES (?, ?, ?)'),
       insertSession: this.db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)'),
       getSession: this.db.prepare('SELECT account_id FROM sessions WHERE token_hash = ? AND expires_at > ?'),
       touchSession: this.db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?'),
@@ -306,6 +315,8 @@ export class AccountStore {
     }
     const skills: Record<string, number> = {};
     for (const s of this.q.getSkills.all(r.id) as { skill_id: string; level: number }[]) skills[s.skill_id] = s.level;
+    const quests: Record<string, number> = {};
+    for (const q of this.q.getQuests.all(r.id) as { quest_id: string; step: number }[]) quests[q.quest_id] = q.step;
     const stats = {} as Stats;
     for (const k of STAT_KEYS) stats[k] = r[k] ?? 5;
     return {
@@ -321,6 +332,7 @@ export class AccountStore {
       inventory,
       equipment,
       gambila: r.gambila,
+      quests,
       ...(r.map !== null && r.x !== null && r.y !== null ? { place: { map: r.map, x: r.x, y: r.y, dir: r.dir ?? 4 } } : {}),
       ...(r.hp !== null ? { hp: r.hp } : {}),
       ...(r.sp !== null ? { sp: r.sp } : {}),
@@ -364,6 +376,8 @@ export class AccountStore {
     }
     this.q.clearSkills.run(id);
     for (const [skill, lv] of Object.entries(p.skills ?? {})) if (intOr(lv, 0) > 0) this.q.insertSkill.run(id, skill, intOr(lv, 1));
+    this.q.clearQuests.run(id);
+    for (const [quest, step] of Object.entries(p.quests ?? {})) if (typeof quest === 'string' && quest.length <= 40) this.q.insertQuest.run(id, quest, intOr(step, 0));
   }
 
   /** Alles sicher auf die Platte bringen (beim Beenden): das Schreibprotokoll in die Datenbank übernehmen. */

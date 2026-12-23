@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Ground, INTERIOR_IDS, ROOM_ARRIVAL, ROOM_DOOR, type ServerMessage, findPath, generateMap, generatePerseia, isWalkable } from '../shared/src/index.js';
+import { Ground, INTERIOR_IDS, PERSEIA_EAST_GATE, ROOM_ARRIVAL, ROOM_DOOR, type ServerMessage, findPath, generateMap, generatePerseia, isWalkable } from '../shared/src/index.js';
 import { Realm } from '../server/src/realm.js';
 
 interface Ent { id: number; kind: string; name: string; x: number; y: number; hp: number; maxHp: number; mon?: unknown }
@@ -16,7 +16,7 @@ describe('Perseia', () => {
     const m = generatePerseia(1907);
     expect(isWalkable(m, 27, 59)).toBe(true); // im Torbogen
     // beide Ladentüren sind vom Tor aus erreichbar
-    const doors = m.exits.filter((x) => x.to !== 'lichtung' && x.to !== 'moderbruch');
+    const doors = m.exits.filter((x) => x.to !== 'lichtung' && x.to !== 'moderbruch' && x.to !== 'knorrhain');
     expect(doors.map((d) => d.to).sort()).toEqual(['kraeuterstube', 'waffenladen']);
     for (const d of doors) expect(findPath(m, 27, 59, d.x0, d.y0)).not.toBeNull();
     expect(findPath(m, 27, 59, 28, 19)).not.toBeNull(); // Markt nördlich des Brunnens
@@ -28,7 +28,7 @@ describe('Perseia', () => {
     expect(isWalkable(m, 21, bridge.y + 1)).toBe(false);
   });
 
-  it('die Mauer ist der Kartenrand: Mauer, Türme und das Osttor sperren, Süd- und Westtor sind offen', () => {
+  it('die Mauer ist der Kartenrand: Mauer und Türme sperren, Süd-, West- und Osttor sind offen', () => {
     const m = generatePerseia(1907);
     for (let x = 0; x < m.width; x++) {
       expect(isWalkable(m, x, 0)).toBe(false);
@@ -36,8 +36,12 @@ describe('Perseia', () => {
     }
     for (let y = 0; y < m.height; y++) {
       if (y < 26 || y > 29) expect(isWalkable(m, 0, y)).toBe(false);
-      expect(isWalkable(m, m.width - 1, y)).toBe(false);
+      if (y < PERSEIA_EAST_GATE.y0 || y > PERSEIA_EAST_GATE.y1) expect(isWalkable(m, m.width - 1, y)).toBe(false);
     }
+    // das Osttor führt in den Knorrhain
+    const east = m.exits.find((x) => x.to === 'knorrhain')!;
+    expect(east.x0).toBe(m.width - 1);
+    expect([...Array(east.y1 - east.y0 + 1).keys()].some((k) => isWalkable(m, east.x0, east.y0 + k))).toBe(true);
     for (let x = 26; x <= 29; x++) expect(isWalkable(m, x, m.height - 1)).toBe(true);
   });
 
@@ -130,7 +134,8 @@ describe('Läden in Perseia', () => {
     expect(setup('waffenladen').npcs.map((n) => n.name)).toEqual(['Brom']);
     expect(setup('kraeuterstube').npcs.map((n) => n.name)).toEqual(['Selma']);
     expect(setup('perseia').npcs).toEqual([]);
-    for (const id of INTERIOR_IDS) {
+    // (nur die Läden; die Gildenhalle in Brandungswacht hat keine Theke)
+    for (const id of INTERIOR_IDS.filter((i) => i !== 'gildenhalle')) {
       const m = generateMap(id);
       const n = m.npcs[0];
       // die Theke steht zwischen Händler und Kundschaft

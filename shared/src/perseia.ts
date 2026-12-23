@@ -2,6 +2,7 @@
 // Brunnen, dem Moosbach quer durch die Stadt und den ersten Läden. Vieles ist noch Baustelle.
 // Wie alle Karten wird sie aus dem Seed erzeugt und von Server und Client gleich berechnet.
 
+import { KNORRHAIN_WEST } from './links.js';
 import { MODERBRUCH_ENTRY } from './moderbruch.js';
 import { Ground, type MapData, type Structure, type TreeObject, cityWallsSouth, idx, inBounds } from './map.js';
 import { hash2 } from './rng.js';
@@ -24,6 +25,10 @@ export const PERSEIA_WEST_GATE = { x0: 0, y0: 26, x1: 1, y1: 29 };
 export const PERSEIA_WEST_ARRIVAL = { x: 1, y: 27, dir: 6 };
 /** Westtor im Entwurfsraster (vor dem Zuschnitt) */
 const WEST_GATE: [number, number, number, number] = [4, 29, 5, 32];
+/** Osttor im Entwurfsraster (vor dem Zuschnitt); führt in den Knorrhain */
+const EAST_GATE: [number, number, number, number] = [66, 29, 67, 32];
+/** Osttor (Kartenkoordinaten): die rechte Spalte führt in den Knorrhain */
+export const PERSEIA_EAST_GATE = { x0: 62, y0: 26, x1: 63, y1: 29 };
 
 /** Mittellinie des Moosbachs (y abhängig von x, Zellmitten) */
 export const bachY = (x: number): number => 50 + 2.4 * Math.sin(x * 0.17 + 0.6);
@@ -140,7 +145,7 @@ export function generatePerseia(seed = 1907): MapData {
       const i = y * W + x;
       let g: Ground;
       if (water(x, y)) g = street(x, y) ? Ground.Cobble : Ground.Water;
-      else if (wallRing(x, y)) g = inR(x, y, [30, 62, 33, 63]) || inR(x, y, WEST_GATE) ? Ground.Cobble : Ground.Stone;
+      else if (wallRing(x, y)) g = inR(x, y, [30, 62, 33, 63]) || inR(x, y, WEST_GATE) || inR(x, y, EAST_GATE) ? Ground.Cobble : Ground.Stone;
       else if (!insideWall(x, y)) g = inR(x, y, [30, 64, 33, H - 1]) ? Ground.Path : hash2(x, y, seed + 3) > 0.7 ? Ground.Meadow : Ground.Grass;
       else if (inR(x, y, TERRACE) || inR(x, y, STAIRS)) g = Ground.Plaza;
       else if (inR(x, y, PLAZA)) g = Ground.Plaza;
@@ -184,9 +189,9 @@ export function generatePerseia(seed = 1907): MapData {
   for (const [x, y] of [[5, 4], [67, 4]] as const) S.push({ kind: 'tower', x, y, w: 5.2, h: 5.2 });
   // West- und Ostmauer, unterbrochen von Tor und Bachgitter
   for (const wx of [4, 66]) {
-    // Westtor offen (zum Moderbruch), Osttor noch zu
+    // Westtor zum Moderbruch, Osttor zum Knorrhain
     const west = wx === 4;
-    const gaps: [number, number, Structure][] = [[29, 32, west ? { kind: 'gate', x: wx, y: 29, w: 2, h: 4, face: 2, label: 'Perseia' } : { kind: 'gateShut', x: wx, y: 29, w: 2, h: 4, face: 6 }]];
+    const gaps: [number, number, Structure][] = [[29, 32, { kind: 'gate', x: wx, y: 29, w: 2, h: 4, face: west ? 2 : 6, label: 'Perseia' }]];
     const rows = [...Array(H).keys()].filter((y) => water(wx, y) || water(wx + 1, y));
     if (rows.length) gaps.push([rows[0], rows[rows.length - 1], { kind: 'grate', x: wx, y: rows[0], w: 2, h: rows.length, face: wx === 4 ? 2 : 6 }]);
     gaps.sort((a, b) => a[0] - b[0]);
@@ -199,7 +204,7 @@ export function generatePerseia(seed = 1907): MapData {
     S.push({ kind: 'wall', x: wx, y, w: 2, h: 62 - y });
     for (const ty of [27.4, 33.6]) S.push({ kind: 'tower', x: wx + 1, y: ty, w: 3.4, h: 3.4 });
   }
-  for (let y = 3; y <= 63; y++) for (let x = 4; x <= 67; x++) if (wallRing(x, y) && !inR(x, y, [30, 62, 33, 63]) && !inR(x, y, WEST_GATE)) block(x, y);
+  for (let y = 3; y <= 63; y++) for (let x = 4; x <= 67; x++) if (wallRing(x, y) && !inR(x, y, [30, 62, 33, 63]) && !inR(x, y, WEST_GATE) && !inR(x, y, EAST_GATE)) block(x, y);
   for (const s of S) if (s.kind === 'tower') {
     const r = s.w / 2;
     for (let y = Math.floor(s.y - r); y <= s.y + r; y++) for (let x = Math.floor(s.x - r); x <= s.x + r; x++) if (Math.hypot(x + 0.5 - s.x, y + 0.5 - s.y) < r + 0.2) block(x, y);
@@ -241,7 +246,7 @@ export function generatePerseia(seed = 1907): MapData {
   }
   for (const [x, y] of [[19.5, 24.5], [44.5, 24.5], [19.5, 29.5], [44.5, 29.5], [26.5, 46.5], [38.5, 46.5]]) tree(x, y, 0.9);
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
-    if (insideWall(x, y) || wallRing(x, y) || inR(x, y, [28, 62, 35, H - 1]) || water(x, y)) continue;
+    if (insideWall(x, y) || wallRing(x, y) || inR(x, y, [28, 62, 35, H - 1]) || inR(x, y, [66, 28, W - 1, 33]) || water(x, y)) continue;
     // vor der Mauer locker, an den Kartenrändern dichter
     const edge = Math.min(x, y, W - 1 - x);
     const chance = edge < 2 ? 0.5 : y > 64 ? 0.12 : 0.05;
@@ -303,6 +308,8 @@ function crop(m: MapData): MapData {
       { x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, to: 'lichtung', tx: 31, ty: 1, dir: 0 },
       // Westtor: hinaus in den Moderbruch, Ankunft auf dem Weg vor dem Tor
       { x0: 0, y0: PERSEIA_WEST_GATE.y0, x1: 0, y1: PERSEIA_WEST_GATE.y1, to: 'moderbruch', tx: MODERBRUCH_ENTRY.x, ty: MODERBRUCH_ENTRY.y, dir: 2 },
+      // Osttor: hinaus in den Knorrhain
+      { x0: w - 1, y0: PERSEIA_EAST_GATE.y0, x1: w - 1, y1: PERSEIA_EAST_GATE.y1, to: 'knorrhain', tx: KNORRHAIN_WEST.x, ty: KNORRHAIN_WEST.y, dir: KNORRHAIN_WEST.dir },
       // Ladentüren: hinein in den Innenraum, Ankunft gleich hinter der Tür
       ...PERSEIA_BUILDINGS.filter((b) => b.interior).map((b) => {
         const d = doorOf(b, PERSEIA_CROP);
@@ -317,6 +324,7 @@ function crop(m: MapData): MapData {
       ground: Ground.Grass,
       zones: [
         { x0: g.x0, y0: h, x1: g.x1 + 1, y1: h + 10, ground: Ground.Path },
+        { x0: w, y0: PERSEIA_EAST_GATE.y0, x1: w + 12, y1: PERSEIA_EAST_GATE.y1 + 1, ground: Ground.Path },
         ...(wl.length ? [{ x0: -60, y0: Math.min(...wl), x1: 0, y1: Math.max(...wl) + 1, ground: Ground.Water }] : []),
         ...(wr.length ? [{ x0: w, y0: Math.min(...wr), x1: w + 60, y1: Math.max(...wr) + 1, ground: Ground.Water }] : []),
       ],

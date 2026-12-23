@@ -53,4 +53,6 @@ export interface CharacterProgress {
   /** HP und SP beim letzten Speichern; fehlen sie, ist die Figur voll aufgeladen */
   hp?: number;
   sp?: number;
+  /** Stand der Aufgaben (Kennung → Schritt), z. B. die Schwertkämpferprüfung */
+  quests?: Record<string, number>;
 }

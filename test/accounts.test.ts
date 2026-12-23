@@ -57,7 +57,7 @@ describe('Konten', () => {
       skills: { wuchtschlag: 5, schwertkunde: 2 }, stats: { str: 40, agi: 20, vit: 15, int: 1, dex: 22, luk: 3 }, statPoints: 4,
       inventory: [{ uid: 9, itemId: 'apfel', count: 7 }, { uid: 3, itemId: 'dolch', count: 1 }],
       equipment: { right: { uid: 4, itemId: 'kurzschwert', count: 1 } }, gambila: 4321,
-      place: { map: 'perseia', x: 40, y: 51, dir: 6 }, hp: 210, sp: 33,
+      place: { map: 'perseia', x: 40, y: 51, dir: 6 }, hp: 210, sp: 33, quests: { schwertpruefung: 3 },
     };
     store.saveProgress('carla', id, progress);
     store.close();

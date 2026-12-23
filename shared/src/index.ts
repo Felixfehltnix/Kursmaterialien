@@ -15,6 +15,10 @@ export * from './accounts.js';
 export * from './perseia.js';
 export * from './interiors.js';
 export * from './maps.js';
+export * from './brandungslauf.js';
+export * from './links.js';
+
 export * from './lore.js';
 export * from './moderbruch.js';
 export * from './jobs.js';
+export * from './talk.js';

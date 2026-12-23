@@ -5,201 +5,18 @@
 // Koordinaten: Zelle (x, y) liegt bei Three.js (x, Höhe, y), Süden ist +z.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Structure } from '../../shared/src/index.js';
+import { HARBOR_BUILDERS } from './harbor.js';
+import { LANDMARKS } from './landmarks.js';
+import { Parts, ROOF_SIGNS, SIGNS, pixelTexture, signBoard, textSign } from './parts.js';
 
 type Height = (x: number, y: number) => number;
-
-const COLORS: Record<string, number> = {
-  stone: 0xb9b2a2,
-  stoneLight: 0xcac3b2,
-  stoneDark: 0x8f887a,
-  slate: 0x56627e,
-  slateDark: 0x46506a,
-  roofRed: 0xb5543c,
-  roofSlate: 0x667590,
-  roofBrown: 0x8c6a54,
-  plaster0: 0xeadfc6,
-  plaster1: 0xe3d2b0,
-  plaster2: 0xdcd2c0,
-  timber: 0x5e4330,
-  wood: 0x9b7650,
-  woodDark: 0x6e4f34,
-  plank: 0xb08a5c,
-  door: 0x6b4a30,
-  iron: 0x4d4b48,
-  glass: 0x3d4f66,
-  shutter0: 0x5f8a5a,
-  shutter1: 0x4f7898,
-  shutter2: 0xa8503e,
-  cloth0: 0xc65a48,
-  cloth1: 0x4f86a8,
-  cloth2: 0x6f9a4a,
-  cloth3: 0xd1a23e,
-  clothLight: 0xf1e4c4,
-  goods0: 0xc8443a,
-  goods1: 0xd9c55a,
-  goods2: 0x7a5aa0,
-  goods3: 0x9cc24e,
-  sand: 0xd8c69a,
-  log: 0x8a6440,
-  // Kanaleingang: dunkles Loch, Moos auf Stein und Erdhügel
-  hole: 0x15140f,
-  mossy: 0x55703c,
-  mossyLight: 0x6d8c4a,
-  shellOlive: 0x5f6e3a,
-  rope: 0xc9b48d,
-  // Läden und Innenräume
-  plasterSage: 0xc4cfa6,
-  thatch: 0xc9a14a,
-  thatchDark: 0xa8843a,
-  slateDeep: 0x3f4656,
-  ember: 0xff8a3a,
-  emberDark: 0xb2441e,
-  terracotta: 0xb5653c,
-  leaf: 0x5f9a4c,
-  leafDark: 0x3f7a3a,
-  gold: 0xc99a3c,
-  blade: 0xc9d2da,
-  potRed: 0xc8443a,
-  potOrange: 0xe08a30,
-  potYellow: 0xe6c44a,
-  potBlue: 0x4a78c8,
-  potGreen: 0x6abf5a,
-  cork: 0xa07a4a,
-  parchment: 0xe9d6a8,
-  flower0: 0xe9a0bd,
-  flower1: 0xf3d25b,
-  flower2: 0xb9a6ef,
-};
-
-/** Sammelt Teile je Material und fügt sie am Ende zu wenigen Meshes zusammen. */
-class Parts {
-  private readonly geos = new Map<string, THREE.BufferGeometry[]>();
-  readonly extra: THREE.Object3D[] = [];
-  private readonly m = new THREE.Matrix4();
-  private readonly q = new THREE.Quaternion();
-  private readonly e = new THREE.Euler();
-
-  add(mat: string, geo: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): void {
-    this.e.set(rx, ry, rz, 'YXZ');
-    this.q.setFromEuler(this.e);
-    this.m.compose(new THREE.Vector3(x, y, z), this.q, new THREE.Vector3(1, 1, 1));
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(this.m);
-    g.deleteAttribute('uv');
-    let list = this.geos.get(mat);
-    if (!list) this.geos.set(mat, (list = []));
-    list.push(g);
-  }
-  /** Quader mit Mittelpunkt (x, y, z) */
-  box(mat: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, ry = 0, rx = 0, rz = 0): void {
-    this.add(mat, new THREE.BoxGeometry(sx, sy, sz), x, y, z, ry, rx, rz);
-  }
-  /** Quader von unten (y0) bis oben (y1) */
-  block(mat: string, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number): void {
-    this.box(mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), y1 - y0, Math.abs(z1 - z0));
-  }
-  cyl(mat: string, x: number, y: number, z: number, r0: number, r1: number, h: number, seg = 10): void {
-    this.add(mat, new THREE.CylinderGeometry(r1, r0, h, seg), x, y + h / 2, z);
-  }
-  /** fade: Teile können durchscheinend werden (Torsturz, wenn man darunter steht) */
-  finish(fade = false): THREE.Group {
-    const g = new THREE.Group();
-    for (const [mat, list] of this.geos) {
-      const merged = mergeGeometries(list, false);
-      if (!merged) continue;
-      merged.computeVertexNormals();
-      const mesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ color: COLORS[mat] ?? 0xff00ff, flatShading: true, transparent: fade }));
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      g.add(mesh);
-    }
-    for (const o of this.extra) g.add(o);
-    return g;
-  }
-}
 
 const WALL_H = 2.0;
 /** Abdeckplatten stehen etwas über dem Mauerwerk: zwei Flächen auf gleicher Höhe flackern */
 const COPING = 0.03;
 const TOWER_H = 2.7;
 const CITY_CX = 36, CITY_CY = 33;
-
-// ---------------------------------------------------------------- Pixel-Schilder
-
-function pixelTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  draw(c.getContext('2d')!);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  return tex;
-}
-const board = (g: CanvasRenderingContext2D, w: number, h: number): void => {
-  g.fillStyle = '#e9d6a8';
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = '#7a5434';
-  g.fillRect(0, 0, w, 1);
-  g.fillRect(0, h - 1, w, 1);
-  g.fillRect(0, 0, 1, h);
-  g.fillRect(w - 1, 0, 1, h);
-};
-const pix = (g: CanvasRenderingContext2D, rows: string[], ox: number, oy: number, pal: Record<string, string>): void =>
-  rows.forEach((row, y) => [...row].forEach((ch, x) => {
-    if (pal[ch]) {
-      g.fillStyle = pal[ch];
-      g.fillRect(ox + x, oy + y, 1, 1);
-    }
-  }));
-
-const SIGNS: Record<string, (g: CanvasRenderingContext2D) => void> = {
-  // gekreuzte Schwerter
-  weapon: (g) => {
-    board(g, 24, 24);
-    pix(g, ['b.........b', '.b.......b.', '..b.....b..', '...b...b...', '....b.b....', '.....b.....', '....b.b....', '..gb...bg..', '..g.....g..', '.h.......h.', 'h.........h'], 6, 5, { b: '#c9d2da', g: '#c99a3c', h: '#6b4a30' });
-  },
-  // bauchige Flasche mit rotem Trank
-  potion: (g) => {
-    board(g, 24, 24);
-    pix(g, ['...cc...', '...ww...', '...ww...', '..wwww..', '.wrrrrw.', 'wrrwrrrw', 'wrrrrrrw', 'wrrrrrrw', '.wrrrrw.', '..wwww..'], 8, 6, { c: '#8a6440', w: '#d8e4ea', r: '#c8443a' });
-  },
-};
-
-/** Große Dachschilder: dasselbe Symbol, aber es füllt fast die ganze Tafel */
-const ROOF_SIGNS: Record<string, (g: CanvasRenderingContext2D) => void> = {
-  weapon: (g) => {
-    board(g, 15, 15);
-    pix(g, ['b.........b', '.b.......b.', '..b.....b..', '...b...b...', '....b.b....', '.....b.....', '....b.b....', '..gb...bg..', '..g.....g..', '.h.......h.', 'h.........h'], 2, 2, { b: '#c9d2da', g: '#c99a3c', h: '#6b4a30' });
-  },
-  potion: (g) => {
-    board(g, 14, 14);
-    pix(g, ['...cc...', '...ww...', '...ww...', '..wwww..', '.wrrrrw.', 'wrrwrrrw', 'wrrrrrrw', 'wrrrrrrw', '.wrrrrw.', '..wwww..'], 3, 2, { c: '#8a6440', w: '#d8e4ea', r: '#c8443a' });
-  },
-};
-
-function textSign(text: string, w: number, h: number): THREE.CanvasTexture {
-  return pixelTexture(w, h, (g) => {
-    board(g, w, h);
-    g.fillStyle = '#3a2e20';
-    g.font = `bold ${Math.round(h * 0.62)}px system-ui, sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, w / 2, h / 2 + 1);
-  });
-}
-
-/** Schild als dünne Tafel mit Bild auf beiden großen Seiten */
-function signBoard(tex: THREE.Texture, w: number, h: number): THREE.Mesh {
-  const edge = new THREE.MeshLambertMaterial({ color: COLORS.woodDark });
-  const face = new THREE.MeshLambertMaterial({ map: tex });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), [edge, edge, edge, edge, face, face]);
-  m.castShadow = true;
-  return m;
-}
 
 // ---------------------------------------------------------------- Bauwerke
 
@@ -876,8 +693,9 @@ function herbs(P: Parts, s: Structure): void {
 export function buildStructures(list: Structure[], heightAt: Height): THREE.Group {
   const P = new Parts();
   for (const s of list) {
-    const cx = s.kind === 'tower' || s.kind === 'fountain' ? s.x : s.x + s.w / 2;
-    const cy = s.kind === 'tower' || s.kind === 'fountain' ? s.y : s.y + s.h / 2;
+    const centered = s.kind === 'tower' || s.kind === 'fountain' || s.kind === 'windmill';
+    const cx = centered ? s.x : s.x + s.w / 2;
+    const cy = centered ? s.y : s.y + s.h / 2;
     const base = s.kind === 'bridge' || s.kind === 'grate' ? 0 : heightAt(cx, cy);
     switch (s.kind) {
       case 'wall': wall(P, s, base); break;
@@ -910,6 +728,7 @@ export function buildStructures(list: Structure[], heightAt: Height): THREE.Grou
       case 'table': table(P, s); break;
       case 'plant': plant(P, s); break;
       case 'herbs': herbs(P, s); break;
+      default: (LANDMARKS[s.kind] ?? HARBOR_BUILDERS[s.kind])?.(P, s, base, heightAt);
     }
   }
   return P.finish();

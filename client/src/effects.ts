@@ -381,6 +381,12 @@ export class Effects {
   }
 
   /** Leuchtling: blasses blaues Licht breitet sich aus. */
+  /** Brecher: weiße Gischt spritzt hoch und fällt zurück */
+  splash(x: number, y: number, ms: number, now: number): void {
+    this.ring(x, y, ms, now, 0xe8f6fa, 3);
+    this.particles(x, y, ms, now, { n: 30, color: 0xf4fbfc, size: 0.14, rise: 2.2, spread: 2.4, base: 0.3, additive: false });
+  }
+
   glow(x: number, y: number, ms: number, now: number): void {
     this.ring(x, y, ms, now, 0x9fdcff, 4);
     this.particles(x, y, ms, now, { n: 24, color: 0xc8ecff, size: 0.1, rise: 1.2, spread: 3, base: 0.2, additive: true });

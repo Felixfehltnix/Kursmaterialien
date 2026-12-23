@@ -2,6 +2,7 @@
 // Einrichtung. Die Tür ist ein Kartenausgang zurück vor das Gebäude. Neue Gebäude bekommen einen
 // Eintrag in INTERIORS und ein `interior` in ihrer Gebäudeliste, dann sind sie betretbar.
 
+import { GILDENHALLE_ARRIVAL } from './links.js';
 import { Ground, type MapData, type Structure, idx } from './map.js';
 import { PERSEIA_BUILDINGS, PERSEIA_CROP, doorOf } from './perseia.js';
 
@@ -16,8 +17,14 @@ interface Furniture { kind: Structure['kind']; x: number; y: number; w?: number;
 interface InteriorDef {
   /** Name der Karte (wie das Gebäude) */
   name: string;
-  /** Laden der Händlerfigur hinter der Theke */
+  /** Laden der Händlerfigur hinter der Theke (oder eine andere Figur) */
   shop: string;
+  /** Wo die Figur steht (sonst hinter der Theke) */
+  npcAt?: { x: number; y: number };
+  /** Größe (sonst ROOM_W × ROOM_H); die Tür liegt mitten in der Südwand */
+  size?: { w: number; h: number };
+  /** Wohin die Tür führt (sonst zurück vor den Laden in Perseia) */
+  back?: { to: string; x: number; y: number; dir: number };
   /** Boden und Wände: 0 = Stein (Schmiede), 1 = Holz und Putz (Kräuterstube) */
   style: number;
   floor: Ground;
@@ -67,11 +74,46 @@ export const INTERIORS: Record<string, InteriorDef> = {
   },
 };
 
+// Die Gildenhalle in Brandungswacht: hoch, steinern, mit Bannern, Waffen und dem Podest der
+// Gildenmeisterin. Ankunft und Tür wie in links.ts / brandungswacht.ts.
+INTERIORS.gildenhalle = {
+  name: 'Gilde der Klingen',
+  shop: 'varga',
+  npcAt: { x: 9, y: 3 },
+  size: { w: 19, h: 14 },
+  back: { to: 'brandungswacht', x: 38, y: 23, dir: 0 },
+  style: 0,
+  floor: Ground.Stone,
+  furniture: [
+    // Podest hinten in der Mitte
+    { kind: 'dais', x: 6, y: 1, w: 7, h: 3, block: false },
+    // Waffengestelle und Schildwände an den Seiten
+    { kind: 'rack', x: 1, y: 1, w: 3, h: 1, variant: 0 },
+    { kind: 'rack', x: 15, y: 1, w: 3, h: 1, variant: 1 },
+    { kind: 'shieldWall', x: 0.6, y: 5, w: 1, h: 3, block: false },
+    { kind: 'shieldWall', x: 17.4, y: 5, w: 1, h: 3, block: false },
+    // Rüstungsständer zu beiden Seiten des Gangs, Feuerschalen
+    { kind: 'armorStand', x: 5, y: 6, w: 1, h: 1 },
+    { kind: 'armorStand', x: 13, y: 6, w: 1, h: 1 },
+    { kind: 'brazier', x: 5, y: 9, w: 1, h: 1 },
+    { kind: 'brazier', x: 13, y: 9, w: 1, h: 1 },
+    // Lange Tafel und Fässer
+    { kind: 'table', x: 1, y: 10, w: 3, h: 1 },
+    { kind: 'barrel', x: 16, y: 11, w: 1, h: 1, variant: 0 },
+    { kind: 'barrel', x: 17, y: 10, w: 1, h: 1, variant: 1 },
+    // Banner an der Rückwand
+    { kind: 'banner', x: 4, y: 0.6, w: 1, h: 0, block: false, variant: 0 },
+    { kind: 'banner', x: 14, y: 0.6, w: 1, h: 0, block: false, variant: 0 },
+  ],
+};
+
 export const INTERIOR_IDS = Object.keys(INTERIORS);
+void GILDENHALLE_ARRIVAL;
 
 export function generateInterior(id: string): MapData {
   const def = INTERIORS[id];
-  const W = ROOM_W, H = ROOM_H;
+  const W = def.size?.w ?? ROOM_W, H = def.size?.h ?? ROOM_H;
+  const door = { x: Math.floor(W / 2), y: H - 1 };
   const ground = new Uint8Array(W * H).fill(def.floor);
   const walkable = new Uint8Array(W * H).fill(1);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -80,11 +122,11 @@ export function generateInterior(id: string): MapData {
       walkable[y * W + x] = 0;
     }
   }
-  walkable[ROOM_DOOR.y * W + ROOM_DOOR.x] = 1;
-  ground[ROOM_DOOR.y * W + ROOM_DOOR.x] = def.floor;
-  // Zurück vor die Ladentür in Perseia
+  walkable[door.y * W + door.x] = 1;
+  ground[door.y * W + door.x] = def.floor;
+  // Zurück vor die Tür: in Perseia aus der Gebäudeliste, sonst wie angegeben
   const bi = PERSEIA_BUILDINGS.findIndex((b) => b.interior === id);
-  const out = doorOf(PERSEIA_BUILDINGS[bi], PERSEIA_CROP);
+  const out = def.back ? { to: def.back.to, outside: def.back } : { to: 'perseia', outside: doorOf(PERSEIA_BUILDINGS[bi], PERSEIA_CROP).outside };
   const map: MapData = {
     id,
     name: def.name,
@@ -95,12 +137,12 @@ export function generateInterior(id: string): MapData {
     walkable,
     trees: [],
     decorations: [],
-    playerSpawn: { x: ROOM_ARRIVAL.x, y: ROOM_ARRIVAL.y },
+    playerSpawn: { x: door.x, y: door.y - 1 },
     dummySpawns: [],
     waterLevel: -5,
-    structures: [{ kind: 'room', x: 0, y: 0, w: W, h: H, variant: def.style, face: ROOM_DOOR.x }],
-    exits: [{ x0: ROOM_DOOR.x, y0: ROOM_DOOR.y, x1: ROOM_DOOR.x, y1: ROOM_DOOR.y, to: 'perseia', tx: out.outside.x, ty: out.outside.y, dir: out.outside.dir }],
-    npcs: [{ x: 5, y: 2, dir: 0, shop: def.shop }],
+    structures: [{ kind: 'room', x: 0, y: 0, w: W, h: H, variant: def.style, face: door.x }],
+    exits: [{ x0: door.x, y0: door.y, x1: door.x, y1: door.y, to: out.to, tx: out.outside.x, ty: out.outside.y, dir: out.outside.dir }],
+    npcs: [{ x: def.npcAt?.x ?? 5, y: def.npcAt?.y ?? 2, dir: 0, shop: def.shop }],
     monsters: false,
     outside: { ground: Ground.Stone, zones: [] },
     walled: true,

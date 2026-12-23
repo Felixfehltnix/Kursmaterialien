@@ -1,5 +1,6 @@
 // Einstiegspunkt des Clients: Szene, Kamera, Eingabe, Server-Nachrichten und Bildschleife.
 
+import { setServerClock } from './harbor.js';
 import * as THREE from 'three';
 import { type EntityState, type GroundItem, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateMap } from '../../shared/src/index.js';
 import { AccountScreens } from './account.js';
@@ -14,6 +15,7 @@ import { InventoryWindow, type ItemDrag } from './inventory.js';
 import { LocalNet } from './localnet.js';
 import { Net } from './net.js';
 import { ShopWindow } from './shop.js';
+import { DialogWindow } from './dialog.js';
 import { DevWindow } from './devtools.js';
 import { DRAG, OptionsWindow, SkillBook, Skillbar } from './skillbar.js';
 import { World } from './world.js';
@@ -86,6 +88,7 @@ const shop = new ShopWindow({
   buy: (items) => net.send({ t: 'buy', items }),
   craft: (index) => net.send({ t: 'craft', index }),
 });
+const dialog = new DialogWindow((npc, option) => net.send({ t: 'answer', npc, option }));
 const skillbook = new SkillBook((id) => useSkill(id), (id) => net.send({ t: 'learnSkill', skill: id }));
 // Hintergrundmusik (startet mit der ersten Eingabe)
 const music = new Music();
@@ -141,6 +144,7 @@ const GREETINGS: Record<string, string> = {
 // Einzelspieler-Bau (npm run build:offline) oder ?offline: Server läuft im Browser
 const OFFLINE = import.meta.env.MODE === 'offline' || new URLSearchParams(location.search).has('offline');
 const net = new (OFFLINE ? LocalNet : Net)(handle, (online) => hud.setOnline(online));
+setServerClock(() => net.serverNow());
 // Mit Anmeldepflicht: Anmeldung und Figurenauswahl (sonst bleibt das unsichtbar)
 const accounts = new AccountScreens((m) => net.send(m));
 let creating = false;
@@ -178,6 +182,7 @@ function handle(msg: ServerMessage): void {
       else if (msg.kind === 'glow') effects?.glow(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'roots') effects?.roots(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'dust') effects?.dust(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'splash') effects?.splash(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'flame') {
         effects?.flame(msg.x, msg.y, msg.ms, now);
         sound.skill('flammenstoss', msg);
@@ -367,6 +372,9 @@ function handle(msg: ServerMessage): void {
     case 'shop':
       shop.show(msg.shop, msg.npc);
       return;
+    case 'dialog':
+      dialog.show(msg.npc, msg.name, msg.role, msg.text, msg.options);
+      return;
   }
 }
 
@@ -555,6 +563,7 @@ window.addEventListener('keydown', (e) => {
     options.toggle(false);
     dev.toggle(false);
     shop.close();
+    dialog.close();
   }
 });
 
@@ -719,6 +728,10 @@ function frame(now: number): void {
     const n = entities.get(shop.npc), me = entities.get(myId);
     // (mit der aktuellen Position, nicht mit dem Startpunkt eines Laufwegs)
     if (!n || !me || Math.max(Math.abs(n.pos.x - me.pos.x), Math.abs(n.pos.y - me.pos.y)) > SHOP_RANGE + 1.5) shop.close();
+  }
+  if (dialog.open && dialog.npc !== null) {
+    const n = entities.get(dialog.npc), me = entities.get(myId);
+    if (!n || !me || Math.max(Math.abs(n.pos.x - me.pos.x), Math.abs(n.pos.y - me.pos.y)) > SHOP_RANGE + 1.5) dialog.close();
   }
   sound.update(now, entities.get(myId)?.pos ?? null, cam.yaw, entities.values());
   for (const e of entities.values()) {
