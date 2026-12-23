@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import type { Structure } from '../../shared/src/index.js';
-import { Parts, signBoard, textSign } from './parts.js';
+import { Parts, woodSign } from './parts.js';
 
 type Height = (x: number, y: number) => number;
 type Builder = (P: Parts, s: Structure, base: number, heightAt: Height) => void;
@@ -27,15 +27,18 @@ function lumpy(r: number, detail: number, seed: number, sx = 1, sy = 1, sz = 1):
 function bigTree(P: Parts, s: Structure, base: number): void {
   const x = s.x, z = s.y, r = s.w / 2;
   // Stamm: zwei ineinander gedrehte Zylinder, unten breit ausgestellt
-  P.cyl('bark', x, base - 0.2, z, r, r * 0.62, 3.2, 9);
-  P.cyl('barkDark', x + 0.1, base + 2.6, z - 0.05, r * 0.66, r * 0.48, 1.6, 8);
-  // Höhlung vorn (Süden): dunkle Öffnung
-  P.box('hole', x, base + 0.7, z + r * 0.78, 0.7, 1.3, 0.3);
+  P.cyl('bark', x, base - 0.2, z, r, r * 0.62, 3.2, 18);
+  P.cyl('barkDark', x + 0.1, base + 2.6, z - 0.05, r * 0.66, r * 0.48, 1.6, 16);
+  // Rindenwülste längs am Stamm
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2 + 0.2;
+    P.add(k % 2 ? 'barkDark' : 'bark', new THREE.CylinderGeometry(0.1, 0.16, 3, 6), x + Math.cos(a) * r * 0.82, base + 1.2, z + Math.sin(a) * r * 0.82, 0, Math.sin(a) * 0.1, -Math.cos(a) * 0.1);
+  }
   // Wurzeln: dicke, spitz zulaufende Stränge, die schräg im Boden verschwinden
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2 + 0.4;
     const len = 1.1 + (k % 3) * 0.3;
-    const g = new THREE.CylinderGeometry(0.08, 0.34, len, 6).translate(0, len / 2, 0);
+    const g = new THREE.CylinderGeometry(0.08, 0.34, len, 10).translate(0, len / 2, 0);
     // vom Stamm aus nach außen kippen und etwas absenken
     g.rotateZ(-1.15).rotateY(-a);
     P.add('bark', g, x + Math.cos(a) * r * 0.75, base + 0.35, z + Math.sin(a) * r * 0.75);
@@ -100,16 +103,21 @@ function woodPile(P: Parts, s: Structure, base: number): void {
 /** Wegweiser: Pfosten mit einem Brett, das die Aufschrift trägt; `face` zeigt die Leserichtung. */
 function signpost(P: Parts, s: Structure, base: number): void {
   const x = s.x + 0.5, z = s.y + 0.5;
-  P.box('woodDark', x, base + 0.75, z, 0.12, 1.5, 0.12);
-  P.box('woodDark', x, base + 1.52, z, 0.18, 0.08, 0.18);
-  const text = s.label ?? '';
-  const px = Math.round(text.length * 6.2 + 12);
-  const w = Math.max(1.1, px / 40);
-  const tex = textSign(text, px, 16);
-  const m = signBoard(tex, w, 0.4);
-  m.position.set(x, base + 1.22, z + 0.08);
-  m.rotation.y = ((s.face ?? 0) / 8) * Math.PI * 2;
-  P.extra.push(m);
+  // Pfosten mit spitzer Kappe
+  P.cyl('woodDark', x, base, z, 0.08, 0.07, 1.75, 8);
+  P.add('woodDark', new THREE.ConeGeometry(0.1, 0.16, 8), x, base + 1.83, z);
+  const { mesh, width } = woodSign(s.label ?? '', 0.5);
+  // Schild als Wegweiser: hängt seitlich am Pfosten, mit Spitze in Laufrichtung
+  const grp = new THREE.Group();
+  mesh.position.set(width / 2 - 0.05, 0, 0.09);
+  grp.add(mesh);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.07, 3).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xc49b6a }));
+  tip.position.set(width - 0.05 + 0.08, 0, 0.09);
+  tip.scale.set(0.8, 1, 1);
+  grp.add(tip);
+  grp.position.set(x, base + 1.3, z);
+  grp.rotation.y = ((s.face ?? 0) / 8) * Math.PI * 2;
+  P.extra.push(grp);
 }
 
 /**
@@ -275,7 +283,7 @@ function cableStation(P: Parts, s: Structure, base: number): void {
   gondola(P, gx, base + 0.55, gz, vertical ? 0 : Math.PI / 2);
   // Schild
   if (s.label) {
-    const m = signBoard(textSign(s.label, Math.round(s.label.length * 6 + 16), 16), s.label.length * 0.13 + 0.4, 0.4);
+    const m = woodSign(s.label, 0.4).mesh;
     m.position.set(cx, base + H - 0.25, z1 + 0.13);
     P.extra.push(m);
   }

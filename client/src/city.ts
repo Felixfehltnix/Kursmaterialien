@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { Structure } from '../../shared/src/index.js';
 import { HARBOR_BUILDERS } from './harbor.js';
 import { LANDMARKS } from './landmarks.js';
-import { Parts, ROOF_SIGNS, SIGNS, pixelTexture, signBoard, textSign } from './parts.js';
+import { Parts, ROOF_SIGNS, SIGNS, pixelTexture, signBoard, woodSign } from './parts.js';
 
 type Height = (x: number, y: number) => number;
 
@@ -106,7 +106,7 @@ function gate(P: Parts, s: Structure, base: number): void {
   }
   // Wappenschild mit dem Namen der Stadt über dem Tor (außen)
   if (s.label) {
-    const sign = signBoard(textSign(s.label, 48, 12), 2.6, 0.62);
+    const sign = woodSign(s.label, 0.62, 3.2).mesh;
     if (s.face === 2) {
       sign.position.set(s.x - 0.04, base + H + 0.48, s.y + s.h / 2);
       sign.rotation.y = -Math.PI / 2;
@@ -417,7 +417,7 @@ function site(P: Parts, s: Structure, base: number): void {
   // Schild mit dem künftigen Namen
   if (s.label) {
     const p = onSide(s, face, 0.5, 0.45);
-    const sign = signBoard(textSign(s.label, 48, 14), 1.4, 0.42);
+    const sign = woodSign(s.label, 0.42, 2.2).mesh;
     sign.position.set(p.x, base + 1.0, p.z);
     sign.rotation.y = p.ry;
     P.extra.push(sign);

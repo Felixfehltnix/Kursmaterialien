@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { BREAKERS, BREAKER_WARN, type Structure, breakerPhase } from '../../shared/src/index.js';
-import { COLORS, Parts, signBoard, textSign } from './parts.js';
+import { COLORS, Parts, woodSign } from './parts.js';
 import { lumpyStone } from './scatter.js';
 
 type Height = (x: number, y: number) => number;
@@ -18,8 +18,7 @@ export function setServerClock(f: () => number): void {
 const lumpy = (r: number, seed: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry => lumpyStone(r, seed, sx, sy, sz, 1);
 
 function label(P: Parts, text: string, x: number, y: number, z: number, ry = 0): void {
-  const px = Math.round(text.length * 6.2 + 12);
-  const m = signBoard(textSign(text, px, 16), px / 40, 0.4);
+  const m = woodSign(text, 0.4).mesh;
   m.position.set(x, y, z);
   m.rotation.y = ry;
   P.extra.push(m);
@@ -672,8 +671,7 @@ function ship(P0: Parts, s: Structure): void {
   P0.extra.push(root);
   // Name am Heck
   if (s.label) {
-    const px = Math.round(s.label.length * 6.2 + 12);
-    const m = signBoard(textSign(s.label, px, 16), px / 40, 0.4);
+    const m = woodSign(s.label, 0.42).mesh;
     m.position.set(-L / 2 - 0.1, top - 0.45, 0);
     m.rotation.y = -Math.PI / 2;
     g.add(m);

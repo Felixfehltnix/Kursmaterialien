@@ -199,6 +199,83 @@ export function textSign(text: string, w: number, h: number): THREE.CanvasTextur
   });
 }
 
+/**
+ * Holzschild mit eingeschnitzter Schrift, Breite passt sich dem Text an. h: Höhe in Weltmaßen;
+ * maxW: höchstens so breit (die Schrift wird dann kleiner). Hochaufgelöst, damit die Schrift scharf
+ * bleibt. Gibt das Mesh und seine Breite zurück.
+ */
+export function woodSign(text: string, h = 0.42, maxW = Infinity): { mesh: THREE.Mesh; width: number } {
+  const S = 96; // Pixel pro Weltmaß
+  const Hp = Math.round(h * S);
+  const font = (size: number): string => `bold ${size}px Georgia, 'Palatino Linotype', 'Book Antiqua', serif`;
+  const probe = document.createElement('canvas').getContext('2d')!;
+  let size = Math.round(Hp * 0.52);
+  probe.font = font(size);
+  let tw = probe.measureText(text).width;
+  const pad = Hp * 0.45;
+  let Wp = Math.ceil(tw + pad * 2);
+  const maxP = Math.floor(maxW * S);
+  if (Wp > maxP) {
+    size = Math.max(8, Math.floor(size * (maxP - pad * 2) / tw));
+    probe.font = font(size);
+    tw = probe.measureText(text).width;
+    Wp = maxP;
+  }
+  const c = document.createElement('canvas');
+  c.width = Wp;
+  c.height = Hp;
+  const g = c.getContext('2d')!;
+  // zwei waagerechte Bretter mit Maserung
+  const planks = 2;
+  for (let k = 0; k < planks; k++) {
+    const y0 = Math.round((k * Hp) / planks), y1 = Math.round(((k + 1) * Hp) / planks);
+    const grad = g.createLinearGradient(0, y0, 0, y1);
+    grad.addColorStop(0, k ? '#d0a877' : '#dcb584');
+    grad.addColorStop(1, k ? '#b88f60' : '#c49b6a');
+    g.fillStyle = grad;
+    g.fillRect(0, y0, Wp, y1 - y0);
+    g.strokeStyle = 'rgba(70,45,25,0.25)';
+    g.lineWidth = 1;
+    for (let j = 0; j < 4; j++) {
+      const y = y0 + ((j + 0.7) * (y1 - y0)) / 4.5;
+      g.beginPath();
+      g.moveTo(0, y);
+      for (let x = 0; x <= Wp; x += 12) g.lineTo(x, y + Math.sin(x * 0.05 + j * 2 + k) * 1.4);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(40,25,12,0.55)';
+    g.fillRect(0, y1 - 1, Wp, 2);
+  }
+  // Rahmen und Nägel
+  const b = Math.max(3, Math.round(Hp * 0.07));
+  g.strokeStyle = '#5a3d24';
+  g.lineWidth = b;
+  g.strokeRect(b / 2, b / 2, Wp - b, Hp - b);
+  g.fillStyle = '#3a3530';
+  for (const [x, y] of [[b * 2.2, b * 2.2], [Wp - b * 2.2, b * 2.2], [b * 2.2, Hp - b * 2.2], [Wp - b * 2.2, Hp - b * 2.2]]) {
+    g.beginPath();
+    g.arc(x, y, b * 0.55, 0, Math.PI * 2);
+    g.fill();
+  }
+  // eingeschnitzte Schrift: helle Kante unten, dunkle Kerbe darüber
+  g.font = font(size);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(255,236,200,0.8)';
+  g.fillText(text, Wp / 2, Hp / 2 + 2 + size * 0.04);
+  g.fillStyle = '#24140a';
+  g.fillText(text, Wp / 2, Hp / 2 + size * 0.04);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const width = Wp / S;
+  const edge = new THREE.MeshLambertMaterial({ color: 0x5a3d24 });
+  const face = new THREE.MeshLambertMaterial({ map: tex });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, h, 0.07), [edge, edge, edge, edge, face, face]);
+  mesh.castShadow = true;
+  return { mesh, width };
+}
+
 /** Schild als dünne Tafel mit Bild auf beiden großen Seiten */
 export function signBoard(tex: THREE.Texture, w: number, h: number): THREE.Mesh {
   const edge = new THREE.MeshLambertMaterial({ color: COLORS.woodDark });
