@@ -48,4 +48,9 @@ export interface CharacterProgress {
   inventory: InvItem[];
   equipment: Partial<Record<EquipSlot, InvItem>>;
   gambila: number;
+  /** Wo die Figur zuletzt stand (Karte und Feld); fehlt es, beginnt sie am Start */
+  place?: { map: string; x: number; y: number; dir: number };
+  /** HP und SP beim letzten Speichern; fehlen sie, ist die Figur voll aufgeladen */
+  hp?: number;
+  sp?: number;
 }

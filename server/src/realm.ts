@@ -41,8 +41,13 @@ export class Realm {
   }
 
   join(conn: Connection, opts: { name?: unknown; look?: unknown; progress?: CharacterProgress } = {}): Ticket {
-    const game = this.start;
-    const t: Ticket = { game, id: game.join(conn, opts) };
+    // Gespeicherter Ort: dort weitermachen, wenn es die Karte noch gibt (sonst am Start)
+    const pl = opts.progress?.place;
+    const saved = pl && typeof pl.map === 'string' && this.games.has(pl.map) && Number.isInteger(pl.x) && Number.isInteger(pl.y) ? pl : null;
+    const game = saved ? this.games.get(saved.map)! : this.start;
+    const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+    const at = saved ? { x: saved.x, y: saved.y, dir: Number.isInteger(saved.dir) ? ((saved.dir % 8) + 8) % 8 : 4 } : undefined;
+    const t: Ticket = { game, id: game.join(conn, { ...opts, at, hp: num(opts.progress?.hp), sp: num(opts.progress?.sp) }) };
     this.tickets.add(t);
     return t;
   }

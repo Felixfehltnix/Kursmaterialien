@@ -412,9 +412,12 @@ export class Game {
 
   /** Fortschritt einer Figur zum Speichern (null, wenn es sie nicht gibt). */
   progressOf(id: number): CharacterProgress | null {
-    const p = this.entities.get(id)?.player;
-    if (!p) return null;
+    const e = this.entities.get(id);
+    const p = e?.player;
+    if (!e || !p) return null;
     return {
+      // Wer gerade umgefallen ist, beginnt wieder am Start und mit vollen HP
+      ...(e.dead ? {} : { place: { map: this.map.id, x: e.x, y: e.y, dir: e.dir }, hp: e.hp, sp: p.sp }),
       job: p.job,
       baseLevel: p.baseLevel,
       jobLevel: p.jobLevel,
