@@ -22,9 +22,40 @@ export class Hud {
     });
   }
 
+  /** Bis wann (lokale Zeit) der angekündigte Neustart läuft; null: keiner */
+  private restartAt: number | null = null;
+  private restartTimer: ReturnType<typeof setInterval> | null = null;
+
   setOnline(online: boolean): void {
-    $('#status').textContent = online ? '' : 'Verbindung zum Server … (läuft „npm run dev“?)';
+    const restarting = this.restartAt !== null && Date.now() > this.restartAt - 2000;
+    $('#status').textContent = online ? '' : restarting ? 'Der Server startet neu – gleich geht es weiter …' : 'Verbindung zum Server … (läuft „npm run dev“?)';
     $('#status').hidden = online;
+    if (!online && this.restartAt !== null) $('#restart-banner').hidden = true;
+  }
+
+  /** Feste Meldung in der Bildmitte (z. B. neue Version). */
+  setStatus(text: string): void {
+    $('#status').textContent = text;
+    $('#status').hidden = false;
+  }
+
+  /** Neustart-Ansage oben in der Mitte mit Countdown; null blendet sie aus. */
+  setRestart(at: number | null): void {
+    this.restartAt = at;
+    if (this.restartTimer) clearInterval(this.restartTimer);
+    this.restartTimer = null;
+    const el = $('#restart-banner');
+    if (at === null) {
+      el.hidden = true;
+      return;
+    }
+    const draw = (): void => {
+      const s = Math.max(0, Math.ceil((at - Date.now()) / 1000));
+      el.textContent = s > 0 ? `⚠ Neustart in ${s} s – dein Fortschritt wird gespeichert.` : '⚠ Der Server startet jetzt neu …';
+    };
+    draw();
+    el.hidden = false;
+    this.restartTimer = setInterval(draw, 250);
   }
 
   setSelf(s: SelfState): void {

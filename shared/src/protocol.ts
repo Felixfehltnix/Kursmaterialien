@@ -123,7 +123,10 @@ export type ServerMessage =
   /** Ladenfenster öffnen: die Figur steht jetzt bei der Händlerin */
   | { t: 'shop'; shop: string; npc: number }
   /** Erste Nachricht nach dem Verbinden: Ist eine Anmeldung nötig? */
-  | { t: 'hello'; login: boolean }
+  /** Erste Nachricht: Anmeldung nötig? Dazu die Version des Servers; passt sie nicht zum Client, lädt er neu */
+  | { t: 'hello'; login: boolean; version?: string }
+  /** Neustart angekündigt (Serverzeit, zu der er passiert); null: abgesagt */
+  | { t: 'restart'; at: number | null }
   /** Ein Gegner verwandelt sich (Einspinnen oder Schlüpfen); danach kommt die neue Gestalt */
   | { t: 'transform'; id: number; kind: TransformKind; ms: number }
   /** Käfer: neuer sichtbarer Zustand */

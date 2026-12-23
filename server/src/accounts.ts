@@ -7,7 +7,7 @@
 //
 // Ältere Spielstände aus accounts.json werden beim ersten Start übernommen.
 
-import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
@@ -39,6 +39,10 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const KEY_LEN = 64;
 const SCHEMA_VERSION = 1;
+/** So lange bleibt man angemeldet, ohne zu spielen (bei jeder Nutzung verlängert) */
+const SESSION_MS = 7 * 24 * 3600_000;
+/** In der Datenbank liegt nur der Hash eines Schlüssels: wer die Datei liest, kann sich nicht anmelden */
+const tokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 function hash(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => scrypt(password, salt, KEY_LEN, (err, key) => (err ? reject(err) : resolve(key))));
@@ -94,6 +98,11 @@ CREATE TABLE IF NOT EXISTS character_items (
   equip_slot   TEXT,                    -- gesetzt: angelegt in diesem Platz
   PRIMARY KEY (character_id, pos)
 );
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,          -- sha256 des Schlüssels zum Wiederverbinden
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS character_skills (
   character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
   skill_id     TEXT NOT NULL,
@@ -136,8 +145,6 @@ const intOr = (v: unknown, d: number): number => intOrNull(v) ?? d;
 
 export class AccountStore {
   private readonly db: DatabaseSync;
-  /** Schlüssel zum Wiederverbinden → Konto (nur im Speicher; nach einem Neustart neu anmelden) */
-  private readonly tokens = new Map<string, string>();
   private readonly q: Record<string, StatementSync>;
 
   /**
@@ -175,7 +182,12 @@ export class AccountStore {
       insertItem: this.db.prepare('INSERT INTO character_items (character_id, pos, item_id, count, equip_slot) VALUES (?, ?, ?, ?, ?)'),
       clearSkills: this.db.prepare('DELETE FROM character_skills WHERE character_id = ?'),
       insertSkill: this.db.prepare('INSERT INTO character_skills (character_id, skill_id, level) VALUES (?, ?, ?)'),
+      insertSession: this.db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)'),
+      getSession: this.db.prepare('SELECT account_id FROM sessions WHERE token_hash = ? AND expires_at > ?'),
+      touchSession: this.db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?'),
     };
+    // abgelaufene Anmeldungen aufräumen
+    this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
     if (file) this.importJson(join(dirname(file), 'accounts.json'));
   }
 
@@ -225,15 +237,21 @@ export class AccountStore {
     return stored.length === key.length && timingSafeEqual(stored, key) ? { ok: true, value: keyOf(n) } : fail;
   }
 
-  /** Neuer Schlüssel zum Wiederverbinden. */
+  /** Neuer Schlüssel zum Wiederverbinden; gilt auch nach einem Neustart des Servers. */
   issueToken(account: string): string {
     const token = randomBytes(24).toString('hex');
-    this.tokens.set(token, account);
+    this.q.insertSession.run(tokenHash(token), account, Date.now() + SESSION_MS);
     return token;
   }
 
+  /** Konto zu einem Schlüssel (null: unbekannt oder abgelaufen); jede Nutzung verlängert ihn. */
   resume(token: unknown): string | null {
-    return typeof token === 'string' ? (this.tokens.get(token) ?? null) : null;
+    if (typeof token !== 'string' || token.length > 100) return null;
+    const h = tokenHash(token);
+    const row = this.q.getSession.get(h, Date.now()) as { account_id: string } | undefined;
+    if (!row) return null;
+    this.q.touchSession.run(Date.now() + SESSION_MS, h);
+    return row.account_id;
   }
 
   displayName(account: string): string {

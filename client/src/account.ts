@@ -7,6 +7,8 @@ import { SH, SW, figureSprite } from './figure/compose.js';
 
 const TOKEN_KEY = 'swift-tuttle:sitzung';
 const LAST_KEY = 'swift-tuttle:letzte-figur';
+/** Gesetzt vor dem Neuladen wegen einer neuen Version: danach direkt mit derselben Figur weiter */
+const CONTINUE_KEY = 'swift-tuttle:weiterspielen';
 
 const store = {
   get: (k: string): string | null => {
@@ -56,7 +58,9 @@ export class AccountScreens {
     this.characters = characters;
     // nach einem Verbindungsabbruch mitten im Spiel direkt mit derselben Figur weiter
     const last = store.get(LAST_KEY);
-    if (this.playing && last && characters.some((c) => c.id === last)) {
+    const resume = this.playing || store.get(CONTINUE_KEY) === '1';
+    store.set(CONTINUE_KEY, null);
+    if (resume && last && characters.some((c) => c.id === last)) {
       this.send({ t: 'play', id: last });
       return;
     }
@@ -85,6 +89,11 @@ export class AccountScreens {
     }
     const el = this.root.querySelector<HTMLElement>('.account-error');
     if (el) el.textContent = text;
+  }
+
+  /** Vor einem Neuladen (neue Version): danach ohne Umweg weiterspielen, wenn gerade gespielt wurde. */
+  continueAfterReload(): void {
+    if (this.playing) store.set(CONTINUE_KEY, '1');
   }
 
   /** Die Welt ist da: Bildschirme weg. */

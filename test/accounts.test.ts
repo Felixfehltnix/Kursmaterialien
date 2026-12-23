@@ -74,6 +74,28 @@ describe('Konten', () => {
     again.close();
   });
 
+  it('Anmeldeschlüssel gilt auch nach einem Neustart; in der Datenbank liegt nur sein Hash', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'swift-')), 'swift-tuttle.db');
+    const store = new AccountStore(file);
+    await store.register('emil', 'geheim1');
+    const token = store.issueToken('emil');
+    expect(store.resume(token)).toBe('emil');
+    expect(store.resume('falsch')).toBeNull();
+    const db = (store as unknown as { db: { prepare: (q: string) => { all: () => unknown[] } } }).db;
+    expect(JSON.stringify(db.prepare('SELECT * FROM sessions').all())).not.toContain(token);
+    store.close();
+    const again = new AccountStore(file);
+    expect(again.resume(token)).toBe('emil');
+    again.close();
+  });
+
+  it('der Server nennt beim Verbinden seine Version', () => {
+    const sessions = new Sessions(new Realm(1907), new AccountStore(null), true);
+    const inbox: ServerMessage[] = [];
+    sessions.open({ send: (m) => inbox.push(m), version: 'abc123-xyz' });
+    expect(inbox[0]).toEqual({ t: 'hello', login: true, version: 'abc123-xyz' });
+  });
+
   it('übernimmt eine alte accounts.json einmalig', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'swift-'));
     const old = new AccountStore(null);

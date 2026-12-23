@@ -202,9 +202,17 @@ function handle(msg: ServerMessage): void {
       return;
     }
     case 'hello':
+      // Neue Version auf dem Server: Seite neu laden (danach geht es mit derselben Figur weiter)
+      if (msg.version && newVersion(msg.version)) return;
+      hud.setRestart(null);
       // Bei jeder (Wieder-)Verbindung: entweder direkt hinein oder anmelden
       if (msg.login) accounts.start();
       else joinWithoutLogin();
+      return;
+    case 'restart':
+      hud.setRestart(msg.at === null ? null : msg.at - net.serverNow() + Date.now());
+      if (msg.at === null) hud.info('Der Neustart wurde abgesagt.');
+      else hud.info(`Der Server startet in ${Math.round((msg.at - net.serverNow()) / 1000)} Sekunden neu. Dein Fortschritt wird gespeichert.`);
       return;
     case 'auth':
       accounts.onAuth(msg.account, msg.token, msg.characters);
@@ -556,6 +564,29 @@ const itemLabel = document.createElement('div');
 itemLabel.className = 'name-label item-label';
 itemLabel.hidden = true;
 overlay.append(itemLabel);
+
+/**
+ * Passt die Version des Servers nicht zum geladenen Spiel, wird neu geladen (true). Einmal pro
+ * Version: Kommt danach immer noch das alte Spiel (Zwischenspeicher), steht ein Hinweis da.
+ */
+function newVersion(server: string): boolean {
+  if (server === 'dev' || __SWIFT_VERSION__ === 'dev' || server === __SWIFT_VERSION__) return false;
+  const KEY = 'swift-tuttle:neu-geladen-fuer';
+  let tried: string | null = null;
+  try {
+    tried = sessionStorage.getItem(KEY);
+    sessionStorage.setItem(KEY, server);
+  } catch {
+    // ohne Speicher: einfach neu laden
+  }
+  if (tried === server) {
+    hud.setStatus('Es gibt eine neue Version. Bitte lade die Seite neu (Strg + F5).');
+    return true;
+  }
+  accounts.continueAfterReload();
+  location.reload();
+  return true;
+}
 
 /** Fähigkeit: auf das aktuelle Ziel anwenden oder auf den nächsten Klick warten. */
 function useSkill(id: string): void {

@@ -1,6 +1,6 @@
 // Startet den Spielserver: WebSocket unter /ws, im Produktionsbetrieb auch die Client-Dateien.
 
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -19,6 +19,12 @@ realm.devTools = process.env.SWIFT_DEV === '1';
 const store = new AccountStore(join(resolve(process.env.DATA_DIR ?? 'data'), 'swift-tuttle.db'));
 const sessions = new Sessions(realm, store, process.env.SWIFT_LOGIN === '1');
 const AUTOSAVE_MS = 60_000;
+/** Vorlauf der Neustart-Ansage (Sekunden) */
+const RESTART_SECONDS = Number(process.env.SWIFT_RESTART_SECONDS ?? 60);
+
+// Version dieses Builds (npm run build schreibt dist/version.json); fehlt sie: Entwicklung
+const versionFile = resolve(process.env.VERSION_FILE ?? 'dist/version.json');
+const version = existsSync(versionFile) ? (JSON.parse(readFileSync(versionFile, 'utf8')) as { version: string }).version : 'dev';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -44,7 +50,10 @@ const server = createServer((req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Nicht gefunden – im Entwicklungsmodus läuft der Client unter http://localhost:5173');
     return;
   }
-  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+  // Gebaute Dateien unter /assets tragen ihren Inhalt im Namen und dürfen ewig im Zwischenspeicher
+  // bleiben; alles andere (vor allem index.html) wird jedes Mal geprüft, damit ein Update ankommt
+  const cache = path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': cache });
   createReadStream(file).pipe(res);
 });
 
@@ -52,6 +61,7 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 wss.on('connection', (ws) => {
   // Erst `hello` (Anmeldung nötig?), dann je nach Modus anmelden und Figur wählen oder direkt `join`.
   const session = sessions.open({
+    version,
     send: (msg: ServerMessage) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
     },
@@ -66,16 +76,49 @@ wss.on('connection', (ws) => {
     session.handle(msg).catch((err: unknown) => console.error('Fehler in der Sitzung:', err));
   });
   ws.on('close', () => session.close());
+  // Wer während einer Neustart-Ansage hereinkommt, sieht sie auch
+  if (restartAt !== null) ws.send(JSON.stringify({ t: 'restart', at: restartAt } satisfies ServerMessage));
+});
+
+/** An alle Verbindungen, auch an solche, die noch auf der Anmeldung stehen. */
+function broadcastAll(msg: ServerMessage): void {
+  const text = JSON.stringify(msg);
+  for (const ws of wss.clients) if (ws.readyState === WebSocket.OPEN) ws.send(text);
+}
+
+/** Alles sichern und beenden; ein Dienst-Verwalter (z. B. systemd) startet den Server danach neu. */
+function shutdown(): never {
+  sessions.saveAll();
+  store.close();
+  process.exit(0);
+}
+
+// Neustart mit Ansage: `npm run neustart` (Signal SIGUSR2). Alle sehen einen Countdown, dann wird
+// gespeichert und beendet. Ein zweites Signal während des Countdowns sagt den Neustart ab.
+let restartAt: number | null = null;
+let restartTimer: ReturnType<typeof setTimeout> | null = null;
+process.on('SIGUSR2', () => {
+  if (restartTimer) {
+    clearTimeout(restartTimer);
+    restartTimer = null;
+    restartAt = null;
+    broadcastAll({ t: 'restart', at: null });
+    console.log('Neustart abgesagt.');
+    return;
+  }
+  restartAt = Date.now() + RESTART_SECONDS * 1000;
+  broadcastAll({ t: 'restart', at: restartAt });
+  console.log(`Neustart in ${RESTART_SECONDS} s angekündigt.`);
+  restartTimer = setTimeout(() => {
+    console.log('Neustart: speichern und beenden.');
+    shutdown();
+  }, RESTART_SECONDS * 1000);
 });
 
 setInterval(() => realm.tick(), TICK_MS);
 setInterval(() => sessions.saveAll(), AUTOSAVE_MS);
 // Beim Beenden alles sichern
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(sig, () => {
-    sessions.saveAll();
-    store.close();
-    process.exit(0);
-  });
+  process.on(sig, () => shutdown());
 }
 server.listen(port, () => console.log(`Swift-Tuttle-Server läuft auf Port ${port}${sessions.requireLogin ? ' (mit Anmeldung)' : ' (ohne Anmeldung, Entwicklung)'}`));

@@ -23,8 +23,8 @@ export class Sessions {
     readonly now: () => number = Date.now,
   ) {}
 
-  open(conn: Conn): Session {
-    conn.send({ t: 'hello', login: this.requireLogin });
+  open(conn: Conn & { version?: string }): Session {
+    conn.send({ t: 'hello', login: this.requireLogin, ...(conn.version ? { version: conn.version } : {}) });
     return new Session(this, conn);
   }
 

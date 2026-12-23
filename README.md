@@ -37,6 +37,42 @@ rechte Maustaste Kamera drehen (Doppelklick rechts: zurück zur Startansicht), M
 | `npm run build:vorschau:laden` | Vorschauseite für Glibberschleim, Taler und den Obststand |
 | `npm run build:offline` | Einzelspieler-Testversion ohne Server: `dist/offline/swift-tuttle.html` (der Spielserver läuft im Browser) |
 
+## Auf einem Server betreiben
+
+Braucht Node 22.13 oder neuer. Konten und Figuren liegen in `data/swift-tuttle.db` (SQLite; Ordner über `DATA_DIR`).
+
+Einmal einrichten, z. B. als systemd-Dienst `/etc/systemd/system/swift-tuttle.service`:
+
+```ini
+[Unit]
+Description=Swift-Tuttle
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/swift-tuttle
+Environment=PORT=7400 SWIFT_LOGIN=1 DATA_DIR=/opt/swift-tuttle/data
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning --max-old-space-size=256 dist/server/src/main.js
+Restart=always
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Update einspielen:
+
+```sh
+git pull && npm ci && npm run build   # neue Version bauen, der Server läuft dabei weiter
+npm run neustart                      # Ansage mit Countdown (60 s), dann speichern und beenden
+```
+
+systemd startet den Server danach mit der neuen Version neu. Die Browser verbinden sich von selbst
+wieder, merken die neue Version, laden neu und spielen mit derselben Figur weiter (die Anmeldung
+bleibt 7 Tage gültig). Ein zweites `npm run neustart` während des Countdowns sagt den Neustart ab;
+die Dauer stellt `SWIFT_RESTART_SECONDS` ein.
+
+Sicherung im laufenden Betrieb: `sqlite3 data/swift-tuttle.db ".backup sicherung.db"`.
+
 ## Aufbau
 
 ```
