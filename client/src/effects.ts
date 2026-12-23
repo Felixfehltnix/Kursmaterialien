@@ -175,32 +175,6 @@ function starTexture(): THREE.Texture {
   return tex;
 }
 
-/** Flammenzunge: Tropfenform mit Spitze oben, innen weiß-gelb, außen orange bis rot. */
-function tongueTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 64;
-  const g = c.getContext('2d')!;
-  for (let y = 0; y < 64; y++) {
-    for (let x = 0; x < 32; x++) {
-      const v = 1 - y / 63; // 0 unten, 1 oben
-      // Breite: unten rund und breit, nach oben spitz, leicht geschwungen
-      const w = v < 0.25 ? Math.sqrt(1 - ((0.25 - v) / 0.25) ** 2) : (1 - (v - 0.25) / 0.75) ** 1.3;
-      const cx = 15.5 + Math.sin(v * 5) * 2.5 * v;
-      const dx = Math.abs(x - cx) / (14 * Math.max(0.001, w));
-      if (dx > 1 || w <= 0) continue;
-      const k = Math.max(dx, v * 0.9);
-      const col = k < 0.22 ? [255, 236, 160] : k < 0.5 ? [255, 150, 45] : k < 0.78 ? [235, 80, 20] : [160, 30, 10];
-      const a = (1 - dx ** 3) * (v < 0.08 ? v / 0.08 : 1);
-      g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${a.toFixed(3)})`;
-      g.fillRect(x, y, 1, 1);
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 /** Feuerball: weiße Mitte, gelb, orange, roter weicher Rand. */
 function fireballTexture(): THREE.Texture {
   const c = document.createElement('canvas');
@@ -245,6 +219,40 @@ function puffTexture(): THREE.Texture {
   return tex;
 }
 
+/** Feuerballen: deckender, heller Kern, zum Rand dunkler; mehrere Kleckse für eine wolkige Form. */
+function firePuffTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  let s = 23;
+  const r = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
+  // zuerst die dunkleren Ränder, dann die hellen Kerne darüber
+  for (const pass of [0, 1]) {
+    s = 23;
+    for (let i = 0; i < 9; i++) {
+      const a = r() * Math.PI * 2, d = r() * 11, rad = 10 + r() * 8;
+      const cx = 32 + Math.cos(a) * d, cy = 32 + Math.sin(a) * d;
+      const gr = g.createRadialGradient(cx - rad * 0.2, cy - rad * 0.3, 0, cx, cy, rad * (pass ? 0.75 : 1));
+      if (pass) {
+        gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+        gr.addColorStop(1, 'rgba(255,255,255,0)');
+      } else {
+        gr.addColorStop(0, 'rgba(190,190,190,1)');
+        gr.addColorStop(0.75, 'rgba(150,150,150,0.9)');
+        gr.addColorStop(1, 'rgba(120,120,120,0)');
+      }
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(cx, cy, rad, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class Effects {
   private readonly list: Effect[] = [];
   private silkTex: THREE.Texture | null = null;
@@ -252,9 +260,9 @@ export class Effects {
   private angerTex: THREE.Texture | null = null;
   private flameTex: THREE.Texture | null = null;
   private slashTex: THREE.Texture | null = null;
-  private tongueTex: THREE.Texture | null = null;
   private fireTex: THREE.Texture | null = null;
   private puffTex: THREE.Texture | null = null;
+  private firePuffTex: THREE.Texture | null = null;
   private starTex: THREE.Texture | null = null;
 
   constructor(
@@ -464,7 +472,7 @@ export class Effects {
         const s = 0.5 + 2.7 * (1 - (1 - Math.min(1, k * 2.2)) ** 3);
         m.scale.set(s, 1, s);
         m.rotation.y = k * 0.6;
-        mat.opacity = k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55;
+        mat.opacity = 0.7 * (k < 0.3 ? 1 : 1 - (k - 0.3) / 0.7);
       },
     });
     // Feuerball: greller Blitz in der Mitte, bläht kurz auf
@@ -483,43 +491,48 @@ export class Effects {
         bm.opacity = k < 0.25 ? 1 : 1 - (k - 0.25) / 0.75;
       },
     });
-    // Flammenzungen: dicht an der Figur, schräg nach außen gerissen (zwei gekreuzte Flächen, damit sie
-    // aus jeder Richtung Tiefe haben)
-    this.tongueTex ??= tongueTexture();
-    const N = 12;
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
-      const tilt = 0.75 + Math.random() * 0.4, len = 1.1 + Math.random() * 0.6, ph = Math.random() * 6;
-      const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-      const axis = new THREE.Vector3().copy(out).multiplyScalar(Math.sin(tilt)).add(new THREE.Vector3(0, Math.cos(tilt), 0)).normalize();
-      const fm = new THREE.MeshBasicMaterial({ map: this.tongueTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-      const geo = new THREE.PlaneGeometry(0.5, 1).translate(0, 0.5, 0);
-      const g = new THREE.Group();
-      const p1 = new THREE.Mesh(geo, fm), p2 = new THREE.Mesh(geo, fm);
-      p2.rotation.y = Math.PI / 2;
-      g.add(p1, p2);
-      // Gruppe so drehen, dass ihre Hochachse entlang der Flammenrichtung zeigt
-      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
-      g.position.set(x + out.x * 0.18, h + 0.15, y + out.z * 0.18);
-      this.scene.add(g);
+    // Feuerballen: weiche Flammenwolken schießen aus der Mitte nach außen, bremsen ab, quellen auf
+    // und färben sich von Gelb über Orange zu Dunkelrot, bevor sie verlöschen
+    this.puffTex ??= puffTexture();
+    this.firePuffTex ??= firePuffTexture();
+    const FIRE = ['#fff6c0', '#ffa61e', '#f2470c', '#5c1206'].map((c) => new THREE.Color(c));
+    const fireMs = ms * 0.75;
+    for (let i = 0; i < 30; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 0.6 + Math.random() * 0.7, lift = 0.2 + Math.random() * 0.8, y0 = 0.15 + Math.random() * 0.6;
+      const start = Math.random() * 0.12, size = 0.45 + Math.random() * 0.45, spin = (Math.random() - 0.5) * 4;
+      const fm = new THREE.SpriteMaterial({ map: this.firePuffTex, transparent: true, depthWrite: false, color: FIRE[0].clone() });
+      const f = new THREE.Sprite(fm);
+      f.visible = false;
+      // Glut: leuchtender Schein um den Ballen, solange er heiß ist
+      const gm = new THREE.SpriteMaterial({ map: this.fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color('#ff8a2a') });
+      const glow = new THREE.Sprite(gm);
+      f.add(glow);
+      glow.scale.set(1.5, 1.5, 1);
+      this.scene.add(f);
       this.list.push({
-        obj: g,
-        until: now + ms * 0.6,
-        ms: ms * 0.6,
-        update: (t, k) => {
-          // in einem Ruck heraus, dann abreißen und verglimmen
-          const grow = k < 0.18 ? k / 0.18 : 1 - ((k - 0.18) / 0.82) ** 1.5 * 0.85;
-          const flick = 1 + 0.12 * Math.sin(t / 40 + ph);
-          g.scale.set(0.8 + 0.5 * grow, Math.max(0.01, len * grow * flick), 0.8 + 0.5 * grow);
-          // die Wurzel wandert mit der Druckwelle ein Stück nach außen
-          const r = 0.18 + 0.5 * Math.min(1, k * 2);
-          g.position.set(x + out.x * r, h + 0.15, y + out.z * r);
-          fm.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+        obj: f,
+        until: now + fireMs,
+        ms: fireMs,
+        update: (_t, k0) => {
+          const k = (k0 - start) / (1 - start);
+          f.visible = k > 0;
+          if (k <= 0) return;
+          const e = 1 - (1 - k) ** 3; // schnell raus, dann abbremsen
+          const r = 0.1 + speed * e;
+          f.position.set(x + Math.cos(a) * r, h + y0 + lift * e + 0.3 * k * k, y + Math.sin(a) * r);
+          const sc = size * (0.35 + 1.1 * e);
+          f.scale.set(sc, sc, 1);
+          fm.rotation = spin * e;
+          // Farbe über die Lebenszeit
+          const c = Math.min(2.999, k * 3), j = Math.floor(c);
+          fm.color.copy(FIRE[j]).lerp(FIRE[j + 1], c - j);
+          fm.opacity = k < 0.1 ? k / 0.1 : 1 - ((k - 0.1) / 0.9) ** 1.6;
+          gm.opacity = k < 0.1 ? (k / 0.1) * 0.9 : 0.9 * Math.max(0, 1 - (k - 0.1) / 0.45);
         },
       });
     }
     // Rauch: graue Schwaden quellen nach dem Blitz auf, steigen und verziehen sich
-    this.puffTex ??= puffTexture();
     const smokeMs = ms * 2;
     for (let i = 0; i < 11; i++) {
       const a = (i / 11) * Math.PI * 2 + Math.random() * 0.5, r0 = 0.15 + Math.random() * 0.3;
