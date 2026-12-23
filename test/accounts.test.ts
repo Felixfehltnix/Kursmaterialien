@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -43,19 +43,59 @@ describe('Konten', () => {
     expect(store.deleteCharacter('anna', id)).toBe(true);
     expect(store.characters('anna').map((c) => c.slot)).toEqual([0, 1, 3, 4]);
     // Passwörter liegen nie im Klartext
-    expect(JSON.stringify((store as unknown as { data: unknown }).data)).not.toContain('geheim1');
+    const db = (store as unknown as { db: { prepare: (q: string) => { all: () => unknown[] } } }).db;
+    expect(JSON.stringify(db.prepare('SELECT * FROM accounts').all())).not.toContain('geheim1');
   });
 
-  it('speichert in eine Datei und liest sie wieder', async () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'swift-')), 'accounts.json');
+  it('speichert in die Datenbank und liest sie wieder', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'swift-')), 'swift-tuttle.db');
     const store = new AccountStore(file);
     await store.register('carla', 'geheim1');
-    store.createCharacter('carla', 0, 'Carla', defaultLook('f'));
-    store.flush();
-    expect(readFileSync(file, 'utf8')).toContain('Carla');
+    const id = (store.createCharacter('carla', 0, 'Carla', defaultLook('f')) as { value: string }).value;
+    const progress = {
+      job: 'Schwertkämpfer', baseLevel: 31, jobLevel: 12, baseExp: 1234, jobExp: 56, skillPoints: 3,
+      skills: { wuchtschlag: 5, schwertkunde: 2 }, stats: { str: 40, agi: 20, vit: 15, int: 1, dex: 22, luk: 3 }, statPoints: 4,
+      inventory: [{ uid: 9, itemId: 'apfel', count: 7 }, { uid: 3, itemId: 'dolch', count: 1 }],
+      equipment: { right: { uid: 4, itemId: 'kurzschwert', count: 1 } }, gambila: 4321,
+      place: { map: 'perseia', x: 40, y: 51, dir: 6 }, hp: 210, sp: 33,
+    };
+    store.saveProgress('carla', id, progress);
+    store.close();
     const again = new AccountStore(file);
-    expect(again.characters('carla')[0].name).toBe('Carla');
+    expect(again.characters('carla')[0]).toMatchObject({ name: 'Carla', job: 'Schwertkämpfer', baseLevel: 31, jobLevel: 12 });
     expect((await again.login('carla', 'geheim1')).ok).toBe(true);
+    const back = again.character('carla', id)!.progress!;
+    expect(back).toMatchObject({ ...progress, inventory: [{ itemId: 'apfel', count: 7 }, { itemId: 'dolch', count: 1 }], equipment: { right: { itemId: 'kurzschwert', count: 1 } } });
+    // Figur löschen nimmt Gegenstände und Fertigkeiten mit
+    expect(again.deleteCharacter('carla', id)).toBe(true);
+    const db = (again as unknown as { db: { prepare: (q: string) => { get: () => { n: number } } } }).db;
+    expect(db.prepare('SELECT COUNT(*) AS n FROM character_items').get().n).toBe(0);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM character_skills').get().n).toBe(0);
+    again.close();
+  });
+
+  it('übernimmt eine alte accounts.json einmalig', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'swift-'));
+    const old = new AccountStore(null);
+    await old.register('dora', 'geheim1');
+    const pw = (old as unknown as { db: { prepare: (q: string) => { get: () => { password: string } } } }).db.prepare("SELECT password FROM accounts WHERE id = 'dora'").get().password;
+    const json = {
+      version: 1,
+      accounts: {
+        dora: {
+          name: 'Dora', password: pw, createdAt: 1,
+          characters: [{ id: 'c1', slot: 2, name: 'Dorle', look: defaultLook('f'), progress: { job: 'Novice', baseLevel: 7, jobLevel: 5, baseExp: 1, jobExp: 2, skillPoints: 0, skills: { firstAid: 1 }, stats: { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 }, statPoints: 0, inventory: [{ uid: 1, itemId: 'apfel', count: 2 }], equipment: {}, gambila: 50 } }],
+        },
+      },
+    };
+    writeFileSync(join(dir, 'accounts.json'), JSON.stringify(json));
+    const store = new AccountStore(join(dir, 'swift-tuttle.db'));
+    expect((await store.login('dora', 'geheim1')).ok).toBe(true);
+    expect(store.displayName('dora')).toBe('Dora');
+    expect(store.character('dora', 'c1')!.progress).toMatchObject({ baseLevel: 7, gambila: 50, skills: { firstAid: 1 }, inventory: [{ itemId: 'apfel', count: 2 }] });
+    expect(existsSync(join(dir, 'accounts.json'))).toBe(false);
+    expect(existsSync(join(dir, 'accounts.json.migriert'))).toBe(true);
+    store.close();
   });
 });
 

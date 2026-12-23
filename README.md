@@ -30,7 +30,7 @@ rechte Maustaste Kamera drehen (Doppelklick rechts: zurück zur Startansicht), M
 | `npm test` | Tests (Karte, Wegfindung, Kampf, Aussehen, Server-Ablauf) |
 | `npm run lint` / `npm run typecheck` | Prüfungen |
 | `npm run build` und `npm start` | Produktionsbau: ein Server liefert Spiel und Seite auf Port 7400 |
-| `SWIFT_LOGIN=1 npm run dev` | Mit Anmeldung und Figurenauswahl (Konten in `data/accounts.json`, Ordner über `DATA_DIR`) |
+| `SWIFT_LOGIN=1 npm run dev` | Mit Anmeldung und Figurenauswahl (Konten in der SQLite-Datenbank `data/swift-tuttle.db`, Ordner über `DATA_DIR`; braucht Node 22.13 oder neuer) |
 | `npm run build:vorschau:gegner` | Vorschauseite der Gegner (Glibber-Familie) |
 | `npm run build:vorschau:raupen` | Vorschauseite der Raupen-Familie (Raupen, Kokon, Falter, Verwandlung) |
 | `npm run build:vorschau:beute` | Vorschauseite der Beute der Raupen-Familie und der Borstenkrone |

@@ -10,10 +10,10 @@ describe('Ort, HP und SP werden gespeichert', () => {
     const other = [...before.games.values()].find((g) => g.map.id !== 'lichtung')!;
     let spot: [number, number] | null = null;
     for (let y = 2; y < other.map.height - 2 && !spot; y++) for (let x = 2; x < other.map.width - 2 && !spot; x++) if (isWalkable(other.map, x, y) && (x + y) % 7 === 3) spot = [x, y];
+    const progress = t.game.progressOf(t.id)!;
     before.leave(t);
-    const progress = { ...t.game.progressOf(t.id) };
     // Fortschritt wie beim Speichern, aber mit Ort auf der anderen Karte und angeschlagen
-    const tt = before.join({ send: () => {} }, { name: 'Wanderer', progress: { ...(progress as never), place: { map: other.map.id, x: spot![0], y: spot![1], dir: 2 }, hp: 17, sp: 3 } });
+    const tt = before.join({ send: () => {} }, { name: 'Wanderer', progress: { ...progress, place: { map: other.map.id, x: spot![0], y: spot![1], dir: 2 }, hp: 17, sp: 3 } });
     expect(tt.game.map.id).toBe(other.map.id);
     const saved = tt.game.progressOf(tt.id)!;
     expect(saved.place).toEqual({ map: other.map.id, x: spot![0], y: spot![1], dir: 2 });

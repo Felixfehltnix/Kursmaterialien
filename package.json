@@ -5,11 +5,11 @@
   "description": "Ein ruhiges, klassisches MMORPG im Browser: 2D-Figuren in einer 3D-Welt.",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "concurrently -k -n server,client -c cyan,magenta \"npm:dev:server\" \"npm:dev:client\"",
-    "dev:server": "SWIFT_DEV=1 tsx watch server/src/main.ts",
+    "dev:server": "SWIFT_DEV=1 NODE_OPTIONS=--disable-warning=ExperimentalWarning tsx watch server/src/main.ts",
     "dev:client": "vite client",
     "build": "vite build client && tsc -p tsconfig.server.json",
     "build:offline": "vite build client --mode offline && node scripts/inline-offline.mjs",
@@ -27,7 +27,7 @@
     "build:vorschau:pilze": "PAGE=vorschau-pilze vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-pilze.html vorschau-pilze-einzeln.html",
     "build:vorschau:schwert": "PAGE=vorschau-schwert vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-schwert.html vorschau-schwert-einzeln.html",
     "build:vorschau:gegner": "PAGE=vorschau-gegner vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-gegner.html vorschau-gegner-einzeln.html",
-    "start": "node dist/server/src/main.js",
+    "start": "node --disable-warning=ExperimentalWarning dist/server/src/main.js",
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit"

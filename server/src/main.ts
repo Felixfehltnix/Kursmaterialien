@@ -14,9 +14,9 @@ const publicDir = resolve(process.env.PUBLIC_DIR ?? 'dist/client');
 const realm = new Realm(Number(process.env.SEED ?? 1907));
 // Entwickler-Optionen (Klasse und Stufen per Klick) nur, wenn ausdrücklich erlaubt
 realm.devTools = process.env.SWIFT_DEV === '1';
-// Konten liegen in DATA_DIR/accounts.json. Anmeldepflicht nur mit SWIFT_LOGIN=1 –
-// solange wir entwickeln, geht es ohne Anmeldung direkt ins Spiel.
-const store = new AccountStore(join(resolve(process.env.DATA_DIR ?? 'data'), 'accounts.json'));
+// Konten und Figuren liegen in der Datenbank DATA_DIR/swift-tuttle.db (SQLite). Anmeldepflicht nur
+// mit SWIFT_LOGIN=1 – solange wir entwickeln, geht es ohne Anmeldung direkt ins Spiel.
+const store = new AccountStore(join(resolve(process.env.DATA_DIR ?? 'data'), 'swift-tuttle.db'));
 const sessions = new Sessions(realm, store, process.env.SWIFT_LOGIN === '1');
 const AUTOSAVE_MS = 60_000;
 
@@ -74,7 +74,7 @@ setInterval(() => sessions.saveAll(), AUTOSAVE_MS);
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => {
     sessions.saveAll();
-    store.flush();
+    store.close();
     process.exit(0);
   });
 }
