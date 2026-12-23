@@ -7,7 +7,7 @@
 import { blockRect } from './fieldkit.js';
 import { BRANDUNGSLAUF_START, BRANDUNGSWACHT_CABLE, GILDENHALLE_ARRIVAL, MOEWENKAP_CABLE } from './links.js';
 export { TRIAL_RETURN } from './links.js';
-import { Ground, type MapData, type TreeObject } from './map.js';
+import { Ground, type MapData, type Structure, type TreeObject } from './map.js';
 import { fbm, hash2 } from './rng.js';
 
 const W = 72;
@@ -80,6 +80,12 @@ export const SPOTS = {
   lene: { x: 34, y: 35 },
   tamme: { x: 5, y: 17 },
   wache: { x: 36, y: 23 },
+  okke: { x: 68, y: 19 },
+  rieke: { x: 56, y: 40 },
+  tilo: { x: 34, y: 26 },
+  hinnerk: { x: 25, y: 37 },
+  pia: { x: 36, y: 9 },
+  jonte: { x: 31, y: 41 },
 };
 
 interface Bld { x: number; y: number; w: number; h: number; face: number; variant: number; label?: string; kind?: 'house' | 'shop'; sign?: string }
@@ -333,7 +339,7 @@ export function generateBrandungswacht(seed = 1907): MapData {
   }
 
   // ---- Figuren der Stadt
-  const npc = (id: keyof typeof SPOTS | 'wache', dir = 0): void => {
+  const npc = (id: keyof typeof SPOTS, dir = 0): void => {
     const s = SPOTS[id];
     map.npcs.push({ x: s.x, y: s.y, dir, shop: id });
     block(s.x, s.y);
@@ -344,6 +350,39 @@ export function generateBrandungswacht(seed = 1907): MapData {
   npc('lene');
   npc('tamme');
   npc('wache');
+  npc('okke', 2);
+  npc('rieke', 6);
+  npc('tilo', 6);
+  npc('hinnerk');
+  npc('pia');
+  npc('jonte', 4);
+
+  // ---- Leben in den Gassen: Wäscheleinen, Bänke, Blumen, Körbe, Netze
+  const prop = (kind: Structure['kind'], x: number, y: number, w = 1, h = 1, solid = true, extra: Partial<Structure> = {}): void => {
+    S.push({ kind, x, y, w, h, ...extra });
+    if (solid) blockRect(map, Math.floor(x), Math.floor(y), Math.floor(x + w - 1), Math.floor(y + h - 1));
+  };
+  // Wäsche zwischen den Häusern und der Gilde, und über der Ostgasse
+  for (const y of [11.5, 17.5]) prop('laundry', 26, y, 5, 0, false);
+  for (const y of [15.5, 20.5]) prop('laundry', 46, y, 3, 0, false);
+  prop('laundry', 27, 46.2, 0, 3, false);
+  // Bänke und Blumen am Platz der Seilbahn und vor der Gilde
+  prop('bench', 35, 6, 2, 1);
+  prop('bench', 44, 6, 2, 1);
+  for (const [x, y] of [[34, 1], [46, 1], [34, 4], [46, 4], [30, 9], [37, 9], [27, 23], [49, 28]] as const) prop('flowerpot', x, y);
+  // Markt: Körbe mit Ware, eine Bank für Hinnerk
+  prop('baskets', 26, 34, 1, 1);
+  prop('baskets', 31, 34, 1, 1);
+  prop('baskets', 26, 41, 1, 1);
+  prop('bench', 23, 37, 2, 1);
+  for (const [x, y] of [[35, 33], [35, 42], [23, 42]] as const) prop('flowerpot', x, y);
+  // Hafen: Netzgestelle, Fässer
+  prop('netrack', 55, 15, 3, 1);
+  prop('netrack', 55, 33, 3, 1);
+  prop('crates', 57, 28, 1, 1, true, { z: HARBOR });
+  // Draußen im Meer: Klippen und Bojen
+  for (const [x, y, r] of [[14, 10, 1.4], [16, 51, 1.6], [63, 8, 1.5], [68, 29, 1.2], [64, 55, 1.8], [30, 58, 1.4], [52, 59, 1.2], [13, 40, 1.0], [5, 60, 1.3]] as const) S.push({ kind: 'searock', x, y, w: r * 2, h: r * 2, z: SEA });
+  for (const [x, y] of [[62, 31], [66, 36], [45, 59], [35, 60], [60, 12]] as const) S.push({ kind: 'buoy', x, y, w: 1, h: 1, z: SEA });
 
   // Die Seilbahn-Ankunft und der Weg zur Gilde bleiben frei
   walkable[BRANDUNGSWACHT_CABLE.y * W + BRANDUNGSWACHT_CABLE.x] = 1;

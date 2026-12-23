@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
 import { buildCanal, buildStructures, streamCenter } from './city.js';
+import { buildGulls, buildScatter, lumpyStone } from './scatter.js';
 import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
 
 const PX = 16; // Texturpixel pro Zelle
@@ -126,6 +127,13 @@ export class World {
         if (o.userData.tick) this.tickers.push(o.userData.tick as (t: number) => void);
       });
       this.group.add(city);
+    }
+    // Gras, Blumen, Kiesel; über dem Meer Möwen
+    if (!map.indoor) this.group.add(buildScatter(map, (x, y) => this.groundY(x, y)));
+    if (map.sea) {
+      const gulls = buildGulls(map, map.id === 'brandungswacht' ? 9 : 6);
+      this.tickers.push(gulls.userData.tick as (t: number) => void);
+      this.group.add(gulls);
     }
   }
 
@@ -534,7 +542,7 @@ export class World {
     const kinds: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material; color?: (i: number) => THREE.Color }[]> = {
       rock: [
         {
-          geo: new THREE.DodecahedronGeometry(0.35, 0).scale(1, 0.7, 1).translate(0, 0.15, 0),
+          geo: lumpyStone(0.35, 1, 1, 0.7, 1).translate(0, 0.15, 0),
           mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
           color: (i) => new THREE.Color().setHSL(0.1, 0.06, 0.52 + hash2(i, 1, 2) * 0.1),
         },
@@ -564,12 +572,12 @@ export class World {
       // Felsbrocken im Gebirge: groß, kantig, halb im Boden
       boulder: [
         {
-          geo: new THREE.DodecahedronGeometry(0.62, 0).scale(1.15, 0.8, 1).translate(0, 0.28, 0),
+          geo: lumpyStone(0.62, 2, 1.15, 0.8, 1).translate(0, 0.28, 0),
           mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
           color: (i) => new THREE.Color().setHSL(0.09, 0.05, 0.5 + hash2(i, 6, 2) * 0.1),
         },
         {
-          geo: new THREE.DodecahedronGeometry(0.34, 0).translate(0.42, 0.14, 0.22),
+          geo: lumpyStone(0.34, 3).translate(0.42, 0.14, 0.22),
           mat: new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }),
           color: (i) => new THREE.Color().setHSL(0.09, 0.05, 0.45 + hash2(i, 7, 2) * 0.1),
         },

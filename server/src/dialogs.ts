@@ -71,6 +71,33 @@ const DIALOGS: Record<string, Talk> = {
     if (o) return null;
     return say('Frischer Fisch, heute Morgen gefangen! … Na gut, gestern Abend. Die Prüflinge der Gilde kommen oft triefend nass vom Prüfungssteg zurück und haben Hunger.');
   },
+  okke: (o) => {
+    if (o === 'beissen') return say('Heute? Nur die Möwen. Die klauen mir die Köder, sobald ich wegschaue. Frech wie Rekruten.');
+    if (o) return null;
+    return say('Psst – nicht so laut, sonst hauen die Fische ab.', { id: 'beissen', label: 'Beißen sie heute?' }, BYE);
+  },
+  rieke: (o) => {
+    if (o) return null;
+    return say('Die Seeschwalbe ist das schnellste Schiff an der ganzen Küste. Wenn der Kapitän endlich ablegt, zeig ich dir die Inseln im Osten. Bis dahin: Taue spleißen, Deck schrubben.');
+  },
+  tilo: (o, c) => {
+    if (o) return null;
+    if (c.job === 'Schwertkämpfer') return say('Du hast den Brandungslauf schon geschafft? Ich bin dreimal ins Wasser gefallen … Hauke lacht immer noch.');
+    return say('Ich übe hier jeden Tag an den Puppen. Wenn ich Job-Level 10 habe, melde ich mich bei Meisterin Varga. Du auch?');
+  },
+  hinnerk: (o) => {
+    if (o === 'frueher') return say('Früher, da gab es noch keine Seilbahn. Da sind wir über den Küstenweg gekommen, mit Karren voller Eisen aus Perseia. Und die Gilde? Die war damals nur ein Wachturm und drei Sturköpfe.');
+    if (o) return null;
+    return say('Setz dich ruhig, junger Freund. Von dieser Bank aus sieht man die ganze Stadt vorbeilaufen.', { id: 'frueher', label: 'Wie war es früher hier?' }, BYE);
+  },
+  pia: (o) => {
+    if (o) return null;
+    return say('Blumen für die Gilde! Meisterin Varga mag die blauen am liebsten – aber das darfst du ihr nicht sagen.');
+  },
+  jonte: (o) => {
+    if (o) return null;
+    return say('Wenn ich groß bin, werde ich Schwertkämpfer! Oder Kapitän. Oder beides! Hast du schon mal einen Brecher gesehen? Die sind so hoch wie ein Haus!');
+  },
   tamme: (o) => {
     if (o) return null;
     return say('Der Küstenweg nach Westen ist seit dem letzten Sturm verschüttet. Bis der frei ist, kommt man nur über die Hängebrücke in die Stadt – und über die Seilbahn.');

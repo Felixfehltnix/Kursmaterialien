@@ -321,7 +321,9 @@ function house(P: Parts, s: Structure, base: number, shop: boolean): void {
         const ox = p.ry ? 0 : sd * 0.4, oz = p.ry ? sd * 0.4 : 0;
         P.box(shutter, p.x + ox, base + 1.55, p.z + oz, 0.24, 0.58, 0.05, p.ry);
       }
-      if (herbal) {
+      // Blumenkästen: an der Kräuterstube unter jedem Fenster, an Wohnhäusern an manchen
+      const boxHere = herbal || (!shop && Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1 > 0.45);
+      if (boxHere) {
         // Blumenkasten unter dem Fenster
         const q = onSide(s, f, t, i + 0.1);
         P.box('wood', q.x, base + 1.12, q.z, p.ry ? 0.22 : 0.7, 0.16, p.ry ? 0.7 : 0.22);

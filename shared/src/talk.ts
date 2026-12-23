@@ -23,4 +23,10 @@ export const TALKERS: Record<string, Talker> = {
   fiete: { name: 'Fiete', role: 'Hafenmeister', look: L({ sex: 'm', hair: 'parted', hue: 45, low: 'pipe', top: 'hat' }) },
   lene: { name: 'Lene', role: 'Fischhändlerin', look: L({ sex: 'f', hair: 'twin', hue: 25, top: 'ribbon', apron: true }) },
   tamme: { name: 'Tamme', role: 'Müller', look: L({ sex: 'm', build: 'strong', hair: 'parted', hue: 0, low: 'straw', apron: true }) },
+  okke: { name: 'Okke', role: 'Fischer', look: L({ sex: 'm', hair: 'mane', hue: 200, top: 'hat', low: 'pipe' }) },
+  rieke: { name: 'Rieke', role: 'Matrosin der Seeschwalbe', look: L({ sex: 'f', build: 'strong', hair: 'tail', hue: 0, top: 'band', low: 'scarf' }) },
+  tilo: { name: 'Tilo', role: 'Rekrut der Gilde', look: L({ sex: 'm', hair: 'spiky', hue: 35, weapon: 'sword' }) },
+  hinnerk: { name: 'Hinnerk', role: 'alter Seebär', look: L({ sex: 'm', hair: 'short', hue: 0, top: 'cap', low: 'pipe', mid: 'glasses' }) },
+  pia: { name: 'Pia', role: 'Blumenmädchen', look: L({ sex: 'f', hair: 'twin', hue: 330, top: 'ribbon' }) },
+  jonte: { name: 'Jonte', role: 'Junge vom Hafen', look: L({ sex: 'm', hair: 'spiky', hue: 28, weapon: 'club' }) },
 };

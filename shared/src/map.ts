@@ -56,6 +56,7 @@ export interface Structure {
     | 'bigtree' | 'woodpile' | 'signpost' | 'cave' | 'lift' | 'cablecar' | 'cable' | 'barrier' | 'ruin' | 'lighthouse' | 'bench' | 'flag'
     | 'quay' | 'hangbridge' | 'pier' | 'trialgate' | 'steps' | 'guild' | 'weaponrack' | 'crates' | 'ship' | 'boat' | 'windmill' | 'planter' | 'lantern'
     | 'dais' | 'brazier' | 'banner' | 'rocks' | 'cairn' | 'breaker'
+    | 'laundry' | 'netrack' | 'baskets' | 'flowerpot' | 'buoy' | 'searock'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs';
   x: number;

@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 import { BREAKERS, BREAKER_WARN, type Structure, breakerPhase } from '../../shared/src/index.js';
-import { Parts, signBoard, textSign } from './parts.js';
+import { COLORS, Parts, signBoard, textSign } from './parts.js';
+import { lumpyStone } from './scatter.js';
 
 type Height = (x: number, y: number) => number;
 
@@ -14,15 +15,7 @@ export function setServerClock(f: () => number): void {
   clock = f;
 }
 
-function lumpy(r: number, seed: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(r, 0);
-  const p = g.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const k = 1 + Math.sin(p.getX(i) * 9.1 + seed) * Math.cos(p.getZ(i) * 7.3 - seed) * 0.18;
-    p.setXYZ(i, p.getX(i) * k * sx, p.getY(i) * k * sy, p.getZ(i) * k * sz);
-  }
-  return g;
-}
+const lumpy = (r: number, seed: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry => lumpyStone(r, seed, sx, sy, sz, 1);
 
 function label(P: Parts, text: string, x: number, y: number, z: number, ry = 0): void {
   const px = Math.round(text.length * 6.2 + 12);
@@ -71,8 +64,37 @@ function quay(P: Parts, s: Structure): void {
   const fz0 = horizontal ? (out > 0 ? z1 - 0.02 : z0 - 0.06) : z0, fz1 = horizontal ? (out > 0 ? z1 + 0.06 : z0 + 0.02) : z1;
   P.block('stoneLight', fx0 - (horizontal ? 0 : 0.04), fz0 - (horizontal ? 0.04 : 0), fx1 + (horizontal ? 0 : 0.04), fz1 + (horizontal ? 0.04 : 0), top - 0.1, top + 0.06);
   for (let y = top - 0.55; y > low; y -= 0.5) P.block('stoneDark', fx0, fz0, fx1, fz1, y, y + 0.04);
-  // Algen und Muscheln an der Wasserlinie
-  if (sea) P.block('mossy', fx0 - 0.01, fz0 - 0.01, fx1 + 0.01, fz1 + 0.01, -1.6, -1.05);
+  // Algen und Muscheln an der Wasserlinie, davor ein Saum aus Gischt, der mit den Wellen atmet
+  if (sea) {
+    P.block('mossy', fx0 - 0.01, fz0 - 0.01, fx1 + 0.01, fz1 + 0.01, -1.6, -1.05);
+    foamStrip(P, horizontal ? fx0 : out > 0 ? fx1 : fx0, horizontal ? (out > 0 ? fz1 : fz0) : fz0, horizontal ? fx1 : out > 0 ? fx1 : fx0, horizontal ? (out > 0 ? fz1 : fz0) : fz1, out, horizontal, s.x * 0.37 + s.y * 0.71);
+  }
+}
+
+const foamMat = new THREE.MeshBasicMaterial({ color: 0xf2fafb, transparent: true, opacity: 0.55, depthWrite: false });
+
+/** Schaumsaum entlang einer Kante (von a nach b) auf Meereshöhe; leicht gezackt, bewegt sich */
+function foamStrip(P: Parts, ax: number, az: number, bx: number, bz: number, out: number, horizontal: boolean, seed: number): void {
+  const len = horizontal ? bx - ax : bz - az;
+  const n = Math.max(2, Math.round(len * 2));
+  const v: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const t0 = k / n, t1 = (k + 1) / n;
+    const w0 = 0.18 + Math.abs(Math.sin(seed + k * 1.7)) * 0.3, w1 = 0.18 + Math.abs(Math.sin(seed + (k + 1) * 1.7)) * 0.3;
+    const p = (t: number, w: number): [number, number] => (horizontal ? [ax + len * t, az + out * w] : [ax + out * w, az + len * t]);
+    const [a0x, a0z] = p(t0, 0), [a1x, a1z] = p(t1, 0), [b0x, b0z] = p(t0, w0), [b1x, b1z] = p(t1, w1);
+    v.push(a0x, 0, a0z, b0x, 0, b0z, a1x, 0, a1z, a1x, 0, a1z, b0x, 0, b0z, b1x, 0, b1z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  const m = new THREE.Mesh(g, foamMat);
+  m.renderOrder = 1;
+  m.position.y = -1.13;
+  m.userData.tick = (t: number): void => {
+    m.position.y = -1.13 + Math.sin(t * 0.0007) * 0.04;
+    m.scale.setScalar(1);
+  };
+  P.extra.push(m);
 }
 
 /** Hängebrücke von West (Höhe z) nach Ost (Höhe z2), durchhängend; Pylone an beiden Enden. */
@@ -269,8 +291,8 @@ function guild(P0: Parts, s: Structure, base: number): void {
   P.add('gold', new THREE.CylinderGeometry(0.55, 0.55, 0.06, 14).rotateX(Math.PI / 2), tx, base + TH - 1.2, tz + tw / 2 + 0.04);
   P.add('cloth1', new THREE.CylinderGeometry(0.45, 0.45, 0.06, 14).rotateX(Math.PI / 2), tx, base + TH - 1.2, tz + tw / 2 + 0.07);
   const g = P.finish(true);
-  g.userData.fade = { x0: x0 - 0.5, y0: z0 - 4.5, x1: x1 + 0.5, y1: z0 + 1 };
-  g.userData.fadeTo = 0.3;
+  g.userData.fade = { x0: x0 - 0.5, y0: z0 - 9, x1: x1 + 0.5, y1: z0 + 1 };
+  g.userData.fadeTo = 0.22;
   P0.extra.push(g);
   if (s.label) label(P0, s.label, cx, base + 3.85, z1 + 1.02);
 }
@@ -306,78 +328,254 @@ function crates(P: Parts, s: Structure, base: number): void {
   }
 }
 
+/**
+ * Rumpf als glatte Schale: Querschnitte als halbe Ellipsen, zum Bug spitz, am Heck stumpf, mit
+ * Sprung (Bug und Heck höher). Längsachse x (Bug bei +L/2), Breite z, Deckkante bei y = 0.
+ */
+function hullGeometry(L: number, B: number, D: number, rows = 18, ring = 9): THREE.BufferGeometry {
+  const width = (t: number): number => (t > 0.62 ? Math.pow(Math.max(0, (1 - t) / 0.38), 0.6) : t < 0.1 ? 0.78 + t * 2.2 : 1);
+  const sheer = (t: number): number => (t > 0.75 ? (t - 0.75) * 1.6 : t < 0.15 ? (0.15 - t) * 1.4 : 0);
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let k = 0; k <= rows; k++) {
+    const t = k / rows;
+    const x = -L / 2 + L * t, hw = (B / 2) * Math.max(0.02, width(t)), top = sheer(t);
+    const depth = D * (0.55 + 0.45 * Math.min(1, width(t) * 1.3));
+    for (let j = 0; j <= ring; j++) {
+      const a = (j / ring) * Math.PI; // 0: Steuerbord oben, π: Backbord oben
+      pos.push(x, top - Math.sin(a) * depth, Math.cos(a) * hw);
+    }
+  }
+  for (let k = 0; k < rows; k++) for (let j = 0; j < ring; j++) {
+    const a = k * (ring + 1) + j, b = a + ring + 1;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  // Heckspiegel: Fächer am ersten Querschnitt
+  const c = pos.length / 3;
+  pos.push(-L / 2, sheer(0) - D * 0.3, 0);
+  for (let j = 0; j < ring; j++) idx.push(c, j + 1, j);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Deck: Umriss des Rumpfs oben, als flache Fläche */
+function deckGeometry(L: number, B: number, inset: number, rows = 18): THREE.BufferGeometry {
+  const width = (t: number): number => (t > 0.62 ? Math.pow(Math.max(0, (1 - t) / 0.38), 0.6) : t < 0.1 ? 0.78 + t * 2.2 : 1);
+  const shape = new THREE.Shape();
+  const pts: [number, number][] = [];
+  for (let k = 0; k <= rows; k++) {
+    const t = k / rows;
+    pts.push([-L / 2 + L * t, Math.max(0, (B / 2) * width(t) - inset)]);
+  }
+  shape.moveTo(pts[0][0], -pts[0][1]);
+  for (const [x, z] of pts) shape.lineTo(x, -z);
+  for (const [x, z] of [...pts].reverse()) shape.lineTo(x, z);
+  return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+}
+
+function bobbing(root: THREE.Group, sea: number, ph: number, amp: number): void {
+  root.userData.tick = (time: number): void => {
+    root.position.y = sea + Math.sin(time * 0.0011 + ph) * amp;
+    root.rotation.x = Math.sin(time * 0.0009 + ph) * 0.03;
+    root.rotation.z = Math.sin(time * 0.0007 + ph * 2) * 0.02;
+  };
+}
+
 /** Schiff am Steg, schaukelt im Wasser. face 6: Bug nach Osten. variant 1 = kleiner, ein Mast */
 function ship(P0: Parts, s: Structure): void {
   const P = new Parts();
   const L = s.w, B = s.h, small = s.variant === 1;
-  // Rumpf aus Scheiben, die zum Bug schmaler werden und am Heck etwas
-  const n = 12;
-  for (let k = 0; k < n; k++) {
-    const t = (k + 0.5) / n;
-    const wv = t > 0.7 ? Math.sqrt(Math.max(0.02, (1 - t) / 0.3)) : t < 0.12 ? 0.8 + t * 1.6 : 1;
-    const w = B * wv;
-    const x = -L / 2 + L * t;
-    const up = t > 0.85 ? (t - 0.85) * 3 : t < 0.15 ? (0.15 - t) * 3 : 0;
-    P.box('woodDark', x, -0.25 + up / 2, 0, L / n + 0.02, 1.3 + up, w);
-    P.box('cloth0', x, 0.25 + up, 0, L / n + 0.03, 0.14, w + 0.03);
-    P.box('plank', x, 0.42 + up, 0, L / n + 0.02, 0.04, w - 0.2);
+  const hull = hullGeometry(L, B, 1.3);
+  P.add('woodDark', hull, 0, 0.45, 0);
+  // roter Streifen unter der Reling: dieselbe Schale, etwas größer, nur oben
+  const band = hullGeometry(L + 0.04, B + 0.06, 0.22, 18, 9);
+  P.add('cloth0', band, 0, 0.47, 0);
+  P.add('plank', deckGeometry(L, B, 0.12), 0, 0.42, 0);
+  // Reling: Pfosten entlang der Bordwand
+  for (let k = 1; k < 16; k++) {
+    const t = k / 16, x = -L / 2 + L * t;
+    const hw = (B / 2) * (t > 0.62 ? Math.pow((1 - t) / 0.38, 0.6) : 1) - 0.08;
+    for (const sd of [-1, 1]) P.box('woodDark', x, 0.7, sd * hw, 0.06, 0.32, 0.06);
   }
-  // Heckaufbau mit Fenstern, Masten, Segel, Bugspriet
-  P.box('wood', -L / 2 + 1.2, 0.95, 0, 1.6, 0.9, B * 0.8);
-  P.box('glass', -L / 2 + 0.38, 1.0, 0, 0.04, 0.3, B * 0.5);
+  // Heckaufbau mit Fenstern und Laterne, Masten mit gewölbten Segeln, Bugspriet
+  P.box('wood', -L / 2 + 1.1, 0.95, 0, 1.5, 0.8, B * 0.72);
+  P.box('woodDark', -L / 2 + 1.1, 1.38, 0, 1.6, 0.08, B * 0.78);
+  for (const dz of [-0.35, 0, 0.35]) P.box('glass', -L / 2 + 0.34, 0.98, dz * B * 0.5, 0.04, 0.26, 0.22);
+  P.add('gold', new THREE.SphereGeometry(0.1, 8, 6), -L / 2 + 0.4, 1.6, 0);
   const masts = small ? [0.05] : [-0.1, 0.22];
   for (const [i, m] of masts.entries()) {
     const mx = L * m, H = small ? 5 : i ? 5.2 : 6.4;
-    P.cyl('woodDark', mx, 0.4, 0, 0.11, 0.08, H, 7);
-    P.box('woodDark', mx, 0.4 + H * 0.78, 0, 0.1, 0.1, B * 1.15);
-    const sail = new THREE.BoxGeometry(0.1, H * 0.55, B * 1.05);
+    P.cyl('woodDark', mx, 0.4, 0, 0.11, 0.07, H, 8);
+    P.cyl('woodDark', mx, 0.4 + H * 0.82, 0, 0.05, 0.05, B * 1.1, 6);
+    const sail = new THREE.PlaneGeometry(B * 1.0, H * 0.55, 8, 6);
     const p = sail.getAttribute('position') as THREE.BufferAttribute;
-    for (let v = 0; v < p.count; v++) p.setX(v, p.getX(v) + Math.cos((p.getZ(v) / (B * 0.52)) * 1.2) * 0.35);
+    for (let v = 0; v < p.count; v++) {
+      const u = p.getX(v) / (B * 0.5), w = p.getY(v) / (H * 0.275);
+      p.setZ(v, (1 - u * u) * 0.45 * (1 - w * w * 0.3));
+    }
     sail.computeVertexNormals();
-    P.add('clothLight', sail, mx + 0.1, 0.4 + H * 0.48, 0);
+    // beide Seiten sichtbar: die Rückseite als gespiegelte Kopie
+    P.add('clothLight', sail.clone().rotateY(Math.PI / 2), mx + 0.08, 0.4 + H * 0.52, 0);
+    P.add('clothLight', sail.clone().scale(1, 1, -1).rotateY(-Math.PI / 2), mx + 0.08, 0.4 + H * 0.52, 0);
+    // Krähennest
+    if (i === 0 && !small) P.cyl('wood', mx, 0.4 + H * 0.9, 0, 0.28, 0.22, 0.25, 10);
   }
-  P.cyl('woodDark', L / 2 + 0.6, 0.6, 0, 0.06, 0.05, 2.2, 6);
-  // Takelage vom Bug zum ersten Mast
-  P.box('rope', L / 4 + 0.6, 2.8, 0, L / 2 + 1.5, 0.03, 0.03, 0, 0, -0.62);
+  P.cyl('woodDark', L / 2 + 0.5, 1.0, 0, 0.06, 0.04, 2.2, 6);
+  // Takelage vom Bug zur Mastspitze und vom Heck
+  const mast0 = L * masts[0], top0 = 0.4 + (small ? 5 : 6.4);
+  const rope = (ax: number, ay: number, bx: number, by: number): void => {
+    const len = Math.hypot(bx - ax, by - ay);
+    P.add('rope', new THREE.CylinderGeometry(0.018, 0.018, len, 4).rotateZ(Math.PI / 2 - Math.atan2(by - ay, bx - ax)), (ax + bx) / 2, (ay + by) / 2, 0);
+  };
+  rope(L / 2 + 1.3, 1.6, mast0, top0);
+  rope(-L / 2 + 0.4, 1.5, mast0, top0 - 0.4);
+  // Rettungsring und Fässer an Deck
+  P.add('cloth0', new THREE.TorusGeometry(0.22, 0.07, 6, 12), -L / 2 + 2.2, 0.8, B / 2 - 0.05);
+  P.cyl('wood', L * 0.35, 0.42, 0.3, 0.2, 0.2, 0.45, 8);
+  P.cyl('wood', L * 0.35 + 0.4, 0.42, -0.2, 0.2, 0.2, 0.45, 8);
   const g = P.finish();
-  const cx = s.x + L / 2, cz = s.y + B / 2, ry = s.face === 2 ? Math.PI : s.face === 0 ? -Math.PI / 2 : s.face === 4 ? Math.PI / 2 : 0;
-  g.rotation.y = ry;
+  g.rotation.y = s.face === 2 ? Math.PI : s.face === 0 ? -Math.PI / 2 : s.face === 4 ? Math.PI / 2 : 0;
   const root = new THREE.Group();
   root.add(g);
   const sea = s.z ?? -1.2;
-  root.position.set(cx, sea, cz);
-  const ph = s.x * 0.7;
-  root.userData.tick = (time: number): void => {
-    root.position.y = sea + Math.sin(time * 0.0011 + ph) * 0.06;
-    root.rotation.x = Math.sin(time * 0.0009 + ph) * 0.03;
-    root.rotation.z = Math.sin(time * 0.0007 + ph * 2) * 0.015;
-  };
+  root.position.set(s.x + L / 2, sea, s.y + B / 2);
+  bobbing(root, sea, s.x * 0.7, 0.06);
   P0.extra.push(root);
+  if (s.label) {
+    const px = Math.round(s.label.length * 6.2 + 12);
+    const m = signBoard(textSign(s.label, px, 16), px / 50, 0.32);
+    m.position.set(-L / 2 + 0.25, 0.75, 0);
+    m.rotation.y = -Math.PI / 2;
+    g.add(m);
+  }
 }
 
 function boat(P0: Parts, s: Structure): void {
   const P = new Parts();
   const L = s.w, B = s.h;
-  for (let k = 0; k < 6; k++) {
-    const t = (k + 0.5) / 6;
-    const w = B * (t > 0.6 ? Math.sqrt((1 - t) / 0.4) * 0.9 + 0.1 : 1);
-    P.box('wood', -L / 2 + L * t, 0.05, 0, L / 6 + 0.02, 0.45, w);
-    P.box('plank', -L / 2 + L * t, 0.22, 0, L / 6 + 0.02, 0.06, Math.max(0.05, w - 0.16));
-  }
-  P.box('woodDark', 0, 0.3, 0, 0.18, 0.06, B * 0.9);
-  P.box('woodDark', 0.1, 0.36, B * 0.55, 1.6, 0.05, 0.08, 0, 0, 0.2);
+  P.add('wood', hullGeometry(L, B, 0.45, 12, 7), 0, 0.22, 0);
+  P.add('cloth1', hullGeometry(L + 0.03, B + 0.04, 0.08, 12, 7), 0, 0.235, 0);
+  P.add('plank', deckGeometry(L, B, 0.08, 12), 0, 0.05, 0);
+  P.box('woodDark', 0, 0.2, 0, 0.18, 0.05, B * 0.85);
+  P.box('woodDark', -L * 0.25, 0.2, 0, 0.18, 0.05, B * 0.85);
+  // Ruder, eins im Boot, eins halb draußen
+  P.box('woodDark', 0.1, 0.3, B * 0.3, 1.6, 0.04, 0.06, 0.25, 0, 0.12);
+  P.box('woodDark', 0.0, 0.26, -B * 0.2, 1.4, 0.04, 0.06, -0.15, 0, 0);
   const g = P.finish();
   g.rotation.y = s.face === 2 ? Math.PI : 0;
   const root = new THREE.Group();
   root.add(g);
   const sea = s.z ?? -1.2;
   root.position.set(s.x + L / 2, sea, s.y + B / 2);
-  const ph = s.y * 0.9;
+  bobbing(root, sea, s.y * 0.9, 0.05);
+  P0.extra.push(root);
+}
+
+/** Wäscheleine zwischen zwei Häusern: Seil mit bunten Tüchern, die im Wind schwingen */
+function laundry(P0: Parts, s: Structure, base: number): void {
+  const horizontal = s.w >= s.h;
+  const ax = s.x + (horizontal ? 0 : 0.5), az = s.y + (horizontal ? 0.5 : 0);
+  const len = horizontal ? s.w : s.h, h = base + 2.15;
+  for (const t of [0, 1]) P0.box('timber', ax + (horizontal ? t * len : 0), h + 0.02, az + (horizontal ? 0 : t * len), 0.08, 0.08, 0.08);
+  P0.add('rope', new THREE.CylinderGeometry(0.012, 0.012, len, 4).rotateZ(horizontal ? Math.PI / 2 : 0).rotateX(horizontal ? 0 : Math.PI / 2), ax + (horizontal ? len / 2 : 0), h - 0.12, az + (horizontal ? 0 : len / 2));
+  const n = Math.max(2, Math.floor(len / 0.7));
+  const cloths = ['clothLight', 'cloth0', 'cloth1', 'cloth3', 'clothLight', 'cloth2'];
+  for (let k = 0; k < n; k++) {
+    const t = (k + 0.5) / n;
+    const sag = Math.sin(t * Math.PI) * 0.18;
+    const w = 0.35 + ((k * 7) % 3) * 0.1, hh = 0.35 + ((k * 5) % 3) * 0.12;
+    const piece = new THREE.Mesh(new THREE.PlaneGeometry(w, hh).translate(0, -hh / 2, 0), new THREE.MeshLambertMaterial({ color: COLORS[cloths[(k + Math.round(s.x)) % cloths.length]], side: THREE.DoubleSide }));
+    piece.position.set(ax + (horizontal ? len * t : 0), h - 0.12 - sag, az + (horizontal ? 0 : len * t));
+    piece.rotation.y = horizontal ? 0 : Math.PI / 2;
+    const ph = k * 1.3 + s.x;
+    piece.userData.tick = (time: number): void => {
+      piece.rotation.x = Math.sin(time * 0.002 + ph) * 0.25 + 0.1;
+    };
+    P0.extra.push(piece);
+  }
+}
+
+/** Netzgestell am Kai: Rahmen, ein aufgespanntes Netz mit Korkschwimmern und Fische zum Trocknen */
+function netRack(P: Parts, s: Structure, base: number): void {
+  const x0 = s.x + 0.1, x1 = s.x + s.w - 0.1, z = s.y + 0.5;
+  for (const x of [x0, x1]) P.block('woodDark', x - 0.05, z - 0.05, x + 0.05, z + 0.05, base, base + 1.7);
+  P.block('wood', x0, z - 0.04, x1, z + 0.04, base + 1.62, base + 1.7);
+  // Netz: Gitter aus dünnen Schnüren, unten durchhängend
+  for (let x = x0 + 0.15; x < x1; x += 0.22) P.box('rope', x, base + 1.15, z, 0.015, 0.9, 0.015);
+  for (let y = 0.75; y <= 1.6; y += 0.18) {
+    const sag = (1.6 - y) * 0.15;
+    P.box('rope', (x0 + x1) / 2, base + y - sag, z, x1 - x0 - 0.1, 0.015, 0.015);
+  }
+  for (let x = x0 + 0.3; x < x1; x += 0.45) P.add('cork', new THREE.SphereGeometry(0.06, 6, 4), x, base + 1.58, z + 0.03);
+  // Fische an einer Stange daneben
+  for (let k = 0; k < 4; k++) {
+    const fx = x0 + 0.3 + k * 0.32;
+    P.add('stoneLight', new THREE.SphereGeometry(0.07, 8, 5).scale(0.6, 2.2, 1), fx, base + 0.55, z + 0.35);
+    P.add('blade', new THREE.ConeGeometry(0.06, 0.1, 4).rotateX(Math.PI), fx, base + 0.32, z + 0.35);
+  }
+  P.block('woodDark', x0, z + 0.32, x1, z + 0.38, base + 0.75, base + 0.8);
+}
+
+/** Körbe mit Ware (Fisch, Äpfel, Brot) am Markt */
+function baskets(P: Parts, s: Structure, base: number): void {
+  const goods = ['stoneLight', 'goods0', 'thatch', 'goods3'];
+  for (let k = 0; k < Math.max(1, Math.round(s.w * 2)); k++) {
+    const x = s.x + 0.3 + k * 0.45, z = s.y + 0.5 + (k % 2) * 0.15;
+    P.add('thatchDark', new THREE.CylinderGeometry(0.2, 0.15, 0.22, 10, 1, true), x, base + 0.11, z);
+    P.cyl('thatchDark', x, base, z, 0.15, 0.15, 0.03, 10);
+    const g = goods[(k + Math.round(s.x)) % goods.length];
+    for (let j = 0; j < 4; j++) P.add(g, new THREE.SphereGeometry(0.08, 6, 5), x + Math.cos(j * 1.7) * 0.08, base + 0.24, z + Math.sin(j * 1.7) * 0.08);
+  }
+}
+
+/** Blumenkübel aus Ton mit bunten Blüten */
+function flowerpot(P: Parts, s: Structure, base: number): void {
+  const x = s.x + 0.5, z = s.y + 0.5;
+  P.add('terracotta', new THREE.CylinderGeometry(0.28, 0.2, 0.42, 10), x, base + 0.21, z);
+  P.add('leafDark', lumpy(0.3, s.x + s.y, 1, 0.6, 1), x, base + 0.5, z);
+  for (let k = 0; k < 6; k++) P.add(`flower${(k + Math.round(s.x)) % 3}`, new THREE.IcosahedronGeometry(0.07, 0), x + Math.cos(k) * 0.2, base + 0.62 + (k % 2) * 0.06, z + Math.sin(k) * 0.2);
+}
+
+/** Boje: rot-weiß, schaukelt, mit kleiner Glocke oben */
+function buoy(P0: Parts, s: Structure): void {
+  const P = new Parts();
+  P.cyl('cloth0', 0, -0.3, 0, 0.32, 0.36, 0.4, 12);
+  P.cyl('clothLight', 0, 0.1, 0, 0.26, 0.32, 0.25, 12);
+  P.cyl('cloth0', 0, 0.35, 0, 0.12, 0.2, 0.3, 10);
+  P.cyl('iron', 0, 0.65, 0, 0.03, 0.03, 0.35, 5);
+  P.add('gold', new THREE.SphereGeometry(0.08, 8, 6), 0, 1.0, 0);
+  const g = P.finish();
+  const root = new THREE.Group();
+  root.add(g);
+  const sea = s.z ?? -1.2;
+  root.position.set(s.x + 0.5, sea, s.y + 0.5);
+  const ph = s.x + s.y;
   root.userData.tick = (time: number): void => {
-    root.position.y = sea + Math.sin(time * 0.0014 + ph) * 0.05;
-    root.rotation.z = Math.sin(time * 0.0012 + ph) * 0.05;
+    root.position.y = sea + Math.sin(time * 0.0016 + ph) * 0.08;
+    root.rotation.z = Math.sin(time * 0.0012 + ph) * 0.12;
+    root.rotation.x = Math.cos(time * 0.0009 + ph) * 0.08;
   };
   P0.extra.push(root);
+}
+
+/** Klippe im Meer: ein paar runde Felsen, Möwendreck oben, Gischt rundherum */
+function seaRock(P: Parts, s: Structure): void {
+  const sea = s.z ?? -1.2, r = s.w / 2, x = s.x, z = s.y;
+  P.add('rock', lumpyStone(r, x * 3 + z, 1.1, 1.0, 0.9, 2), x, sea - r * 0.2, z);
+  P.add('rockLight', lumpyStone(r * 0.62, x + z * 5, 1, 1.1, 1, 2), x + r * 0.7, sea - r * 0.25, z + r * 0.3);
+  P.add('rockDark', lumpy(r * 0.5, x * 7, 1.2, 0.8, 1), x - r * 0.6, sea - r * 0.15, z - r * 0.4);
+  P.add('stoneLight', lumpy(r * 0.3, x, 1.4, 0.3, 1.2), x - r * 0.1, sea + r * 0.72, z - r * 0.1);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.95, r * 1.45, 18).rotateX(-Math.PI / 2), foamMat);
+  ring.position.set(x, sea + 0.04, z);
+  ring.renderOrder = 1;
+  ring.userData.tick = (t: number): void => {
+    const k = 1 + Math.sin(t * 0.0012 + x) * 0.07;
+    ring.scale.set(k, 1, k);
+  };
+  P.extra.push(ring);
 }
 
 /** Windmühle: runder Steinturm, Reetdach, vier Flügel, die sich drehen (zur Kamera hin) */
@@ -591,4 +789,10 @@ export const HARBOR_BUILDERS: Partial<Record<Structure['kind'], (P: Parts, s: St
   rocks,
   cairn,
   breaker,
+  laundry,
+  netrack: netRack,
+  baskets,
+  flowerpot,
+  buoy,
+  searock: seaRock,
 };

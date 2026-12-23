@@ -109,6 +109,9 @@ export function generateBrandungslauf(seed = 77): MapData {
   // Wegsteine und Wellenbahnen (der Client zeichnet die Brecher)
   for (const [k, c] of CHECKPOINTS.entries()) if (k > 0) map.structures.push({ kind: 'cairn', x: c.x, y: c.y - 1, w: 1, h: 1, z: DECK });
   for (const [k, b] of BREAKERS.entries()) map.structures.push({ kind: 'breaker', x: b.x0, y: 6, w: b.x1 + 1 - b.x0, h: H - 12, variant: k });
+  // Ringsum: Klippen in der Brandung und Bojen, die den Lauf markieren
+  for (const [x, y, r] of [[8, 12, 1.3], [30, 10, 1.6], [6, 28, 1.1], [20, 29, 1.5], [44, 27, 1.2], [52, 9, 1.4], [60, 29, 1.6], [36, 14, 0.9]] as const) map.structures.push({ kind: 'searock', x, y, w: r * 2, h: r * 2, z: SEA });
+  for (const [x, y] of [[12, 21], [29, 19], [48, 21], [55, 14]] as const) map.structures.push({ kind: 'buoy', x, y, w: 1, h: 1, z: SEA });
   // Hauke am Ziel und das Tor zurück nach Brandungswacht
   map.npcs.push({ x: LAUF_HAUKE.x, y: LAUF_HAUKE.y, dir: 6, shop: 'hauke' });
   walkable[LAUF_HAUKE.y * W + LAUF_HAUKE.x] = 0;
