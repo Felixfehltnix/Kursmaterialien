@@ -60,10 +60,76 @@ function healTexture(): THREE.Texture {
   return tex;
 }
 
+/** Zornzeichen über einem herausgeforderten Gegner: vier rote Bögen wie ein Kreuz, mit dunklem Rand. */
+function angerTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 16;
+  const g = c.getContext('2d')!;
+  // Pixelmuster: 1 Rand, 2 Rot, 3 Hellrot
+  const P = [
+    '....11....11....',
+    '...1221..1221...',
+    '...1231..1321...',
+    '....121..121....',
+    '.11..11..11..11.',
+    '1221........1221',
+    '1332........2331',
+    '.111........111.',
+    '.111........111.',
+    '1332........2331',
+    '1221........1221',
+    '.11..11..11..11.',
+    '....121..121....',
+    '...1231..1321...',
+    '...1221..1221...',
+    '....11....11....',
+  ];
+  const C: Record<string, string> = { '1': '#5a0f12', '2': '#d8262b', '3': '#ff7a6a' };
+  P.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (C[ch]) {
+      g.fillStyle = C[ch];
+      g.fillRect(x, y, 1, 1);
+    }
+  }));
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+/** Feuerboden: glühende Mitte, flackernder Rand mit Zungen nach außen. */
+function flameTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const dx = (x - 31.5) / 31.5, dy = (y - 31.5) / 31.5, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      const edge = 0.86 + 0.1 * Math.sin(a * 9) + 0.05 * Math.sin(a * 23 + 2);
+      if (d > edge) continue;
+      const k = d / edge; // 0 Mitte, 1 Rand
+      const ring = Math.exp(-(((k - 0.8) / 0.22) ** 2));
+      const al = Math.min(1, 0.25 + ring * 0.9);
+      const r = 255, gg = Math.round(90 + 150 * (1 - ring) * (1 - k * 0.5)), b = Math.round(40 * (1 - k));
+      g.fillStyle = `rgba(${r},${gg},${b},${al.toFixed(3)})`;
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class Effects {
   private readonly list: Effect[] = [];
   private silkTex: THREE.Texture | null = null;
   private healTex: THREE.Texture | null = null;
+  private angerTex: THREE.Texture | null = null;
+  private flameTex: THREE.Texture | null = null;
 
   constructor(
     private readonly world: World,
@@ -251,6 +317,82 @@ export class Effects {
       },
     });
     this.particles(x, y, ms, now, { n: 18, color: 0xd8ffd8, size: 0.09, rise: 1.9, spread: 0.55, base: 0.1, additive: true });
+  }
+
+  /**
+   * Flammenstoß: ein Feuerkranz schießt vom Schwertkämpfer über die 3 × 3 Felder nach außen,
+   * Funken stieben hoch, danach glimmt der Boden kurz nach.
+   */
+  flame(x: number, y: number, ms: number, now: number): void {
+    const h = this.world.heightAt(x, y);
+    this.flameTex ??= flameTexture();
+    const mat = new THREE.MeshBasicMaterial({ map: this.flameTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat);
+    m.position.set(x, h + 0.06, y);
+    this.scene.add(m);
+    this.list.push({
+      obj: m,
+      until: now + ms,
+      ms,
+      update: (_t, k) => {
+        const s = 0.5 + 2.7 * (1 - (1 - Math.min(1, k * 2.2)) ** 3);
+        m.scale.set(s, 1, s);
+        m.rotation.y = k * 0.6;
+        mat.opacity = k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55;
+      },
+    });
+    this.ring(x, y, ms * 0.6, now, 0xff8a3a, 1.6);
+    this.particles(x, y, ms, now, { n: 32, color: 0xffb04a, size: 0.11, rise: 1.3, spread: 1.4, base: 0.15, additive: true });
+    this.particles(x, y, ms, now, { n: 12, color: 0xff5a2a, size: 0.15, rise: 0.8, spread: 1, base: 0.1, additive: true });
+  }
+
+  /** Herausfordern: ein rotes Zornzeichen springt über dem Gegner auf und wippt; ein roter Ring am Boden. */
+  provoke(x: number, y: number, ms: number, now: number, height = 1.4): void {
+    this.angerTex ??= angerTexture();
+    const mat = new THREE.SpriteMaterial({ map: this.angerTex, transparent: true, depthTest: false });
+    const s = new THREE.Sprite(mat);
+    s.renderOrder = 10;
+    const h = this.world.heightAt(x, y);
+    this.scene.add(s);
+    this.list.push({
+      obj: s,
+      until: now + ms,
+      ms,
+      update: (t, k) => {
+        // aufpoppen, dann im Takt pochen
+        const pop = k < 0.12 ? 0.4 + (k / 0.12) * 0.8 : 1.2 - Math.min(0.2, (k - 0.12) * 2);
+        const pulse = 1 + 0.1 * Math.sin(t / 70);
+        const sc = 0.62 * pop * pulse;
+        s.scale.set(sc, sc, 1);
+        s.position.set(x + 0.18, h + height + 0.15 + Math.min(1, k * 6) * 0.15, y);
+        mat.opacity = k > 0.8 ? (1 - k) / 0.2 : 1;
+      },
+    });
+    this.ring(x, y, ms * 0.5, now, 0xff3b30, 1.1);
+  }
+
+  /** Standhaft: ein stählern-goldener Schein legt sich um die Figur, Funken steigen auf. */
+  endure(x: number, y: number, ms: number, now: number): void {
+    const h = this.world.heightAt(x, y);
+    this.healTex ??= healTexture();
+    const mat = new THREE.MeshBasicMaterial({ map: this.healTex, color: 0xffd27a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 2, 8, 1, true).translate(0, 1, 0), mat);
+    col.position.set(x, h, y);
+    this.scene.add(col);
+    this.list.push({
+      obj: col,
+      until: now + ms,
+      ms,
+      update: (_t, k) => {
+        // schnell zusammenziehen: von weit nach eng an die Figur
+        const s = 1.6 - 0.75 * Math.min(1, k * 2.5);
+        col.scale.set(s, 1, s);
+        col.rotation.y = k * 1.2;
+        mat.opacity = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
+      },
+    });
+    this.ring(x, y, ms * 0.7, now, 0xffc04a, 1.3);
+    this.particles(x, y, ms, now, { n: 28, color: 0xfff0b0, size: 0.1, rise: 2, spread: 0.7, base: 0.1, additive: true });
   }
 
   update(now: number): void {

@@ -2,6 +2,14 @@
 // Clients schicken nur Wünsche (laufen, angreifen, …); der Server prüft und entscheidet.
 
 import {
+  type AttackResult,
+  ENDURE_HITS,
+  MASTERY_ATK,
+  type SkillDef,
+  atLevel,
+  provokeAtk,
+  provokeDef,
+  skillForJob,
   type ClientMessage,
   type Derived,
   type EntityKind,
@@ -100,6 +108,10 @@ interface PlayerData {
   protectedUntil?: number;
   /** Seidenspucke: so lange langsamer */
   slowUntil?: number;
+  /** Standhaft: bis wann, und wie viele Gegnertreffer noch */
+  endure?: { until: number; hits: number };
+  /** Fertigkeit → wann wieder benutzbar */
+  cooldowns: Record<string, number>;
   slowFactor?: number;
   /** Flügelstaub: so lange schlechter treffen */
   blindUntil?: number;
@@ -167,6 +179,8 @@ interface Entity {
 
 interface MonsterData {
   def: MonsterDef;
+  /** Herausgefordert: von wem, bis wann, und um wie viel stärker im Angriff / schwächer in der Verteidigung */
+  provoked?: { by: number; until: number; atk: number; def: number };
   /** Wo der Gegner lebt; dorthin kehrt er zurück */
   home: [number, number];
   target: number | null;
@@ -376,7 +390,7 @@ export class Game {
     p.baseExp = int(s.baseExp, 0, Number.MAX_SAFE_INTEGER, 0);
     p.jobExp = int(s.jobExp, 0, Number.MAX_SAFE_INTEGER, 0);
     p.skillPoints = int(s.skillPoints, 0, 999, 0);
-    for (const [id, lv] of Object.entries(s.skills ?? {})) if (SKILLS[id]) p.skills[id] = int(lv, 0, SKILLS[id].maxLevel, 0);
+    for (const [id, lv] of Object.entries(s.skills ?? {})) if (SKILLS[id] && skillForJob(SKILLS[id], p.job)) p.skills[id] = int(lv, 0, SKILLS[id].maxLevel, 0);
     p.statPoints = int(s.statPoints, 0, 9999, 0);
     for (const k of STAT_KEYS) p.stats[k] = int(s.stats?.[k], 1, STAT_MAX, p.stats[k]);
     p.gambila = int(s.gambila, 0, MAX_GAMBILA, 0);
@@ -432,6 +446,7 @@ export class Game {
     const player: PlayerData = {
       conn,
       job: 'Novice',
+      cooldowns: {},
       baseLevel: 1,
       jobLevel: 1,
       baseExp: 0,
@@ -530,31 +545,41 @@ export class Game {
         return;
       }
       case 'learnSkill': {
-        const ok = learnCheck(msg.skill, p.skills, p.jobLevel, p.skillPoints);
+        const ok = learnCheck(msg.skill, p.skills, p.jobLevel, p.skillPoints, p.job);
         if (ok !== true) {
           p.conn.send({ t: 'info', text: ok });
           return;
         }
         p.skills[msg.skill] = (p.skills[msg.skill] ?? 0) + 1;
         p.skillPoints--;
+        // Waffenkunde wirkt sofort auf den Angriff
+        if (SKILLS[msg.skill].kind === 'passive') this.applyGear(e, false);
         p.conn.send({ t: 'info', text: `${SKILLS[msg.skill].name} gelernt.` });
         this.sendSelf(e);
         return;
       }
       case 'skill': {
         const skill = SKILLS[msg.skill];
-        // nur, was die Figur gelernt hat
-        if (!skill || !p.skills[skill.id]) {
+        // nur, was die Figur gelernt hat und was zu ihrer Klasse gehört
+        if (!skill || !p.skills[skill.id] || !skillForJob(skill, p.job)) {
           if (skill) p.conn.send({ t: 'info', text: `${skill.name} hast du noch nicht gelernt.` });
           return;
         }
-        if (skill?.kind === 'self') {
+        if (skill.kind === 'passive') {
+          p.conn.send({ t: 'info', text: `${skill.name} wirkt von selbst.` });
+          return;
+        }
+        if (skill.kind === 'self' || skill.kind === 'area') {
           this.selfSkill(e, p, skill.id);
           return;
         }
         const t = this.entities.get(msg.target);
-        if (!skill || skill.kind !== 'attack' || !t || (t.kind !== 'dummy' && t.kind !== 'monster') || t.dead) return;
-        if (p.sp < skill.sp) {
+        if (!t || (t.kind !== 'dummy' && t.kind !== 'monster') || t.dead) return;
+        if (skill.kind === 'provoke' && t.mon?.def.boss) {
+          p.conn.send({ t: 'info', text: 'Bosse lassen sich nicht herausfordern.' });
+          return;
+        }
+        if (p.sp < this.spCost(p, skill)) {
           p.conn.send({ t: 'info', text: 'Nicht genug SP.' });
           return;
         }
@@ -725,24 +750,21 @@ export class Game {
       return;
     }
     const skill = p.pendingSkill ? SKILLS[p.pendingSkill] : null;
-    if (skill && p.sp < skill.sp) {
+    const lv = skill ? (p.skills[skill.id] ?? 1) : 0;
+    if (skill && p.sp < this.spCost(p, skill)) {
       p.pendingSkill = null;
       p.conn.send({ t: 'info', text: 'Nicht genug SP.' });
       return;
     }
     e.dir = directionTo(e.x, e.y, t.x, t.y);
     e.headDir = e.dir;
-    const defense = t.dummy ? { def: t.dummy.def, flee: t.dummy.flee } : t.mon ? { def: t.mon.def.def, flee: t.mon.def.flee } : { def: 0, flee: 0 };
-    // Flügelstaub in den Augen: schlechter treffen
-    const blind = (p.blindUntil ?? 0) > now;
-    const res = physicalAttack(blind ? { ...p.derived, hit: p.derived.hit - (p.hitPenalty ?? 0) } : p.derived, defense, this.rand, skill?.multiplier ?? 1);
-    // Während einer Verwandlung geht jeder Schlag ins Leere; der Riesenkokon nimmt kaum Schaden
-    // Unter der Erde trifft nichts; eingerollte Käfer nehmen kaum Schaden
-    if (t.mon?.transform || t.mon?.form.burrow) Object.assign(res, { damage: 0, miss: true, crit: false });
-    else if (!res.miss && t.mon?.form.curl && t.mon.def.curl) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.curl.damageTaken));
-    else if (!res.miss && t.mon?.def.damageTaken !== undefined) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.damageTaken));
+    if (skill?.kind === 'provoke') {
+      this.provoke(e, p, t, skill, lv, now);
+      return;
+    }
+    const res = this.playerAttack(e, p, t, skill, lv, now);
     if (skill) {
-      p.sp -= skill.sp;
+      p.sp -= this.spCost(p, skill);
       p.pendingSkill = null;
       p.nextActionAt = now + Math.max(skill.afterDelay, p.derived.attackDelay);
       this.sendSelf(e);
@@ -750,6 +772,27 @@ export class Game {
       p.nextActionAt = now + p.derived.attackDelay;
     }
     this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: skill?.id, ms: p.nextActionAt - now });
+    this.landHit(e, p, t, res, skill?.id, now);
+  }
+
+  /** Würfelt einen Schlag der Figur gegen ein Ziel (mit Fertigkeit: Faktor und Trefferbonus). */
+  private playerAttack(e: Entity, p: PlayerData, t: Entity, skill: SkillDef | null, lv: number, now: number): AttackResult {
+    const pv = t.mon?.provoked && t.mon.provoked.until > now ? t.mon.provoked : null;
+    const defense = t.dummy ? { def: t.dummy.def, flee: t.dummy.flee } : t.mon ? { def: t.mon.def.def * (1 - (pv?.def ?? 0)), flee: t.mon.def.flee } : { def: 0, flee: 0 };
+    // Flügelstaub in den Augen: schlechter treffen
+    const blind = (p.blindUntil ?? 0) > now;
+    const hit = p.derived.hit - (blind ? (p.hitPenalty ?? 0) : 0) + atLevel(skill?.hitBonus, lv);
+    const res = physicalAttack({ ...p.derived, hit }, defense, this.rand, skill ? atLevel(skill.multiplier, lv, 1) : 1);
+    // Während einer Verwandlung geht jeder Schlag ins Leere; der Riesenkokon nimmt kaum Schaden
+    // Unter der Erde trifft nichts; eingerollte Käfer nehmen kaum Schaden
+    if (t.mon?.transform || t.mon?.form.burrow) Object.assign(res, { damage: 0, miss: true, crit: false });
+    else if (!res.miss && t.mon?.form.curl && t.mon.def.curl) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.curl.damageTaken));
+    else if (!res.miss && t.mon?.def.damageTaken !== undefined) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.damageTaken));
+    return res;
+  }
+
+  /** Ein Schlag der Figur kommt an: Schaden, Zurückzucken, Gegenwehr, Treffer-Nachricht, Umfallen. */
+  private landHit(e: Entity, p: PlayerData, t: Entity, res: AttackResult, skillId: string | undefined, now: number): void {
     if (!res.miss) t.hp = Math.max(0, t.hp - res.damage);
     // Gestaltwechsel bei einem HP-Anteil (die erste Gestalt eines Bosses fällt nicht um)
     const ph = t.mon?.def.phase;
@@ -779,7 +822,7 @@ export class Game {
       damage: res.damage,
       crit: res.crit,
       miss: res.miss,
-      skill: skill?.id,
+      skill: skillId,
       hp: t.hp,
       maxHp: t.maxHp,
     });
@@ -798,12 +841,29 @@ export class Game {
     }
   }
 
-  /** Fähigkeit auf sich selbst, z. B. Erste Hilfe. */
+  /** SP-Kosten einer Fertigkeit auf der gelernten Stufe */
+  private spCost(p: PlayerData, skill: SkillDef): number {
+    return atLevel(skill.sp, p.skills[skill.id] ?? 1);
+  }
+
+  /** Steht die Figur gerade unter Standhaft? */
+  private enduring(p: PlayerData, now: number): boolean {
+    return !!p.endure && p.endure.until > now && p.endure.hits > 0;
+  }
+
+  /** Fähigkeit auf sich selbst oder rund um sich: Erste Hilfe, Standhaft, Flammenstoß. */
   private selfSkill(e: Entity, p: PlayerData, id: string): void {
     const skill = SKILLS[id];
+    const lv = p.skills[id] ?? 1;
     const now = this.now();
     if (now < p.nextActionAt) return;
-    if (p.sp < skill.sp) {
+    const cd = p.cooldowns[id] ?? 0;
+    if (now < cd) {
+      p.conn.send({ t: 'info', text: `${skill.name} ist erst in ${Math.ceil((cd - now) / 1000)} s wieder bereit.` });
+      return;
+    }
+    const cost = this.spCost(p, skill);
+    if (p.sp < cost) {
       p.conn.send({ t: 'info', text: 'Nicht genug SP.' });
       return;
     }
@@ -811,13 +871,84 @@ export class Game {
       p.conn.send({ t: 'info', text: 'Du bist unverletzt.' });
       return;
     }
-    p.sp -= skill.sp;
+    if (this.weightOf(p) >= this.carryLimit(p) * 0.9 && skill.kind === 'area') {
+      p.conn.send({ t: 'info', text: 'Du bist zu schwer beladen, um zu kämpfen.' });
+      return;
+    }
+    if (e.sitting) this.setSitting(e, false);
+    p.sp -= cost;
     p.nextActionAt = now + skill.afterDelay;
+    if (skill.cooldown) p.cooldowns[id] = now + skill.cooldown;
     if (skill.heal) {
       const amount = Math.min(e.maxHp - e.hp, skill.heal.flat + Math.floor(e.maxHp * skill.heal.ofMax));
       e.hp += amount;
       this.broadcast({ t: 'heal', id: e.id, amount, hp: e.hp, maxHp: e.maxHp, skill: skill.id });
     }
+    if (id === 'standhaft') {
+      p.endure = { until: now + atLevel(skill.duration, lv), hits: ENDURE_HITS };
+      // was schon bremst oder festhält, fällt ab
+      p.slowUntil = 0;
+      p.rootUntil = 0;
+      this.broadcast({ t: 'effect', kind: 'endure', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+      p.conn.send({ t: 'info', text: `${skill.icon} Standhaft!` });
+    }
+    if (skill.kind === 'area') this.areaSkill(e, p, skill, lv, now);
+    this.sendSelf(e);
+  }
+
+  /** Flammenstoß: trifft alles rund um die Figur und stößt es zurück. */
+  private areaSkill(e: Entity, p: PlayerData, skill: SkillDef, lv: number, now: number): void {
+    p.protectedUntil = 0;
+    p.target = null;
+    p.pendingSkill = null;
+    if (e.walk) this.stopWalk(e);
+    const targets = [...this.entities.values()].filter((t) => (t.mon || t.dummy) && !t.dead && t.id !== e.id && cheb(t.x, t.y, e.x, e.y) <= skill.range);
+    this.broadcast({ t: 'attack', id: e.id, target: targets[0]?.id ?? e.id, dir: e.dir, skill: skill.id, ms: skill.afterDelay });
+    this.broadcast({ t: 'effect', kind: 'flame', x: e.x + 0.5, y: e.y + 0.5, ms: 700 });
+    for (const t of targets) {
+      const res = this.playerAttack(e, p, t, skill, lv, now);
+      this.landHit(e, p, t, res, skill.id, now);
+      if (!res.miss && !t.dead && skill.knockback) this.knockback(t, e.x, e.y, skill.knockback);
+    }
+  }
+
+  /** Stößt ein Ziel von (fx, fy) weg, Feld für Feld, solange frei. Bosse und Festsitzende bleiben stehen. */
+  private knockback(t: Entity, fx: number, fy: number, cells: number): void {
+    if (t.mon?.def.boss || t.mon?.def.behaviour === 'stationary' || t.dummy) return;
+    if (t.player && this.enduring(t.player, this.now())) return;
+    let dx = Math.sign(t.x - fx), dy = Math.sign(t.y - fy);
+    if (dx === 0 && dy === 0) [dx, dy] = [0, 1];
+    let x = t.x, y = t.y;
+    for (let i = 0; i < cells && isWalkable(this.map, x + dx, y + dy); i++) {
+      x += dx;
+      y += dy;
+    }
+    if (x === t.x && y === t.y) return;
+    t.walk = null;
+    t.x = x;
+    t.y = y;
+    this.broadcast({ t: 'stop', id: t.id, x, y, dir: t.dir });
+  }
+
+  /** Herausfordern: Der Gegner nimmt die Figur ins Visier, schlägt härter zu und deckt sich schlechter. */
+  private provoke(e: Entity, p: PlayerData, t: Entity, skill: SkillDef, lv: number, now: number): void {
+    p.sp -= this.spCost(p, skill);
+    p.pendingSkill = null;
+    p.target = null;
+    p.nextActionAt = now + skill.afterDelay;
+    this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: skill.id, ms: skill.afterDelay });
+    const m = t.mon;
+    if (!m || this.rand() * 100 >= atLevel(skill.chance, lv)) {
+      p.conn.send({ t: 'info', text: t.mon ? `${t.name} lässt sich nicht reizen.` : 'Die Puppe bleibt ungerührt.' });
+      this.sendSelf(e);
+      return;
+    }
+    m.provoked = { by: e.id, until: now + atLevel(skill.duration, lv), atk: provokeAtk(lv), def: provokeDef(lv) };
+    if (m.def.behaviour !== 'stationary') {
+      if (m.form.hidden) this.reveal(t, m, now);
+      m.target = e.id;
+    }
+    this.broadcast({ t: 'effect', kind: 'provoke', x: t.x + 0.5, y: t.y + 0.5, ms: 1200 });
     this.sendSelf(e);
   }
 
@@ -827,6 +958,13 @@ export class Game {
     if (isJob(msg.job) && msg.job !== p.job) {
       // Neue Klasse beginnt bei Job-Level 1; was sie nicht tragen darf, kommt in die Taschen
       p.skillPoints = Math.max(0, p.skillPoints - (p.jobLevel - 1));
+      // Fertigkeiten der alten Klasse gehen zurück in Punkte (Novice-Fertigkeiten bleiben)
+      for (const [id, lv] of Object.entries(p.skills)) {
+        if (SKILLS[id] && !skillForJob(SKILLS[id], msg.job)) {
+          p.skillPoints += lv;
+          delete p.skills[id];
+        }
+      }
       p.job = msg.job;
       p.jobLevel = 1;
       p.jobExp = 0;
@@ -909,7 +1047,10 @@ export class Game {
   private regen(e: Entity, p: PlayerData): void {
     if (this.weightOf(p) >= this.carryLimit(p) * 0.5) return; // schwer beladen: keine natürliche Erholung
     const factor = e.sitting ? 2 : 1;
-    const hp = Math.min(e.maxHp, e.hp + p.derived.hpRegen * factor);
+    // Zähe Erholung: im Stehen (nicht im Laufen) zusätzlich, wie im Vorbild je 10 s, hier auf 4 s umgerechnet
+    const zl = p.skills.zaeheerholung ?? 0;
+    const extra = zl && !e.walk ? Math.round(((5 * zl + (e.maxHp * zl) / 500) * REGEN_MS) / 10_000) : 0;
+    const hp = Math.min(e.maxHp, e.hp + p.derived.hpRegen * factor + extra);
     const sp = Math.min(p.derived.maxSp, p.sp + p.derived.spRegen * factor);
     if (hp !== e.hp || sp !== p.sp) {
       e.hp = hp;
@@ -1291,7 +1432,9 @@ export class Game {
     e.dir = directionTo(e.x, e.y, t.x, t.y);
     e.headDir = e.dir;
     // Gegner würfeln ihre ATK-Spanne; die Figur verteidigt mit Rüstung (Prozent), VIT und Glück
-    const [lo, hi] = m.def.atk;
+    // herausgefordert: härter
+    const boost = m.provoked && m.provoked.until > now ? 1 + m.provoked.atk : 1;
+    const [lo, hi] = m.def.atk.map((v) => Math.round(v * boost));
     const attacker = { statusAtk: 0, weaponAtk: hi, minWeaponAtk: lo, hit: m.def.hit, crit: 1 };
     const res = physicalAttack(attacker, { def: p.derived.def, flee: p.derived.flee, vit: p.stats.vit, lucky: p.derived.lucky }, this.rand, factor);
     this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill, ms: m.def.attackDelay });
@@ -1341,8 +1484,10 @@ export class Game {
       const p = t.player;
       if (p && now >= m.spitAt && cheb(e.x, e.y, t.x, t.y) <= spit.range) {
         m.spitAt = now + spit.everyMs;
-        p.slowUntil = now + spit.slowMs;
-        p.slowFactor = spit.slowFactor;
+        if (!this.enduring(p, now)) {
+          p.slowUntil = now + spit.slowMs;
+          p.slowFactor = spit.slowFactor;
+        }
         e.dir = directionTo(e.x, e.y, t.x, t.y);
         this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'seidenspucke' });
         this.broadcast({ t: 'effect', kind: 'silk', x: t.x + 0.5, y: t.y + 0.5, ms: spit.slowMs });
@@ -1566,6 +1711,7 @@ export class Game {
     e.dir = directionTo(e.x, e.y, t.x, t.y);
     this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'wurzeln' });
     for (const o of targets) {
+      if (this.enduring(o.player!, now)) continue;
       o.player!.rootUntil = now + r.ms;
       if (o.walk) this.stopWalk(o);
       this.broadcast({ t: 'effect', kind: 'roots', x: o.x + 0.5, y: o.y + 0.5, ms: r.ms });
@@ -1594,7 +1740,7 @@ export class Game {
           this.monsterStrike(e, m, tt, this.now(), bs.factor, 'ballenstoss');
           if (tt.hp >= before || tt.dead) return;
           const p = tt.player;
-          if (bs.slowMs) {
+          if (bs.slowMs && !this.enduring(p, this.now())) {
             p.slowUntil = this.now() + bs.slowMs;
             p.slowFactor = 1.8;
             p.conn.send({ t: 'info', text: 'Vom Ballen getroffen – du bist kurz langsamer.' });
@@ -1776,7 +1922,10 @@ export class Game {
 
   private deriveFor(e: Entity, p: PlayerData): Derived {
     const g = this.gearBonus(p);
-    return derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: e.look?.weapon, bonus: g.bonus, maxHpBonus: g.maxHp, maxSpBonus: g.maxSp });
+    // Schwert- und Zweihandkunde: fester Angriff mit der passenden Waffe
+    const w = e.look?.weapon;
+    const mastery = MASTERY_ATK * (w === 'dagger' || w === 'sword' ? (p.skills.schwertkunde ?? 0) : w === 'greatsword' ? (p.skills.zweihandkunde ?? 0) : 0);
+    return derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: w, bonus: g.bonus, maxHpBonus: g.maxHp, maxSpBonus: g.maxSp, masteryAtk: mastery });
   }
 
   private applyGear(e: Entity, announce = true): void {
@@ -2074,7 +2223,8 @@ export class Game {
       return;
     }
     if (def.heal) {
-      const amount = Math.min(e.maxHp - e.hp, def.heal);
+      // Zähe Erholung: Heilgegenstände wirken stärker
+      const amount = Math.min(e.maxHp - e.hp, Math.round(def.heal * (1 + 0.1 * (p.skills.zaeheerholung ?? 0))));
       e.hp += amount;
       this.broadcast({ t: 'heal', id: e.id, amount, hp: e.hp, maxHp: e.maxHp });
     }
@@ -2202,6 +2352,14 @@ export class Game {
    */
   private flinch(t: Entity, now: number): void {
     if (t.dead || t.mon?.def.boss || t.mon?.def.behaviour === 'stationary') return;
+    // Standhaft: kein Anhalten; jeder Gegnertreffer zählt herunter
+    const en = t.player?.endure;
+    if (en && en.until > now && en.hits > 0) {
+      en.hits--;
+      if (en.hits === 0) t.player!.conn.send({ t: 'info', text: 'Standhaft ist aufgebraucht.' });
+      this.sendSelf(t);
+      return;
+    }
     if ((t.flinchFreeUntil ?? 0) > now) return;
     const ms = t.player ? flinchMs(t.player.stats.agi + (this.gearBonus(t.player).bonus.agi ?? 0)) : (t.mon?.def.dMotion ?? MONSTER_FLINCH_MS);
     t.flinchFreeUntil = now + 2 * ms;
@@ -2290,6 +2448,7 @@ export class Game {
       jobExpNext: jobExpToNext(p.job, p.jobLevel),
       skillPoints: p.skillPoints,
       ...(this.devTools ? { dev: true } : {}),
+      buffs: this.enduring(p, this.now()) ? [{ id: 'standhaft', until: p.endure!.until, hits: p.endure!.hits }] : [],
       skills: { ...p.skills },
       inventory: p.inventory.map((i) => ({ ...i })),
       equipment: Object.fromEntries(Object.entries(p.equipment).map(([k, v]) => [k, { ...v }])),

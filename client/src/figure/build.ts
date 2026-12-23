@@ -159,7 +159,7 @@ export const STYLE_OF: Record<WeaponKind, string> = {
   none: 'thrust', dagger: 'thrust', sword: 'slash', club: 'side', mace: 'side', axe: 'side', staff: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
 };
 const CARRY: KeyFrame = { h: [-5, -12, 6], d: n3(0.35, 0.75, 0.55), tw: 0, br: 0, st: 'ready' }; // Zweihänder schräg vor dem Körper
-const HURT_CARRY: KeyFrame = { h: [-2, -4, 7], d: n3(0.75, 0.6, 0.2), tw: 0.18, br: -0.8, st: 'ready' }; // getroffen: Zweihänder quer zur Deckung hochgerissen
+const HURT_CARRY: KeyFrame = { h: [4, -9, 3], d: n3(0.45, -0.8, 0.4), tw: 0.18, br: -0.8, st: 'ready' }; // getroffen: Zweihänder sackt tief zur Seite weg
 
 /** Bildzeiten einer Animation; beim Schlag abhängig von der Waffe. */
 export function frameTimes(anim: Anim, weapon: WeaponKind): number[] {
@@ -241,7 +241,8 @@ function pose(anim: Anim, f: number, look: Look): Pose {
     P.breath = -0.8;
     P.tw = 0.18;
     P.leg = (sx) => (sx === -1 ? [-0.55, 0.12, 0.05, 0.08] : [0.45, 0.14, -0.35, 0.1]);
-    P.arm = (sx) => (sx === 1 ? (shield ? [0.95, 0.3, 2.05, 0.05] : [0.85, 0.35, 2.2, 0.15]) : [0.75, 0.4, 2.3, 0.25]);
+    // Arme nach unten und hinten, ein Stück vom Körper weg (wie vom Stoß zurückgeworfen)
+    P.arm = (sx) => (sx === 1 && shield ? [-0.25, 0.42, -0.05, 0.5] : [-0.4, 0.5, -0.2, 0.62]);
     P.wrel = [0.9, 0.9];
   } else if (anim === 'sit') {
     P.sit = true;
@@ -299,7 +300,7 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
   const { S, E, chain, poly, G, weaponG, WG } = K0;
   const mats = materials(look);
 
-  if (part !== 'body') return buildHead(look, part, prims, K0, mats);
+  if (part !== 'body') return buildHead(look, part, prims, K0, mats, anim === 'hurt');
 
   const B = BODY[`${look.sex}-${look.build}`];
   const P = pose(anim, f, look);
@@ -514,7 +515,7 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
 }
 
 /** Kopfebene: immer in Grundhaltung; der Körper liefert pro Bild den Ankerpunkt. */
-function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<string, Material>): Figure {
+function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<string, Material>, squint = false): Figure {
   const { S, E, chain, G } = K0;
   const HS = PR.HS;
   const Hd = (x: number, y: number, z: number): Vec3 => [x * HS, 60 + (y - 60) * HS, z * HS];
@@ -541,7 +542,8 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
     HEAD_MID[look.mid]?.(k);
     HEAD_LOW[look.low]?.(k);
   } else hb.back?.(k);
-  return { prims, eyes, mats, anchor: 0, weaponG: new Set(), fx: {}, lash: female };
+  // getroffen: Augen zusammengekniffen
+  return { prims, eyes, mats, anchor: 0, weaponG: new Set(), fx: {}, lash: female, ...(squint ? { eyeStyle: 'squint' as const } : {}) };
 }
 
 /** Hängt das hintere Haar von hinten über dem Kopf (Zöpfe) oder darunter (lange Haare)? */

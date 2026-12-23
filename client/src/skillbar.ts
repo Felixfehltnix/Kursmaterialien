@@ -1,7 +1,7 @@
 // Skillleiste mit frei belegbaren Slots, Skillbuch zum Hineinziehen und Optionen für die Tasten.
 // Belegung und Tasten merkt sich der Browser.
 
-import { ITEMS, learnCheck, type SelfState, SKILLS } from '../../shared/src/index.js';
+import { ITEMS, SKILLS, type SelfState, atLevel, learnCheck, skillsOf } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
 
 export type SlotContent = { type: 'skill'; id: string } | { type: 'item'; itemId: string } | null;
@@ -254,15 +254,28 @@ export class SkillBook {
   private render(): void {
     const s = this.self;
     const body = this.el.querySelector('.win-body')!;
-    body.innerHTML = `<p class="skill-points">Skillpunkte: <b>${s?.skillPoints ?? 0}</b></p><p class="muted">Mit „Lernen“ einen Punkt hineinstecken. Gelerntes in die Leiste ziehen; Doppelklick benutzt es.</p>`;
-    for (const k of Object.values(SKILLS)) {
+    body.innerHTML = `<p class="skill-points">Skillpunkte: <b>${s?.skillPoints ?? 0}</b></p><p class="muted">Mit „Lernen“ einen Punkt hineinstecken. Gelerntes in die Leiste ziehen; Doppelklick benutzt es. Passive Fertigkeiten wirken von selbst.</p>`;
+    const job = s?.job ?? 'Novice';
+    let lastJob = '';
+    for (const k of skillsOf(job)) {
+      if (k.job !== lastJob && job !== 'Novice') {
+        const h = document.createElement('h4');
+        h.textContent = k.job;
+        body.append(h);
+      }
+      lastJob = k.job;
       const lv = s?.skills[k.id] ?? 0;
-      const ok = s ? learnCheck(k.id, s.skills, s.jobLevel, s.skillPoints) : 'Lädt …';
+      const ok = s ? learnCheck(k.id, s.skills, s.jobLevel, s.skillPoints, job) : 'Lädt …';
+      const passive = k.kind === 'passive';
       const row = document.createElement('div');
-      row.className = `skill-row${lv ? '' : ' unlearned'}`;
-      row.draggable = lv > 0;
-      row.title = lv ? 'In die Skillleiste ziehen' : typeof ok === 'string' ? ok : 'Noch nicht gelernt';
-      row.innerHTML = `<span class="skill-icon">${k.icon}</span><div class="skill-text"><b>${k.name}</b> <span class="muted">Stufe ${lv}/${k.maxLevel} · ${k.sp} SP · ab Job-Level ${k.jobLevel}</span><br><span class="muted">${k.description}</span></div>`;
+      row.className = `skill-row${lv ? '' : ' unlearned'}${passive ? ' passive' : ''}`;
+      row.draggable = lv > 0 && !passive;
+      row.title = passive ? 'Wirkt von selbst' : lv ? 'In die Skillleiste ziehen' : typeof ok === 'string' ? ok : 'Noch nicht gelernt';
+      const req = Object.entries(k.requires ?? {}).map(([r, n]) => `${SKILLS[r].name} ${n}`).join(', ');
+      const sp = passive ? 'passiv' : `${atLevel(k.sp, Math.max(lv, 1))} SP`;
+      const now = k.effect && lv ? `Jetzt: ${k.effect(lv)}` : '';
+      const next = k.effect && lv < k.maxLevel ? `Stufe ${lv + 1}: ${k.effect(lv + 1)}` : '';
+      row.innerHTML = `<span class="skill-icon">${k.icon}</span><div class="skill-text"><b>${k.name}</b> <span class="muted">Stufe ${lv}/${k.maxLevel} · ${sp}${req ? ` · braucht ${req}` : ''}${k.job === 'Novice' ? ` · ab Job-Level ${k.jobLevel}` : ''}</span><br><span class="muted">${k.description}</span>${now ? `<br><span class="skill-now">${now}</span>` : ''}${next ? `<br><span class="muted">${next}</span>` : ''}</div>`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'skill-learn';
@@ -275,7 +288,7 @@ export class SkillBook {
         e.dataTransfer!.setData(DRAG.skill, k.id);
         e.dataTransfer!.effectAllowed = 'copy';
       });
-      row.addEventListener('dblclick', () => lv && this.use(k.id));
+      row.addEventListener('dblclick', () => lv && !passive && this.use(k.id));
       body.append(row);
     }
   }

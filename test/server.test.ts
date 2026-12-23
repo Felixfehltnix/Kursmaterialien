@@ -47,10 +47,10 @@ describe('Spielserver', () => {
   it('der Novice hat keine Angriffsfertigkeit: ein Wuchtschlag wird nicht angenommen', () => {
     const { game, clock, inbox, id } = setup();
     const dummyId = [...Array(10).keys()].map((i) => game.getEntity(i + 1)).find((e) => e?.kind === 'dummy')!.id;
-    game.handle(id, { t: 'skill', skill: 'heavyBlow', target: dummyId });
+    game.handle(id, { t: 'skill', skill: 'wuchtschlag', target: dummyId });
     run(game, clock, 3000);
     expect(inbox.some((m) => m.t === 'hit' && m.skill)).toBe(false);
-    expect(Object.values(SKILLS).filter((s) => s.kind === 'attack')).toEqual([]);
+    expect(Object.values(SKILLS).filter((s) => s.kind === 'attack' && s.job === 'Novice')).toEqual([]);
   });
 
   it('Puppen fallen um und stehen wieder auf', () => {

@@ -44,8 +44,8 @@ function bodyLayer(look: Look, anim: Anim, f: number, view: number): SpriteCanva
 }
 
 /** Kopf mit Frisur und Kopfschmuck in Ansicht 0–4. */
-export function headLayer(look: Look, view: number, withBack = false): SpriteCanvas {
-  return cached(`h|${headKey(look)}|${view}|${withBack ? 'b' : ''}`, () => renderSprite(buildFigure(look, 'idle', 0, withBack ? 'headfull' : 'head'), view));
+export function headLayer(look: Look, view: number, withBack = false, squint = false): SpriteCanvas {
+  return cached(`h|${headKey(look)}|${view}|${withBack ? 'b' : ''}|${squint ? 'q' : ''}`, () => renderSprite(buildFigure(look, squint ? 'hurt' : 'idle', 0, withBack ? 'headfull' : 'head'), view));
 }
 
 /** Hinteres Haar (Zöpfe, lange Haare) in Ansicht 0–4. */
@@ -86,14 +86,14 @@ export function figureSprite(look: Look, anim: Anim, f: number, body8: number, h
     // Langes Haar von hinten und seitliche Zöpfe: zusammen mit dem Kopf in einem Durchgang
     if (backHairWithHead(look, H.view)) {
       put(g, body, B.mirror);
-      put(g, headLayer(look, H.view, true), H.mirror, dy);
+      put(g, headLayer(look, H.view, true, anim === 'hurt'), H.mirror, dy);
     } else {
       const back = backHairLayer(look, H.view);
       const over = backHairOverHead(look);
       if (H.view <= 2) put(g, back, H.mirror, dy); // von vorn und seitlich hinter dem Körper
       put(g, body, B.mirror);
       if (H.view > 2 && !over) put(g, back, H.mirror, dy);
-      put(g, headLayer(look, H.view), H.mirror, dy);
+      put(g, headLayer(look, H.view, false, anim === 'hurt'), H.mirror, dy);
       if (H.view > 2 && over) put(g, back, H.mirror, dy);
     }
     if (body.fx) put(g, body.fx, B.mirror);

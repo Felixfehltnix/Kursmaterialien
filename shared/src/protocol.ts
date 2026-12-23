@@ -83,6 +83,8 @@ export interface SelfState {
   jobExp: number;
   jobExpNext: number;
   skillPoints: number;
+  /** Wirkungen auf der Figur mit Ablaufzeit (Serverzeit), z. B. Standhaft mit restlichen Treffern */
+  buffs?: { id: string; until: number; hits?: number }[];
   /** Entwickler-Optionen sind erlaubt (Einzelspieler oder Server mit SWIFT_DEV=1) */
   dev?: boolean;
   /** Gelernte Fertigkeiten (Kennung → Stufe) */
@@ -129,7 +131,7 @@ export type ServerMessage =
   /** Ballenstoß: der Ballen rollt von einem Gegner bis zu einer Zelle und zurück (ms je Weg) */
   | { t: 'ballshot'; id: number; to: [number, number]; ms: number }
   /** Sichtbare Wirkung am Boden: Seidenfleck oder Flügelstaub */
-  | { t: 'effect'; kind: 'silk' | 'dust' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots'; x: number; y: number; ms: number }
+  | { t: 'effect'; kind: 'silk' | 'dust' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure'; x: number; y: number; ms: number }
   /** Angemeldet: Konto, Schlüssel zum Wiederverbinden und die Figuren */
   | { t: 'auth'; account: string; token: string; characters: CharacterSummary[] }
   | { t: 'authError'; text: string }

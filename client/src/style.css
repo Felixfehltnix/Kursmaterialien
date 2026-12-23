@@ -361,10 +361,17 @@ canvas.coin { width: 16px; height: 16px; image-rendering: pixelated; }
 .craft-need.ok { background: rgba(70, 130, 60, 0.16); color: #2f6a2a; }
 .craft-need .item-icon.small { width: 20px; height: 20px; }
 /* Entwickler-Optionen */
-#dev-window { top: 170px; left: 12px; width: 380px; }
+#dev-window { top: 200px; left: 12px; width: 380px; }
 #dev-window .win-body { display: flex; flex-direction: column; gap: 4px; }
 .dev-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .dev-row button { min-width: 34px; }
 .dev-row button[aria-pressed='true'] { background: var(--wood); color: #fff; }
 .dev-row input { width: 56px; }
 #dev-button { position: fixed; bottom: 12px; left: 12px; z-index: 30; }
+#skillbook { max-height: calc(100vh - 220px); overflow-y: auto; width: 360px; }
+.skill-row.passive { cursor: default; }
+.skill-now { color: var(--wood); font-weight: 600; }
+/* Wirkungen auf der eigenen Figur (z. B. Standhaft) */
+#buffs { position: fixed; top: 152px; left: 12px; display: flex; gap: 4px; z-index: 20; pointer-events: none; }
+.buff { display: flex; flex-direction: column; align-items: center; min-width: 38px; padding: 2px 4px; border-radius: 6px; background: rgba(251, 245, 230, 0.92); border: 1px solid var(--line); font-size: 11px; line-height: 1.2; }
+.buff b { font-size: 18px; }

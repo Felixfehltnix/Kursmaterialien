@@ -98,6 +98,24 @@ const inventory = new InventoryWindow({
   use: (uid) => net.send({ t: 'useItem', uid }),
 });
 
+// Wirkungen auf der eigenen Figur mit Restzeit (z. B. Standhaft und seine restlichen Treffer)
+const buffBox = document.createElement('div');
+buffBox.id = 'buffs';
+buffBox.setAttribute('aria-label', 'Wirkungen');
+document.body.append(buffBox);
+function renderBuffs(): void {
+  const list = (selfState?.buffs ?? []).filter((b) => b.until > net.serverNow());
+  const html = list
+    .map((b) => {
+      const k = SKILLS[b.id];
+      const left = Math.ceil((b.until - net.serverNow()) / 1000);
+      return `<div class="buff" title="${k?.name ?? b.id}"><b>${k?.icon ?? '✨'}</b>${left} s${b.hits !== undefined ? ` · ${b.hits}×` : ''}</div>`;
+    })
+    .join('');
+  if (buffBox.innerHTML !== html) buffBox.innerHTML = html;
+}
+setInterval(renderBuffs, 250);
+
 function setSelf(s: SelfState): void {
   selfState = s;
   meSitting = s.sitting;
@@ -159,7 +177,10 @@ function handle(msg: ServerMessage): void {
       else if (msg.kind === 'poison') effects?.poison(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'glow') effects?.glow(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'roots') effects?.roots(msg.x, msg.y, msg.ms, now);
-      else effects?.dust(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'dust') effects?.dust(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'flame') effects?.flame(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'provoke') effects?.provoke(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'endure') effects?.endure(msg.x, msg.y, msg.ms, now);
       return;
     case 'form': {
       const e = entities.get(msg.id);
@@ -534,7 +555,12 @@ function useSkill(id: string): void {
     hud.info(`${SKILLS[id]?.name ?? 'Das'} hast du noch nicht gelernt – im Skillbuch (S), ab Job-Level ${SKILLS[id]?.jobLevel ?? 1}.`);
     return;
   }
-  if (SKILLS[id]?.kind === 'self') {
+  const kind = SKILLS[id]?.kind;
+  if (kind === 'passive') {
+    hud.info(`${SKILLS[id].name} wirkt von selbst.`);
+    return;
+  }
+  if (kind === 'self' || kind === 'area') {
     net.send({ t: 'skill', skill: id, target: myId });
     return;
   }

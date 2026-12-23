@@ -92,7 +92,7 @@ export interface Figure {
    * Augenart: 'stroke' schlichte Striche (Spielfiguren), 'big' große Augen mit Lichtpunkt,
    * 'shut' zugekniffen, 'none' keine. Gegner nutzen die übrigen Arten.
    */
-  eyeStyle?: 'stroke' | 'big' | 'shut' | 'none';
+  eyeStyle?: 'stroke' | 'big' | 'shut' | 'squint' | 'none';
   /** Material, auf dem Augen sitzen dürfen (Standard: Haut) */
   eyeMat?: string;
   /** Augen und Mund in doppelter Größe (große Gegner) */
@@ -258,6 +258,14 @@ export function renderSprite(fig: Figure, view: number, opts: RenderOpts = {}): 
         if (x >= 0 && y >= 0 && x < W && y < H) put(y * W + x, c);
       }
     };
+    if (style === 'squint') {
+      // zusammengekniffen wie bei einem Treffer: > und <, die Spitze zeigt zur Gesichtsmitte
+      const inner = v[0] > rot(e.c)[0] ? -1 : 1;
+      dot(-inner, -1, r[0]);
+      dot(0, 0, r[0]);
+      dot(-inner, 1, r[0]);
+      continue;
+    }
     if (style === 'shut') {
       // zugekniffen: kurzer waagerechter Strich
       dot(0, 0, r[0]);

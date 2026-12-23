@@ -75,6 +75,8 @@ export interface Combatant {
   /** Feste Max-HP aus der Ausrüstung, nach VIT dazugerechnet */
   maxHpBonus?: number;
   maxSpBonus?: number;
+  /** Fester Angriff aus Waffenkunde (Schwertkunde u. ä.) */
+  masteryAtk?: number;
 }
 
 /** Werte nach dem klassischen Vorbild. Die einzige feste Grenze ist 99 je Wert. */
@@ -85,7 +87,7 @@ export function derive(c: Combatant): Derived {
   const lvl = c.baseLevel;
   const maxHp = Math.floor((40 + lvl * 9) * (1 + vit / 100)) + (c.maxHpBonus ?? 0);
   const maxSp = Math.floor((10 + lvl * 2) * (1 + int / 100)) + (c.maxSpBonus ?? 0);
-  const statusAtk = str + Math.floor(str / 10) ** 2 + Math.floor(dex / 5) + Math.floor(luk / 5);
+  const statusAtk = str + Math.floor(str / 10) ** 2 + Math.floor(dex / 5) + Math.floor(luk / 5) + (c.masteryAtk ?? 0);
   // Pause zwischen Schlägen: Grundtempo der Waffe, AGI kürzt stark, DEX ein wenig
   const base = WEAPON_DELAY[c.weapon ?? 'none'];
   const units = base * (1 - agi / 250 - dex / 1000) * (1 - (c.speedBonus ?? 0));

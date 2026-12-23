@@ -22,6 +22,7 @@
     "build:vorschau:kaefer": "PAGE=vorschau-kaefer vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-kaefer.html vorschau-kaefer-einzeln.html",
     "build:vorschau:schalen": "PAGE=vorschau-schalen vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-schalen.html vorschau-schalen-einzeln.html",
     "build:vorschau:pilzbeute": "PAGE=vorschau-pilzbeute vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-pilzbeute.html vorschau-pilzbeute-einzeln.html",
+    "build:vorschau:fertigkeiten": "PAGE=vorschau-fertigkeiten vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-fertigkeiten.html vorschau-fertigkeiten-einzeln.html",
     "build:vorschau:sound": "PAGE=vorschau-sound vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-sound.html vorschau-sound-einzeln.html",
     "build:vorschau:pilze": "PAGE=vorschau-pilze vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-pilze.html vorschau-pilze-einzeln.html",
     "build:vorschau:schwert": "PAGE=vorschau-schwert vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-schwert.html vorschau-schwert-einzeln.html",
