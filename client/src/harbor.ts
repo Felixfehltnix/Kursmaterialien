@@ -514,7 +514,7 @@ function breaker(P: Parts, s: Structure): void {
   for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(p.getX(i) * 2.1) * 0.08);
   hump.computeVertexNormals();
   const body = new THREE.Mesh(hump, mat);
-  const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, w + 1.0, 6).rotateZ(Math.PI / 2), foam);
+  const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, w + 1.0, 7).rotateZ(Math.PI / 2), foam);
   lip.position.set(0, 0.95, 0.5);
   g.add(body, lip);
   const sprays: THREE.Mesh[] = [];
@@ -528,6 +528,14 @@ function breaker(P: Parts, s: Structure): void {
   const sea = -1.2;
   g.position.set(cx, sea, startZ);
   g.visible = false;
+  // Gischt, die beim Brechen über die Planken schwappt (hier wird man fortgespült)
+  const washMat = new THREE.MeshBasicMaterial({ color: 0xf2fbfd, transparent: true, opacity: 0, depthWrite: false });
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.4, 3.2, 6, 2).rotateX(-Math.PI / 2), washMat);
+  const wp = wash.geometry.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < wp.count; i++) wp.setY(i, Math.sin(wp.getX(i) * 3.1 + wp.getZ(i) * 2.3) * 0.05);
+  wash.position.set(cx, 0.62, hitZ + 0.5);
+  wash.renderOrder = 2;
+  P.extra.push(wash);
   g.userData.tick = (): void => {
     const ph = breakerPhase(b, clock());
     // ph: Zeit seit dem letzten Brechen; davor die Warnzeit
@@ -548,6 +556,9 @@ function breaker(P: Parts, s: Structure): void {
       h = 0;
     }
     g.visible = vis;
+    // Schaum auf den Planken: kurz vor dem Brechen ein Hauch, dann kräftig, dann verläuft er
+    washMat.opacity = until <= 300 ? (1 - until / 300) * 0.35 : ph < 700 ? 0.85 * (1 - ph / 700) : 0;
+    wash.visible = washMat.opacity > 0.01;
     g.position.set(cx, sea - 0.55 + h * 0.5, z);
     g.scale.set(1, 0.3 + h * 0.6, 0.8 + h * 0.25);
     for (const [k, m] of sprays.entries()) {
