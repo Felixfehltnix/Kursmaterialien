@@ -384,73 +384,319 @@ function bobbing(root: THREE.Group, sea: number, ph: number, amp: number): void 
   };
 }
 
-/** Schiff am Steg, schaukelt im Wasser. face 6: Bug nach Osten. variant 1 = kleiner, ein Mast */
+/** Seil von Punkt a nach Punkt b (lokale Koordinaten) */
+function line(P: Parts, mat: string, a: [number, number, number], b: [number, number, number], r = 0.02): void {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const len = d.length();
+  const g = new THREE.CylinderGeometry(r, r, len, 4);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+  P.add(mat, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+}
+
+/** Streifen der Bordwand zwischen zwei Tiefen (0 = Oberkante, 1 = Kiel): Farbbänder und Barghölzer */
+function strake(L: number, B: number, D: number, f0: number, f1: number, grow = 1.015, rows = 22): THREE.BufferGeometry {
+  const width = (t: number): number => (t > 0.66 ? Math.pow(Math.max(0, (1 - t) / 0.34), 0.55) : t < 0.08 ? 0.86 + t * 1.75 : 1);
+  const pos: number[] = [];
+  for (let k = 0; k < rows; k++) {
+    const ts = [k / rows, (k + 1) / rows];
+    for (const sd of [-1, 1]) {
+      const q = ts.flatMap((t) => [f0, f1].map((f) => {
+        const a = Math.asin(Math.min(1, f));
+        return [-L / 2 + L * t, -f * D, sd * (B / 2) * Math.max(0.03, width(t)) * Math.cos(a) * grow] as const;
+      }));
+      // q: (t0,f0) (t0,f1) (t1,f0) (t1,f1)
+      const tri = sd > 0 ? [0, 1, 2, 2, 1, 3] : [0, 2, 1, 2, 3, 1];
+      for (const i of tri) pos.push(...q[i]);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Rumpf eines Handelsschiffs: hohe Bordwand, breiter Bauch, spitzer Bug, flaches Heck */
+function merchantHull(L: number, B: number, D: number, rows = 22, ring = 12, inside = false): THREE.BufferGeometry {
+  const width = (t: number): number => (t > 0.66 ? Math.pow(Math.max(0, (1 - t) / 0.34), 0.55) : t < 0.08 ? 0.86 + t * 1.75 : 1);
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let k = 0; k <= rows; k++) {
+    const t = k / rows, x = -L / 2 + L * t, hw = (B / 2) * Math.max(0.03, width(t));
+    for (let j = 0; j <= ring; j++) {
+      // Spant: oben fast senkrecht, unten rund zum Kiel
+      const f = j / ring; // 0..1 von Steuerbord-Oberkante über Kiel zu Backbord-Oberkante
+      const a = f * Math.PI;
+      pos.push(x, -Math.sin(a) * D, Math.cos(a) * hw * (1 - Math.pow(Math.sin(a), 6) * 0.25));
+    }
+  }
+  for (let k = 0; k < rows; k++) for (let j = 0; j < ring; j++) {
+    const a = k * (ring + 1) + j, b = a + ring + 1;
+    if (inside) idx.push(a, b, a + 1, b, b + 1, a + 1);
+    else idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  if (!inside) {
+    const c = pos.length / 3;
+    pos.push(-L / 2, -D * 0.35, 0);
+    for (let j = 0; j < ring; j++) idx.push(c, j + 1, j);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Rahsegel, gebläht nach vorn (+x), beidseitig sichtbar */
+function squareSail(P: Parts, mat: string, x: number, y: number, w: number, h: number, belly: number): void {
+  const sail = new THREE.PlaneGeometry(w, h, 8, 6);
+  const p = sail.getAttribute('position') as THREE.BufferAttribute;
+  for (let v = 0; v < p.count; v++) {
+    const u = p.getX(v) / (w / 2), q = p.getY(v) / (h / 2);
+    p.setZ(v, (1 - u * u) * (1 - q * q * 0.5) * belly);
+    // unten etwas schmaler als oben
+    p.setX(v, p.getX(v) * (1 + q * 0.06));
+  }
+  sail.computeVertexNormals();
+  P.add(mat, sail.clone().rotateY(Math.PI / 2), x, y, 0);
+  P.add(mat, sail.clone().scale(1, 1, -1).rotateY(-Math.PI / 2), x, y, 0);
+}
+
+/** Wimpel, der im Wind flattert */
+function pennant(color: number, len: number, wid: number, ph: number): THREE.Mesh {
+  const g = new THREE.PlaneGeometry(len, wid, 10, 1).translate(-len / 2, 0, 0);
+  const p = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let v = 0; v < p.count; v++) p.setY(v, p.getY(v) * (1 + p.getX(v) / len * 0.85));
+  const base = Float32Array.from(p.array as Float32Array);
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+  m.userData.tick = (t: number): void => {
+    for (let v = 0; v < p.count; v++) {
+      const x = base[v * 3];
+      p.setZ(v, Math.sin(x * 2.4 + t * 0.006 + ph) * 0.18 * (-x / len));
+    }
+    p.needsUpdate = true;
+  };
+  return m;
+}
+
+/**
+ * Handelsschiff am Steg: hohe Bordwand, die weit über den Steg ragt, Achter- und Vorderkastell,
+ * drei Masten (klein: zwei) mit Rahsegeln, Wanten, Flaggen, Laternen und eine Gangway zum Steg.
+ * face 6: Bug nach Osten. sign 'north': Steg liegt nördlich, sonst südlich.
+ */
 function ship(P0: Parts, s: Structure): void {
   const P = new Parts();
   const L = s.w, B = s.h, small = s.variant === 1;
-  const hull = hullGeometry(L, B, 1.3);
-  P.add('woodDark', hull, 0, 0.45, 0);
-  // roter Streifen unter der Reling: dieselbe Schale, etwas größer, nur oben
-  const band = hullGeometry(L + 0.04, B + 0.06, 0.22, 18, 9);
-  P.add('cloth0', band, 0, 0.47, 0);
-  P.add('plank', deckGeometry(L, B, 0.12), 0, 0.42, 0);
-  // Reling: Pfosten entlang der Bordwand
-  for (let k = 1; k < 16; k++) {
-    const t = k / 16, x = -L / 2 + L * t;
-    const hw = (B / 2) * (t > 0.62 ? Math.pow((1 - t) / 0.38, 0.6) : 1) - 0.08;
-    for (const sd of [-1, 1]) P.box('woodDark', x, 0.7, sd * hw, 0.06, 0.32, 0.06);
+  const sc = small ? 0.85 : 1;
+  const top = 3.5 * sc; // Oberkante Bordwand über dem Wasser
+  const deck = top - 0.55; // Hauptdeck
+  const D = top + 1.6;
+  const at = (t: number): number => -L / 2 + L * t;
+  const halfW = (t: number): number => (B / 2) * (t > 0.66 ? Math.pow(Math.max(0, (1 - t) / 0.34), 0.55) : t < 0.08 ? 0.86 + t * 1.75 : 1);
+
+  // Rumpf: dunkles Holz, darüber blau-cremefarbene Bänder, schwarze Barghölzer, Kupfer unter Wasser
+  P.add('woodDark', merchantHull(L, B, D), 0, top, 0);
+  P.add('woodDark', merchantHull(L - 0.12, B - 0.16, 0.7, 22, 12, true), 0, top, 0);
+  P.add('hullBlue', strake(L, B, D, 0.0, 0.1), 0, top, 0);
+  P.add('hullCream', strake(L, B, D, 0.1, 0.15), 0, top, 0);
+  P.add('hullTar', strake(L, B, D, 0.24, 0.29, 1.03), 0, top, 0);
+  P.add('hullTar', strake(L, B, D, 0.42, 0.47, 1.03), 0, top, 0);
+  P.add('rust', strake(L, B, D, 0.66, 0.9, 1.008), 0, top, 0);
+  // Stückpforten (geschlossene Ladeluken) im blauen Band
+  for (let k = 0; k < (small ? 4 : 6); k++) {
+    const t = 0.24 + k * (small ? 0.1 : 0.075);
+    for (const sd of [-1, 1]) P.box('hullTar', at(t), top - 0.62, sd * (halfW(t) + 0.02), 0.34, 0.3, 0.04);
   }
-  // Heckaufbau mit Fenstern und Laterne, Masten mit gewölbten Segeln, Bugspriet
-  P.box('wood', -L / 2 + 1.1, 0.95, 0, 1.5, 0.8, B * 0.72);
-  P.box('woodDark', -L / 2 + 1.1, 1.38, 0, 1.6, 0.08, B * 0.78);
-  for (const dz of [-0.35, 0, 0.35]) P.box('glass', -L / 2 + 0.34, 0.98, dz * B * 0.5, 0.04, 0.26, 0.22);
-  P.add('gold', new THREE.SphereGeometry(0.1, 8, 6), -L / 2 + 0.4, 1.6, 0);
-  const masts = small ? [0.05] : [-0.1, 0.22];
+  // Deck mit Planken und Ladeluke
+  const deckG = deckGeometry(L - 0.1, B * 0.97, 0.12, 22);
+  P.add('plank', deckG, 0, deck, 0);
+  for (let k = 1; k < 9; k++) P.box('woodDark', at(0.05) + k * (L * 0.08), deck + 0.005, 0, 0.02, 0.01, B * 0.85);
+  P.block('woodDark', at(0.42), -0.6, at(0.54), 0.6, deck, deck + 0.28);
+  P.block('wood', at(0.43), -0.5, at(0.53), 0.5, deck + 0.28, deck + 0.32);
+  for (let k = 0; k < 3; k++) P.box('woodDark', at(0.45) + k * L * 0.03, deck + 0.33, 0, 0.04, 0.02, 1.0);
+  // Ladung an Deck: Fässer und Kisten, mit Tau gesichert
+  for (const [t, z] of [[0.58, 0.6], [0.6, -0.55], [0.38, 0.65]] as const) P.cyl('wood', at(t), deck, z * sc, 0.26, 0.26, 0.6, 10);
+  P.box('plank', at(0.36), deck + 0.3, -0.6 * sc, 0.6, 0.6, 0.6);
+  P.box('wood', at(0.36), deck + 0.75, -0.55 * sc, 0.4, 0.3, 0.4);
+
+  // Achterkastell: erhöhtes Deck mit Kajüte, Heckgalerie mit Fenstern und Laternen
+  const castle = 0.25;
+  const cTop = top + 1.4 * sc;
+  P.block('woodDark', at(0), -halfW(0.12) + 0.06, at(castle), halfW(0.12) - 0.06, deck, cTop - 0.4);
+  P.block('hullBlue', at(0) - 0.03, -halfW(0.12) + 0.03, at(castle) + 0.01, halfW(0.12) - 0.03, cTop - 0.95, cTop - 0.55);
+  P.block('plank', at(0), -halfW(0.12) + 0.06, at(castle), halfW(0.12) - 0.06, cTop - 0.42, cTop - 0.36);
+  // Tür und Fenster zur Kajüte vorne, Fenster seitlich
+  P.box('door', at(castle) + 0.02, deck + 0.55, 0, 0.04, 1.0, 0.6);
+  for (const sd of [-1, 1]) for (const t of [0.06, 0.15]) P.box('glass', at(t), cTop - 1.15, sd * (halfW(0.12) - 0.05), 0.4, 0.32, 0.04);
+  for (const z of [-0.9, -0.3, 0.3, 0.9]) {
+    P.box('glass', at(0) - 0.04, cTop - 1.1, z * sc * (B / 3.4), 0.04, 0.45, 0.32);
+    P.box('gold', at(0) - 0.05, cTop - 1.1, z * sc * (B / 3.4), 0.02, 0.5, 0.04);
+  }
+  P.block('gold', at(0) - 0.08, -halfW(0.02), at(0) - 0.02, halfW(0.02), cTop - 0.5, cTop - 0.44);
+  // Geländer oben auf dem Kastell
+  for (let k = 0; k <= 6; k++) for (const sd of [-1, 1]) P.box('woodDark', at(castle * k / 6), cTop - 0.1, sd * (halfW(0.12) - 0.1), 0.06, 0.5, 0.06);
+  for (const sd of [-1, 1]) P.block('wood', at(0), sd * (halfW(0.12) - 0.13), at(castle), sd * (halfW(0.12) - 0.07), cTop + 0.13, cTop + 0.19);
+  P.block('wood', at(0) - 0.02, -halfW(0.12) + 0.1, at(0) + 0.04, halfW(0.12) - 0.1, cTop + 0.13, cTop + 0.19);
+  // Steuerrad
+  P.add('woodDark', new THREE.TorusGeometry(0.32, 0.03, 5, 14).rotateY(Math.PI / 2), at(0.07), cTop + 0.2, 0);
+  for (let k = 0; k < 4; k++) P.box('woodDark', at(0.07), cTop + 0.2, 0, 0.03, 0.75, 0.03, 0, k * Math.PI / 4);
+  P.cyl('woodDark', at(0.07) + 0.05, cTop - 0.38, 0, 0.06, 0.06, 0.58, 6);
+  // Hecklaternen
+  for (const sd of [-1, 1]) {
+    P.cyl('iron', at(0) + 0.1, cTop + 0.15, sd * (halfW(0.02) - 0.2), 0.03, 0.03, 0.4, 5);
+    P.add('gold', new THREE.CylinderGeometry(0.12, 0.09, 0.3, 6), at(0) + 0.1, cTop + 0.7, sd * (halfW(0.02) - 0.2));
+    P.add('iron', new THREE.ConeGeometry(0.14, 0.14, 6), at(0) + 0.1, cTop + 0.92, sd * (halfW(0.02) - 0.2));
+  }
+
+  // Vorderkastell und Bugspriet mit Galionsfigur
+  const fc = 0.8;
+  const fTop = top + 0.75 * sc;
+  P.block('woodDark', at(fc), -halfW(0.86) + 0.05, at(0.93), halfW(0.86) - 0.05, deck, fTop - 0.3);
+  P.block('plank', at(fc), -halfW(0.86) + 0.05, at(0.93), halfW(0.86) - 0.05, fTop - 0.32, fTop - 0.26);
+  for (const sd of [-1, 1]) P.block('wood', at(fc), sd * (halfW(0.8) - 0.15), at(0.93), sd * (halfW(0.8) - 0.09), fTop + 0.15, fTop + 0.21);
+  for (let k = 0; k <= 4; k++) for (const sd of [-1, 1]) P.box('woodDark', at(fc + 0.13 * k / 4), fTop - 0.05, sd * (halfW(fc + 0.13 * k / 4) - 0.12), 0.06, 0.45, 0.06);
+  const bsX = at(1), bsY = top + 0.3;
+  line(P, 'woodDark', [bsX - 1.0, bsY - 0.2, 0], [bsX + 2.6 * sc, bsY + 1.2 * sc, 0], 0.09);
+  // Galionsfigur: eine Möwe aus Gold mit ausgebreiteten Flügeln
+  P.add('gold', new THREE.SphereGeometry(0.2, 8, 6).scale(1.6, 0.8, 0.8), bsX + 0.05, top - 0.35, 0);
+  P.add('gold', new THREE.ConeGeometry(0.08, 0.25, 5).rotateZ(-Math.PI / 2), bsX + 0.38, top - 0.3, 0);
+  for (const sd of [-1, 1]) P.add('gold', new THREE.BoxGeometry(0.4, 0.04, 0.35).rotateX(sd * 0.5), bsX - 0.05, top - 0.25, sd * 0.2);
+  // Anker an der Bugseite
+  for (const sd of [-1, 1]) {
+    const ax = at(0.9), az = sd * (halfW(0.9) + 0.08);
+    P.box('iron', ax, top - 1.3, az, 0.07, 1.0, 0.07);
+    P.add('iron', new THREE.TorusGeometry(0.28, 0.05, 5, 10, Math.PI).rotateZ(Math.PI), ax, top - 1.75, az);
+    P.box('iron', ax, top - 0.85, az, 0.5, 0.06, 0.06);
+  }
+
+  // Masten mit Rahen, Rahsegeln, Mastkorb, Wanten
+  const masts: { t: number; h: number }[] = small ? [{ t: 0.66, h: 9 }, { t: 0.38, h: 10 }] : [{ t: 0.7, h: 11 }, { t: 0.47, h: 12.5 }, { t: 0.2, h: 8.5 }];
+  const tops: [number, number][] = [];
   for (const [i, m] of masts.entries()) {
-    const mx = L * m, H = small ? 5 : i ? 5.2 : 6.4;
-    P.cyl('woodDark', mx, 0.4, 0, 0.11, 0.07, H, 8);
-    P.cyl('woodDark', mx, 0.4 + H * 0.82, 0, 0.05, 0.05, B * 1.1, 6);
-    const sail = new THREE.PlaneGeometry(B * 1.0, H * 0.55, 8, 6);
-    const p = sail.getAttribute('position') as THREE.BufferAttribute;
-    for (let v = 0; v < p.count; v++) {
-      const u = p.getX(v) / (B * 0.5), w = p.getY(v) / (H * 0.275);
-      p.setZ(v, (1 - u * u) * 0.45 * (1 - w * w * 0.3));
+    const mx = at(m.t), H = m.h * sc, base = i === masts.length - 1 && !small ? cTop - 0.4 : deck;
+    const mt = base + H;
+    tops.push([mx, mt]);
+    P.cyl('woodDark', mx, base, 0, 0.16, 0.1, H, 8);
+    // Mastkorb
+    const kY = base + H * 0.62;
+    P.cyl('wood', mx, kY, 0, 0.45, 0.45, 0.1, 12);
+    P.add('woodDark', new THREE.CylinderGeometry(0.47, 0.47, 0.25, 12, 1, true), mx, kY + 0.22, 0);
+    const mizzen = !small && i === masts.length - 1;
+    if (mizzen) {
+      // Besan: Gaffelsegel nach achtern
+      const g = new THREE.BufferGeometry();
+      const y0 = base + 1.0, y1 = base + H * 0.75;
+      const len = L * 0.2;
+      g.setAttribute('position', new THREE.Float32BufferAttribute([0, y0, 0, -len, y0 + 0.2, 0, 0, y1, 0, -len, y0 + 0.2, 0, -len * 0.75, y1 - 0.4, 0, 0, y1, 0], 3));
+      g.computeVertexNormals();
+      P.add('sail', g, mx - 0.1, 0, 0.02);
+      const back = g.clone();
+      const bp = back.getAttribute('position') as THREE.BufferAttribute;
+      for (let v = 0; v < bp.count; v += 3) {
+        const [x1, y1, z1] = [bp.getX(v + 1), bp.getY(v + 1), bp.getZ(v + 1)];
+        bp.setXYZ(v + 1, bp.getX(v + 2), bp.getY(v + 2), bp.getZ(v + 2));
+        bp.setXYZ(v + 2, x1, y1, z1);
+      }
+      back.computeVertexNormals();
+      P.add('sail', back, mx - 0.1, 0, -0.02);
+      line(P, 'woodDark', [mx, y0, 0], [mx - len, y0 + 0.2, 0], 0.05);
+      line(P, 'woodDark', [mx, y1, 0], [mx - len * 0.75, y1 - 0.4, 0], 0.05);
+    } else {
+      // Untersegel und Marssegel auf je einer Rah
+      const yards = [
+        { y: base + H * 0.55, w: B * 1.35, h: H * 0.32, stripe: true },
+        { y: base + H * 0.9, w: B * 1.05, h: H * 0.26, stripe: false },
+      ];
+      for (const yd of yards) {
+        P.add('woodDark', new THREE.CylinderGeometry(0.07, 0.07, yd.w + 0.4, 6).rotateX(Math.PI / 2), mx + 0.18, yd.y, 0);
+        squareSail(P, 'sail', mx + 0.22, yd.y - yd.h / 2 - 0.05, yd.w, yd.h, 0.55);
+        if (yd.stripe) squareSail(P, 'sailStripe', mx + 0.235, yd.y - yd.h / 2 - 0.05, yd.w * 0.98, yd.h * 0.18, 0.555);
+        // Brassen (Taue von den Rahenden nach achtern)
+        for (const sd of [-1, 1]) line(P, 'rope', [mx + 0.18, yd.y, sd * (yd.w / 2 + 0.15)], [mx - L * 0.12, deck + 0.6, sd * (B / 2 - 0.2)], 0.015);
+      }
     }
-    sail.computeVertexNormals();
-    // beide Seiten sichtbar: die Rückseite als gespiegelte Kopie
-    P.add('clothLight', sail.clone().rotateY(Math.PI / 2), mx + 0.08, 0.4 + H * 0.52, 0);
-    P.add('clothLight', sail.clone().scale(1, 1, -1).rotateY(-Math.PI / 2), mx + 0.08, 0.4 + H * 0.52, 0);
-    // Krähennest
-    if (i === 0 && !small) P.cyl('wood', mx, 0.4 + H * 0.9, 0, 0.28, 0.22, 0.25, 10);
+    // Wanten: von der Bordwand zum Mastkorb, je Seite vier Taue und Webeleinen quer
+    for (const sd of [-1, 1]) {
+      const hw = halfW(m.t);
+      const feet: [number, number, number][] = [-0.45, -0.15, 0.15, 0.45].map((dx) => [mx + dx, top + 0.05, sd * (hw + 0.05)]);
+      for (const f of feet) line(P, 'cable', f, [mx, kY, sd * 0.3], 0.018);
+      for (let r = 1; r < 6; r++) {
+        const q = r / 6;
+        const y = top + (kY - top) * q, z = sd * ((hw + 0.05) * (1 - q) + 0.3 * q);
+        line(P, 'cable', [mx - 0.45 * (1 - q), y, z], [mx + 0.45 * (1 - q), y, z], 0.01);
+      }
+      P.block('woodDark', mx - 0.55, sd * (hw + 0.02), mx + 0.55, sd * (hw + 0.12), top - 0.25, top - 0.15);
+    }
+    // Wimpel oben am Mast
+    const pn = pennant(i === 0 || small ? 0xc65a48 : 0x4f86a8, 1.6 * sc, 0.28, i * 1.7 + s.x);
+    pn.position.set(mx, mt + 0.1, 0);
+    pn.rotation.y = 0;
+    P.extra.push(pn);
+    P.cyl('gold', mx, mt, 0, 0.09, 0.09, 0.14, 8);
   }
-  P.cyl('woodDark', L / 2 + 0.5, 1.0, 0, 0.06, 0.04, 2.2, 6);
-  // Takelage vom Bug zur Mastspitze und vom Heck
-  const mast0 = L * masts[0], top0 = 0.4 + (small ? 5 : 6.4);
-  const rope = (ax: number, ay: number, bx: number, by: number): void => {
-    const len = Math.hypot(bx - ax, by - ay);
-    P.add('rope', new THREE.CylinderGeometry(0.018, 0.018, len, 4).rotateZ(Math.PI / 2 - Math.atan2(by - ay, bx - ax)), (ax + bx) / 2, (ay + by) / 2, 0);
-  };
-  rope(L / 2 + 1.3, 1.6, mast0, top0);
-  rope(-L / 2 + 0.4, 1.5, mast0, top0 - 0.4);
-  // Rettungsring und Fässer an Deck
-  P.add('cloth0', new THREE.TorusGeometry(0.22, 0.07, 6, 12), -L / 2 + 2.2, 0.8, B / 2 - 0.05);
-  P.cyl('wood', L * 0.35, 0.42, 0.3, 0.2, 0.2, 0.45, 8);
-  P.cyl('wood', L * 0.35 + 0.4, 0.42, -0.2, 0.2, 0.2, 0.45, 8);
-  const g = P.finish();
+  // Stage: Taue zwischen den Mastspitzen und zum Bugspriet
+  for (let k = 0; k + 1 < tops.length; k++) line(P, 'rope', [tops[k][0], tops[k][1] - 0.4, 0], [tops[k + 1][0], tops[k + 1][1] * 0.75 + deck * 0.25, 0], 0.02);
+  line(P, 'rope', [bsX + 2.5 * sc, bsY + 1.15 * sc, 0], [tops[0][0], tops[0][1] - 0.3, 0], 0.022);
+  line(P, 'rope', [bsX + 1.6 * sc, bsY + 0.75 * sc, 0], [tops[0][0], tops[0][1] * 0.6 + deck * 0.4, 0], 0.018);
+  // Klüversegel zwischen Bugspriet und Fockmast
+  {
+    const a = new THREE.Vector3(bsX + 2.3 * sc, bsY + 1.05 * sc, 0), b = new THREE.Vector3(tops[0][0] + 0.1, tops[0][1] - 0.6, 0), c = new THREE.Vector3(bsX - 0.2, top + 0.5, 0);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z], 3));
+    g.computeVertexNormals();
+    P.add('sail', g, 0, 0, 0.03);
+    const back = new THREE.BufferGeometry();
+    back.setAttribute('position', new THREE.Float32BufferAttribute([a.x, a.y, a.z, c.x, c.y, c.z, b.x, b.y, b.z], 3));
+    back.computeVertexNormals();
+    P.add('sail', back, 0, 0, -0.03);
+  }
+  // Heckflagge der Brandungswacht (blau mit weißer Welle)
+  const ensign = pennant(0x2f5f82, 1.1 * sc, 0.7 * sc, s.y);
+  ensign.position.set(at(0) - 0.35, cTop + 1.55, 0);
+  P.cyl('woodDark', at(0) - 0.3, cTop - 0.4, 0, 0.04, 0.04, 2.3, 5);
+  P.extra.push(ensign);
+  // Rettungsringe außen am Kastell
+  for (const sd of [-1, 1]) P.add('cloth0', new THREE.TorusGeometry(0.26, 0.08, 6, 14), at(castle) - 0.4, cTop - 0.75, sd * (halfW(0.2) + 0.02));
+
+  const g = P.finish(true);
   g.rotation.y = s.face === 2 ? Math.PI : s.face === 0 ? -Math.PI / 2 : s.face === 4 ? Math.PI / 2 : 0;
   const root = new THREE.Group();
   root.add(g);
   const sea = s.z ?? -1.2;
   root.position.set(s.x + L / 2, sea, s.y + B / 2);
-  bobbing(root, sea, s.x * 0.7, 0.06);
+  bobbing(root, sea, s.x * 0.7, 0.05);
+  // Wer auf dem Steg hinter dem Schiff steht, sieht durch den Rumpf hindurch
+  if (s.sign === 'north') {
+    root.userData.fade = { x0: s.x - 1, y0: s.y - 3, x1: s.x + L + 1, y1: s.y + B };
+    root.userData.fadeTo = 0.3;
+  }
   P0.extra.push(root);
+  // Name am Heck
   if (s.label) {
     const px = Math.round(s.label.length * 6.2 + 12);
-    const m = signBoard(textSign(s.label, px, 16), px / 50, 0.32);
-    m.position.set(-L / 2 + 0.25, 0.75, 0);
+    const m = signBoard(textSign(s.label, px, 16), px / 40, 0.4);
+    m.position.set(-L / 2 - 0.1, top - 0.45, 0);
     m.rotation.y = -Math.PI / 2;
     g.add(m);
   }
+  // Gangway vom Steg hinauf zur Reling (steht fest, das Schiff schaukelt darunter nur leicht)
+  const north = s.sign === 'north';
+  const gx = s.x + L * 0.52;
+  const pierZ = north ? s.y - 0.6 : s.y + B + 0.6;
+  const shipZ = north ? s.y + 0.25 : s.y + B - 0.25;
+  const pierY = 0.3, shipY = sea + top + 0.05;
+  const G = new Parts();
+  const len = Math.hypot(shipZ - pierZ, shipY - pierY);
+  const ang = Math.atan2(shipY - pierY, Math.abs(shipZ - pierZ)) * (north ? 1 : -1);
+  G.add('plank', new THREE.BoxGeometry(0.9, 0.08, len), gx, (pierY + shipY) / 2, (pierZ + shipZ) / 2, 0, ang);
+  for (let k = 1; k < 7; k++) {
+    const q = k / 7;
+    G.box('woodDark', gx, pierY + (shipY - pierY) * q + 0.05, pierZ + (shipZ - pierZ) * q, 0.85, 0.05, 0.06);
+  }
+  for (const sd of [-0.45, 0.45]) {
+    G.add('rope', new THREE.CylinderGeometry(0.02, 0.02, len, 4).rotateX(Math.PI / 2), gx + sd, (pierY + shipY) / 2 + 0.75, (pierZ + shipZ) / 2, 0, ang);
+    for (const q of [0, 0.5, 1]) G.box('woodDark', gx + sd, pierY + (shipY - pierY) * q + 0.4, pierZ + (shipZ - pierZ) * q, 0.05, 0.75, 0.05);
+  }
+  P0.extra.push(G.finish());
 }
 
 function boat(P0: Parts, s: Structure): void {

@@ -78,6 +78,11 @@ export const COLORS: Record<string, number> = {
   gondola: 0xa8503e,
   rust: 0x8a5a3a,
   sea: 0x3f7f9a,
+  hullTar: 0x3a2a1e,
+  hullBlue: 0x2f5f82,
+  hullCream: 0xe6d6b0,
+  sail: 0xf2e9d2,
+  sailStripe: 0xb8463a,
 };
 
 /** Sammelt Teile je Material und fügt sie am Ende zu wenigen Meshes zusammen. */

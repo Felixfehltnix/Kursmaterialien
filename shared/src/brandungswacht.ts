@@ -287,8 +287,8 @@ export function generateBrandungswacht(seed = 1907): MapData {
     S.push({ kind: 'crates', x, y, w, h, z: HARBOR });
     blockRect(map, x, y, x + w - 1, y + h - 1);
   }
-  S.push({ kind: 'ship', x: 60, y: 15, w: 10, h: 3.4, face: 6, z: SEA, label: 'Seeschwalbe' });
-  S.push({ kind: 'ship', x: 60, y: 42, w: 8, h: 3, face: 6, z: SEA, variant: 1, label: 'Möwe' });
+  S.push({ kind: 'ship', x: 59.6, y: 14.2, w: 12, h: 4.2, face: 6, z: SEA, label: 'Seeschwalbe' });
+  S.push({ kind: 'ship', x: 60, y: 41.6, w: 10, h: 3.6, face: 6, z: SEA, variant: 1, label: 'Möwe', sign: 'north' });
   S.push({ kind: 'boat', x: 60, y: 24, w: 3, h: 1.4, face: 6, z: SEA });
   S.push({ kind: 'boat', x: 36, y: 53, w: 3, h: 1.4, face: 2, z: SEA });
   for (const [x, y] of [[58, 18], [58, 22], [58, 37], [58, 42]] as const) map.decorations.push({ x: x + 0.5, y: y + 0.5, kind: 'bollard', scale: 1, rot: 0 });
