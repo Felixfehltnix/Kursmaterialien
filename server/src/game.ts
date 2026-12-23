@@ -159,6 +159,10 @@ interface Entity {
   mon?: MonsterData;
   /** Händlerin: welcher Laden */
   npc?: { shop: string };
+  /** Zurückzucken: bis dahin hält ein Treffer nicht erneut an */
+  flinchFreeUntil?: number;
+  /** Gegner nach dem Zurückzucken: erst dann laufen sie weiter */
+  canMoveAt?: number;
 }
 
 interface MonsterData {
@@ -225,6 +229,11 @@ const DUMMY_HP = 400;
 const DUMMY_RESET_MS = 6000;
 const DUMMY_REVIVE_MS = 3000;
 const DUMMY_EXP = { base: 14, job: 10 };
+/** Trefferzeit der Gegner, wenn ihre Art nichts anderes sagt (ms) */
+const MONSTER_FLINCH_MS = 480;
+/** Trefferzeit einer Figur: 800 ms, mit AGI kürzer, mindestens 400 ms (wie im Vorbild) */
+export const flinchMs = (agi: number): number => Math.max(400, Math.min(800, 800 - 4 * agi));
+
 /** So lange bleibt Fallengelassenes liegen (eine Stunde) */
 export const GROUND_DESPAWN_MS = 60 * 60_000;
 /** Sicherheitsgrenze je Karte: darüber verschwindet das Älteste zuerst */
@@ -749,6 +758,7 @@ export class Game {
       this.startTransform(t, t.mon, ph.into, ph.kind, ph.ms, now);
     }
     if (t.dummy) t.dummy.lastHitAt = now;
+    if (!res.miss && res.damage > 0) this.flinch(t, now);
     if (t.mon && !res.miss) this.monsterHurt(t, t.mon, e, res.damage, now);
     // Sporling: Sporenwolke – wer in der Nähe steht, trifft kurz schlechter
     const sp = t.mon?.def.spores;
@@ -1288,6 +1298,7 @@ export class Game {
     if (!res.miss) {
       t.hp = Math.max(0, t.hp - res.damage);
       if (t.sitting) this.setSitting(t, false);
+      if (res.damage > 0) this.flinch(t, now);
     }
     this.broadcast({ t: 'hit', src: e.id, dst: t.id, damage: res.damage, crit: res.crit, miss: res.miss, skill, hp: t.hp, maxHp: t.maxHp });
     // Giftling: Treffer vergiften
@@ -2137,8 +2148,9 @@ export class Game {
 
   /** Startet einen Weg, der an walkOrigin(e) beginnt. */
   private startWalk(e: Entity, path: [number, number][], now: number): void {
-    // Wurzeln halten fest
+    // Wurzeln halten fest; zurückgezuckte Gegner warten kurz
     if (e.player && (e.player.rootUntil ?? 0) > now) return;
+    if ((e.canMoveAt ?? 0) > now) return;
     const w = e.walk;
     let walk: Walk;
     if (w && w.next < w.path.length) {
@@ -2180,6 +2192,25 @@ export class Game {
       }
     }
     if (w.next >= w.path.length) e.walk = null;
+  }
+
+  /**
+   * Zurückzucken wie im Vorbild: Ein Treffer mit Schaden hält eine laufende Figur am nächsten
+   * Feld an. Figuren können sofort wieder loslaufen, Gegner erst nach ihrer Trefferzeit. Danach
+   * schützt die doppelte Trefferzeit vor dem nächsten Anhalten, damit niemand festklebt.
+   * Bosse und Festsitzende zucken nicht.
+   */
+  private flinch(t: Entity, now: number): void {
+    if (t.dead || t.mon?.def.boss || t.mon?.def.behaviour === 'stationary') return;
+    if ((t.flinchFreeUntil ?? 0) > now) return;
+    const ms = t.player ? flinchMs(t.player.stats.agi + (this.gearBonus(t.player).bonus.agi ?? 0)) : (t.mon?.def.dMotion ?? MONSTER_FLINCH_MS);
+    t.flinchFreeUntil = now + 2 * ms;
+    if (t.mon) t.canMoveAt = now + ms;
+    const w = t.walk;
+    if (!w || w.next >= w.path.length - 1) return;
+    // den angefangenen Schritt zu Ende gehen, dann stehen bleiben
+    w.path = w.path.slice(0, w.next + 1);
+    this.broadcast({ t: 'walk', id: t.id, walk: { from: w.from, path: w.path, msPerCell: w.msPerCell, startedAt: w.startedAt } });
   }
 
   private stopWalk(e: Entity): void {

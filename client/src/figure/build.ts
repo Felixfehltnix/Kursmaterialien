@@ -7,7 +7,7 @@ import type { ItemIcon, ItemShape } from '../../../shared/src/items.js';
 import { type Look, TWO_HANDED, type WeaponKind, defaultLook } from '../../../shared/src/look.js';
 import { type Figure, type Fx, type MatSpec, type Material, type Prim, type Vec3, add, clamp, cross, lerp, norm, ramp, rotY, rotZ, sub } from './render.js';
 
-export type Anim = 'idle' | 'walk' | 'attack' | 'sit';
+export type Anim = 'idle' | 'walk' | 'attack' | 'sit' | 'hurt';
 /** headfull: Kopf samt hinterem Haar in einem Durchgang (eine zusammenhängende Haarfläche). */
 export type Part = 'body' | 'head' | 'hairback' | 'headfull';
 
@@ -110,9 +110,9 @@ const BODY: Record<string, BodyShape> = {
 
 // ---------------------------------------------------------------- Animationen
 
-export const FRAMES: Record<Anim, number> = { idle: 4, walk: 8, attack: 4, sit: 1 };
+export const FRAMES: Record<Anim, number> = { idle: 4, walk: 8, attack: 4, sit: 1, hurt: 1 };
 // Laufen: 8 Bilder je Doppelschritt; bei 210 ms pro Feld ergibt 72 ms je Bild Schritte, die zum Tempo passen
-const FRAME_MS: Record<Exclude<Anim, 'attack'>, number[]> = { idle: [420, 420, 420, 420], walk: Array(8).fill(72), sit: [1000] };
+const FRAME_MS: Record<Exclude<Anim, 'attack'>, number[]> = { idle: [420, 420, 420, 420], walk: Array(8).fill(72), sit: [1000], hurt: [260] };
 
 type Stance = (sx: number) => number[];
 const STANCE: Record<string, Stance> = {
@@ -159,6 +159,7 @@ export const STYLE_OF: Record<WeaponKind, string> = {
   none: 'thrust', dagger: 'thrust', sword: 'slash', club: 'side', mace: 'side', axe: 'side', staff: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
 };
 const CARRY: KeyFrame = { h: [-5, -12, 6], d: n3(0.35, 0.75, 0.55), tw: 0, br: 0, st: 'ready' }; // Zweihänder schräg vor dem Körper
+const HURT_CARRY: KeyFrame = { h: [-2, -4, 7], d: n3(0.75, 0.6, 0.2), tw: 0.18, br: -0.8, st: 'ready' }; // getroffen: Zweihänder quer zur Deckung hochgerissen
 
 /** Bildzeiten einer Animation; beim Schlag abhängig von der Waffe. */
 export function frameTimes(anim: Anim, weapon: WeaponKind): number[] {
@@ -235,6 +236,13 @@ function pose(anim: Anim, f: number, look: Look): Pose {
       const other = [0.25, 0.45, -0.1, -0.45][f];
       P.arm = () => (shield ? [0.25 + 0.15 * f, 0.1, 1.15 + 0.1 * f, 0] : [other, 0.2, other + 0.6, 0.1]);
     }
+  } else if (anim === 'hurt') {
+    // Getroffen: zusammenzucken – in die Knie, ein Fuß weicht zurück, die Arme schützend vor den Kopf
+    P.breath = -0.8;
+    P.tw = 0.18;
+    P.leg = (sx) => (sx === -1 ? [-0.55, 0.12, 0.05, 0.08] : [0.45, 0.14, -0.35, 0.1]);
+    P.arm = (sx) => (sx === 1 ? (shield ? [0.95, 0.3, 2.05, 0.05] : [0.85, 0.35, 2.2, 0.15]) : [0.75, 0.4, 2.3, 0.25]);
+    P.wrel = [0.9, 0.9];
   } else if (anim === 'sit') {
     P.sit = true;
     P.lift = -29;
@@ -243,7 +251,7 @@ function pose(anim: Anim, f: number, look: Look): Pose {
     P.wrel = [0.5, -0.3];
   }
   if (two && !bow && anim !== 'attack') {
-    P.kf = CARRY;
+    P.kf = anim === 'hurt' ? HURT_CARRY : CARRY;
     P.style = { name: '', ms: [], two: true };
   }
   if (look.weapon === 'staff' && anim !== 'attack') P.staffUp = true;

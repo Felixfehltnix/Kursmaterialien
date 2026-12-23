@@ -29,7 +29,7 @@ function cells(rowId: string, names: string[]): HTMLCanvasElement[] {
   });
 }
 const cmp = cells('rowCmp', ['Novice vorn', 'Schwertkämpfer vorn', 'Novice hinten', 'Schwertkämpfer hinten']);
-const idle = cells('rowIdle', VIEWS), walk = cells('rowWalk', VIEWS), atk = cells('rowAtk', VIEWS), sit = cells('rowSit', VIEWS);
+const idle = cells('rowIdle', VIEWS), walk = cells('rowWalk', VIEWS), atk = cells('rowAtk', VIEWS), sit = cells('rowSit', VIEWS), hurt = cells('rowHurt', VIEWS);
 const VARIANTS: Partial<Look>[] = [
   { sex: 'm', build: 'slim', hair: 'spiky' }, { sex: 'm', build: 'strong', hair: 'short', hue: 8 }, { sex: 'm', build: 'slim', hair: 'mane', hue: 210 }, { sex: 'm', build: 'strong', hair: 'parted', hue: 45 },
   { sex: 'f', build: 'slim', hair: 'long' }, { sex: 'f', build: 'strong', hair: 'tail', hue: 0 }, { sex: 'f', build: 'slim', hair: 'twin', hue: 280 }, { sex: 'f', build: 'strong', hair: 'bun', hue: 50 },
@@ -70,6 +70,7 @@ function frame(now: number): void {
   walk.forEach((c, v) => draw(c, sw, 'walk', fw, v));
   atk.forEach((c, v) => draw(c, sw, 'attack', fa, v));
   sit.forEach((c, v) => draw(c, sw, 'sit', 0, v));
+  hurt.forEach((c, v) => draw(c, sw, 'hurt', 0, v));
   all.forEach((c, i) => {
     const v = VARIANTS[i];
     draw(c, { ...look('schwert', v), ...defaultLook(v.sex), ...v, weapon: state.weapon, shield: state.weapon === 'sword' ? 'round' : 'none', outfit: 'schwert' }, 'idle', fi, 1);

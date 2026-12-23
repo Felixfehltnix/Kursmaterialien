@@ -10,6 +10,8 @@ import { buildPilz, pilzKindOf } from './figure/mushrooms.js';
 import { FRAME_H, FRAME_W, POSE_FRAMES, type Pose, type SpriteSheet, type View, dummySheet } from './sprites.js';
 import type { World } from './world.js';
 
+/** So lange zeigt eine Figur nach einem Treffer die Zuck-Pose (ms) */
+const HURT_MS = 260;
 const SPRITE_HEIGHT = 1.75; // Welteinheiten (Puppen)
 /** Spielraum beim Anklicken in Bildpixeln rund um die sichtbare Figur */
 const HIT_TOLERANCE_PX = 3;
@@ -567,8 +569,11 @@ export class EntityView {
       }
     }
     if (anim !== 'attack') {
-      if (moving) anim = 'walk';
+      // Getroffen: kurz zusammenzucken (auch mitten im Schritt, wie im Vorbild)
+      if (this.pose === 'hurt' && elapsed < HURT_MS) anim = 'hurt';
+      else if (moving) anim = 'walk';
       else if (this.pose === 'sit') anim = 'sit';
+      if (this.pose === 'hurt' && elapsed >= HURT_MS) this.pose = 'idle';
     }
     // Die Laufanimation läuft im Verhältnis zum Lauftempo: schneller laufen (Buff) heißt schneller
     // treten, verlangsamt (z. B. angespuckt) langsamer. Die Uhr läuft weiter, damit nichts springt.

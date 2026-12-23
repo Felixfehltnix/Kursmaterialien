@@ -29,6 +29,8 @@ export interface MonsterDef {
   behaviour: Behaviour;
   /** Artgenossen in der Nähe helfen, wenn einer angegriffen wird */
   assist?: boolean;
+  /** Trefferzeit beim Zurückzucken in ms (Standard 480) */
+  dMotion?: number;
   /** Ganze Gruppe hilft (z. B. alle Käfer, egal welche Art), bis zu dieser Entfernung in Feldern */
   assistGroup?: { group: string; range: number };
   /** Wie weit ein Gegner von zu Hause weg verfolgt, bevor er umkehrt (Zellen) */

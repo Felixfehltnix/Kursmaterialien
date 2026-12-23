@@ -312,3 +312,16 @@ Leuchtpilz-Anhänger, Wurzelstiefel, Myzelkrone) ist im Katalog; die Pilzkerne k
 - Auch Bosse erscheinen irgendwo auf der Karte (mindestens 15 Felder vom Startpunkt) und ziehen
   umher – man muss sie suchen, statt am immer gleichen Ort zu warten.
 - Festsitzende Gegner (Kokons) erscheinen ebenfalls irgendwo, bleiben dann aber an ihrem Platz.
+
+## Zurückzucken
+
+Wie im klassischen Vorbild (heutige offizielle Fassung): Jeder Treffer mit Schaden hält eine laufende Figur
+oder einen laufenden Gegner am nächsten Feld an. Gift- und Blutungsschaden zählen nicht.
+
+- **Figuren** können sofort wieder loslaufen; wer aber unter Dauerbeschuss steht, kommt kaum vorwärts.
+- **Gegner** warten ihre Trefferzeit ab (`dMotion`, Standard 480 ms), bevor sie weiterlaufen. Schnelle Angriffe bremsen also Verfolger.
+- **Trefferzeit einer Figur:** 800 − 4 × AGI ms, mindestens 400 ms.
+- **Schutz:** Nach einem Anhalten hält für die doppelte Trefferzeit kein weiterer Treffer an, damit niemand festklebt.
+- **Ausnahmen:** Bosse und Festsitzende (Kokons) zucken nicht.
+- **Im Bild:** Figuren zeigen 260 ms lang eine Zuck-Pose (in die Knie, Arme bzw. Waffe zur Deckung hoch).
+- **Standhaft** (Schwertkämpfer, geplant) hebt das Anhalten für bis zu 7 Treffer auf.
