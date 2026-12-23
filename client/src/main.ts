@@ -267,6 +267,7 @@ function handle(msg: ServerMessage): void {
       setTimeout(() => {
         t.updateHp(msg.hp, msg.maxHp);
         if (!msg.miss) t.hurt(performance.now());
+        if (!msg.miss && msg.skill === 'wuchtschlag') effects?.smash(t.pos.x, t.pos.y, performance.now(), t.midHeight());
         sound.hit(entities.get(msg.src), t, msg.miss, msg.crit, msg.skill);
         const p = project(t.headPosition(camUp));
         const text = msg.miss ? 'Miss' : String(msg.damage);

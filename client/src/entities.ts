@@ -621,6 +621,11 @@ export class EntityView {
    * Punkt über dem Kopf für Namen und Schadenszahlen. Sprites stehen zur Kamera gedreht,
    * daher wird entlang der Bild-Senkrechten der Kamera gemessen.
    */
+  /** Höhe der Körpermitte über dem Boden (für Treffer-Effekte). */
+  midHeight(): number {
+    return this.monster ? monsterHeightPx(this.monster) * FIGURE_SCALE * 0.5 : this.figCanvas ? 0.9 : SPRITE_HEIGHT * 0.5;
+  }
+
   headPosition(cameraUp: THREE.Vector3): THREE.Vector3 {
     const up = this.monster ? monsterHeightPx(this.monster) * FIGURE_SCALE + 0.12 : this.figCanvas ? (this.state.dead ? 0.6 : 1.84) : SPRITE_HEIGHT * 0.92;
     return this.sprite.position.clone().addScaledVector(cameraUp, up);

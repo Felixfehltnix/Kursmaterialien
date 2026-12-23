@@ -394,12 +394,11 @@ export class Effects {
         mat.opacity = k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55;
       },
     });
-    this.ring(x, y, ms * 0.6, now, 0xff8a3a, 1.6);
     this.particles(x, y, ms, now, { n: 32, color: 0xffb04a, size: 0.11, rise: 1.3, spread: 1.4, base: 0.15, additive: true });
     this.particles(x, y, ms, now, { n: 12, color: 0xff5a2a, size: 0.15, rise: 0.8, spread: 1, base: 0.1, additive: true });
   }
 
-  /** Herausfordern: ein rotes Zornzeichen springt über dem Gegner auf und wippt; ein roter Ring am Boden. */
+  /** Herausfordern: ein rotes Zornzeichen springt über dem Gegner auf und wippt. */
   provoke(x: number, y: number, ms: number, now: number, height = 1.4): void {
     this.angerTex ??= angerTexture();
     const mat = new THREE.SpriteMaterial({ map: this.angerTex, transparent: true, depthTest: false });
@@ -421,7 +420,6 @@ export class Effects {
         mat.opacity = k > 0.8 ? (1 - k) / 0.2 : 1;
       },
     });
-    this.ring(x, y, ms * 0.5, now, 0xff3b30, 1.1);
   }
 
   /** Standhaft: ein stählern-goldener Schein legt sich um die Figur, Funken steigen auf. */
@@ -444,13 +442,12 @@ export class Effects {
         mat.opacity = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
       },
     });
-    this.ring(x, y, ms * 0.7, now, 0xffc04a, 1.3);
     this.particles(x, y, ms, now, { n: 28, color: 0xfff0b0, size: 0.1, rise: 2, spread: 0.7, base: 0.1, additive: true });
   }
 
   /**
    * Wuchtschlag: ein greller Hiebbogen fegt schräg über das Ziel, ein Aufprallstern blitzt auf,
-   * eine Druckwelle läuft über den Boden und Erdbrocken spritzen.
+   * und Erdbrocken spritzen.
    */
   smash(x: number, y: number, now: number, height = 0.7): void {
     const h = this.world.heightAt(x, y);
@@ -491,8 +488,7 @@ export class Effects {
         stm.opacity = k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5;
       },
     });
-    // Druckwelle und Brocken
-    this.ring(x, y, 380, now, 0xffd890, 1.3);
+    // Brocken und Funken
     this.particles(x, y, 520, now, { n: 14, color: 0x8a6a48, size: 0.1, rise: 0.5, spread: 0.9, base: 0.05 });
     this.particles(x, y, 380, now, { n: 16, color: 0xfff0b0, size: 0.08, rise: 0.9, spread: 0.7, base: height * 0.8, additive: true });
   }
