@@ -105,8 +105,8 @@ export const SKILLS: Record<string, SkillDef> = {
   flammenstoss: {
     id: 'flammenstoss', kind: 'area', job: 'Schwertkämpfer', name: 'Flammenstoß', icon: '🔥',
     description: 'Ein Feuerstoß aus der Klinge trifft alle Gegner direkt um dich (3×3 Felder) und stößt sie ein Feld zurück.',
-    effect: (lv) => `${pct(1 + 0.2 * lv)} Schaden, +${10 * lv} % Treffer, 15 SP`,
-    sp: 15, multiplier: (lv) => 1 + 0.2 * lv, hitBonus: (lv) => 10 * lv, knockback: 1,
+    effect: (lv) => `${pct(1 + 0.1 * lv)} Schaden, +${10 * lv} % Treffer, 20 SP`,
+    sp: 20, multiplier: (lv) => 1 + 0.1 * lv, hitBonus: (lv) => 10 * lv, knockback: 1,
     range: 1, afterDelay: 2000, maxLevel: 10, jobLevel: 1, requires: { wuchtschlag: 5 },
   },
   standhaft: {

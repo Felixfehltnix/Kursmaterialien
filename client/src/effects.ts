@@ -124,12 +124,65 @@ function flameTexture(): THREE.Texture {
   return tex;
 }
 
+/** Hiebbogen: eine helle Sichel, innen weiß, zum Rand gelb-orange; läuft an den Spitzen spitz aus. */
+function slashTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const dx = x - 32, dy = y - 40;
+      const r = Math.hypot(dx, dy), a = Math.atan2(dy, dx); // Bogen oben: a um -π/2
+      const span = 1 - Math.abs(a + Math.PI / 2) / 1.35; // 1 Mitte, 0 Spitzen
+      if (span <= 0) continue;
+      const thick = 7 * span ** 0.8;
+      const d = Math.abs(r - 26 + (1 - span) * 3);
+      if (d > thick) continue;
+      const k = d / thick;
+      const core = k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65;
+      const col = k < 0.3 ? [255, 255, 245] : k < 0.65 ? [255, 226, 130] : [255, 150, 60];
+      g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(core * (0.4 + 0.6 * span)).toFixed(3)})`;
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Aufprallstern: acht Zacken, weiße Mitte, gelber Rand. */
+function starTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 32;
+  const g = c.getContext('2d')!;
+  for (let y = 0; y < 32; y++) {
+    for (let x = 0; x < 32; x++) {
+      const dx = (x - 15.5) / 15.5, dy = (y - 15.5) / 15.5, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      const spike = 0.32 + 0.68 * Math.abs(Math.cos(a * 4)) ** 6 + 0.25 * Math.abs(Math.cos(a * 4 + Math.PI / 4)) ** 10;
+      if (d > spike) continue;
+      const k = d / spike;
+      g.fillStyle = k < 0.4 ? '#ffffff' : k < 0.75 ? '#fff1a8' : '#ffb347';
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
 export class Effects {
   private readonly list: Effect[] = [];
   private silkTex: THREE.Texture | null = null;
   private healTex: THREE.Texture | null = null;
   private angerTex: THREE.Texture | null = null;
   private flameTex: THREE.Texture | null = null;
+  private slashTex: THREE.Texture | null = null;
+  private starTex: THREE.Texture | null = null;
 
   constructor(
     private readonly world: World,
@@ -393,6 +446,55 @@ export class Effects {
     });
     this.ring(x, y, ms * 0.7, now, 0xffc04a, 1.3);
     this.particles(x, y, ms, now, { n: 28, color: 0xfff0b0, size: 0.1, rise: 2, spread: 0.7, base: 0.1, additive: true });
+  }
+
+  /**
+   * Wuchtschlag: ein greller Hiebbogen fegt schräg über das Ziel, ein Aufprallstern blitzt auf,
+   * eine Druckwelle läuft über den Boden und Erdbrocken spritzen.
+   */
+  smash(x: number, y: number, now: number, height = 0.7): void {
+    const h = this.world.heightAt(x, y);
+    this.slashTex ??= slashTexture();
+    this.starTex ??= starTexture();
+    const ms = 420;
+    // Hiebbogen: schräg von oben, dreht beim Durchziehen ein Stück weiter
+    const sm = new THREE.SpriteMaterial({ map: this.slashTex, transparent: true, depthTest: false, blending: THREE.AdditiveBlending });
+    const slash = new THREE.Sprite(sm);
+    slash.renderOrder = 11;
+    slash.position.set(x, h + height, y);
+    this.scene.add(slash);
+    this.list.push({
+      obj: slash,
+      until: now + ms * 0.7,
+      ms: ms * 0.7,
+      update: (_t, k) => {
+        const s = 1.1 + 0.9 * Math.min(1, k * 3);
+        slash.scale.set(s, s, 1);
+        sm.rotation = 0.9 - 1.5 * (1 - (1 - k) ** 3);
+        sm.opacity = k < 0.25 ? 1 : 1 - (k - 0.25) / 0.75;
+      },
+    });
+    // Aufprallstern
+    const stm = new THREE.SpriteMaterial({ map: this.starTex, transparent: true, depthTest: false });
+    const star = new THREE.Sprite(stm);
+    star.renderOrder = 12;
+    star.position.set(x, h + height * 0.9, y);
+    this.scene.add(star);
+    this.list.push({
+      obj: star,
+      until: now + 260,
+      ms: 260,
+      update: (_t, k) => {
+        const s = k < 0.2 ? 0.3 + (k / 0.2) * 0.75 : 1.05 - (k - 0.2) * 0.5;
+        star.scale.set(s, s, 1);
+        stm.rotation = k * 0.5;
+        stm.opacity = k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5;
+      },
+    });
+    // Druckwelle und Brocken
+    this.ring(x, y, 380, now, 0xffd890, 1.3);
+    this.particles(x, y, 520, now, { n: 14, color: 0x8a6a48, size: 0.1, rise: 0.5, spread: 0.9, base: 0.05 });
+    this.particles(x, y, 380, now, { n: 16, color: 0xfff0b0, size: 0.08, rise: 0.9, spread: 0.7, base: height * 0.8, additive: true });
   }
 
   update(now: number): void {

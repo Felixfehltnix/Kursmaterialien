@@ -82,6 +82,19 @@ resize();
 
 let heroPoseUntil = 0;
 const ACTIONS: Record<string, () => void> = {
+  wuchtschlag: () => {
+    // voller Schwung: ausholen, durchziehen; der Treffer kommt beim Durchziehen
+    const steps: [number, number][] = [[0, 0], [1, 90], [2, 170], [3, 260]];
+    for (const [f, at] of steps) setTimeout(() => setHero('attack', f), at);
+    heroPoseUntil = performance.now() + 1e9;
+    setTimeout(() => {
+      const t = performance.now();
+      const m = mobs[1];
+      fx.smash(m.pos.x, m.pos.y, t, 0.45);
+      m.push = { from: m.home.clone(), to: m.home.clone().add(new THREE.Vector2(0.15, 0)), at: t };
+    }, 170);
+    setTimeout(() => (heroPoseUntil = 1), 480);
+  },
   flammenstoss: () => {
     const now = performance.now();
     setHero('attack', 2);
@@ -111,7 +124,7 @@ const ACTIONS: Record<string, () => void> = {
     heroPoseUntil = performance.now() + 260;
   },
 };
-const LABEL: Record<string, string> = { flammenstoss: '🔥 Flammenstoß', herausfordern: '💢 Herausfordern', standhaft: '🛡️ Standhaft', zurueckzucken: 'Zurückzucken' };
+const LABEL: Record<string, string> = { wuchtschlag: '💥 Wuchtschlag', flammenstoss: '🔥 Flammenstoß', herausfordern: '💢 Herausfordern', standhaft: '🛡️ Standhaft', zurueckzucken: 'Zurückzucken' };
 const buttons = document.getElementById('buttons')!;
 for (const id of Object.keys(ACTIONS)) {
   const b = document.createElement('button');
@@ -126,7 +139,7 @@ autoBtn.addEventListener('click', () => {
   auto = !auto;
   autoBtn.setAttribute('aria-pressed', String(auto));
 });
-const ORDER = ['herausfordern', 'standhaft', 'flammenstoss', 'zurueckzucken'];
+const ORDER = ['wuchtschlag', 'herausfordern', 'wuchtschlag', 'standhaft', 'flammenstoss', 'zurueckzucken'];
 let step = 0;
 setInterval(() => {
   if (!auto) return;

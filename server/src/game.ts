@@ -129,6 +129,11 @@ interface PlayerData {
   derived: Derived;
   target: number | null;
   pendingSkill: string | null;
+  /**
+   * Ab wann ein Angriffsschlag (Wuchtschlag) wieder geht. Wie im Vorbild schon nach einer halben
+   * Angriffspause: die Fertigkeit passt zwischen zwei normale Schläge.
+   */
+  skillReadyAt: number;
   /** Taschen und angelegte Ausrüstung */
   inventory: InvItem[];
   equipment: Partial<Record<EquipSlot, InvItem>>;
@@ -461,6 +466,7 @@ export class Game {
       derived: derive({ baseLevel: 1, stats, weaponAtk: 12, armorDef: 1 }),
       target: null,
       pendingSkill: null,
+      skillReadyAt: 0,
       inventory: [],
       equipment: {},
       nextUid: 1,
@@ -721,7 +727,8 @@ export class Game {
     const range = p.pendingSkill ? SKILLS[p.pendingSkill].range : 1;
     if (cheb(e.x, e.y, t.x, t.y) <= range) {
       if (e.walk) this.stopWalk(e);
-      if (now < p.nextActionAt) return;
+      const ready = p.pendingSkill && SKILLS[p.pendingSkill].kind === 'attack' ? Math.max(p.skillReadyAt, p.nextActionAt - p.derived.attackDelay / 2) : p.nextActionAt;
+      if (now < ready) return;
       this.strike(e, p, t, now);
       return;
     }
@@ -766,7 +773,10 @@ export class Game {
     if (skill) {
       p.sp -= this.spCost(p, skill);
       p.pendingSkill = null;
-      p.nextActionAt = now + Math.max(skill.afterDelay, p.derived.attackDelay);
+      // der nächste normale Schlag bleibt im Takt, kommt aber frühestens nach einer halben Pause
+      const half = p.derived.attackDelay / 2;
+      p.skillReadyAt = now + Math.max(skill.afterDelay, half);
+      p.nextActionAt = Math.max(p.nextActionAt, now + half);
       this.sendSelf(e);
     } else {
       p.nextActionAt = now + p.derived.attackDelay;

@@ -74,6 +74,29 @@ describe('Fertigkeiten des Schwertkämpfers', () => {
     expect(self().sp).toBeLessThanOrEqual(sp0 - 15 + 5);
   });
 
+  it('Wuchtschlag passt zwischen zwei normale Schläge (nach einer halben Angriffspause)', () => {
+    const { game, g, id, me, self, learn, run, inbox, clock } = setup([{ id: 'glibber', count: 1 }]);
+    learn('wuchtschlag', 1);
+    const mob = [...g.entities.values()].find((e) => e.mon)!;
+    run(2000);
+    beside(game, me, [mob]);
+    mob.hp = mob.maxHp = 100000;
+    const delay = self().derived.attackDelay;
+    game.handle(id, { t: 'attack', target: mob.id });
+    run(50);
+    const firstAt = clock.t;
+    expect(inbox.filter((m) => m.t === 'hit' && m.src === id).length).toBe(1);
+    game.handle(id, { t: 'skill', skill: 'wuchtschlag', target: mob.id });
+    const before = inbox.length;
+    let skillAt = 0;
+    for (let i = 0; i < 100 && !skillAt; i++) {
+      run(50);
+      if (inbox.slice(before).some((m) => m.t === 'hit' && m.skill === 'wuchtschlag')) skillAt = clock.t;
+    }
+    expect(skillAt - firstAt).toBeGreaterThanOrEqual(delay / 2 - 50);
+    expect(skillAt - firstAt).toBeLessThan(delay);
+  });
+
   it('Herausfordern: Gegner nimmt die Figur ins Visier und verteidigt sich schlechter; Bosse nicht', () => {
     const { game, g, id, me, learn, run, inbox } = setup([{ id: 'glibber', count: 1 }, { id: 'urglibber', count: 1 }], () => 0.01);
     learn('herausfordern', 10);
