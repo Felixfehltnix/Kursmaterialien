@@ -444,7 +444,8 @@ export const HOLZ_MONSTERS: Record<string, MonsterDef> = Object.fromEntries(
     {
       ms: kd.boss ? slower(HOLZ_MS, 1.6) : id === 'rindenwicht' || id === 'moosknorz' ? slower(HOLZ_MS, 1.3) : HOLZ_MS,
       build: (a: MonsterAnim, f: number) => kd.build(POSES[a][Math.min(f, POSES[a].length - 1)]),
-      shadow: kd.shadow,
+      // `kd.shadow` ist in Bildpixeln (für den Laubhaufen); der Bodenschatten will ein Maß wie bei Käfern und Pilzen
+      shadow: kd.shadow * 0.24,
       size: kd.boss ? HOLZ_BOSS_SIZE : undefined,
     },
   ]),

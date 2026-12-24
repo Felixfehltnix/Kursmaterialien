@@ -55,7 +55,6 @@ export function createCharacter(previous: Character | null, cancellable = false,
             <div class="create-row top"><span>Frisur</span><div class="hair-grid"></div></div>
           </div>
         </div>
-        <p class="create-note muted">Die Kleidung hängt an der Klasse: Am Anfang trägt jede Figur das Novice-Gewand.</p>
         <div class="create-foot"><span class="create-error" aria-live="polite"></span>${cancellable ? '<button type="button" id="create-back">Zurück</button>' : ''}<button type="button" class="primary" id="create-go">${goLabel}</button></div>
       </div>`;
     document.body.append(root);

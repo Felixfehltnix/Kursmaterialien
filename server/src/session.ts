@@ -63,7 +63,7 @@ export class Session {
   async handle(msg: ClientMessage): Promise<void> {
     const { realm, store } = this.s;
     if (this.ticket !== null) {
-      this.ticket.game.handle(this.ticket.id, msg);
+      realm.handle(this.ticket, msg);
       return;
     }
     if (!this.s.requireLogin) {

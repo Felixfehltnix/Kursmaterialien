@@ -8,6 +8,24 @@ import type { Derived, StatKey, Stats } from './stats.js';
 
 export type EntityKind = 'player' | 'dummy' | 'monster' | 'npc';
 
+/** Mitglied einer Gruppe, wie es die Gruppenanzeige zeigt. */
+export interface PartyMember {
+  name: string;
+  /** Kennung der Karte, auf der die Figur gerade ist */
+  map: string;
+  /** Anzeigename dieser Karte */
+  mapName: string;
+  /** Kennung der Figur auf ihrer Karte (gilt nur, wenn sie auf derselben Karte ist wie man selbst) */
+  id: number;
+  hp: number;
+  maxHp: number;
+  level: number;
+  job: string;
+  dead: boolean;
+  leader: boolean;
+  you: boolean;
+}
+
 export interface EntityState {
   id: number;
   kind: EntityKind;
@@ -120,6 +138,10 @@ export type ServerMessage =
   | { t: 'groundRemove'; id: number }
   | { t: 'self'; self: SelfState }
   | { t: 'info'; text: string }
+  /** Einladung in eine Gruppe: annehmen oder ablehnen mit `partyAnswer` */
+  | { t: 'partyAsk'; from: string }
+  /** Eigene Gruppe (null: in keiner Gruppe) */
+  | { t: 'party'; members: PartyMember[] | null }
   /** Ladenfenster öffnen: die Figur steht jetzt bei der Händlerin */
   | { t: 'shop'; shop: string; npc: number }
   /** Gespräch mit einer Figur der Welt: Text und Antworten (leere Liste: nur Schließen) */
@@ -176,6 +198,10 @@ export type ClientMessage =
   | { t: 'respawn' }
   | { t: 'face'; dir: number }
   | { t: 'stat'; stat: StatKey }
+  /** Mitspielerin (auf derselben Karte) in die eigene Gruppe einladen */
+  | { t: 'partyInvite'; target: number }
+  | { t: 'partyAnswer'; accept: boolean }
+  | { t: 'partyLeave' }
   /** Entwickler-Optionen (nur wenn der Server sie erlaubt): Klasse und Stufen direkt setzen */
   | { t: 'dev'; job?: string; baseLevel?: number; jobLevel?: number; points?: boolean; map?: string; x?: number; y?: number };
 

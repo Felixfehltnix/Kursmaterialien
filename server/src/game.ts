@@ -398,6 +398,19 @@ export class Game {
     }
   }
 
+  /**
+   * Gruppe: Kennungen der Gruppenmitglieder auf dieser Karte (samt der Figur selbst), oder null.
+   * Setzt die Welt, die die Gruppen über alle Karten verwaltet.
+   */
+  partyMates: ((id: number) => number[] | null) | null = null;
+
+  /** Kurzangaben zu einer Spielfigur (für Gruppen) */
+  playerInfo(id: number): { name: string; conn: Connection; hp: number; maxHp: number; level: number; job: string; dead: boolean } | null {
+    const e = this.entities.get(id);
+    if (!e?.player) return null;
+    return { name: e.name, conn: e.player.conn, hp: e.hp, maxHp: e.maxHp, level: e.player.baseLevel, job: e.player.job, dead: e.dead };
+  }
+
   /** Spieler, die gerade einen Kartenausgang betreten haben (holt die Welt nach jedem Takt ab) */
   readonly transfers: { id: number; exit: MapExit }[] = [];
 
@@ -1964,10 +1977,21 @@ export class Game {
     m.speed = undefined;
     m.removeAt = now + MONSTER_CORPSE_MS;
     const total = [...m.damage.values()].reduce((a, b) => a + b, 0) || 1;
+    // Gruppen: Der Schadensanteil aller Mitglieder kommt in einen Topf und wird gleichmäßig auf alle
+    // lebenden Mitglieder auf dieser Karte verteilt – auch auf die, die gerade nicht mitgekämpft haben
+    const pots = new Map<string, { share: number; ids: number[] }>();
     for (const [pid, dmg] of m.damage) {
-      const pe = this.entities.get(pid);
-      if (pe?.player && !pe.dead) {
-        const share = dmg / total;
+      const mates = this.partyMates?.(pid) ?? null;
+      const ids = mates && mates.length > 1 ? mates : [pid];
+      const key = [...ids].sort((a, b) => a - b).join(',');
+      const pot = pots.get(key) ?? { share: 0, ids };
+      pot.share += dmg / total;
+      pots.set(key, pot);
+    }
+    for (const pot of pots.values()) {
+      const alive = pot.ids.map((id) => this.entities.get(id)).filter((pe): pe is Entity => !!pe?.player && !pe.dead);
+      for (const pe of alive) {
+        const share = pot.share / alive.length;
         this.gainExp(pe, Math.max(1, Math.round(m.def.exp.base * share)), Math.max(1, Math.round(m.def.exp.job * share)));
       }
     }

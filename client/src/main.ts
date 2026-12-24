@@ -16,8 +16,10 @@ import { LocalNet } from './localnet.js';
 import { Net } from './net.js';
 import { ShopWindow } from './shop.js';
 import { DialogWindow } from './dialog.js';
+import { PartyUi } from './party.js';
+import { ExitMarkers } from './exits.js';
 import { DevWindow } from './devtools.js';
-import { DRAG, OptionsWindow, SkillBook, Skillbar } from './skillbar.js';
+import { DRAG, OptionsWindow, SkillBook, Skillbar, initHelp } from './skillbar.js';
 import { World } from './world.js';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -89,11 +91,18 @@ const shop = new ShopWindow({
   craft: (index) => net.send({ t: 'craft', index }),
 });
 const dialog = new DialogWindow((npc, option) => net.send({ t: 'answer', npc, option }));
+const exitMarkers = new ExitMarkers(scene);
+const party = new PartyUi({
+  invite: (target) => net.send({ t: 'partyInvite', target }),
+  answer: (accept) => net.send({ t: 'partyAnswer', accept }),
+  leave: () => net.send({ t: 'partyLeave' }),
+});
 const skillbook = new SkillBook((id) => useSkill(id), (id) => net.send({ t: 'learnSkill', skill: id }));
 // Hintergrundmusik (startet mit der ersten Eingabe)
 const music = new Music();
 const sound = new GameSound();
 const options = new OptionsWindow(skillbar, music, sound);
+initHelp(() => hud.info('Tastenhilfe ausgeblendet – in den Optionen (O) kannst du sie wieder einblenden.'));
 const dev = new DevWindow((m) => net.send({ t: 'dev', ...m }));
 const inventory = new InventoryWindow({
   equip: (uid) => net.send({ t: 'equip', uid }),
@@ -238,6 +247,7 @@ function handle(msg: ServerMessage): void {
       const changed = !world || world.map.id !== msg.mapId;
       if (!world) world = new World(generateMap(msg.mapId, msg.seed), scene);
       else if (changed) world.setMap(generateMap(msg.mapId, msg.seed));
+      if (changed) exitMarkers.setMap(world.map);
       if (changed) sound.setMap(world.map);
       target = null;
       myId = msg.you;
@@ -380,6 +390,12 @@ function handle(msg: ServerMessage): void {
     case 'dialog':
       dialog.show(msg.npc, msg.name, msg.role, msg.text, msg.options);
       return;
+    case 'partyAsk':
+      party.ask(msg.from);
+      return;
+    case 'party':
+      party.set(msg.members, world?.map.id ?? null);
+      return;
   }
 }
 
@@ -427,6 +443,8 @@ function pick(clientX: number, clientY: number): { entity: EntityView | null; ce
 
 let dragging = false;
 let lastX = 0;
+/** Wo die rechte Maustaste gedrückt wurde (zum Unterscheiden: Klick oder Kamera drehen) */
+let rightDown: { x: number; y: number } | null = null;
 // Linke Maustaste gedrückt halten: Die Figur folgt laufend dem Mauszeiger
 const hold = { active: false, x: 0, y: 0, cell: '', sentAt: 0 };
 const HOLD_RESEND_MS = 160;
@@ -465,6 +483,7 @@ canvas.addEventListener('pointerdown', (e) => {
       camReset = { at: now, yaw, pitch: cam.pitch, dist: cam.dist };
       lastRight = { at: -1e9, x: 0, y: 0 };
     } else lastRight = { at: now, x: e.clientX, y: e.clientY };
+    rightDown = { x: e.clientX, y: e.clientY };
     dragging = true;
     lastX = e.clientX;
     canvas.setPointerCapture(e.pointerId);
@@ -502,6 +521,16 @@ canvas.addEventListener('pointerdown', (e) => {
     net.send({ t: 'face', dir: directionToward(me.state.x, me.state.y, cell[0], cell[1]) });
     return;
   }
+  // Tür, Torbogen oder Wand neben einem Eingang angeklickt: hineingehen
+  const exit = exitMarkers.pick(raycaster.ray, cell);
+  const me2 = entities.get(myId);
+  const into = exit && me2 ? exitMarkers.cellOf(exit, me2.state.x, me2.state.y) : null;
+  if (into) {
+    target = null;
+    net.send({ t: 'move', x: into[0], y: into[1] });
+    showMarker(into);
+    return;
+  }
   if (cell) {
     target = null;
     net.send({ t: 'move', x: cell[0], y: cell[1] });
@@ -521,13 +550,21 @@ canvas.addEventListener('pointermove', (e) => {
     lastX = e.clientX;
     return;
   }
-  const { entity, item } = pick(e.clientX, e.clientY);
-  document.body.classList.toggle('over-target', entity !== null || item !== null);
+  const { entity, item, cell } = pick(e.clientX, e.clientY);
+  document.body.classList.toggle('over-target', entity !== null || item !== null || exitMarkers.pick(raycaster.ray, cell) !== null);
   hovered = entity?.id ?? null;
   hoveredItem = entity ? null : item;
 });
 canvas.addEventListener('pointerup', (e) => {
-  if (e.button === 2) dragging = false;
+  if (e.button === 2) {
+    dragging = false;
+    // Rechtsklick ohne Ziehen auf eine andere Spielfigur: Menü (z. B. in die Gruppe einladen)
+    if (rightDown && Math.hypot(e.clientX - rightDown.x, e.clientY - rightDown.y) < 6) {
+      const { entity } = pick(e.clientX, e.clientY);
+      if (entity && entity.state.kind === 'player' && entity.id !== myId) party.menu(e.clientX, e.clientY, entity.state.name, entity.id);
+    }
+    rightDown = null;
+  }
   if (e.button === 0) hold.active = false;
 });
 canvas.addEventListener('lostpointercapture', () => {
@@ -718,6 +755,7 @@ function frame(now: number): void {
   followPointer(now);
   camUp.setFromMatrixColumn(camera.matrixWorld, 1);
   world?.update(now);
+  exitMarkers.update(now);
   ground?.update(now);
   effects?.update(now);
   const hoverPos = hoveredItem !== null ? ground?.positionOf(hoveredItem) : null;
@@ -768,5 +806,5 @@ net.connect();
 
 // Nur im Entwicklungsmodus: Zugriff für automatische Tests und die Browser-Konsole
 if (import.meta.env.DEV) {
-  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, music, useSkill, get myId() { return myId; }, renderer, scene, THREE, sound, get effects() { return effects; } };
+  (window as unknown as { swift: unknown }).swift = { net, entities, get ground() { return ground; }, cam, camera, hud, music, useSkill, get myId() { return myId; }, exitMarkers, renderer, scene, THREE, sound, get effects() { return effects; } };
 }

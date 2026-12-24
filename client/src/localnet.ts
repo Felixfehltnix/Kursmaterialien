@@ -52,6 +52,6 @@ export class LocalNet {
       if (msg.t === 'join') this.ticket = realm.join({ send: deliver }, { name: msg.name, look: msg.look });
       return;
     }
-    this.ticket.game.handle(this.ticket.id, JSON.parse(JSON.stringify(msg)) as ClientMessage);
+    realm.handle(this.ticket, JSON.parse(JSON.stringify(msg)) as ClientMessage);
   }
 }

@@ -406,5 +406,34 @@ export class OptionsWindow {
       });
       body.append(h, row);
     }
+    // Hilfe oben rechts ein- und ausblenden
+    const h = document.createElement('h4');
+    h.textContent = 'Anzeige';
+    const row = document.createElement('div');
+    row.className = 'opt-row';
+    row.innerHTML = '<label class="opt-mute"><input type="checkbox"> Tastenhilfe oben rechts zeigen</label>';
+    const cb = row.querySelector<HTMLInputElement>('input')!;
+    cb.checked = helpShown();
+    cb.addEventListener('change', () => setHelpShown(cb.checked));
+    body.append(h, row);
   }
+}
+
+const HELP_KEY = 'swift-tuttle:hilfe';
+/** Wird die Tastenhilfe oben rechts gezeigt? (gemerkt im Browser) */
+export function helpShown(): boolean {
+  return localStorage.getItem(HELP_KEY) !== 'aus';
+}
+export function setHelpShown(on: boolean): void {
+  localStorage.setItem(HELP_KEY, on ? 'an' : 'aus');
+  const el = document.querySelector<HTMLElement>('#help');
+  if (el) el.hidden = !on;
+}
+/** Hilfe nach dem gemerkten Stand ein- oder ausblenden, Schließen-Knopf anschließen */
+export function initHelp(onClose: () => void = () => {}): void {
+  setHelpShown(helpShown());
+  document.querySelector('#help .help-close')?.addEventListener('click', () => {
+    setHelpShown(false);
+    onClose();
+  });
 }

@@ -163,7 +163,6 @@ body.over-target #game { cursor: pointer; }
 #create button.hair-cell { display: flex; flex-direction: column; align-items: center; padding: 4px; min-height: 0; background: #e8dcbd; }
 #create button.hair-cell canvas { width: 64px; height: 46px; image-rendering: pixelated; }
 .hair-cell span { font-size: 11px; }
-.create-note { margin: 0; }
 .create-foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
 .create-error { color: var(--hp); font-weight: 600; }
 #create button.primary { background: var(--wood); color: #fff8ea; border-color: var(--wood); font-weight: 700; min-height: 38px; padding: 0 18px; }
@@ -383,3 +382,25 @@ canvas.coin { width: 16px; height: 16px; image-rendering: pixelated; }
 #dialog-window .dialog-text { line-height: 1.45; }
 #dialog-window .dialog-options { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
 #dialog-window .dialog-options button { text-align: left; }
+
+/* Gruppen */
+#ctx-menu { z-index: 60; min-width: 160px; display: flex; flex-direction: column; gap: 4px; padding: 6px; }
+#ctx-menu .ctx-head { font-weight: 700; color: var(--wood); padding: 0 4px 2px; border-bottom: 1px solid var(--line); }
+#ctx-menu button { font: inherit; text-align: left; padding: 4px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; }
+#ctx-menu button:hover, #ctx-menu button:focus-visible { background: #efe4c9; outline: none; }
+#party-ask { top: 22%; left: 50%; transform: translateX(-50%); z-index: 55; max-width: 340px; }
+#party-ask p { margin: 0 0 8px; }
+#party-window { left: 12px; width: 220px; display: flex; flex-direction: column; gap: 6px; }
+#party-window .win-head { font-weight: 700; }
+#party-window > button { font: inherit; font-size: 12px; min-height: 24px; border: 1px solid var(--line); border-radius: 6px; background: #efe4c9; color: var(--ink); cursor: pointer; }
+.party-member { display: flex; flex-direction: column; gap: 2px; }
+.party-member.you b { color: var(--wood); }
+.party-member.dead { opacity: 0.6; }
+.party-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.party-top b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar.small { height: 11px; }
+.bar.small .text { font-size: 9px; line-height: 11px; }
+
+#help { padding-right: 24px; }
+#help .help-close { position: absolute; top: 2px; right: 4px; border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 2px 4px; }
+#help .help-close:hover { color: var(--ink); }
