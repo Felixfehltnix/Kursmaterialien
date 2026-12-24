@@ -35,14 +35,14 @@
           ]
         }
       ],
-      "artifactName": "Swift-Tuttle-${version}-${arch}.${ext}"
+      "artifactName": "Swift-Tuttle-Windows.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
       "shortcutName": "Swift-Tuttle",
-      "artifactName": "Swift-Tuttle-Setup-${version}.${ext}"
+      "artifactName": "Swift-Tuttle-Setup.${ext}"
     }
   },
   "devDependencies": {

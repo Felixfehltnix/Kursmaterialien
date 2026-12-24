@@ -89,8 +89,11 @@ npm run build:win         # Windows: Setup.exe und ZIP nach dist/desktop
 ```
 
 Der Installer lässt sich nur auf Windows bauen (unter Linux bräuchte er Wine). Das erledigt der
-Workflow „Desktop (Windows)“ bei jeder Änderung in `desktop/` oder per Hand unter „Actions“; die Dateien
-liegen dann im Lauf unter „Artifacts“. Tasten: F11 Vollbild, Strg+R neu laden.
+Workflow „Desktop (Windows)“ bei jeder Änderung in `desktop/` oder per Hand unter „Actions“ und legt
+die Dateien öffentlich ins Release (feste Links, ohne GitHub-Konto):
+
+- https://github.com/Felixfehltnix/Kursmaterialien/releases/latest/download/Swift-Tuttle-Setup.exe
+- https://github.com/Felixfehltnix/Kursmaterialien/releases/latest/download/Swift-Tuttle-Windows.zip Tasten: F11 Vollbild, Strg+R neu laden.
 
 ## Aufbau
 
