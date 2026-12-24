@@ -11,35 +11,35 @@ import { ICON, METERS_PER_PIXEL, iconBottomGap, iconFor, iconWorldSize } from '.
 // ---------------------------------------------------------------- Entwurf: Kerne
 
 type Fits = 'Waffe' | 'Schild' | 'Kopf';
-interface Core { id: string; name: string; shape: ItemShape; fits: Fits; effect: string; bonus: Record<string, number>; suffix: string; from: string }
+interface Core { id: string; name: string; shape: ItemShape; fits: Fits; effect: string; bonus: Record<string, number>; suffix: string; adj: string; from: string }
 const CORES: Core[] = [
-  { id: 'rattenkern', name: 'Rattenkern', shape: 'coreRat', fits: 'Waffe', effect: 'ATK +5, AGI +1', bonus: { ATK: 5, AGI: 1 }, suffix: 'des Nagers', from: 'Kanalratte 0,01 %' },
-  { id: 'pestkern', name: 'Pestkern', shape: 'corePest', fits: 'Waffe', effect: 'Treffer vergiften mit 8 % Chance (5 s)', bonus: {}, suffix: 'der Pest', from: 'Pestratte 0,01 %' },
-  { id: 'saugkern', name: 'Saugkern', shape: 'coreBlood', fits: 'Waffe', effect: '3 % des Schadens kommen als HP zurück', bonus: {}, suffix: 'des Blutsaugers', from: 'Saugflatterer 0,01 %' },
-  { id: 'schlammkern', name: 'Schlammkern', shape: 'coreMud', fits: 'Waffe', effect: 'Treffer verlangsamen mit 8 % Chance (3 s)', bonus: {}, suffix: 'des Schlamms', from: 'Schlammwälzer 0,01 %' },
-  { id: 'koenigsherz', name: 'Königsherz', shape: 'coreKing', fits: 'Waffe', effect: 'STR +2, ATK +12, gegen Ratten +15 % Schaden', bonus: { STR: 2, ATK: 12 }, suffix: 'des Rattenkönigs', from: 'Der Rattenkönig 0,5 %' },
-  { id: 'rohrkern', name: 'Rohrkern', shape: 'corePipe', fits: 'Schild', effect: 'DEF +2, Max. HP +80', bonus: { DEF: 2, 'Max. HP': 80 }, suffix: 'des Rohrs', from: 'Rohrkugler 0,01 %' },
-  { id: 'laeuferkern', name: 'Läuferkern', shape: 'coreRunner', fits: 'Schild', effect: 'FLEE +4, AGI +1', bonus: { FLEE: 4, AGI: 1 }, suffix: 'des Läufers', from: 'Rattenläufer 0,01 %' },
-  { id: 'flederkern', name: 'Flederkern', shape: 'coreBat', fits: 'Kopf', effect: 'FLEE +5', bonus: { FLEE: 5 }, suffix: 'des Flatterers', from: 'Flederling 0,01 %' },
-  { id: 'kreischkern', name: 'Kreischkern', shape: 'coreScream', fits: 'Kopf', effect: 'DEX +2, schützt vor Verwirrung', bonus: { DEX: 2 }, suffix: 'des Lauschers', from: 'Kreischer 0,01 %' },
-  { id: 'nachtherz', name: 'Nachtherz', shape: 'coreNight', fits: 'Kopf', effect: 'AGI +2, FLEE +8, Max. SP +30', bonus: { AGI: 2, FLEE: 8, 'Max. SP': 30 }, suffix: 'der Nacht', from: 'Die Alte Nachtschwinge 0,5 %' },
+  { id: 'rattenkern', name: 'Rattenkern', shape: 'coreRat', fits: 'Waffe', effect: 'ATK +5, AGI +1', bonus: { ATK: 5, AGI: 1 }, suffix: 'des Nagers', adj: 'nagend', from: 'Kanalratte 0,01 %' },
+  { id: 'pestkern', name: 'Pestkern', shape: 'corePest', fits: 'Waffe', effect: 'Treffer vergiften mit 8 % Chance (5 s)', bonus: {}, suffix: 'der Pest', adj: 'verpestet', from: 'Pestratte 0,01 %' },
+  { id: 'saugkern', name: 'Saugkern', shape: 'coreBlood', fits: 'Waffe', effect: '3 % des Schadens kommen als HP zurück', bonus: {}, suffix: 'des Blutsaugers', adj: 'durstig', from: 'Saugflatterer 0,01 %' },
+  { id: 'schlammkern', name: 'Schlammkern', shape: 'coreMud', fits: 'Waffe', effect: 'Treffer verlangsamen mit 8 % Chance (3 s)', bonus: {}, suffix: 'des Schlamms', adj: 'zäh', from: 'Schlammwälzer 0,01 %' },
+  { id: 'koenigsherz', name: 'Königsherz', shape: 'coreKing', fits: 'Waffe', effect: 'STR +2, ATK +12, gegen Ratten +15 % Schaden', bonus: { STR: 2, ATK: 12 }, suffix: 'des Rattenkönigs', adj: 'königlich', from: 'Der Rattenkönig 0,5 %' },
+  { id: 'rohrkern', name: 'Rohrkern', shape: 'corePipe', fits: 'Schild', effect: 'DEF +2, Max. HP +80', bonus: { DEF: 2, 'Max. HP': 80 }, suffix: 'des Rohrs', adj: 'beschlagen', from: 'Rohrkugler 0,01 %' },
+  { id: 'laeuferkern', name: 'Läuferkern', shape: 'coreRunner', fits: 'Schild', effect: 'FLEE +4, AGI +1', bonus: { FLEE: 4, AGI: 1 }, suffix: 'des Läufers', adj: 'flink', from: 'Rattenläufer 0,01 %' },
+  { id: 'flederkern', name: 'Flederkern', shape: 'coreBat', fits: 'Kopf', effect: 'FLEE +5', bonus: { FLEE: 5 }, suffix: 'des Flatterers', adj: 'flatternd', from: 'Flederling 0,01 %' },
+  { id: 'kreischkern', name: 'Kreischkern', shape: 'coreScream', fits: 'Kopf', effect: 'DEX +2, schützt vor Verwirrung', bonus: { DEX: 2 }, suffix: 'des Lauschers', adj: 'hellhörig', from: 'Kreischer 0,01 %' },
+  { id: 'nachtherz', name: 'Nachtherz', shape: 'coreNight', fits: 'Kopf', effect: 'AGI +2, FLEE +8, Max. SP +30', bonus: { AGI: 2, FLEE: 8, 'Max. SP': 30 }, suffix: 'der Nacht', adj: 'nächtlich', from: 'Die Alte Nachtschwinge 0,5 %' },
 ];
 
 // ---------------------------------------------------------------- Entwurf: Ausrüstung
 
-interface Piece { key: string; name: string; icon: ItemIcon; fits: Fits; sockets: number; base: Record<string, number>; note: string }
+interface Piece { key: string; g: 'm' | 'n' | 'pl'; name: string; icon: ItemIcon; fits: Fits; sockets: number; base: Record<string, number>; note: string }
 const PIECES: Piece[] = [
-  { key: 'dolch1', name: 'Dolch', icon: { weapon: 'dagger' }, fits: 'Waffe', sockets: 1, base: { ATK: 17 }, note: 'aus Broms Laden' },
-  { key: 'dolch2', name: 'Dolch', icon: { weapon: 'dagger' }, fits: 'Waffe', sockets: 2, base: { ATK: 17 }, note: 'Beute einer Kanalratte' },
-  { key: 'kolben3', name: 'Streitkolben', icon: { weapon: 'mace' }, fits: 'Waffe', sockets: 3, base: { ATK: 37 }, note: 'Beute des Rattenkönigs' },
-  { key: 'zahn', name: 'Rattenzahndolch', icon: { weapon: 'zahndolch' }, fits: 'Waffe', sockets: 2, base: { ATK: 32, AGI: 2 }, note: 'Beute des Rattenkönigs' },
-  { key: 'rohr', name: 'Rohrschild', icon: { shield: 'rohr' }, fits: 'Schild', sockets: 1, base: { DEF: 5, VIT: 1 }, note: 'Beute eines Rohrkuglers' },
-  { key: 'lauscher', name: 'Lauscherohren', icon: { top: 'lauscher' }, fits: 'Kopf', sockets: 1, base: { DEF: 1, DEX: 2 }, note: 'Beute eines Kreischers' },
+  { key: 'dolch1', g: 'm', name: 'Dolch', icon: { weapon: 'dagger' }, fits: 'Waffe', sockets: 1, base: { ATK: 17 }, note: 'aus Broms Laden' },
+  { key: 'dolch2', g: 'm', name: 'Dolch', icon: { weapon: 'dagger' }, fits: 'Waffe', sockets: 2, base: { ATK: 17 }, note: 'Beute einer Kanalratte' },
+  { key: 'kolben3', g: 'm', name: 'Streitkolben', icon: { weapon: 'mace' }, fits: 'Waffe', sockets: 3, base: { ATK: 37 }, note: 'Beute des Rattenkönigs' },
+  { key: 'zahn', g: 'm', name: 'Rattenzahndolch', icon: { weapon: 'zahndolch' }, fits: 'Waffe', sockets: 2, base: { ATK: 32, AGI: 2 }, note: 'Beute des Rattenkönigs' },
+  { key: 'rohr', g: 'm', name: 'Rohrschild', icon: { shield: 'rohr' }, fits: 'Schild', sockets: 1, base: { DEF: 5, VIT: 1 }, note: 'Beute eines Rohrkuglers' },
+  { key: 'lauscher', g: 'pl', name: 'Lauscherohren', icon: { top: 'lauscher' }, fits: 'Kopf', sockets: 1, base: { DEF: 1, DEX: 2 }, note: 'Beute eines Kreischers' },
 ];
 
 interface Gear { id: string; name: string; look: Partial<Look>; icon: ItemIcon; desc: string; facts: [string, string][] }
 const GEAR: Gear[] = [
-  { id: 'rattenzahndolch', name: 'Rattenzahndolch', look: { weapon: 'zahndolch' }, icon: { weapon: 'zahndolch' }, desc: 'Ein riesiger, gebogener Nagezahn des Rattenkönigs als Klinge: vorn orangegelber Schmelz, hinten Elfenbein, die Spitze meißelscharf. Der Griff ist mit grauen Lumpen umwickelt, als Knauf ein Knoten aus Rattenschwanz, statt Parierstange zwei kleinere Zähne.', facts: [['Platz', 'Rechte Hand (Dolch)'], ['ATK', '32'], ['AGI', '+2'], ['Sockel', '2'], ['Gewicht', '40'], ['Tragbar', 'alle, auch Novice'], ['Beute', 'Der Rattenkönig 3 %'], ['Händler zahlen', '1 800 G']] },
+  { id: 'rattenzahndolch', name: 'Rattenzahndolch', look: { weapon: 'zahndolch' }, icon: { weapon: 'zahndolch' }, desc: 'Ein ausgeschlagener Nagezahn des Rattenkönigs als Klinge: an der Wurzel breit, zur Spitze schmal und meißelscharf abgeschrägt, nur ganz leicht gebogen. Elfenbein mit feinen Rissen, an der Schneide ein Streifen orangefarbener Schmelz. Der Zahn steckt in einer Eisenzwinge mit zwei kleinen Zähnen als Parierstange, der Griff ist mit Leder umwickelt, als Knauf ein Knoten aus Rattenschwanz.', facts: [['Platz', 'Rechte Hand (Dolch)'], ['ATK', '32'], ['AGI', '+2'], ['Sockel', '2'], ['Gewicht', '40'], ['Tragbar', 'alle, auch Novice'], ['Beute', 'Der Rattenkönig 3 %'], ['Händler zahlen', '1 800 G']] },
   { id: 'rohrschild', name: 'Rohrschild', look: { shield: 'rohr', weapon: 'dagger' }, icon: { shield: 'rohr' }, desc: 'Runde, leicht gewölbte Platte aus altem Kupfer, grünspanig mit einer Lötnaht, der Rand rostig und vernietet. In der Mitte steht ein Rohrstutzen mit Flansch heraus.', facts: [['Platz', 'Linke Hand'], ['DEF', '5'], ['VIT', '+1'], ['Sockel', '1'], ['Gewicht', '90'], ['Tragbar', 'alle, auch Novice'], ['Beute', 'Rohrkugler 0,4 %'], ['Händler zahlen', '850 G']] },
   { id: 'lauscherohren', name: 'Lauscherohren', look: { top: 'lauscher' }, icon: { top: 'lauscher' }, desc: 'Schmaler Lederreif mit zwei großen Fledermausohren: außen dunkel mit Rippen, innen rosig, die Spitzen nach außen gebogen.', facts: [['Platz', 'Kopf oben'], ['DEF', '1'], ['DEX', '+2'], ['Sockel', '1'], ['Gewicht', '10'], ['Tragbar', 'alle, auch Novice'], ['Beute', 'Kreischer 0,4 % · Nachtschwinge 3 %'], ['Händler zahlen', '700 G']] },
   { id: 'pestmaske', name: 'Pestmaske', look: { low: 'pestmaske' }, icon: { low: 'pestmaske' }, desc: 'Lederner Schnabel über Nase und Mund, mit heller Naht, gefüllt mit Kräutern gegen den Gestank. Ein Riemen mit Messingschnalle hält sie am Kopf.', facts: [['Platz', 'Kopf unten'], ['DEF', '1'], ['VIT', '+1'], ['Besonders', 'halbiert Giftschaden'], ['Sockel', '–'], ['Gewicht', '15'], ['Tragbar', 'alle, auch Novice'], ['Beute', 'Pestratte 0,3 %'], ['Händler zahlen', '600 G']] },
@@ -72,8 +72,30 @@ const esc = (t: string): string => t.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', 
 
 const state = { piece: 1, cores: [] as Core[], msg: '' };
 const piece = (): Piece => PIECES[state.piece];
+/**
+ * Name mit Kernen: Der häufigste Kern (bei Gleichstand der zuerst eingesetzte) gibt den Beinamen,
+ * mehrfach eingesetzt mit „zweifach“ oder „dreifach“. Jeder weitere Kern wird ein Eigenschaftswort
+ * vor dem Namen. Beispiele: „Dolch des Nagers“, „Dolch des zweifachen Nagers“,
+ * „Zäher Dolch des Nagers“, „Verpesteter, zäher Streitkolben des Rattenkönigs“.
+ */
 function displayName(p: Piece, cores: Core[]): string {
-  return `${p.name}${cores.length ? ` ${cores[0].suffix}` : ''} [${p.sockets}]`;
+  const groups: { c: Core; n: number }[] = [];
+  for (const c of cores) {
+    const g = groups.find((x) => x.c.id === c.id);
+    if (g) g.n++;
+    else groups.push({ c, n: 1 });
+  }
+  const sorted = [...groups].sort((a, b) => b.n - a.n);
+  const main = sorted[0];
+  const ending = { m: 'er', n: 'es', pl: 'e' }[p.g];
+  const adjs = sorted.slice(1).map((x) => x.c.adj + (x.c.adj.endsWith('e') ? ending.slice(1) : ending));
+  const pre = adjs.map((a, i) => (i ? a : a[0].toUpperCase() + a.slice(1))).join(', ');
+  let suf = '';
+  if (main) {
+    const [art, ...rest] = main.c.suffix.split(' ');
+    suf = main.n > 1 ? ` ${art} ${main.n === 2 ? 'zweifachen' : 'dreifachen'} ${rest.join(' ')}` : ` ${main.c.suffix}`;
+  }
+  return `${pre ? `${pre} ` : ''}${p.name}${suf} [${p.sockets}]`;
 }
 function renderInfo(): void {
   const p = piece();

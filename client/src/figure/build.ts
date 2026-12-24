@@ -80,7 +80,7 @@ function baseMaterials(look: Look): Record<string, Material> {
     crownRing: mk([30, 30, 34]), crownGold: mk([42, 64, 56], { shine: true, edge: true }),
     gemGreen: mk([110, 52, 50], { shine: true }), gemViolet: mk([280, 40, 56], { shine: true }), gemRust: mk([18, 62, 48], { shine: true }),
     // Kanal-Ausrüstung: Rattenzahn, Lumpen, Kupferrohr mit Grünspan, Fledermausohren, Pestmaske
-    toothEnamel: mk([36, 70, 62], { shine: true }), toothIvory: mk([42, 36, 84], { shine: true }), toothRoot: mk([30, 22, 66]),
+    toothEnamel: mk([30, 72, 50], { shine: true, edge: true }), toothIvory: mk([44, 24, 86], { shine: true }), toothShade: mk([38, 16, 68], { edge: true }), toothRoot: mk([30, 18, 56]),
     rag: mk([36, 12, 48], { edge: true }), ragDark: mk([30, 12, 32], { edge: true }), tailPink: mk([352, 36, 64]),
     copper: mk([22, 52, 50], { shine: true, edge: true }), copperLight: mk([28, 62, 66], { shine: true }), verdigris: mk([158, 22, 44]), verdigrisLight: mk([152, 22, 58]),
     pipeRust: mk([16, 48, 30], { edge: true }), pipeHole: mk([20, 20, 10]),
@@ -687,29 +687,41 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
     const p = Math.hypot(pz[0], pz[1], pz[2]) > 0.3 ? norm(pz) : perp(cd);
     const along = (q: Vec3): number => { const v = sub(q, h); return v[0] * cd[0] + v[1] * cd[1] + v[2] * cd[2]; };
     const across = (q: Vec3): number => { const v = sub(q, h); return v[0] * p[0] + v[1] * p[1] + v[2] * p[2]; };
-    // Knauf: Schwanzknoten
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * TAU;
-      k.S(add(add(h, cd, -2.6 + Math.sin(a) * 0.5), p, Math.cos(a) * 0.8), 0.62, 'tailPink', k.g);
+    // Knauf: kleiner Knoten aus Rattenschwanz
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU;
+      k.S(add(add(h, cd, -2.5 + Math.sin(a) * 0.35), p, Math.cos(a) * 0.6), 0.55, 'tailPink', k.g);
     }
-    k.chain(add(h, cd, -1.8), add(h, cd, 1.4), 0.85, 0.9, (q) => ((along(q) * 1.6 + across(q) * 0.9 + 9) % 1.0 < 0.35 ? 'ragDark' : 'rag'), k.g);
-    // zwei kleine Zähne als Parierstange
-    for (const sd of [-1, 1]) k.chain(add(add(h, cd, 1.9), p, sd * 0.6), add(add(h, cd, 2.6), p, sd * 2.6), 0.7, 0.3, 'toothIvory', k.g);
-    // Klinge: Bogen zur Schneide hin, unten breit, oben meißelförmig
-    const pts: Vec3[] = [];
-    const n = 9;
+    // Griff: dunkles Leder, schräg gewickelt
+    k.chain(add(h, cd, -1.8), add(h, cd, 1.3), 0.8, 0.85, (q) => ((along(q) * 1.4 + across(q) * 0.8 + 9) % 1.0 < 0.3 ? 'leatherDark' : 'leather'), k.g);
+    // Eisenzwinge, in der der Zahn steckt, mit zwei kleinen Zähnen als Parierstange
+    k.E(add(h, cd, 2.0), [0.9, 0.9, 0.9], 'iron', k.g);
+    k.chain(add(add(h, cd, 1.9), p, -1.6), add(add(h, cd, 1.9), p, 1.6), 0.6, 0.6, 'iron', k.g);
+    for (const sd of [-1, 1]) k.chain(add(add(h, cd, 1.9), p, sd * 1.7), add(add(h, cd, 1.0), p, sd * 2.2), 0.45, 0.2, 'toothIvory', k.g);
+    // Klinge: breiter, flacher Nagezahn – fast gerade, erst an der Spitze ein leichter Haken zur
+    // Schneide hin, oben schräg abgeschnitten wie ein Meißel. Elfenbein, an der Schneide ein schmaler
+    // Streifen Schmelz, quer ein paar feine Risse.
+    const t0 = 2.6, t1 = 13.6;
+    const half = (t: number): number => 0.45 + 1.35 * (1 - t) ** 0.7;
+    const hook = (t: number): number => t * t * 1.1;
+    const mat = (q: Vec3): string => {
+      const t = (along(q) - t0) / (t1 - t0), a = across(q) - hook(t);
+      if (t < 0.07) return 'toothRoot';
+      if (a > half(t) * 0.2) return 'toothEnamel';
+      if (Math.abs(Math.sin(t * 17)) < 0.08 && a > -half(t) * 0.5) return 'toothShade';
+      return a < -half(t) * 0.5 ? 'toothShade' : 'toothIvory';
+    };
+    const n = 12;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      pts.push(add(add(h, cd, 2.4 + t * 11.4), p, Math.sin(t * Math.PI * 0.85) * 1.8 - t * t * 0.6));
+      // Meißel: die Rückseite endet früher als die Schneide
+      const w = half(t), m = 3;
+      for (let j = 0; j <= m; j++) {
+        const u = j / m * 2 - 1;
+        if (t > 0.85 && u < -1 + ((t - 0.85) / 0.15) * 1.6) continue;
+        k.S(add(add(h, cd, t0 + t * (t1 - t0)), p, u * w * 0.75 + hook(t)), 0.3 + w * 0.28, mat, k.g);
+      }
     }
-    const mat = (q: Vec3): string => {
-      const t = (along(q) - 2.4) / 11.4;
-      if (t < 0.1) return 'toothRoot';
-      return across(q) > Math.sin(t * Math.PI * 0.85) * 1.8 - t * t * 0.6 + 0.15 ? 'toothEnamel' : 'toothIvory';
-    };
-    for (let i = 0; i < n; i++) k.chain(pts[i], pts[i + 1], 1.25 - (i / n) * 0.45, 1.25 - ((i + 1) / n) * 0.45, mat, k.g);
-    // Meißelkante
-    k.E(add(pts[n], cd, 0.3), [0.55, 0.55, 0.55], 'toothEnamel', k.g);
   } },
   bow: null,
 };
