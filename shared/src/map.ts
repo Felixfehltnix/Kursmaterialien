@@ -58,7 +58,9 @@ export interface Structure {
     | 'dais' | 'brazier' | 'banner' | 'rocks' | 'cairn' | 'breaker'
     | 'laundry' | 'netrack' | 'baskets' | 'flowerpot' | 'buoy' | 'searock'
     // Innenräume: Wände und Einrichtung
-    | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs';
+    | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs'
+    // Abwasserkanäle (client/src/sewer.ts)
+    | 'sewer' | 'sewerbridge' | 'sewerpipe' | 'sewertorch' | 'sewerjunk' | 'sewergrate' | 'sewerstairs' | 'ladder' | 'pump' | 'ratnest' | 'junkthrone' | 'roost' | 'coffin';
   x: number;
   y: number;
   w: number;
@@ -139,6 +141,8 @@ export interface MapData {
   sea?: { level: number };
   /** Innenraum: dunkler Hintergrund statt Himmel und Umland */
   indoor?: boolean;
+  /** Abwasserkanal: gemauerte Tunnel statt Raum; Wände sind alle nicht begehbaren Zellen außer Wasser */
+  sewer?: boolean;
   /** Gemauerter Bach: Mittellinie (Punkte von West nach Ost) und halbe Wasserbreite */
   stream?: { pts: [number, number][]; half: number };
   /** Apfelbäume: lassen von Zeit zu Zeit Äpfel fallen (höchstens 5 liegen darunter) */

@@ -36,11 +36,11 @@ export interface KaeferKind {
   ballR?: number;
   ballStyle?: BallStyle;
   /** Muster auf dem Panzer */
-  pattern?: 'moss' | 'lichen' | 'stone' | 'royal';
+  pattern?: 'moss' | 'lichen' | 'stone' | 'royal' | 'rust' | 'grime';
   /** Familienboss: großes Bild */
   boss?: boolean;
 }
-export type BallStyle = 'moss' | 'burr' | 'ancient';
+export type BallStyle = 'moss' | 'burr' | 'ancient' | 'muck';
 
 export const KAEFER_KINDS: Record<string, KaeferKind> = {
   // klein, glänzend dunkelbraun mit kupfernem Schimmer, Fächerfühler – schiebt ein Moosbällchen
@@ -52,11 +52,15 @@ export const KAEFER_KINDS: Record<string, KaeferKind> = {
   // Familienboss: uralt, Panzer grau-braun voller Flechten und kleiner Pilze, riesiger bemooster Ballen
   alterwaelzer: { name: 'Der Alte Wälzer', level: 24, family: 'kuller', scale: 3.4, dome: 1.1, shell: [30, 24, 26], seam: [30, 20, 12], head: [30, 18, 16], pro: [30, 18, 15], leg: [30, 14, 16], antenna: 'fan', ball: true, ballR: 1.85, ballStyle: 'ancient', pattern: 'lichen', boss: true },
   // rund, dunkles Olivgrün mit hellen Panzerrillen – rollt sich bei Gefahr zur Kugel ein
+  // Kanäle: schmutzig graugrün mit Schlammkrusten, rollt einen tropfenden Schlammballen
+  schlammwaelzer: { name: 'Schlammwälzer', level: 13, family: 'kuller', scale: 2.15, dome: 1.0, shell: [70, 16, 22], seam: [70, 18, 10], head: [60, 14, 14], pro: [64, 14, 13], leg: [60, 12, 14], antenna: 'fan', ball: true, ballR: 1.55, ballStyle: 'muck', pattern: 'grime' },
   kugelkaefer: { name: 'Kugelkäfer', level: 5, family: 'kugel', scale: 1.75, dome: 1.3, shell: [80, 30, 40], seam: [84, 26, 24], ridge: [60, 34, 62], head: [74, 24, 30], pro: [84, 28, 24], leg: [70, 20, 24], antenna: 'knob' },
   // stahlgraublaue, dicke Platten – rollt sich schon bei Treffern ein und rollt als Angriff
   panzerkugler: { name: 'Panzerkugler', level: 11, family: 'kugel', scale: 2.1, dome: 1.3, shell: [212, 16, 38], seam: [216, 20, 16], ridge: [205, 18, 60], head: [212, 14, 26], pro: [214, 16, 22], leg: [214, 12, 20], antenna: 'knob' },
   // Platten wie Stein: grau mit Sprenkeln und Rissen, ein wenig Moos in den Fugen
   steinkugler: { name: 'Steinkugler', level: 17, family: 'kugel', scale: 2.4, dome: 1.35, shell: [38, 8, 46], seam: [30, 10, 22], ridge: [42, 10, 62], head: [36, 8, 32], pro: [36, 8, 30], leg: [36, 8, 24], antenna: 'knob', pattern: 'stone' },
+  // Kanäle: Platten wie altes Kupferrohr – grünspanig mit rostigen Kanten, rollt durch die Rohre
+  rohrkugler: { name: 'Rohrkugler', level: 15, family: 'kugel', scale: 2.25, dome: 1.3, shell: [168, 30, 34], seam: [20, 50, 20], ridge: [24, 56, 40], head: [168, 22, 24], pro: [20, 40, 22], leg: [20, 30, 20], antenna: 'knob', pattern: 'rust' },
   // Familienboss: dunkles Bronzegrün, goldene Plattenkanten, Zackenkrone auf dem Halsschild
   kugelkoenig: { name: 'Der Kugelkönig', level: 25, family: 'kugel', scale: 3.5, dome: 1.3, shell: [150, 30, 24], seam: [150, 30, 10], ridge: [44, 70, 54], head: [150, 24, 18], pro: [150, 26, 16], leg: [150, 20, 14], antenna: 'knob', pattern: 'royal', boss: true },
 };
@@ -157,6 +161,12 @@ export function buildKaefer(kind: KaeferKind, anim: MonsterAnim, f: number, o: K
       if (fr < 0.16) return 'seam';
       if (fr < 0.4) return y > bodyR[1] * 0.3 && Math.abs(x) < 2.4 * K && kind.pattern !== 'stone' ? 'gloss' : 'ridge';
       if (curl < 0.5 && y < -bodyR[1] * 0.3) return 'rim';
+      if (kind.pattern === 'rust') {
+        // Rostflecken auf dem Grünspan, vor allem an den Plattenrändern
+        const n = Math.sin(x * 2.3 / K + z * 1.1 / K) * Math.sin(y * 1.9 / K + x * 0.7 / K);
+        if (fr > 0.8 && n > -0.2) return 'patch';
+        if (n > 0.75) return 'patch2';
+      }
       if (kind.pattern === 'stone') {
         const n = Math.sin(x * 3.1 / K + z * 1.7 / K) * Math.sin(y * 2.3 / K - x * 1.1 / K);
         if (n > 0.72) return 'speck';
@@ -167,6 +177,12 @@ export function buildKaefer(kind: KaeferKind, anim: MonsterAnim, f: number, o: K
     }
     if (curl < 0.5 && y < -bodyR[1] * 0.32) return 'rim';
     // Moosflecken bzw. Flechten auf dem Panzer
+    // Schlammkrusten: dicke braune Flecken, unten am Rand mehr
+    if (kind.pattern === 'grime') {
+      const n = Math.sin(x * 1.6 / K + z * 0.8 / K) + Math.sin(z * 1.9 / K - y * 1.4 / K) + Math.sin(y * 2.4 / K + x * 0.9 / K) - y / bodyR[1];
+      if (n > 1.3) return 'patch';
+      if (n > 0.9) return 'patch2';
+    }
     if ((kind.pattern === 'moss' || kind.pattern === 'lichen') && y > -bodyR[1] * 0.25) {
       const n = Math.sin(x * 1.3 / K + z * 0.9 / K) + Math.sin(z * 1.7 / K - y * 1.1 / K) + Math.sin(y * 2.1 / K + x * 0.6 / K);
       if (n > 1.1) return 'patch';
@@ -374,8 +390,8 @@ export function buildKaefer(kind: KaeferKind, anim: MonsterAnim, f: number, o: K
       dirtLight: mat([30, 28, 42]),
       eye: mat([250, 22, 14]),
       ...BALL_MATS,
-      patch: mat(kind.pattern === 'lichen' ? [88, 16, 44] : kind.pattern === 'stone' ? [100, 26, 36] : [96, 40, 36]),
-      patch2: mat([64, 22, 52]),
+      patch: mat(kind.pattern === 'lichen' ? [88, 16, 44] : kind.pattern === 'stone' ? [100, 26, 36] : kind.pattern === 'rust' ? [20, 58, 34] : kind.pattern === 'grime' ? [34, 30, 24] : [96, 40, 36]),
+      patch2: mat(kind.pattern === 'rust' ? [24, 62, 46] : kind.pattern === 'grime' ? [40, 26, 34] : [64, 22, 52]),
       speck: mat([kind.shell[0], kind.shell[1], kind.shell[2] + 16]),
       crown: mat([44, 76, 58], { shine: true }),
       stem: mat([40, 30, 80]),
@@ -394,6 +410,7 @@ export function buildKaefer(kind: KaeferKind, anim: MonsterAnim, f: number, o: K
 const BALL_MATS: Record<string, Material> = {
   moss: mat([96, 36, 40]), mossLight: mat([78, 44, 56]), mossDark: mat([104, 30, 28]),
   burr: mat([34, 40, 34]), burrLight: mat([40, 44, 48]), burrDark: mat([28, 36, 20]), thorn: mat([42, 30, 74]),
+  muck: mat([34, 32, 20]), muckLight: mat([60, 24, 30]), muckDark: mat([30, 30, 12]), drip: mat([84, 40, 36], { shine: true }), junk: mat([30, 10, 52]),
   flower: mat([50, 20, 92]), flowerCore: mat([46, 86, 60]), stem: mat([40, 30, 80]), cap: mat([14, 56, 46], { shine: true }),
 };
 
@@ -414,6 +431,20 @@ function ballPrims(prims: Prim[], G: () => number, c: Vec3, r: number, style: Ba
       const g = G();
       for (let k = 0; k <= 3; k++) prims.push({ t: 's', c: add(p0, d, (k / 3) * r * 0.42), r: Math.max(0.25, r * 0.12 * (1 - k / 3.4)), m: 'thorn', g });
     }
+    return;
+  }
+  if (style === 'muck') {
+    // Schlammballen: braun mit grünlichen Schlieren, darin Unrat (Knochen, Scherben), unten tropft es
+    prims.push({ t: 'e', c, R: [r, r * 0.93, r], m: (p) => { const k = mossAt(p, c, spin); return k === 'mossLight' ? 'muckLight' : k === 'mossDark' ? 'muckDark' : 'muck'; }, g: G() });
+    for (let i = 0; i < 7; i++) {
+      const [p0, d] = surf(i * 2.39996 + 1.1, Math.asin(1 - (2 * (i + 0.5)) / 7));
+      if (d[1] < -0.4) continue;
+      const g = G();
+      if (i % 2) prims.push({ t: 'e', c: add(p0, d, r * 0.04), R: [r * 0.2, r * 0.07, r * 0.09], m: 'junk', g });
+      else prims.push({ t: 's', c: add(p0, d, r * 0.02), r: r * 0.1, m: 'drip', g });
+    }
+    const g = G();
+    for (const dx of [-0.35, 0.3]) prims.push({ t: 'e', c: [c[0] + dx * r, c[1] - r * 0.92, c[2] + 0.1 * r], R: [r * 0.12, r * 0.22, r * 0.12], m: 'drip', g });
     return;
   }
   prims.push({ t: 'e', c, R: [r, r * 0.96, r], m: (p) => mossAt(p, c, spin), g: G() });

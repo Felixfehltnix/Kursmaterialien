@@ -6,6 +6,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
 import { buildCanal, buildStructures, streamCenter } from './city.js';
 import { buildGulls, buildScatter, lumpyStone } from './scatter.js';
+import { SewerLights, buildSewerShell } from './sewer.js';
 import { boxUV, textures } from './textures.js';
 import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
 
@@ -43,6 +44,9 @@ export class World {
   private water: THREE.Mesh | null = null;
   private readonly motes: THREE.Points;
   readonly sun: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight;
+  private sewerLights: SewerLights;
+  private followAt = { x: 0, z: 0 };
   map!: MapData;
 
   /** Himmel und Nebel draußen (für den Wechsel zwischen draußen und Innenräumen) */
@@ -54,11 +58,12 @@ export class World {
   ) {
     scene.add(this.group);
     this.sky = { bg: scene.background instanceof THREE.Color ? scene.background.clone() : null, fog: scene.fog instanceof THREE.Fog ? scene.fog : null };
-    this.setMap(map);
 
     // Licht: weicher Himmel, warme tiefstehende Sonne mit Schatten
     const hemi = new THREE.HemisphereLight(0xdcebff, 0x5a6a44, 1.0);
+    this.hemi = hemi;
     scene.add(hemi);
+    this.sewerLights = new SewerLights(scene);
     this.sun = new THREE.DirectionalLight(0xfff0d2, 1.7);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -76,6 +81,7 @@ export class World {
 
     this.motes = this.buildMotes();
     scene.add(this.motes);
+    this.setMap(map);
   }
 
   /** Baut die Karte (neu) auf, z. B. beim Wechsel auf eine andere Karte. */
@@ -93,9 +99,17 @@ export class World {
     }
     this.map = map;
     // Innenräume: dunkler Hintergrund, kein Nebel, kein Umland
-    this.scene.background = map.indoor ? new THREE.Color(0x1c1712) : this.sky.bg;
+    this.scene.background = map.sewer ? new THREE.Color(0x0a0b09) : map.indoor ? new THREE.Color(0x1c1712) : this.sky.bg;
+    // Kanäle: kaum Tageslicht, grünlich-dunkle Grundhelligkeit, dafür Fackeln
+    this.hemi.color.set(map.sewer ? 0x9fb0a0 : 0xdcebff);
+    this.hemi.groundColor.set(map.sewer ? 0x2a2a20 : 0x5a6a44);
+    this.hemi.intensity = map.sewer ? 0.95 : 1.0;
+    this.sun.intensity = map.sewer ? 0.8 : 1.7;
+    this.sun.color.set(map.sewer ? 0xb8c8d8 : 0xfff0d2);
     this.scene.fog = map.indoor ? null : this.sky.fog;
     this.terrain = this.buildTerrain();
+    // Kanäle: feuchter, dunklerer Stein
+    if (map.sewer) (this.terrain.material as THREE.MeshLambertMaterial).color.set(0x9a958a);
     this.group.add(this.terrain);
     // Liegt das Umland tiefer (Gebirge), fällt der Kartenrand als Felswand dorthin ab
     if (map.outsideHeight !== undefined && !map.indoor) this.group.add(this.buildSkirt(map.outsideHeight));
@@ -130,6 +144,12 @@ export class World {
       this.group.add(city);
     }
     // Gras, Blumen, Kiesel; über dem Meer Möwen
+    if (map.sewer) this.group.add(buildSewerShell(map));
+    const torches: THREE.Vector3[] = [];
+    this.group.traverse((o) => {
+      if (o.userData.torch) torches.push(o.position.clone());
+    });
+    this.sewerLights.setTorches(torches);
     if (!map.indoor) this.group.add(buildScatter(map, (x, y) => this.groundY(x, y)));
     if (map.sea) {
       const gulls = buildGulls(map, map.id === 'brandungswacht' ? 9 : 6);
@@ -277,10 +297,12 @@ export class World {
     this.sun.position.copy(t).add(SUN_OFFSET);
     this.sun.target.position.copy(t);
     this.motes.position.set(x, 0, z);
+    this.followAt = { x, z };
   }
 
   update(time: number): void {
     for (const t of this.tickers) t(time);
+    this.sewerLights.update(this.followAt.x, this.followAt.z, time);
     // Das Meer hebt und senkt sich ein wenig
     if (this.seaMesh) this.seaMesh.position.y = (this.seaMesh.userData.sea as number) + Math.sin(time * 0.0007) * 0.04;
     // Strömung von West nach Ost
@@ -771,7 +793,7 @@ export class World {
     const pad = 2;
     const geo = new THREE.PlaneGeometry(maxX - minX + 1 + pad * 2, maxY - minY + 1 + pad * 2);
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x5a9bb8, transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1 });
+    const mat = new THREE.MeshStandardMaterial({ color: this.map.sewer ? 0x4f6648 : 0x5a9bb8, transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1 });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set((minX + maxX + 1) / 2, this.map.waterLevel, (minY + maxY + 1) / 2);
     mesh.receiveShadow = true;
@@ -786,7 +808,7 @@ export class World {
     const m = new THREE.Matrix4();
     let n = 0;
     // Seerosen nur im Weiher, nicht im Bach
-    for (let y = minY; y <= maxY && n < 14 && this.map.id !== 'perseia'; y++) {
+    for (let y = minY; y <= maxY && n < 14 && this.map.id !== 'perseia' && !this.map.sewer; y++) {
       for (let x = minX; x <= maxX && n < 14; x++) {
         if (ground[y * w + x] !== Ground.Water || hash2(x, y, 77) < 0.75) continue;
         m.makeRotationY(hash2(x, y, 78) * 6.28);

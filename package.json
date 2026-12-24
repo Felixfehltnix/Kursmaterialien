@@ -32,7 +32,8 @@
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build:vorschau:holz": "PAGE=vorschau-holz vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-holz.html vorschau-holz-einzeln.html"
+    "build:vorschau:holz": "PAGE=vorschau-holz vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-holz.html vorschau-holz-einzeln.html",
+    "build:vorschau:kanal": "PAGE=vorschau-kanal vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-kanal.html vorschau-kanal-einzeln.html"
   },
   "dependencies": {
     "ws": "^8.18.3"

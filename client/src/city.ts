@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { Structure } from '../../shared/src/index.js';
 import { HARBOR_BUILDERS } from './harbor.js';
 import { LANDMARKS } from './landmarks.js';
+import { SEWER_BUILDERS } from './sewer.js';
 import { Parts, ROOF_SIGNS, SIGNS, pixelTexture, signBoard, woodSign } from './parts.js';
 
 type Height = (x: number, y: number) => number;
@@ -730,7 +731,7 @@ export function buildStructures(list: Structure[], heightAt: Height): THREE.Grou
       case 'table': table(P, s); break;
       case 'plant': plant(P, s); break;
       case 'herbs': herbs(P, s); break;
-      default: (LANDMARKS[s.kind] ?? HARBOR_BUILDERS[s.kind])?.(P, s, base, heightAt);
+      default: (LANDMARKS[s.kind] ?? HARBOR_BUILDERS[s.kind] ?? SEWER_BUILDERS[s.kind])?.(P, s, base, heightAt);
     }
   }
   return P.finish();
