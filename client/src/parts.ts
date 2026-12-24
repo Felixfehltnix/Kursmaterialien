@@ -119,7 +119,13 @@ export class Parts {
   finish(fade = false): THREE.Group {
     const g = new THREE.Group();
     for (const [mat, list] of this.geos) {
-      const merged = mergeGeometries(list, false);
+      // einheitlich machen: nur Positionen, ohne Index (Normalen und UVs entstehen danach neu).
+      // Sonst scheitert das Zusammenfügen still, sobald ein Teil andere Attribute mitbringt, und fehlt dann ganz.
+      const merged = mergeGeometries(list.map((g) => {
+        const n = g.index ? g.toNonIndexed() : g;
+        for (const name of Object.keys(n.attributes)) if (name !== 'position') n.deleteAttribute(name);
+        return n;
+      }), false);
       if (!merged) continue;
       merged.computeVertexNormals();
       const surf = SURFACE[mat];
