@@ -97,6 +97,7 @@ function baseMaterials(look: Look): Record<string, Material> {
     bark: mk([28, 34, 30], { edge: true }), barkLight: mk([32, 32, 42]), barkDeep: mk([24, 34, 18]), ring: mk([36, 46, 66]), ringDark: mk([30, 40, 48]),
     nut: mk([30, 60, 46], { shine: true }), nutHi: mk([36, 66, 62], { shine: true }), nutCap: mk([30, 30, 34], { edge: true }), nutCapDark: mk([26, 30, 22]),
     bread: mk([26, 44, 32], { edge: true }), breadLight: mk([32, 46, 48]), honey: mk([38, 86, 50], { shine: true }), honeyHi: mk([44, 90, 70], { shine: true }),
+    leafAutumnI: mk([32, 70, 50]),
     clay: mk([18, 42, 44], { edge: true }), clayDark: mk([16, 40, 32]), fern: mk([104, 42, 42]), ember: mk([28, 96, 58], { shine: true }), emberHi: mk([44, 100, 72], { shine: true }),
     myzel: mk([40, 18, 90], { shine: true }), kingCap: mk([2, 72, 46], { shine: true, edge: true }), kingRoot: mk([24, 30, 18], { edge: true }), kingRootLight: mk([28, 30, 30]), kingSpot: mk([40, 30, 94]), myzelShade: mk([38, 14, 72]), sack: mk([36, 30, 62], { edge: true }), sackShade: mk([32, 28, 48]),
   };
@@ -161,7 +162,7 @@ export const STYLES: Record<string, Style> = {
   bow: { name: 'Schuss', ms: [240, 320, 120, 420] },
 };
 export const STYLE_OF: Record<WeaponKind, string> = {
-  none: 'thrust', dagger: 'thrust', sword: 'slash', club: 'side', mace: 'side', axe: 'side', staff: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
+  none: 'thrust', dagger: 'thrust', sword: 'slash', club: 'side', mace: 'side', axe: 'side', staff: 'side', knorrstab: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
 };
 const CARRY: KeyFrame = { h: [-5, -12, 6], d: n3(0.35, 0.75, 0.55), tw: 0, br: 0, st: 'ready' }; // Zweihänder schräg vor dem Körper
 const HURT_CARRY: KeyFrame = { h: [4, -9, 3], d: n3(0.45, -0.8, 0.4), tw: 0.18, br: -0.8, st: 'ready' }; // getroffen: Zweihänder sackt tief zur Seite weg
@@ -260,7 +261,7 @@ function pose(anim: Anim, f: number, look: Look): Pose {
     P.kf = anim === 'hurt' ? HURT_CARRY : CARRY;
     P.style = { name: '', ms: [], two: true };
   }
-  if (look.weapon === 'staff' && anim !== 'attack') P.staffUp = true;
+  if ((look.weapon === 'staff' || look.weapon === 'knorrstab') && anim !== 'attack') P.staffUp = true;
   return P;
 }
 
@@ -537,7 +538,7 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
     const ez = 0.5 + 7.1 * Math.sqrt(Math.max(0, 1 - (PR.eyeX / 6.9) ** 2 - ((PR.eyeY - 69.5) / 7.5) ** 2)) - 0.9;
     for (const sx of [-1, 1]) eyes.push({ p: Hd(sx * PR.eyeX, PR.eyeY, ez), c: skullC });
   }
-  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' || look.top === 'pilzhut' || look.top === 'giftlingskappe' || look.top === 'myzelkrone' };
+  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' || look.top === 'pilzhut' || look.top === 'giftlingskappe' || look.top === 'myzelkrone' || look.top === 'eichelhut' || look.top === 'knorrkrone' };
   const hb = HAIR_BUILD[look.hair] ?? HAIR_BUILD.spiky;
   if (part === 'head' || part === 'headfull') {
     hb.front(k);
@@ -641,6 +642,23 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
   mace: { len: 13.5, build: (h, cd, k) => { const p = perp(cd), q = norm(cross(cd, p)); k.chain(add(h, cd, -2), add(h, cd, 10), 0.8, 0.8, 'woodD', k.g); const c = add(h, cd, 11.8); k.S(c, 2.6, 'metal', k.g); for (const d of [p, q, neg(p), neg(q), cd]) k.chain(add(c, d, 2.2), add(c, d, 3.6), 0.9, 0.4, 'metal', k.g); } },
   axe: { len: 13.5, build: (h, cd, k) => { const p = perp(cd); k.chain(add(h, cd, -2.5), add(h, cd, 13.5), 0.85, 0.85, 'woodD', k.g); for (let i = 0; i <= 6; i++) { const t = i / 6, w = 1 - Math.abs(t - 0.5) * 0.9; k.chain(add(h, cd, 8.6 + t * 4.8), add(add(h, cd, 8.6 + t * 4.8), p, -(1.5 + 3.6 * w)), 1.15, 1.05, 'metal', k.g); } } },
   staff: { len: 19, build: (h, cd, k) => { const p = perp(cd); k.chain(add(h, cd, -9), add(h, cd, 15.5), 0.95, 1.05, 'wood', k.g); k.S(add(h, cd, 18), 2.3, 'crystal', k.g); for (const s of [-1, 1]) k.chain(add(add(h, cd, 15.2), p, s * 1.2), add(add(h, cd, 19.6), p, s * 2.6), 0.7, 0.45, 'gold', k.g); } },
+  // Altknorrstab: knorriger, leicht gewundener Ast mit Knoten; oben eine Gabel, in der ein Stück
+  // glimmendes Herzholz sitzt, dazu zwei Laubbüschel
+  knorrstab: { len: 20, build: (h, cd, k) => {
+    const p = perp(cd), q = norm(cross(cd, p));
+    const pts: Vec3[] = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = -9 + i * 2.5;
+      pts.push(add(add(add(h, cd, t), p, Math.sin(i * 1.3) * 0.45), q, Math.cos(i * 1.1) * 0.35));
+    }
+    k.poly(pts, 1.0, 1.2, (pt) => (Math.sin((pt[0] - h[0]) * cd[0] * 1.4 + (pt[1] - h[1]) * cd[1] * 1.4 + (pt[2] - h[2]) * cd[2] * 1.4) > 0.6 ? 'barkDeep' : 'bark'), k.g);
+    for (const t of [-2, 7]) k.S(add(add(h, cd, t), p, 0.9), 1.1, 'bark', k.g);
+    const top = add(h, cd, 16);
+    for (const s of [-1, 1]) k.chain(top, add(add(top, cd, 4.2), p, s * 2.4), 0.9, 0.5, 'bark', k.g);
+    k.S(add(top, cd, 2.6), 1.7, 'emberHi', k.g);
+    k.S(add(top, cd, 2.4), 2.1, 'ember', k.g);
+    for (const s of [-1, 1]) k.E(add(add(top, cd, 4.6), p, s * 3.0), [1.5, 1.0, 1.5], 'leaf', k.g);
+  } },
   bow: null,
 };
 
@@ -733,12 +751,29 @@ const hutShield: ShieldBuild = (c, yaw, k) => {
   k.E(c, [SHIELD_THICK * 2.2, R, R], mat, k.g, null, yaw);
 };
 
+/**
+ * Rindenschild (Rindenwicht): hohe ovale Rindenplatte mit tiefen senkrechten Furchen, oben ein
+ * Moospolster; hinten helles Holz mit Jahresringen und ein Riemen.
+ */
+const barkShield: ShieldBuild = (c, yaw, k) => {
+  const H = SHIELD_R * 1.15, W = SHIELD_R * 0.85;
+  const mat = (p: Vec3): string => {
+    const l = rotY(sub(p, c), -yaw);
+    if (l[0] < 0) return Math.abs(l[1]) < 1.5 ? 'leather' : Math.hypot(l[1] * 0.8, l[2]) % 2.2 < 0.7 ? 'ringDark' : 'ring';
+    if (l[1] > H * 0.62 && Math.sin(l[2] * 1.3) + l[1] * 0.2 > H * 0.13) return l[1] > H * 0.75 ? 'mossLight' : 'moss';
+    const f = Math.sin(l[2] * 1.5 + Math.sin(l[1] * 0.45) * 1.2);
+    return f > 0.62 ? 'barkDeep' : f < -0.7 ? 'barkLight' : 'bark';
+  };
+  k.E(c, [SHIELD_THICK * 1.9, H, W], mat, k.g, null, yaw);
+};
+
 const SHIELDS: Record<string, ShieldBuild | null> = {
   none: null,
   round: roundShield,
   chitin: chitinShield,
   dorn: thornShield,
   hut: hutShield,
+  rinde: barkShield,
 };
 
 /**
@@ -1009,6 +1044,51 @@ const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
   giftlingskappe: (k) => {
     capHat(k, 'giftCap', 'giftGill', 'giftSpot', 12.6, 9.2);
     k.chain(k.Hd(0, 81.4, -1.4), k.Hd(0.4, 84.6, -2.6), 1.8 * k.HS, 0.5 * k.HS, 'giftCap', k.G());
+  },
+  // Zweigkranz (Zweigling): Kranz aus zwei, drei verdrehten Zweigen, Blätter stehen schräg heraus
+  zweigkranz: (k) => {
+    for (let n = 0; n < 3; n++) {
+      const pts: Vec3[] = [];
+      for (let i = 0; i <= 28; i++) {
+        const a = (i / 28) * TAU + n * 2.1;
+        pts.push(k.Hd(Math.cos(a) * 8.9, 74.6 + Math.sin(a * 3 + n) * 0.5, -1.1 + Math.sin(a) * 9.1));
+      }
+      k.poly(pts, 0.75 * k.HS, 0.75 * k.HS, n === 1 ? 'barkLight' : 'bark', k.G());
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + 0.3, x = Math.cos(a) * 9.4, z = -1.1 + Math.sin(a) * 9.6;
+      k.E(k.Hd(x, 76.2, z), [1.0 * k.HS, 2.4 * k.HS, 0.5 * k.HS], i % 3 === 0 ? 'leafAutumnI' : 'leaf', k.G(), null, -a + Math.PI / 2, Math.cos(a) * -0.6);
+    }
+  },
+  // Eichelhut (Eichling): geschuppte Eichelkappe tief über dem Kopf, oben ein Stielchen
+  eichelhut: (k) => {
+    const g = k.G();
+    k.E(k.Hd(0, 73.6, -1.2), [10.4 * k.HS, 8.6 * k.HS, 10.6 * k.HS], (p) => {
+      const l = k.local(p);
+      if (l[1] < 74.8) return 'nutCapDark';
+      const a = Math.atan2(l[2] + 1.2, l[0]);
+      return Math.sin(a * 9 + l[1] * 0.9) * Math.sin(l[1] * 2.3) > 0.2 ? 'nutCapDark' : 'nutCap';
+    }, g, (p) => k.local(p)[1] < 73.4);
+    k.chain(k.Hd(0, 81.6, -1.4), k.Hd(0.8, 84.4, -2.2), 1.1 * k.HS, 0.8 * k.HS, 'nutCapDark', k.G());
+  },
+  // Knorrkrone (Altknorr): Reif aus Rinde, darauf verdrehte Äste mit kleinen Laubbüscheln;
+  // vorn glimmt ein Stück Herzholz
+  knorrkrone: (k) => {
+    k.E(k.Hd(0, 74.2, -1.1), [9.0 * k.HS, 2.4 * k.HS, 9.2 * k.HS], (p) => (Math.sin(Math.atan2(k.local(p)[2] + 1.1, k.local(p)[0]) * 13) > 0.4 ? 'barkDeep' : 'bark'), k.G());
+    const branches: [number, number][] = [[90, 9.5], [50, 8], [130, 8], [15, 6.5], [165, 6.5], [-40, 5.5], [-140, 5.5], [-90, 6]];
+    for (const [deg, h] of branches) {
+      const a = (deg * Math.PI) / 180, x = Math.cos(a) * 8.6, z = -1.1 + Math.sin(a) * 8.8;
+      const pts: Vec3[] = [];
+      for (let i = 0; i <= 5; i++) {
+        const t = i / 5, out = 1 + t * 0.32;
+        pts.push(k.Hd(x * out + Math.sin(t * 5 + deg) * 0.5, 75.8 + t * h, -1.1 + (z + 1.1) * out));
+      }
+      k.poly(pts, 1.1 * k.HS, 0.35 * k.HS, 'bark', k.G());
+      const tip = pts[5];
+      if (deg % 2 === 0) k.S(tip, 1.5 * k.HS, deg === 90 ? 'leafAutumnI' : 'leaf', k.G());
+    }
+    k.S(k.Hd(0, 74.4, 8.4), 1.7 * k.HS, 'emberHi', k.G());
+    k.S(k.Hd(0, 74.4, 8.0), 2.1 * k.HS, 'ember', k.G());
   },
   // Myzelkrone (Myzelkönig): Reif aus verflochtenen weißen Pilzfäden, darauf fünf kleine
   // Fliegenpilze, der mittlere vorn am größten
@@ -1370,6 +1450,17 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
     }
   },
   // ---- Holzbeute
+  // Moosmantel: Umhang aus dichtem Moos, oben ein Lederband mit Holzknebel, unten gezackt
+  mossCloak: (c, K) => {
+    const g = K.G();
+    K.E(add(c, [0, -0.6, 0], 1), [7.4, 7.6, 2.6], (p) => {
+      const y = p[1] - c[1], x = p[0] - c[0];
+      if (y > 5.4) return 'leather';
+      return Math.sin(x * 2.1 + y * 0.7) + Math.sin(y * 2.4 - x * 0.6) > 1 ? 'mossLight' : y < -5 ? 'mossDark' : 'moss';
+    }, g, (p) => p[1] < c[1] - 7.4 + Math.abs(Math.sin((p[0] - c[0]) * 1.4)) * 1.6 || p[2] < c[2] - 0.6 || Math.abs(p[0] - c[0]) > 2.6 + (c[1] + 6 - p[1]) * 0.42);
+    K.chain(add(c, [-2.6, 6.4, 1.6], 1), add(c, [2.6, 6.4, 1.6], 1), 0.6, 0.6, 'bark', K.G());
+    for (const sd of [-1, 1]) K.E(add(c, [sd * 2.4, 2.2, 2.2], 1), [0.6, 2.2, 0.4], 'fern', K.G(), null, 0, sd * 0.4);
+  },
   // Trockenzweig: Bündel trockener Zweige, in der Mitte mit Gras gebunden
   twigBundle: (c, K) => {
     for (let i = 0; i < 6; i++) {

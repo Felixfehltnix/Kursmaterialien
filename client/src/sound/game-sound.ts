@@ -37,6 +37,7 @@ const WEAPON: Record<string, [SfxName, SfxName]> = {
   club: ['swingClub', 'hitClub'],
   bigclub: ['swingClub', 'hitClub'],
   staff: ['swingClub', 'hitClub'],
+  knorrstab: ['swingClub', 'hitClub'],
   mace: ['swingMace', 'hitMace'],
   axe: ['swingAxe', 'hitAxe'],
 };

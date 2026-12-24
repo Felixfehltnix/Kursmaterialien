@@ -62,4 +62,10 @@ export const LORE: Record<string, string> = {
   herzholz: 'Das Herz des Altknorrs glimmt seit tausend Jahren. Kein Schmied hat es je zum Brennen gebracht und kein Wasser hat es je gelöscht.',
   eichelbrot: 'Eichelmehl muss man lange wässern, sonst ist es bitter. Die Köhlerin im Knorrhain wässert es drei Tage und singt dabei, damit es nicht vergisst, süß zu werden.',
   waldhonig: 'Unter dem Moos eines Moosknorzes nisten wilde Bienen. Er lässt sie gewähren, sie lassen ihn schlafen – ein guter Handel für beide.',
+  zweigkranz: 'Kinder im Knorrhain flechten sich solche Kränze zum Sommerfest. Der vom Zweigling ist anders: Er treibt weiter aus, und nach einem Jahr sitzt man unter einem kleinen Busch.',
+  eichelhut: 'Eichlinge geben ihre Kappe nie freiwillig her. Wer einen Eichelhut trägt, wird von ihnen mit besonders vielen Eicheln begrüßt.',
+  knorrkrone: 'Die Holzfäller sagen, der Altknorr war einst König über den ganzen Wald. Seine Krone ist leichter, als sie aussieht – und wärmer, als sie sein dürfte.',
+  rindenschild: 'Ein Rindenwicht wirft seine Rinde ab wie eine Schlange die Haut, nur viel seltener und viel schlechter gelaunt.',
+  moosmantel: 'Moosknorze schlafen so tief, dass man ihnen das Moos vom Rücken schneiden kann. Ein Mantel daraus wächst langsam weiter, wenn man ihn bei Regen trägt.',
+  altknorrstab: 'Jorn der Holzfäller hat einmal versucht, einen Ast des Altknorrs zu spalten. Die Axt ist abgeprallt, der Ast hat ihn angeschaut – sagt Jorn.',
 };

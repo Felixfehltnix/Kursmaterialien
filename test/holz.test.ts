@@ -141,16 +141,17 @@ describe('Holzwesen', () => {
     expect(me.player!.blindUntil).toBeGreaterThan(clock.t);
   });
 
-  it('Holzbeute steht im Katalog (Ausrüstung und Kerne folgen später)', () => {
-    const later = ['zweigkranz', 'eichelhut', 'rindenschild', 'moosmantel', 'knorrkrone', 'altknorrstab'];
+  it('Holzbeute samt Ausrüstung steht im Katalog (nur die Kerne folgen später)', () => {
     for (const id of ['zweigling', 'eichling', 'rindenwicht', 'moosknorz', 'altknorr']) {
       for (const d of MONSTER_DEFS[id].drops) {
-        if (d.itemId.endsWith('kern') || later.includes(d.itemId)) continue;
+        if (d.itemId.endsWith('kern')) continue;
         expect(ITEMS[d.itemId], `${id}: ${d.itemId}`).toBeDefined();
         expect(LORE[d.itemId], `Geschichte zu ${d.itemId}`).toBeTruthy();
       }
     }
     expect(ITEMS.eichelbrot.heal).toBe(60);
     expect(ITEMS.waldhonig.heal).toBe(120);
+    expect(ITEMS.rindenschild.kind).toBe('shield');
+    expect(ITEMS.altknorrstab.minTier).toBe(1);
   });
 });

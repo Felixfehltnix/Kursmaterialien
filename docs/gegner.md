@@ -318,10 +318,18 @@ Perseia; der Altknorr wartet an der Uralten Knorreiche.
 |---|---|---|---|---|---|
 | Material | Trockenzweig 55 % | Eichel 60 % | Rindenstück 50 %, Harzklumpen 15 % | Moospolster 55 % | Knorrholz 100 % (5–8), Herzholz 0,5 % |
 | Essen | Apfel 10 % | Eichelbrot (60 HP) 8 % | – | Waldhonig (120 HP) 10 % | – |
-| Ausrüstung (noch nicht im Katalog) | Zweigkranz 0,8 % | Eichelhut 0,6 % | Rindenschild 0,5 % | Moosmantel 0,4 % | Knorrkrone 3 %, Altknorrstab 2 % |
+| Ausrüstung | Zweigkranz 0,8 % | Eichelhut 0,6 % | Rindenschild 0,5 % | Moosmantel 0,4 % | Knorrkrone 3 %, Altknorrstab 2 % |
 
-Die Ausrüstung der Holzwesen bekommt erst eine eigene Vorschau; bis sie im Katalog steht, fällt sie
-nicht. Die Kerne kommen später, wie bei den Pilzen.
+| Ausrüstung | Platz | Werte |
+|---|---|---|
+| Zweigkranz | Kopf oben | DEF 1, AGI +1 |
+| Eichelhut | Kopf oben | DEF 2, DEX +1 |
+| Knorrkrone | Kopf oben | DEF 4, VIT +2, STR +1, Max. HP +100 |
+| Rindenschild | Linke Hand | DEF 6 (schwer: 110) |
+| Moosmantel | Umhang | DEF 2, VIT +1, Max. HP +80 |
+| Altknorrstab | Rechte Hand | ATK 48, INT +3, ab der ersten Klasse |
+
+Die Kerne kommen später, wie bei den Pilzen.
 
 ## Verteilung, Umherziehen, Weglaufen
 

@@ -28,7 +28,7 @@ export function statCost(value: number): number {
  * Leichte Waffen sind flink, schwere Zweihänder träge. AGI und DEX verkürzen die Pause anteilig.
  */
 export const WEAPON_DELAY: Record<WeaponKind, number> = {
-  none: 50, dagger: 55, sword: 65, club: 65, staff: 65, mace: 70, bow: 75, axe: 80, greatsword: 85, bigclub: 95,
+  none: 50, dagger: 55, sword: 65, club: 65, staff: 65, knorrstab: 65, mace: 70, bow: 75, axe: 80, greatsword: 85, bigclub: 95,
 };
 
 export interface Derived {

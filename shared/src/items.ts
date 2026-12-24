@@ -34,7 +34,7 @@ export type ItemShape =
   | 'mossBall' | 'waelzerBall' | 'chitinShard' | 'shellPiece' | 'plateBlue' | 'plateStone' | 'burr'
   | 'armorMoss' | 'armorStone' | 'armorRoyal'
   | 'sporePouch' | 'stemPiece' | 'capPiece' | 'poisonVial' | 'glowDust' | 'rootFiber' | 'porcini' | 'morel' | 'glowPendant' | 'rootBoots'
-  | 'twigBundle' | 'acorn' | 'acornBread' | 'barkPiece' | 'mossPad' | 'honeyJar' | 'knorrWood' | 'heartwood';
+  | 'mossCloak' | 'twigBundle' | 'acorn' | 'acornBread' | 'barkPiece' | 'mossPad' | 'honeyJar' | 'knorrWood' | 'heartwood';
 
 export interface ItemDef {
   id: string;
@@ -137,6 +137,12 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'moospolster', name: 'Moospolster', kind: 'etc', icon: { shape: 'mossPad' }, weight: 2, stack: true, sell: 30, description: 'Ein weiches, dichtes Moospolster vom Rücken eines Moosknorzes, mit ein paar Farnblättchen.' },
     { id: 'knorrholz', name: 'Knorrholz', kind: 'etc', icon: { shape: 'knorrWood' }, weight: 4, stack: true, sell: 120, description: 'Ein knorriges Stück Holz vom Altknorr, schwer und so dicht, dass es im Wasser sinkt.' },
     { id: 'herzholz', name: 'Herzholz', kind: 'etc', icon: { shape: 'heartwood' }, weight: 2, sell: 3000, description: 'Das innerste Holz des Altknorrs. Es ist warm und glimmt tief drinnen wie eine Glut, die nie ausgeht.' },
+    { id: 'zweigkranz', name: 'Zweigkranz', kind: 'top', icon: { top: 'zweigkranz' }, def: 1, bonus: { agi: 1 }, weight: 10, sell: 120, description: 'Ein Kranz aus biegsamen Zweigen eines Zweiglings, hier und da treibt noch ein Blatt aus. AGI +1.' },
+    { id: 'eichelhut', name: 'Eichelhut', kind: 'top', icon: { top: 'eichelhut' }, def: 2, bonus: { dex: 1 }, weight: 20, sell: 300, description: 'Die geschuppte Kappe einer Rieseneichel mit Stielchen obendrauf. Sitzt erstaunlich fest. DEX +1.' },
+    { id: 'knorrkrone', name: 'Knorrkrone', kind: 'top', icon: { top: 'knorrkrone' }, def: 4, bonus: { vit: 2, str: 1 }, maxHp: 100, weight: 35, sell: 2800, description: 'Krone aus verdrehten Ästen des Altknorrs mit kleinen Laubbüscheln; vorn glimmt ein Stück Herzholz. VIT +2, STR +1, Max. HP +100.' },
+    { id: 'rindenschild', name: 'Rindenschild', kind: 'shield', icon: { shield: 'rinde' }, def: 6, weight: 110, sell: 900, description: 'Eine dicke, tief gefurchte Rindenplatte von einem Rindenwicht, oben ein Moospolster. Schwer, aber kaum zu durchschlagen.' },
+    { id: 'moosmantel', name: 'Moosmantel', kind: 'garment', icon: { shape: 'mossCloak' }, def: 2, bonus: { vit: 1 }, maxHp: 80, weight: 40, sell: 1000, description: 'Ein weicher Umhang aus dichtem Moos vom Rücken eines Moosknorzes. Warm, leise und riecht nach Wald. VIT +1, Max. HP +80.' },
+    { id: 'altknorrstab', name: 'Altknorrstab', kind: 'weapon', icon: { weapon: 'knorrstab' }, atk: 48, bonus: { int: 3 }, minTier: 1, weight: 90, sell: 2400, description: 'Knorriger Stab aus einem Ast des Altknorrs; in der Gabel oben glimmt Herzholz. Ab der ersten Klasse. INT +3.' },
     { id: 'eichelbrot', name: 'Eichelbrot', kind: 'usable', icon: { shape: 'acornBread' }, heal: 60, weight: 3, stack: true, sell: 26, description: 'Ein kleiner dunkler Laib aus Eichelmehl, mit Eicheln obendrauf. Nahrhaft. Heilt 60 HP.' },
     { id: 'waldhonig', name: 'Waldhonig', kind: 'usable', icon: { shape: 'honeyJar' }, heal: 120, weight: 4, stack: true, sell: 55, description: 'Dunkler, würziger Honig in einem kleinen Tontopf. Moosknorze bewachen die Waben unter ihrem Moos. Heilt 120 HP.' },
     { id: 'schalenhelm', name: 'Schalenhelm', kind: 'top', icon: { top: 'schalenhelm' }, def: 2, weight: 25, sell: 200, description: 'Runde Haube aus Kugelkäfer-Schalen mit Schirm, Knauf und Lederriemen. Von Hutmacher Kuno.' },
