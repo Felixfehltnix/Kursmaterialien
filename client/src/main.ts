@@ -19,20 +19,20 @@ import { DialogWindow } from './dialog.js';
 import { PartyUi } from './party.js';
 import { ExitMarkers } from './exits.js';
 import { DevWindow } from './devtools.js';
-import { GraphicsQuality, wantAntialias } from './quality.js';
 import { DRAG, OptionsWindow, SkillBook, Skillbar, initHelp } from './skillbar.js';
 import { World } from './world.js';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const overlay = document.getElementById('overlay') as HTMLDivElement;
 
-// Kantenglättung nur auf der höchsten Grafikstufe; Auflösung und Schatten stellt GraphicsQuality ein
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: wantAntialias() });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Ohne Tone-Mapping bleiben die Farben satt und gemalt
 
 const scene = new THREE.Scene();
 let world: World | null = null;
-const quality = new GraphicsQuality(renderer, scene, () => world?.sun ?? null);
 const FOG = 0xb9cfc4;
 scene.background = new THREE.Color(FOG);
 scene.fog = new THREE.Fog(FOG, 26, 62);
@@ -101,7 +101,7 @@ const skillbook = new SkillBook((id) => useSkill(id), (id) => net.send({ t: 'lea
 // Hintergrundmusik (startet mit der ersten Eingabe)
 const music = new Music();
 const sound = new GameSound();
-const options = new OptionsWindow(skillbar, music, sound, quality);
+const options = new OptionsWindow(skillbar, music, sound);
 initHelp(() => hud.info('Tastenhilfe ausgeblendet – in den Optionen (O) kannst du sie wieder einblenden.'));
 const dev = new DevWindow((m) => net.send({ t: 'dev', ...m }));
 const inventory = new InventoryWindow({
@@ -247,10 +247,7 @@ function handle(msg: ServerMessage): void {
       entities.clear();
       // Erste Karte aufbauen oder auf eine andere Karte wechseln
       const changed = !world || world.map.id !== msg.mapId;
-      if (!world) {
-        world = new World(generateMap(msg.mapId, msg.seed), scene);
-        quality.apply();
-      }
+      if (!world) world = new World(generateMap(msg.mapId, msg.seed), scene);
       else if (changed) world.setMap(generateMap(msg.mapId, msg.seed));
       if (changed) exitMarkers.setMap(world.map);
       if (changed) sound.setMap(world.map);
@@ -842,7 +839,6 @@ function clampView(t: THREE.Vector3): THREE.Vector3 {
 }
 
 function frame(now: number): void {
-  quality.tick(now);
   const serverNow = net.serverNow();
   const me = entities.get(myId);
   if (me && world) {

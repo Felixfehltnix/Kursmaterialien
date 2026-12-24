@@ -2,6 +2,7 @@
 // Koordinaten: Zelle (x, y) liegt in Three.js bei (x, Höhe, y); Süden zeigt zur Kamera.
 
 import * as THREE from 'three';
+import { chunkedInstances } from './instancing.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
 import { buildCanal, buildStructures, streamCenter } from './city.js';
@@ -511,7 +512,7 @@ export class World {
     };
     /** Laubballen: feine Kugel, deren Oberfläche zu Büscheln ausgebeult ist */
     const clump = (r: number, seed: number): THREE.BufferGeometry => {
-      const ico = new THREE.IcosahedronGeometry(r, 3);
+      const ico = new THREE.IcosahedronGeometry(r, 2);
       ico.deleteAttribute('uv');
       ico.deleteAttribute('normal');
       const g = mergeVertices(ico); // weiche Schattierung statt Facetten
@@ -600,23 +601,17 @@ export class World {
       [geos.oakCrownB, mats.leaf, byVariant[4], (i) => oakColor(byVariant[4][i], 0.04)],
       [geos.oakCrownC, mats.leaf, byVariant[4], (i) => oakColor(byVariant[4][i], -0.03)],
     ];
-    const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const [geo, mat, list, color] of parts) {
       if (!list.length) continue;
-      const inst = new THREE.InstancedMesh(geo, mat, list.length);
-      inst.castShadow = true;
-      inst.receiveShadow = true;
-      list.forEach((t, i) => {
+      const meshes = chunkedInstances(list, geo, mat, (t, i, mm) => {
         const s = t.scale;
         q.setFromAxisAngle(up, t.rot);
-        m.compose(new THREE.Vector3(t.x, this.groundY(t.x, t.y) - 0.05, t.y), q, new THREE.Vector3(s, s * (0.9 + (t.scale - 0.8) * 0.3), s));
-        inst.setMatrixAt(i, m);
-        const c = color(i);
-        if (c) inst.setColorAt(i, c);
-      });
-      this.group.add(inst);
+        mm.compose(new THREE.Vector3(t.x, this.groundY(t.x, t.y) - 0.05, t.y), q, new THREE.Vector3(s, s * (0.9 + (t.scale - 0.8) * 0.3), s));
+        return color(i);
+      }, { castShadow: true });
+      this.group.add(...meshes);
     }
   }
 
@@ -744,23 +739,18 @@ export class World {
         },
       ],
     };
-    const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const [kind, parts] of Object.entries(kinds)) {
       const list = this.map.decorations.filter((d) => d.kind === kind);
       if (!list.length) continue;
       for (const part of parts) {
-        const inst = new THREE.InstancedMesh(part.geo, part.mat, list.length);
-        inst.castShadow = kind !== 'mushroom';
-        inst.receiveShadow = true;
-        list.forEach((d, i) => {
+        const meshes = chunkedInstances(list, part.geo, part.mat, (d, i, mm) => {
           q.setFromAxisAngle(up, d.rot);
-          m.compose(new THREE.Vector3(d.x, this.groundY(d.x, d.y) - 0.02, d.y), q, new THREE.Vector3(d.scale, d.scale, d.scale));
-          inst.setMatrixAt(i, m);
-          if (part.color) inst.setColorAt(i, part.color(i));
-        });
-        this.group.add(inst);
+          mm.compose(new THREE.Vector3(d.x, this.groundY(d.x, d.y) - 0.02, d.y), q, new THREE.Vector3(d.scale, d.scale, d.scale));
+          return part.color ? part.color(i) : null;
+        }, { castShadow: kind !== 'mushroom' });
+        this.group.add(...meshes);
       }
     }
   }

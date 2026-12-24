@@ -2,6 +2,7 @@
 // dem Boden (nur Darstellung, deterministisch aus der Karte) und Möwen, die über dem Meer kreisen.
 
 import * as THREE from 'three';
+import { chunkedInstances } from './instancing.js';
 import { Ground, type MapData, hash2 } from '../../shared/src/index.js';
 
 type GroundY = (x: number, y: number) => number;
@@ -94,19 +95,15 @@ export function buildScatter(map: MapData, groundY: GroundY): THREE.Group {
       }
     }
   }
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const place = (geo: THREE.BufferGeometry, mat: THREE.Material, list: typeof tufts, color: boolean, shadow = false, lift = 0): void => {
     if (!list.length) return;
-    const inst = new THREE.InstancedMesh(geo, mat, list.length);
-    inst.castShadow = shadow;
-    inst.receiveShadow = true;
-    list.forEach((d, i) => {
+    const meshes = chunkedInstances(list, geo, mat, (d, _i, mm) => {
       q.setFromAxisAngle(up, d.r);
-      m.compose(new THREE.Vector3(d.x, groundY(d.x, d.y) - 0.02 + lift, d.y), q, new THREE.Vector3(d.s, d.s, d.s));
-      inst.setMatrixAt(i, m);
-      if (color) inst.setColorAt(i, d.c);
-    });
-    out.add(inst);
+      mm.compose(new THREE.Vector3(d.x, groundY(d.x, d.y) - 0.02 + lift, d.y), q, new THREE.Vector3(d.s, d.s, d.s));
+      return color ? d.c : null;
+    }, { castShadow: shadow });
+    out.add(...meshes);
   };
   const grassMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   place(tuftGeometry(7, 0.34), grassMat, tufts, true);

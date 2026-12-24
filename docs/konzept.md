@@ -268,16 +268,15 @@ Enter öffnet eine Eingabezeile über der Skillleiste; Enter schickt ab, Esc sch
 Chatfenster: Was gesagt wird, steht als Sprechblase über der Figur, 3–12 Sekunden lang je nach
 Textlänge. Höchstens 120 Zeichen, höchstens eine Nachricht je 0,7 s.
 
-## Grafikstufen
+## Leistung
 
-In den Optionen unter „Grafik“: Automatisch, Hoch, Mittel, Niedrig.
+Bäume, Büsche, Pilze, Gras und Steinchen werden als Instanzen gezeichnet, aufgeteilt in Kacheln von
+10 × 10 Feldern (`client/src/instancing.ts`). So überspringt three.js alles außerhalb des Bildes und des
+Schattenausschnitts. Vorher lag über jeder Art eine einzige Hülle so groß wie die Karte, und in jedem
+Bild wurden alle Bäume gezeichnet, für den Schatten gleich zweimal. Laubkronen sind Ikosaeder der
+Stufe 2 (80 Dreiecke je Ballen statt 320); optisch ist kaum ein Unterschied zu sehen.
 
-| Stufe | Auflösung | Schatten | Kantenglättung |
-|---|---|---|---|
-| Hoch | volle Pixeldichte (bis 2×) | weich, 2048er Karte | an |
-| Mittel | 1× | einfach, 1024er Karte | aus |
-| Niedrig | 0,75× | aus | aus |
-
-„Automatisch“ beginnt auf Hoch und schaltet eine Stufe herunter, wenn die Bildrate dreimal hintereinander
-(je 2 s) unter 40 liegt. Die gewählte Stufe merkt sich der Browser. Die Kantenglättung ändert sich erst
-nach einem Neuladen.
+| Karte | Dreiecke je Bild vorher | nachher |
+|---|---|---|
+| Knorrhain | 18,7 Mio. | 1,4 Mio. |
+| Perseia | 3,6 Mio. | 0,2 Mio. |
