@@ -4,7 +4,10 @@
 import { dialogFor } from './dialogs.js';
 import {
   type AttackResult,
+  BLOWHOLES,
+  BLOWHOLE_REACH,
   BREAKERS,
+  cleanSay,
   CHECKPOINTS,
   GOAL,
   QUEST_SCHWERT,
@@ -166,6 +169,8 @@ interface PlayerData {
   nextUid: number;
   /** Bodengegenstand, zu dem die Figur läuft, um ihn aufzuheben */
   pickup: number | null;
+  /** Chat: wann zuletzt etwas gesagt (gegen Fluten) */
+  lastSayAt?: number;
   /** Händlerin, zu der die Figur gerade läuft, um den Laden zu öffnen */
   talk: number | null;
   /** Zuletzt geöffneter Laden: Stehen zwei Händler nah beieinander, gilt dieser */
@@ -284,6 +289,8 @@ interface MonsterData {
 }
 
 const REGEN_MS = 4000;
+/** Chat: höchstens eine Nachricht je so viele ms */
+const SAY_GAP_MS = 700;
 
 /** Zellen einer geraden Linie vom Gegner in Richtung Ziel, `range` Zellen weit (ohne die Startzelle). */
 export function rootLine(x0: number, y0: number, x1: number, y1: number, range: number): [number, number][] {
@@ -666,6 +673,14 @@ export class Game {
         p.target = t.id;
         p.pendingSkill = skill.id;
         p.protectedUntil = 0;
+        return;
+      }
+      case 'say': {
+        const text = cleanSay(msg.text);
+        const now = this.now();
+        if (!text || now - (p.lastSayAt ?? 0) < SAY_GAP_MS) return;
+        p.lastSayAt = now;
+        this.broadcast({ t: 'say', id: e.id, text });
         return;
       }
       case 'sit': {
@@ -2434,6 +2449,7 @@ export class Game {
     const last = this.lastSurf || now;
     this.lastSurf = now;
     const broke = BREAKERS.filter((b) => breakerPhase(b, now) < breakerPhase(b, last) || now - last >= b.period);
+    const blew = BLOWHOLES.filter((g) => breakerPhase(g, now) < breakerPhase(g, last) || now - last >= g.period);
     for (const e of this.entities.values()) {
       const p = e.player;
       if (!p || e.dead) continue;
@@ -2450,7 +2466,8 @@ export class Game {
       }
       if (inGoal) continue;
       const hit = broke.find((b) => e.x >= b.x0 && e.x <= b.x1);
-      if (!hit) continue;
+      const spout = blew.find((g) => cheb(e.x, e.y, g.x, g.y) <= BLOWHOLE_REACH);
+      if (!hit && !spout) continue;
       const c = CHECKPOINTS[p.checkpoint];
       this.broadcast({ t: 'effect', kind: 'splash', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
       e.walk = null;
@@ -2462,7 +2479,7 @@ export class Game {
       e.dir = 6;
       e.headDir = 6;
       this.broadcast({ t: 'stop', id: e.id, x: e.x, y: e.y, dir: e.dir });
-      p.conn.send({ t: 'info', text: 'Ein Brecher spült dich zurück zum Wegstein!' });
+      p.conn.send({ t: 'info', text: hit ? 'Ein Brecher spült dich zurück zum Wegstein!' : 'Eine Fontäne aus dem Gischtloch wirft dich zurück zum Wegstein!' });
     }
   }
 

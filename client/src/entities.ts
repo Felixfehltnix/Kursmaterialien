@@ -119,6 +119,9 @@ export class EntityView {
   private stoopAt = -1e9;
   private dir = 0;
   readonly label: HTMLDivElement;
+  /** Sprechblase (Chat), solange etwas gesagt wird */
+  readonly bubble: HTMLDivElement;
+  bubbleUntil = 0;
   readonly hpBar: HTMLDivElement;
   private hpFill: HTMLDivElement;
 
@@ -181,6 +184,10 @@ export class EntityView {
     this.label.className = 'name-label';
     this.label.textContent = state.name;
     overlay.append(this.label);
+    this.bubble = document.createElement('div');
+    this.bubble.className = 'speech';
+    this.bubble.hidden = true;
+    overlay.append(this.bubble);
     this.hpBar = document.createElement('div');
     this.hpBar.className = 'hp-bar';
     this.hpFill = document.createElement('div');
@@ -290,6 +297,15 @@ export class EntityView {
   hurt(now: number): void {
     if (this.pose !== 'dead') this.setPose('hurt', now);
   }
+
+  /** Sprechblase zeigen: bleibt je nach Textlänge ein paar Sekunden stehen. */
+  say(text: string, now: number, ms: number): void {
+    this.bubble.textContent = text;
+    this.bubble.classList.toggle('long', text.length > 40);
+    this.bubbleUntil = now + ms;
+    this.bubbleAt = now;
+  }
+  bubbleAt = 0;
 
   /** Kurz bücken, z. B. beim Aufheben von Beute (nur Figuren). */
   stoop(now: number): void {
@@ -698,6 +714,7 @@ export class EntityView {
     scene.remove(this.sprite);
     scene.remove(this.shadow);
     this.label.remove();
+    this.bubble.remove();
     this.hpBar.remove();
     this.tex.dispose();
     (this.sprite.material as THREE.SpriteMaterial).dispose();

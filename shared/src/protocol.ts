@@ -130,6 +130,8 @@ export type ServerMessage =
   | { t: 'dead'; id: number }
   | { t: 'revive'; id: number; hp: number; maxHp: number }
   | { t: 'sit'; id: number; sitting: boolean }
+  /** Jemand sagt etwas (Sprechblase) */
+  | { t: 'say'; id: number; text: string }
   /** Figur bückt sich kurz (hebt etwas vom Boden auf) */
   | { t: 'stoop'; id: number }
   | { t: 'look'; id: number; look: Look }
@@ -199,6 +201,8 @@ export type ClientMessage =
   /** Einen Skillpunkt in eine Fertigkeit stecken */
   | { t: 'learnSkill'; skill: string }
   | { t: 'sit' }
+  /** Chat: kurzer Satz, erscheint als Sprechblase über der eigenen Figur */
+  | { t: 'say'; text: string }
   | { t: 'respawn' }
   | { t: 'face'; dir: number }
   | { t: 'stat'; stat: StatKey }
@@ -213,3 +217,18 @@ export const SERVER_PORT = 7400;
 export const TICK_MS = 50;
 /** Ruhiges Lauftempo: Millisekunden pro gerader Zelle */
 export const WALK_MS_PER_CELL = 210;
+
+/** Höchstlänge einer Chatnachricht (Zeichen) */
+export const SAY_MAX = 120;
+
+/** Wie lange eine Sprechblase stehen bleibt: Grundzeit plus Lesezeit je Zeichen, gedeckelt. */
+export function sayDurationMs(text: string): number {
+  return Math.min(12_000, Math.max(3000, 1800 + text.length * 70));
+}
+
+/** Chattext säubern: Steuerzeichen raus, Leerraum zusammenfassen, kürzen. Leer = nichts senden. */
+export function cleanSay(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return raw.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SAY_MAX);
+}

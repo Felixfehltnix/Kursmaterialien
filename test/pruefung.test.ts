@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BREAKERS, BRANDUNGSLAUF_START, CHECKPOINTS, type CharacterProgress, QUEST_SCHWERT, type ServerMessage, TRIAL_RETURN, breakerPhase, findPath, generateMap, isWalkable, jobBonus } from '../shared/src/index.js';
+import { BLOWHOLES, BLOWHOLE_REACH, BREAKERS, BRANDUNGSLAUF_START, CHECKPOINTS, type CharacterProgress, QUEST_SCHWERT, type ServerMessage, TRIAL_RETURN, breakerPhase, findPath, generateMap, isWalkable, jobBonus } from '../shared/src/index.js';
 import { Game } from '../server/src/game.js';
 import { Realm } from '../server/src/realm.js';
 
@@ -117,8 +117,30 @@ describe('Brandungswacht und Brandungslauf', () => {
     expect([me.x, me.y]).toEqual([20, 16]);
   });
 
-  it('am Ziel ist der Lauf geschafft, Varga macht daraus einen Schwertkämpfer mit Job-Boni', () => {
+  it('der ganze Lauf ist vom Start bis zum Ziel begehbar, Wegsteine liegen außerhalb der Fontänen', () => {
+    const m = generateMap('brandungslauf');
+    expect(findPath(m, BRANDUNGSLAUF_START.x, BRANDUNGSLAUF_START.y, 96, 20, 200000)).not.toBeNull();
+    for (const g of BLOWHOLES) {
+      expect(isWalkable(m, g.x, g.y)).toBe(false);
+      for (const c of CHECKPOINTS) expect(Math.max(Math.abs(c.x - g.x), Math.abs(c.y - g.y))).toBeGreaterThan(BLOWHOLE_REACH);
+    }
+  });
+
+  it('eine Fontäne aus dem Gischtloch wirft zurück zum Wegstein', () => {
+    const g = BLOWHOLES[2];
     const t = setup('brandungslauf', { x: 58, y: 20 }, progress({ quests: { [QUEST_SCHWERT]: 1 } }));
+    t.run(100); // Wegstein vor dem Plateau
+    const me = t.game.getEntity(t.id)! as { x: number; y: number };
+    while (breakerPhase(g, t.clock.t) < g.period - 400 || breakerPhase(g, t.clock.t) > g.period - 300) t.run(50);
+    me.x = g.x + 1;
+    me.y = g.y;
+    t.run(600);
+    expect([me.x, me.y]).toEqual([CHECKPOINTS[4].x, CHECKPOINTS[4].y]);
+    expect(t.inbox.some((m) => m.t === 'info' && m.text.includes('Gischtloch'))).toBe(true);
+  });
+
+  it('am Ziel ist der Lauf geschafft, Varga macht daraus einen Schwertkämpfer mit Job-Boni', () => {
+    const t = setup('brandungslauf', { x: 96, y: 20 }, progress({ quests: { [QUEST_SCHWERT]: 1 } }));
     t.run(100);
     expect(t.game.progressOf(t.id)!.quests?.[QUEST_SCHWERT]).toBe(2);
     // wer mitten im Lauf speichert, steht beim nächsten Mal am Prüfungssteg

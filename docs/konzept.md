@@ -245,3 +245,39 @@ rasend schnell) – die Grenze sind die Statuspunkte, nicht die Formeln.
 - Die sechs ersten Klassen: Namen, Rollen, Kernfähigkeiten.
 - Wie hart soll es sein? (Tempo beim Leveln; Umfallen kostet 1 % EXP zum nächsten Level)
 - Monster-Stil: zwischen süß und gruselig (Entwurf in [gegner.md](gegner.md), noch abzunehmen).
+
+## Schwertkämpferprüfung: der Brandungslauf
+
+Ein Lauf von West nach Ost über Stege, Planken und Felsen in der Brandung. Wegsteine merken sich den
+Fortschritt; wer erwischt wird, landet am letzten erreichten Wegstein.
+
+1. **Brecher:** Fünf Wellenbahnen kreuzen den Weg in festem Takt. Die Welle ist 1,5 s vorher zu sehen.
+2. **Gischtlöcher:** Ein Felsplateau mit acht Löchern. Vor jedem Ausbruch brodelt Schaum im Loch,
+   und ein heller Rahmen zeigt die Felder in Reichweite (1 Feld rundherum). Dann schießt eine
+   Fontäne hoch.
+3. **Kreuzsee:** Einzelne Trittsteine durch zwei schmale, schnelle Brecherbahnen, die gegeneinander
+   versetzt sind.
+4. **Ziel:** Hauke auf dem Felsen im Osten; das Tor dahinter führt zurück nach Brandungswacht.
+
+Klicks auf Stege werden auf Plankenhöhe ausgewertet, nicht auf dem Meeresgrund darunter (sonst landete
+das Ziel ein paar Felder versetzt im Wasser).
+
+## Chat
+
+Enter öffnet eine Eingabezeile über der Skillleiste; Enter schickt ab, Esc schließt. Es gibt kein
+Chatfenster: Was gesagt wird, steht als Sprechblase über der Figur, 3–12 Sekunden lang je nach
+Textlänge. Höchstens 120 Zeichen, höchstens eine Nachricht je 0,7 s.
+
+## Grafikstufen
+
+In den Optionen unter „Grafik“: Automatisch, Hoch, Mittel, Niedrig.
+
+| Stufe | Auflösung | Schatten | Kantenglättung |
+|---|---|---|---|
+| Hoch | volle Pixeldichte (bis 2×) | weich, 2048er Karte | an |
+| Mittel | 1× | einfach, 1024er Karte | aus |
+| Niedrig | 0,75× | aus | aus |
+
+„Automatisch“ beginnt auf Hoch und schaltet eine Stufe herunter, wenn die Bildrate dreimal hintereinander
+(je 2 s) unter 40 liegt. Die gewählte Stufe merkt sich der Browser. Die Kantenglättung ändert sich erst
+nach einem Neuladen.

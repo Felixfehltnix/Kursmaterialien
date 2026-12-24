@@ -3,6 +3,7 @@
 
 import { ITEMS, SKILLS, type SelfState, atLevel, learnCheck, skillsOf } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
+import { type GraphicsQuality, QUALITY_LABEL, type Quality } from './quality.js';
 
 export type SlotContent = { type: 'skill'; id: string } | { type: 'item'; itemId: string } | null;
 
@@ -306,6 +307,7 @@ export class OptionsWindow {
     private readonly bar: Skillbar,
     private readonly music?: VolumeControl,
     private readonly sound?: VolumeControl,
+    private readonly quality?: GraphicsQuality,
   ) {
     window.addEventListener(
       'keydown',
@@ -416,6 +418,32 @@ export class OptionsWindow {
     cb.checked = helpShown();
     cb.addEventListener('change', () => setHelpShown(cb.checked));
     body.append(h, row);
+    // Grafikstufe: für schwächere Rechner Auflösung und Schatten herunterdrehen
+    const q = this.quality;
+    if (q) {
+      const gh = document.createElement('h4');
+      gh.textContent = 'Grafik';
+      const grow = document.createElement('div');
+      grow.className = 'opt-row';
+      const sel = document.createElement('select');
+      sel.setAttribute('aria-label', 'Grafikstufe');
+      for (const k of Object.keys(QUALITY_LABEL) as Quality[]) sel.append(new Option(QUALITY_LABEL[k], k, false, k === q.setting));
+      const info = document.createElement('span');
+      info.className = 'muted';
+      const show = (): void => {
+        info.textContent = `${q.setting === 'auto' ? `jetzt ${QUALITY_LABEL[q.active]} · ` : ''}${q.fps || '–'} Bilder/s`;
+      };
+      show();
+      sel.addEventListener('change', () => {
+        q.set(sel.value as Quality);
+        show();
+      });
+      grow.append(sel, info);
+      const gnote = document.createElement('p');
+      gnote.className = 'muted opt-note-small';
+      gnote.textContent = 'Niedrig: weniger Pixel, keine Schatten – für Onboard-Grafik. Automatisch schaltet herunter, wenn es ruckelt. Kantenglättung ändert sich erst nach einem Neuladen.';
+      body.append(gh, grow, gnote);
+    }
   }
 }
 

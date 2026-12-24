@@ -426,3 +426,20 @@ canvas.coin { width: 16px; height: 16px; image-rendering: pixelated; }
 #help { padding-right: 24px; }
 #help .help-close { position: absolute; top: 2px; right: 4px; border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 2px 4px; }
 #help .help-close:hover { color: var(--ink); }
+
+/* Chat: Sprechblasen über den Figuren und die Eingabezeile über der Skillleiste */
+.speech {
+  position: absolute; transform: translate(-50%, -100%); max-width: 220px; width: max-content; padding: 4px 9px;
+  background: #fffaf0; color: #2a2116; border: 1px solid #6b5537; border-radius: 10px; font-size: 12px; line-height: 1.3;
+  text-align: center; overflow-wrap: anywhere; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); pointer-events: none; z-index: 3;
+}
+.speech.long { text-align: left; }
+.speech::after {
+  content: ''; position: absolute; left: 50%; bottom: -6px; width: 9px; height: 9px; transform: translateX(-50%) rotate(45deg);
+  background: #fffaf0; border-right: 1px solid #6b5537; border-bottom: 1px solid #6b5537;
+}
+#chat-input {
+  position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); width: min(420px, 80vw); z-index: 20;
+  font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid #6b5537; border-radius: 8px;
+  background: rgb(255 250 240 / 0.95); color: #2a2116; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); outline: none;
+}

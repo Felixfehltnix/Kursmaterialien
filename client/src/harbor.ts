@@ -3,7 +3,7 @@
 // Brecher, die im Takt des Servers über den Prüfungslauf rollen.
 
 import * as THREE from 'three';
-import { BREAKERS, BREAKER_WARN, type Structure, breakerPhase } from '../../shared/src/index.js';
+import { BLOWHOLES, BLOWHOLE_REACH, BLOWHOLE_WARN, BREAKERS, BREAKER_WARN, type Structure, breakerPhase } from '../../shared/src/index.js';
 import { COLORS, Parts, woodSign } from './parts.js';
 import { lumpyStone } from './scatter.js';
 
@@ -805,21 +805,14 @@ function buoy(P0: Parts, s: Structure): void {
   P0.extra.push(root);
 }
 
-/** Klippe im Meer: ein paar runde Felsen, Möwendreck oben, Gischt rundherum */
+/** Klippe im Meer: ein paar runde Felsen, Möwendreck oben (Gischt kommt vom Meer selbst) */
 function seaRock(P: Parts, s: Structure): void {
   const sea = s.z ?? -1.2, r = s.w / 2, x = s.x, z = s.y;
   P.add('rock', lumpyStone(r, x * 3 + z, 1.1, 1.0, 0.9, 2), x, sea - r * 0.2, z);
   P.add('rockLight', lumpyStone(r * 0.62, x + z * 5, 1, 1.1, 1, 2), x + r * 0.7, sea - r * 0.25, z + r * 0.3);
   P.add('rockDark', lumpy(r * 0.5, x * 7, 1.2, 0.8, 1), x - r * 0.6, sea - r * 0.15, z - r * 0.4);
   P.add('stoneLight', lumpy(r * 0.3, x, 1.4, 0.3, 1.2), x - r * 0.1, sea + r * 0.72, z - r * 0.1);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.95, r * 1.45, 18).rotateX(-Math.PI / 2), foamMat);
-  ring.position.set(x, sea + 0.04, z);
-  ring.renderOrder = 1;
-  ring.userData.tick = (t: number): void => {
-    const k = 1 + Math.sin(t * 0.0012 + x) * 0.07;
-    ring.scale.set(k, 1, k);
-  };
-  P.extra.push(ring);
+  // Gischt rundherum malt der Meeres-Shader (Felsen zählen dort als Küste)
 }
 
 /** Windmühle: runder Steinturm, Reetdach, vier Flügel, die sich drehen (zur Kamera hin) */
@@ -943,26 +936,96 @@ function cairn(P: Parts, s: Structure): void {
  * Brecher: eine Wasserwalze, die von Norden über die Bahn rollt und genau dann über den Planken
  * bricht, wenn der Server spült. Takt und Versatz kommen aus BREAKERS (gleiche Rechnung).
  */
+const waveMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.93, side: THREE.DoubleSide });
+const foamMat2 = new THREE.MeshLambertMaterial({ color: 0xf6fcfd, flatShading: true });
+// Querschnitt der Welle (z nach vorn in Laufrichtung, y nach oben): flacher Rücken, steiler Kamm,
+// die Lippe rollt nach vorn über und hängt in die Röhre hinein
+const WAVE_PROFILE: [number, number][] = [
+  [-2.2, -0.05], [-1.6, 0.08], [-1.1, 0.28], [-0.7, 0.55], [-0.35, 0.82], [-0.05, 1.0], [0.25, 1.08], [0.5, 1.03],
+  [0.7, 0.88], [0.78, 0.68], [0.7, 0.5], [0.52, 0.44], [0.38, 0.52], [0.22, 0.4], [0.12, 0.15], [0.1, -0.05],
+];
+const WAVE_COLORS = [0x3a8aa6, 0x3a90aa, 0x3c98ae, 0x49aab9, 0x67bec4, 0x8fd2d2, 0xc9ecea, 0xf2fbfb, 0xf6fcfd, 0xeaf7f7, 0xcdeaea, 0x9fd4d6, 0x6fbcc4, 0x4aa2b2, 0x35899e, 0x2a7a91].map((c) => new THREE.Color(c));
+
+function waveGeometry(len: number, seed: number): THREE.BufferGeometry {
+  const segs = Math.max(8, Math.round(len * 4)), n = WAVE_PROFILE.length;
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= segs; j++) {
+    const x = -len / 2 + (j / segs) * len;
+    // entlang der Bahn: Kamm mal höher, mal weiter vorn, an den Enden flach auslaufend
+    const end = Math.min(1, (0.5 - Math.abs(j / segs - 0.5)) * 6);
+    const hi = (0.85 + 0.15 * Math.sin(x * 1.9 + seed) + 0.08 * Math.sin(x * 4.3 + seed * 2)) * (0.35 + 0.65 * end);
+    const fwd = 0.12 * Math.sin(x * 1.3 + seed * 0.7);
+    for (let i = 0; i < n; i++) {
+      const [z, y] = WAVE_PROFILE[i];
+      // je weiter vorn (Lippe), desto stärker wirkt die Verschiebung
+      const k = Math.max(0, (z + 2.2) / 3);
+      // an den Enden schrumpft der ganze Querschnitt zum Kamm hin zusammen: die Welle läuft flach aus
+      const sz = 0.25 + 0.75 * end;
+      pos.push(x, y * hi, (z - 0.2) * sz + 0.2 + fwd * k);
+      const c = WAVE_COLORS[i].clone();
+      // Schaumfetzen auf dem Rücken: hier und da heller
+      if (i >= 3 && i <= 6 && Math.sin(x * 7.1 + i * 2.3 + seed) > 0.75) c.lerp(new THREE.Color(0xe8f7f7), 0.6);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  for (let j = 0; j < segs; j++) {
+    for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i, b = (j + 1) * n + i;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Schaum auf den Planken: weiße Flocken und Schlieren, zu den Rändern hin weich auslaufend. */
+let washTex: THREE.CanvasTexture | null = null;
+function washTexture(): THREE.CanvasTexture {
+  if (washTex) return washTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  let seed = 7;
+  const rnd = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 260; i++) {
+    const x = rnd() * 128, y = rnd() * 64;
+    // zum Rand hin seltener und blasser
+    const edge = Math.min(x, 128 - x, y * 2, (64 - y) * 2) / 32;
+    const a = Math.min(1, edge) * (0.25 + rnd() * 0.55);
+    if (a <= 0.02) continue;
+    const r = 2 + rnd() * 6;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, `rgba(255,255,255,${a})`);
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.ellipse(x, y, r * 1.6, r, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  washTex = new THREE.CanvasTexture(c);
+  washTex.colorSpace = THREE.SRGBColorSpace;
+  return washTex;
+}
+
 function breaker(P: Parts, s: Structure): void {
   const b = BREAKERS[s.variant ?? 0];
   if (!b) return;
   const w = s.w;
-  const mat = new THREE.MeshLambertMaterial({ color: 0x5aa6bd, transparent: true, opacity: 0.82, flatShading: true });
-  const foam = new THREE.MeshLambertMaterial({ color: 0xf4fbfc, transparent: true, opacity: 0.92, flatShading: true });
   const g = new THREE.Group();
-  // Wasserberg: ein halber, nach vorn (Süden) geneigter Zylinder; oben eine schäumende Lippe
-  const hump = new THREE.CylinderGeometry(1.1, 1.1, w + 1.2, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-0.35);
-  const p = hump.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(p.getX(i) * 2.1) * 0.08);
-  hump.computeVertexNormals();
-  const body = new THREE.Mesh(hump, mat);
-  const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, w + 1.0, 7).rotateZ(Math.PI / 2), foam);
-  lip.position.set(0, 0.95, 0.5);
-  g.add(body, lip);
+  // Die Welle: ein Querschnitt (Rücken, Kamm, eingerollte Lippe), entlang der Bahn gezogen und
+  // dabei leicht gewellt; Farbe vom dunklen Türkis am Fuß über helles Grün bis zum weißen Kamm
+  g.add(new THREE.Mesh(waveGeometry(w + 1.4, s.x * 1.7), waveMat));
+  // Gischt auf dem Kamm: kleine weiße Flocken, die auf der Lippe tanzen und beim Brechen hochspritzen
   const sprays: THREE.Mesh[] = [];
-  for (let k = 0; k < 10; k++) {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14 + (k % 3) * 0.05, 0), foam);
-    m.position.set(-w / 2 - 0.3 + (k + 0.5) * ((w + 0.6) / 10), 0.7, 0.5 + (k % 2) * 0.2);
+  for (let k = 0; k < 18; k++) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09 + (k % 4) * 0.035, 0), foamMat2);
+    const jx = Math.sin(k * 12.9898 + s.x) * 0.5 * ((w + 1) / 18);
+    m.position.set(-w / 2 - 0.3 + (k + 0.5) * ((w + 0.6) / 18) + jx, 1.02, 0.4);
     sprays.push(m);
     g.add(m);
   }
@@ -971,7 +1034,7 @@ function breaker(P: Parts, s: Structure): void {
   g.position.set(cx, sea, startZ);
   g.visible = false;
   // Gischt, die beim Brechen über die Planken schwappt (hier wird man fortgespült)
-  const washMat = new THREE.MeshBasicMaterial({ color: 0xf2fbfd, transparent: true, opacity: 0, depthWrite: false });
+  const washMat = new THREE.MeshBasicMaterial({ map: washTexture(), color: 0xf2fbfd, transparent: true, opacity: 0, depthWrite: false });
   const wash = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.4, 3.2, 6, 2).rotateX(-Math.PI / 2), washMat);
   const wp = wash.geometry.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < wp.count; i++) wp.setY(i, Math.sin(wp.getX(i) * 3.1 + wp.getZ(i) * 2.3) * 0.05);
@@ -1003,14 +1066,98 @@ function breaker(P: Parts, s: Structure): void {
     wash.visible = washMat.opacity > 0.01;
     g.position.set(cx, sea - 0.55 + h * 0.5, z);
     g.scale.set(1, 0.3 + h * 0.6, 0.8 + h * 0.25);
+    const now = clock();
     for (const [k, m] of sprays.entries()) {
-      m.position.y = 0.7 + burst * (0.6 + ((k * 37) % 5) * 0.22);
-      m.position.z = 0.5 + (k % 2) * 0.2 + burst * 0.8;
-      m.scale.setScalar(0.5 + burst * 1.2);
-      m.visible = burst > 0 || k % 3 === 0;
+      const r = ((k * 37) % 7) / 7, wob = Math.sin(now * 0.012 + k * 1.7);
+      // im Anrollen: Flocken tanzen auf der Lippe; beim Brechen fliegen sie nach vorn und oben
+      // Kammhöhe an dieser Stelle (wie in waveGeometry), damit die Flocken auf der Lippe sitzen
+      const fx = m.position.x, endK = Math.min(1, (0.5 - Math.abs(fx / (w + 1.4))) * 6);
+      const crest = 1.06 * (0.85 + 0.15 * Math.sin(fx * 1.9 + s.x * 1.7)) * (0.35 + 0.65 * Math.max(0, endK));
+      m.position.y = crest + wob * 0.05 + burst * (0.5 + r * 1.1);
+      m.position.z = 0.25 + r * 0.35 + burst * (0.6 + r * 1.2);
+      m.scale.setScalar(0.7 + burst * (0.8 + r));
+      m.visible = burst > 0.05 || k % 2 === 0;
     }
   };
   P.extra.push(g);
+}
+
+/**
+ * Gischtloch im Felsplateau: ein dunkles, nasses Loch. Vor dem Ausbruch brodelt Schaum darin und
+ * ein heller Rahmen zeigt die Felder, die die Fontäne trifft; dann schießt eine weiße Wassersäule
+ * hoch, Tropfen fliegen nach allen Seiten, und Nässe glänzt kurz auf dem Fels.
+ */
+const holeMat = new THREE.MeshBasicMaterial({ color: 0x14232a });
+const wetMat = new THREE.MeshLambertMaterial({ color: 0x4d5552, transparent: true, opacity: 0.85 });
+const spoutBase = new THREE.MeshLambertMaterial({ color: 0xeef8fa, emissive: 0x6f8f99, transparent: true, opacity: 0.85 });
+function blowhole(P: Parts, s: Structure, base: number): void {
+  const g = BLOWHOLES[s.variant ?? 0];
+  if (!g) return;
+  const cx = s.x + 0.5, cz = s.y + 0.5, y0 = base + 0.04;
+  const root = new THREE.Group();
+  root.position.set(cx, y0, cz);
+  // eigene Kopie: jede Fontäne blendet für sich aus
+  const spoutMat = spoutBase.clone();
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.36, 14).rotateX(-Math.PI / 2), holeMat);
+  const wet = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.62, 14).rotateX(-Math.PI / 2), wetMat);
+  wet.position.y = -0.01;
+  root.add(wet, hole);
+  // Warnrahmen um die Felder in Reichweite (Quadrat mit gerundeten Ecken aus einem 4-Eck-Ring)
+  const half = BLOWHOLE_REACH + 0.5;
+  const frameMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  const frame = new THREE.Mesh(new THREE.RingGeometry(half * Math.SQRT2 - 0.12, half * Math.SQRT2, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), frameMat);
+  frame.position.y = 0.02;
+  frame.renderOrder = 2;
+  root.add(frame);
+  // brodelnder Schaum im Loch
+  const bubbles: THREE.Mesh[] = [];
+  for (let k = 0; k < 7; k++) {
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07 + (k % 3) * 0.03, 0), spoutMat);
+    bubbles.push(b);
+    root.add(b);
+  }
+  // Fontäne: Säule (oben schmaler) und Tropfen
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 1, 9, 4, true).translate(0, 0.5, 0), spoutMat);
+  const cap = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), spoutMat);
+  root.add(column, cap);
+  const drops: THREE.Mesh[] = [];
+  for (let k = 0; k < 14; k++) {
+    const d = new THREE.Mesh(new THREE.IcosahedronGeometry(0.08 + (k % 3) * 0.04, 0), spoutMat);
+    drops.push(d);
+    root.add(d);
+  }
+  root.userData.tick = (): void => {
+    const now = clock();
+    const ph = breakerPhase(g, now), until = g.period - ph;
+    const warn = until <= BLOWHOLE_WARN ? 1 - until / BLOWHOLE_WARN : 0;
+    const ERUPT = 950;
+    const burst = ph < ERUPT ? ph / ERUPT : -1;
+    // Rahmen: blendet in der Warnzeit auf und pulsiert schneller, je näher der Ausbruch
+    frameMat.opacity = warn > 0 ? 0.15 + warn * 0.45 * (0.7 + 0.3 * Math.sin(now * (0.01 + warn * 0.02))) : burst >= 0 ? 0.5 * (1 - burst) : 0;
+    frame.visible = frameMat.opacity > 0.01;
+    for (const [k, b] of bubbles.entries()) {
+      const a = k * 0.9 + now * 0.004 * (1 + k * 0.1);
+      const lvl = warn > 0 ? warn : 0;
+      b.visible = lvl > 0.05;
+      b.position.set(Math.cos(a) * 0.18 * (0.5 + (k % 3) * 0.25), 0.02 + lvl * 0.25 * Math.abs(Math.sin(now * 0.02 + k)), Math.sin(a) * 0.18 * (0.5 + (k % 2) * 0.4));
+      b.scale.setScalar(0.6 + lvl * 0.8);
+    }
+    const on = burst >= 0;
+    column.visible = cap.visible = on;
+    for (const d of drops) d.visible = on && burst > 0.1;
+    if (!on) return;
+    // schnell hoch (bis ~3,2), dann sackt sie in sich zusammen
+    const h = burst < 0.3 ? (burst / 0.3) * 3.2 : 3.2 * (1 - (burst - 0.3) / 0.7) ** 1.5;
+    column.scale.set(1 + burst * 0.4, Math.max(0.05, h), 1 + burst * 0.4);
+    cap.position.y = Math.max(0.1, h);
+    cap.scale.setScalar(0.7 + burst * 0.9);
+    spoutMat.opacity = 0.9 - burst * 0.35;
+    for (const [k, d] of drops.entries()) {
+      const a = (k / drops.length) * Math.PI * 2 + k, r = 0.3 + burst * (1.0 + (k % 4) * 0.25);
+      d.position.set(Math.cos(a) * r, h * 0.6 + Math.sin(burst * Math.PI) * 0.9 - burst * burst * 1.6 + (k % 3) * 0.2, Math.sin(a) * r);
+    }
+  };
+  P.extra.push(root);
 }
 
 export const HARBOR_BUILDERS: Partial<Record<Structure['kind'], (P: Parts, s: Structure, base: number, heightAt: Height) => void>> = {
@@ -1039,4 +1186,5 @@ export const HARBOR_BUILDERS: Partial<Record<Structure['kind'], (P: Parts, s: St
   flowerpot,
   buoy,
   searock: seaRock,
+  blowhole,
 };

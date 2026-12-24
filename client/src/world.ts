@@ -6,6 +6,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
 import { buildCanal, buildStructures, streamCenter } from './city.js';
 import { buildGulls, buildScatter, lumpyStone } from './scatter.js';
+import { type Sea, buildSea } from './sea.js';
 import { SewerLights, buildSewerShell } from './sewer.js';
 import { boxUV, textures } from './textures.js';
 import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
@@ -134,7 +135,7 @@ export class World {
     }
     this.faders = [];
     this.tickers = [];
-    if (!map.sea) this.seaMesh = null;
+    if (!map.sea) this.sea = null;
     if (map.structures.length) {
       const city = buildStructures(map.structures, (x, y) => heightAt(map, x, y));
       city.traverse((o) => {
@@ -215,19 +216,11 @@ export class World {
 
   /** Meer: weite Wasserfläche, die bis an den Horizont reicht. */
   private buildSea(level: number): THREE.Mesh {
-    const { width: w, height: h } = this.map;
-    const geo = new THREE.PlaneGeometry(w + OUT * 6, h + OUT * 6);
-    geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x3f86a6, transparent: true, opacity: 0.86, roughness: 0.2, metalness: 0.1 });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(w / 2, level, h / 2);
-    mesh.receiveShadow = true;
-    mesh.userData.sea = level;
-    this.seaMesh = mesh;
-    return mesh;
+    this.sea = buildSea(this.map, level, OUT);
+    return this.sea.mesh;
   }
 
-  private seaMesh: THREE.Mesh | null = null;
+  private sea: Sea | null = null;
 
   /** Umland rund um die Karte: flacher Boden in den Farben des Geländes (nur Kulisse). */
   private buildOutside(): THREE.Group {
@@ -304,7 +297,7 @@ export class World {
     for (const t of this.tickers) t(time);
     this.sewerLights.update(this.followAt.x, this.followAt.z, time);
     // Das Meer hebt und senkt sich ein wenig
-    if (this.seaMesh) this.seaMesh.position.y = (this.seaMesh.userData.sea as number) + Math.sin(time * 0.0007) * 0.04;
+    this.sea?.update(time % 3_600_000);
     // Strömung von West nach Ost
     if (this.flow) this.flow.offset.x = -time * 0.00012;
     if (this.water) {

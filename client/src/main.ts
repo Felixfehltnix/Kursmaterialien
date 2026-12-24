@@ -2,7 +2,7 @@
 
 import { setServerClock } from './harbor.js';
 import * as THREE from 'three';
-import { type EntityState, type GroundItem, MISSILE_MS_PER_CELL, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateMap } from '../../shared/src/index.js';
+import { type EntityState, type GroundItem, MISSILE_MS_PER_CELL, MONSTER_DEFS, SAY_MAX, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, cleanSay, directionToward, generateMap, sayDurationMs } from '../../shared/src/index.js';
 import { AccountScreens } from './account.js';
 import { Music } from './music.js';
 import { GameSound } from './sound/game-sound.js';
@@ -19,19 +19,20 @@ import { DialogWindow } from './dialog.js';
 import { PartyUi } from './party.js';
 import { ExitMarkers } from './exits.js';
 import { DevWindow } from './devtools.js';
+import { GraphicsQuality, wantAntialias } from './quality.js';
 import { DRAG, OptionsWindow, SkillBook, Skillbar, initHelp } from './skillbar.js';
 import { World } from './world.js';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const overlay = document.getElementById('overlay') as HTMLDivElement;
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Kantenglättung nur auf der höchsten Grafikstufe; Auflösung und Schatten stellt GraphicsQuality ein
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: wantAntialias() });
 // Ohne Tone-Mapping bleiben die Farben satt und gemalt
 
 const scene = new THREE.Scene();
+let world: World | null = null;
+const quality = new GraphicsQuality(renderer, scene, () => world?.sun ?? null);
 const FOG = 0xb9cfc4;
 scene.background = new THREE.Color(FOG);
 scene.fog = new THREE.Fog(FOG, 26, 62);
@@ -44,7 +45,6 @@ const CAM_RESET_MS = 350;
 let camReset: { at: number; yaw: number; pitch: number; dist: number } | null = null;
 let lastRight = { at: -1e9, x: 0, y: 0 };
 
-let world: World | null = null;
 let myId = -1;
 const entities = new Map<number, EntityView>();
 let target: number | null = null;
@@ -101,7 +101,7 @@ const skillbook = new SkillBook((id) => useSkill(id), (id) => net.send({ t: 'lea
 // Hintergrundmusik (startet mit der ersten Eingabe)
 const music = new Music();
 const sound = new GameSound();
-const options = new OptionsWindow(skillbar, music, sound);
+const options = new OptionsWindow(skillbar, music, sound, quality);
 initHelp(() => hud.info('Tastenhilfe ausgeblendet – in den Optionen (O) kannst du sie wieder einblenden.'));
 const dev = new DevWindow((m) => net.send({ t: 'dev', ...m }));
 const inventory = new InventoryWindow({
@@ -247,7 +247,10 @@ function handle(msg: ServerMessage): void {
       entities.clear();
       // Erste Karte aufbauen oder auf eine andere Karte wechseln
       const changed = !world || world.map.id !== msg.mapId;
-      if (!world) world = new World(generateMap(msg.mapId, msg.seed), scene);
+      if (!world) {
+        world = new World(generateMap(msg.mapId, msg.seed), scene);
+        quality.apply();
+      }
       else if (changed) world.setMap(generateMap(msg.mapId, msg.seed));
       if (changed) exitMarkers.setMap(world.map);
       if (changed) sound.setMap(world.map);
@@ -330,6 +333,9 @@ function handle(msg: ServerMessage): void {
       if (msg.id === myId) respawnBox.hidden = true;
       entities.get(msg.id)?.setDead(false, now);
       entities.get(msg.id)?.updateHp(msg.hp, msg.maxHp);
+      return;
+    case 'say':
+      entities.get(msg.id)?.say(msg.text, now, sayDurationMs(msg.text));
       return;
     case 'stoop':
       entities.get(msg.id)?.stoop(now);
@@ -425,6 +431,41 @@ const PICK_SLACK_PX = 16;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
+const deckPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const deckHit = new THREE.Vector3();
+/**
+ * Welche Zelle liegt unter dem Mauszeiger? Stege und Brücken liegen hoch über dem Grund (im Meer
+ * weit darüber): Der Strahl wird zuerst gegen ihre Oberfläche geprüft, sonst landete ein Klick auf
+ * die Planken ein paar Felder versetzt im Wasser. Danach das Gelände; im Meer zählt die Wasserfläche.
+ */
+function clickCell(w: World): [number, number] | null {
+  let best: [number, number] | null = null, bestD = Infinity;
+  for (const d of w.map.decks ?? []) {
+    deckPlane.constant = -d.h;
+    if (!raycaster.ray.intersectPlane(deckPlane, deckHit)) continue;
+    // etwas Spielraum am Rand, damit ein Klick knapp neben die Kante noch auf dem Steg landet
+    if (deckHit.x < d.x0 - 0.35 || deckHit.x > d.x1 + 0.35 || deckHit.z < d.y0 - 0.35 || deckHit.z > d.y1 + 0.35) continue;
+    const dist = raycaster.ray.origin.distanceTo(deckHit);
+    if (dist < bestD) {
+      bestD = dist;
+      best = [Math.floor(Math.min(d.x1 - 0.01, Math.max(d.x0, deckHit.x))), Math.floor(Math.min(d.y1 - 0.01, Math.max(d.y0, deckHit.z)))];
+    }
+  }
+  const hit = raycaster.intersectObject(w.terrain, false)[0];
+  if (hit) {
+    let p = hit.point;
+    // im Meer: dort klicken, wo man die Wasseroberfläche sieht
+    const sea = w.map.sea?.level;
+    if (sea !== undefined && p.y < sea) {
+      deckPlane.constant = -sea;
+      if (raycaster.ray.intersectPlane(deckPlane, deckHit)) p = deckHit;
+    }
+    const dist = raycaster.ray.origin.distanceTo(p);
+    if (dist < bestD) best = [Math.floor(p.x), Math.floor(p.z)];
+  }
+  return best;
+}
+
 function pick(clientX: number, clientY: number): { entity: EntityView | null; cell: [number, number] | null; item: number | null } {
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -467,8 +508,7 @@ function pick(clientX: number, clientY: number): { entity: EntityView | null; ce
   }
   let cell: [number, number] | null = null;
   if (world) {
-    const hit = raycaster.intersectObject(world.terrain, false)[0];
-    if (hit) cell = [Math.floor(hit.point.x), Math.floor(hit.point.z)];
+    cell = clickCell(world);
   }
   return { entity, cell, item };
 }
@@ -616,7 +656,38 @@ canvas.addEventListener(
   },
   { passive: false },
 );
+// Chat: Enter öffnet eine schmale Eingabezeile über der Skillleiste, Enter schickt ab, Esc bricht ab.
+// Kein Chatfenster: Was gesagt wird, steht als Sprechblase über der Figur.
+const chatInput = document.createElement('input');
+chatInput.id = 'chat-input';
+chatInput.maxLength = SAY_MAX;
+chatInput.placeholder = 'Sagen … (Enter schickt ab, Esc schließt)';
+chatInput.autocomplete = 'off';
+chatInput.hidden = true;
+document.body.append(chatInput);
+function closeChat(): void {
+  chatInput.value = '';
+  chatInput.hidden = true;
+  chatInput.blur();
+}
+chatInput.addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Enter') {
+    const text = cleanSay(chatInput.value);
+    if (text) net.send({ t: 'say', text });
+    closeChat();
+  } else if (e.key === 'Escape') closeChat();
+});
+chatInput.addEventListener('blur', () => {
+  if (!chatInput.value) chatInput.hidden = true;
+});
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.repeat && myId >= 0 && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement) && !options.busy) {
+    e.preventDefault();
+    chatInput.hidden = false;
+    chatInput.focus();
+    return;
+  }
   if (e.repeat || myId < 0 || e.target instanceof HTMLInputElement) return;
   if (options.busy) return;
   const slot = skillbar.slotForKey(e.key);
@@ -771,6 +842,7 @@ function clampView(t: THREE.Vector3): THREE.Vector3 {
 }
 
 function frame(now: number): void {
+  quality.tick(now);
   const serverNow = net.serverNow();
   const me = entities.get(myId);
   if (me && world) {
@@ -829,6 +901,15 @@ function frame(now: number): void {
     e.label.hidden = !showName || !head.visible;
     e.label.style.left = `${head.x}px`;
     e.label.style.top = `${head.y - 26}px`;
+    // Sprechblase über dem Kopf (über dem Namen, falls der zu sehen ist); blendet am Ende aus
+    const talking = now < e.bubbleUntil && head.visible;
+    e.bubble.hidden = !talking;
+    if (talking) {
+      e.bubble.style.left = `${head.x}px`;
+      e.bubble.style.top = `${head.y - (showName ? 34 : 14)}px`;
+      const left = e.bubbleUntil - now, age = now - e.bubbleAt;
+      e.bubble.style.opacity = String(Math.min(1, left / 400, age / 120));
+    }
     const showHp = (e.state.kind !== 'player' && e.state.hp < e.state.maxHp) || e.id === myId || e.id === target;
     e.hpBar.hidden = !showHp || e.state.dead || !foot.visible;
     e.hpBar.style.left = `${foot.x}px`;
