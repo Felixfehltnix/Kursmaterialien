@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { EMERGE_MS, type EntityState, type Look, type MonsterForm, type TransformKind, WALK_MS_PER_CELL, type WalkState } from '../../shared/src/index.js';
 import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, dir8ForAngle, figureSprite, frameAt } from './figure/compose.js';
 import { GLIBBER_KINDS, MONSTERS, type MonsterAnim } from './figure/monsters.js';
-import { customSprite, monsterAnimMs, monsterFrame, monsterFrameAt, monsterHeightPx, monsterImpactMs, monsterSprite, transformSprite } from './figure/monster-sprites.js';
+import { HOLZ_KINDS, type HolzId } from './figure/wood.js';
+import { customSprite, riseSprite, monsterAnimMs, monsterFrame, monsterFrameAt, monsterHeightPx, monsterImpactMs, monsterSprite, transformSprite } from './figure/monster-sprites.js';
 import { ballRadius, buildBall, buildKaefer, kaeferKindOf } from './figure/beetles.js';
 import { buildPilz, pilzKindOf } from './figure/mushrooms.js';
 import { FRAME_H, FRAME_W, POSE_FRAMES, type Pose, type SpriteSheet, type View, dummySheet } from './sprites.js';
@@ -508,6 +509,22 @@ export class EntityView {
         this.tex.needsUpdate = true;
         return;
       }
+    }
+    // Holzwesen: richten sich beim Erscheinen aus einem Laubhaufen auf
+    if (id in HOLZ_KINDS && !this.state.dead && this.emergeAt >= 0 && sinceEmerge < EMERGE_MS) {
+      mat.opacity = 1;
+      (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.32 * Math.min(1, sinceEmerge / EMERGE_MS);
+      const d8 = this.screen8(this.face.x, this.face.y, cameraYaw);
+      const q = Math.round(Math.min(1, sinceEmerge / EMERGE_MS) * 20) / 20;
+      const k2 = `rise|${q}|${d8}`;
+      if (k2 === this.figKey) return;
+      this.figKey = k2;
+      const c = this.monCanvas!;
+      const g = c.getContext('2d')!;
+      g.clearRect(0, 0, c.width, c.height);
+      g.drawImage(riseSprite(id, q, d8, Math.max(8, HOLZ_KINDS[id as HolzId].shadow * 3.4)), 0, 0);
+      this.tex.needsUpdate = true;
+      return;
     }
     // Pilze: wachsen beim Erscheinen aus dem Boden; der getarnte Hutling steht still wie ein gewöhnlicher Pilz
     const pk = pilzKindOf(id);

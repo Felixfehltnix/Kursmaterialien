@@ -54,4 +54,12 @@ export const LORE: Record<string, string> = {
   wurzelstiefel: 'Die Wurzeln umklammern den Stiefel so fest, dass man darin kaum umfällt. Ausziehen dauert allerdings.',
   myzelkrone: 'Das Myzel unter dem Moderbruch reicht weiter als jeder Weg. Wer seine Krone trägt, hört manchmal ein leises Flüstern aus dem Boden.',
   schalenhelm: 'Kuno sagt, für einen guten Helm braucht es genau dreißig Schalen – nicht neunundzwanzig, nicht einunddreißig. Warum, verrät er nicht. Er pfeift beim Zusammensetzen immer dasselbe Lied.',
+  trockenzweig: 'Zweiglinge verlieren ständig Zweige und merken es nicht einmal. Im Knorrhain sagt man, wer ein Feuer aus Zweiglingsholz macht, hört es leise kichern.',
+  eichel: 'Ein Eichling wirft nie seine eigene Kappe, nur die Eicheln, die er unterwegs aufsammelt. Seine Hosentaschen, falls er welche hätte, wären immer voll.',
+  rindenstueck: 'Holzfäller im Knorrhain nageln Rindenstücke von Rindenwichten an ihre Türen. Sie sagen, kein anderes Holz hält einen Axthieb so gut aus – sie müssen es wissen.',
+  moospolster: 'Ein Moosknorz döst so lange, bis ihm Moos auf dem Rücken wächst – und dann döst er weiter. Das Polster ist weich genug für ein Kopfkissen.',
+  knorrholz: 'Aus Knorrholz schnitzen die Alten im Knorrhain ihre Wanderstöcke. Sie sagen, der Stock zeigt einem den Weg nach Hause, wenn man ihn nur lange genug hält.',
+  herzholz: 'Das Herz des Altknorrs glimmt seit tausend Jahren. Kein Schmied hat es je zum Brennen gebracht und kein Wasser hat es je gelöscht.',
+  eichelbrot: 'Eichelmehl muss man lange wässern, sonst ist es bitter. Die Köhlerin im Knorrhain wässert es drei Tage und singt dabei, damit es nicht vergisst, süß zu werden.',
+  waldhonig: 'Unter dem Moos eines Moosknorzes nisten wilde Bienen. Er lässt sie gewähren, sie lassen ihn schlafen – ein guter Handel für beide.',
 };

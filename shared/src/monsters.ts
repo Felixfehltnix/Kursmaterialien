@@ -89,7 +89,15 @@ export interface MonsterDef {
   /** Leuchtling: heilt Pilze in der Nähe um einen Anteil ihrer HP */
   healAura?: { everyMs: number; radius: number; share: number };
   /** Morchling, Myzelkönig: Wurzeln halten Figuren fest (alle in Reichweite, wenn `aoe`) */
-  roots?: { everyMs: number; range: number; ms: number; aoe?: boolean };
+  roots?: { everyMs: number; range: number; ms: number; aoe?: boolean; line?: boolean };
+  /** Bemerkt Figuren erst ab dieser Nähe statt AGGRO_RANGE (Rindenwicht: wer ihm zu nahe kommt) */
+  aggroRange?: number;
+  /** Fernkämpfer: wirft (die Bezeichnung sagt der Client, was fliegt) und weicht zurück, wer näher als `keepAway` kommt */
+  missile?: { kind: 'eichel'; keepAway: number };
+  /** Moosknorz: heilt sich selbst, wenn ihn eine Weile niemand trifft (Anteil der HP je Sekunde) */
+  regen?: { afterMs: number; sharePerSec: number };
+  /** Laubsturm statt Flügelstaub: dieselbe Wirkung, anderes Bild */
+  dustKind?: 'leaves';
 }
 
 /** Art eines Gestaltwechsels; der Client zeigt die passende Bildfolge. */
@@ -382,6 +390,55 @@ Object.assign(MONSTER_DEFS, {
     boss: { summon: 'sporling', summonCount: [2, 4] },
     dust: { everyMs: 8000, radius: 4, hitPenalty: 30, ms: 5000 },
     roots: { everyMs: 9000, range: 6, ms: 1800, aoe: true },
+  },
+} satisfies Record<string, MonsterDef>);
+
+// ---------------------------------------------------------------- Holzwesen (Knorrhain)
+
+// Zweiglinge rufen einander zu Hilfe, Umkreis 6 Felder
+const ZWEIG_HELP = { group: 'zweig', range: 6 };
+/** Eicheln fliegen so schnell (ms pro Zelle) */
+export const MISSILE_MS_PER_CELL = 70;
+
+Object.assign(MONSTER_DEFS, {
+  zweigling: {
+    assistGroup: ZWEIG_HELP,
+    id: 'zweigling', name: 'Zweigling', level: 7, hp: 190, atk: [17, 23], def: 5, flee: 14, hit: 26,
+    attackDelay: 1600, range: 1, msPerCell: 420, behaviour: 'passive', leash: 10,
+    exp: { base: 46, job: 32 },
+    drops: [{ itemId: 'trockenzweig', chance: p(55) }, { itemId: 'apfel', chance: p(10) }, { itemId: 'zweigkranz', chance: p(0.8) }, { itemId: 'zweigkern', chance: 1 }],
+    habitat: 'forest', count: 8, respawnMs: 35_000,
+  },
+  eichling: {
+    id: 'eichling', name: 'Eichling', level: 9, hp: 250, atk: [20, 27], def: 6, flee: 12, hit: 32,
+    attackDelay: 2100, range: 5, msPerCell: 480, behaviour: 'passive', leash: 10,
+    exp: { base: 64, job: 45 },
+    drops: [{ itemId: 'eichel', chance: p(60) }, { itemId: 'eichelbrot', chance: p(8) }, { itemId: 'eichelhut', chance: p(0.6) }, { itemId: 'eichelkern', chance: 1 }],
+    habitat: 'forest', count: 5, respawnMs: 40_000, missile: { kind: 'eichel', keepAway: 2 },
+  },
+  rindenwicht: {
+    id: 'rindenwicht', name: 'Rindenwicht', level: 12, hp: 560, atk: [36, 46], def: 24, flee: 2, hit: 40,
+    attackDelay: 2400, range: 1, msPerCell: 760, behaviour: 'aggressive', leash: 8, aggroRange: 3,
+    exp: { base: 128, job: 90 },
+    drops: [{ itemId: 'rindenstueck', chance: p(50) }, { itemId: 'harzklumpen', chance: p(15) }, { itemId: 'rindenschild', chance: p(0.5) }, { itemId: 'rindenkern', chance: 1 }],
+    habitat: 'forest', count: 4, respawnMs: 55_000,
+  },
+  moosknorz: {
+    id: 'moosknorz', name: 'Moosknorz', level: 14, hp: 760, atk: [38, 50], def: 14, flee: 4, hit: 44,
+    attackDelay: 2300, range: 1, msPerCell: 680, behaviour: 'passive', leash: 10,
+    exp: { base: 170, job: 120 },
+    drops: [{ itemId: 'moospolster', chance: p(55) }, { itemId: 'waldhonig', chance: p(10) }, { itemId: 'moosmantel', chance: p(0.4) }, { itemId: 'mooskern', chance: 1 }],
+    habitat: 'water', count: 3, respawnMs: 60_000, regen: { afterMs: 4000, sharePerSec: 0.03 },
+  },
+  altknorr: {
+    id: 'altknorr', name: 'Der Altknorr', level: 22, hp: 11_000, atk: [74, 96], def: 26, flee: 2, hit: 76,
+    attackDelay: 2700, range: 2, msPerCell: 880, behaviour: 'aggressive', leash: 10,
+    exp: { base: 3600, job: 2500 },
+    drops: [{ itemId: 'knorrholz', chance: p(100), min: 5, max: 8 }, { itemId: 'knorrkrone', chance: p(3) }, { itemId: 'altknorrstab', chance: p(2) }, { itemId: 'herzholz', chance: p(0.5) }],
+    habitat: 'clearing', count: 1, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'zweigling', summonCount: [2, 4] },
+    roots: { everyMs: 8000, range: 7, ms: 2000, line: true },
+    dust: { everyMs: 11_000, radius: 4, hitPenalty: 30, ms: 5000 }, dustKind: 'leaves',
   },
 } satisfies Record<string, MonsterDef>);
 

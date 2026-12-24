@@ -1,8 +1,7 @@
 // Der Knorrhain: alter Laubwald östlich von Perseia. Knorrige Eichen, der Boden voller Laub, hier
 // und da Farn. Der Waldweg führt vom Osttor der Stadt quer hindurch nach Osten zum Adlerstieg.
 // Im Norden das Lager der Holzfäller, im Süden die Lichtung mit der Uralten Knorreiche (später der
-// Ort des Altknorr), im Südosten ein Laubtümpel. Die Holzmonster-Familie kommt später; bis dahin
-// leben hier Glibber, Raupen und Falter.
+// Ort des Altknorr), im Südosten ein Laubtümpel. Hier leben die Holzwesen.
 
 import { type P, backdropTrees, blockRect, distTo, edgeExit, ell, emptyField, logLine, rim, rolling, scatterTrees } from './fieldkit.js';
 import { ADLERSTIEG_WEST, KNORRHAIN_WEST, PERSEIA_EAST_ARRIVAL } from './links.js';
@@ -152,14 +151,16 @@ export function generateKnorrhain(seed = 1907): MapData {
   map.view = { x0: -2.5, y0: 0, x1: W, y1: H };
   backdropTrees(map, seed + 530, 0.42, (x, y) => (hash2(x, y, seed + 531) > 0.45 ? 4 : 0), (x) => x < 0);
 
-  // ---- Gegner: Glibber und Raupen am Weg und auf den Lichtungen, Rostraupen im dichten Wald,
-  // Falter am Waldrand, Bachglibber am Tümpel
+  // ---- Gegner: die Holzwesen. Zweiglinge und Eichlinge überall im Wald, Rindenwichte im Dickicht,
+  // Moosknorze am Laubtümpel, der Altknorr an der Uralten Knorreiche; dazu ein paar Falter
+  // am Waldrand und Bachglibber am Tümpel
   map.spawns = [
-    { id: 'glibber', count: 5 },
-    { id: 'stachelraupe', count: 5 },
-    { id: 'distelraupe', count: 6 },
-    { id: 'rostraupe', count: 6 },
-    { id: 'daemmerfalter', count: 3 },
+    { id: 'zweigling', count: 10 },
+    { id: 'eichling', count: 7 },
+    { id: 'rindenwicht', count: 5 },
+    { id: 'moosknorz', count: 3, area: KNORRHAIN_AREAS.pond },
+    { id: 'altknorr', count: 1, area: KNORRHAIN_AREAS.glade },
+    { id: 'daemmerfalter', count: 2 },
     { id: 'bachglibber', count: 2, area: KNORRHAIN_AREAS.pond },
   ];
   return map;

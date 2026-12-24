@@ -60,6 +60,7 @@ import {
   generateMap,
   physicalAttack,
   AGGRO_RANGE,
+  MISSILE_MS_PER_CELL,
   LOOT_SIGHT,
   LOOT_SCAN_MS,
   TICK_MS,
@@ -257,9 +258,21 @@ interface MonsterData {
   healAt: number;
   rootAt: number;
   rehideAt: number;
+  /** Holzwesen: zuletzt getroffen, nächstes Selbstheilen, Zurückweichen bis */
+  hurtAt: number;
+  regenAt: number;
+  backOffUntil: number;
 }
 
 const REGEN_MS = 4000;
+
+/** Zellen einer geraden Linie vom Gegner in Richtung Ziel, `range` Zellen weit (ohne die Startzelle). */
+export function rootLine(x0: number, y0: number, x1: number, y1: number, range: number): [number, number][] {
+  const dx = x1 - x0, dy = y1 - y0, n = Math.max(Math.abs(dx), Math.abs(dy)) || 1;
+  const out: [number, number][] = [];
+  for (let i = 1; i <= range; i++) out.push([Math.round(x0 + (dx / n) * i), Math.round(y0 + (dy / n) * i)]);
+  return out;
+}
 const DUMMY_HP = 400;
 const DUMMY_RESET_MS = 6000;
 const DUMMY_REVIVE_MS = 3000;
@@ -1245,7 +1258,7 @@ export class Game {
         bornAt: now, hatchAt: 0, transform: null, spitAt: 0, dustAt: 0,
         form: {}, formUntil: 0, burrowFlee: null, fledOnce: false, fleeUntil: 0, curlUntil: 0, curlUsed: false,
         rollAway: 0, rollFrom: null, rollStrike: null, shotAt: 0, rollAt: 0, wallAt: 0,
-        area, healAt: 0, rootAt: 0, rehideAt: 0,
+        area, healAt: 0, rootAt: 0, rehideAt: 0, hurtAt: 0, regenAt: 0, backOffUntil: 0,
       },
     });
     if (def.disguise) ent.mon!.form = { hidden: true };
@@ -1350,7 +1363,7 @@ export class Game {
     // Angriffslustige bemerken Figuren in der Nähe
     if (m.target === null && m.def.behaviour === 'aggressive') {
       // getarnte Hutlinge bemerken erst, wer ihnen ganz nah kommt
-      const range = m.form.hidden && m.def.disguise ? m.def.disguise.range : AGGRO_RANGE;
+      const range = m.form.hidden && m.def.disguise ? m.def.disguise.range : (m.def.aggroRange ?? AGGRO_RANGE);
       let best: Entity | null = null, bd = range + 1;
       for (const o of this.entities.values()) {
         if (!o.player || o.dead || (o.player.protectedUntil ?? 0) > now) continue;
@@ -1379,6 +1392,11 @@ export class Game {
       }
       if (m.def.boss) this.bossTick(e, m, t, now);
       this.abilityTick(e, m, t, now);
+      // Eichling: wer zu nahe kommt, vor dem weicht er ein paar Schritte zurück
+      if (m.def.missile) {
+        if (e.walk && now < m.backOffUntil) return;
+        if (cheb(e.x, e.y, t.x, t.y) < m.def.missile.keepAway && now >= m.backOffUntil && this.backOff(e, m, t, now)) return;
+      }
       if (cheb(e.x, e.y, t.x, t.y) <= m.def.range) {
         if (e.walk) this.stopWalk(e);
         if (now >= m.nextAttackAt) this.monsterStrike(e, m, t, now);
@@ -1426,6 +1444,24 @@ export class Game {
         }
       }
     }
+  }
+
+  /** Ein paar Schritte weg vom Ziel; false, wenn kein Platz dafür ist (dann wehrt er sich eben). */
+  private backOff(e: Entity, m: MonsterData, t: Entity, now: number): boolean {
+    const dx = e.x - t.x, dy = e.y - t.y, n = Math.hypot(dx, dy) || 1;
+    for (let tries = 0; tries < 8; tries++) {
+      const a = Math.atan2(dy / n, dx / n) + (tries === 0 ? 0 : (this.rand() - 0.5) * 2.2), d = 3 + Math.floor(this.rand() * 2);
+      const x = Math.round(e.x + Math.cos(a) * d), y = Math.round(e.y + Math.sin(a) * d);
+      if (!isWalkable(this.map, x, y) || cheb(x, y, t.x, t.y) <= cheb(e.x, e.y, t.x, t.y) || cheb(x, y, m.home[0], m.home[1]) > m.def.leash) continue;
+      const [ox, oy] = this.walkOrigin(e);
+      const path = findPath(this.map, ox, oy, x, y);
+      if (!path || path.length > 7) continue;
+      this.startWalk(e, path, now);
+      m.backOffUntil = now + 1800;
+      return true;
+    }
+    m.backOffUntil = now + 1200;
+    return false;
   }
 
   /**
@@ -1500,7 +1536,23 @@ export class Game {
     const [lo, hi] = m.def.atk.map((v) => Math.round(v * boost));
     const attacker = { statusAtk: 0, weaponAtk: hi, minWeaponAtk: lo, hit: m.def.hit, crit: 1 };
     const res = physicalAttack(attacker, { def: p.derived.def, flee: p.derived.flee, vit: p.stats.vit, lucky: p.derived.lucky }, this.rand, factor);
+    // Eichling: die Eichel fliegt erst noch, getroffen wird beim Aufprall
+    const dist = cheb(e.x, e.y, t.x, t.y);
+    if (m.def.missile && !skill && dist > 1) {
+      this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'eichelwurf', ms: m.def.attackDelay });
+      const tid = t.id;
+      this.later.push({ at: now + dist * MISSILE_MS_PER_CELL, fn: () => {
+        const tt = this.entities.get(tid);
+        if (tt && !tt.dead && tt.player) this.landStrike(e, m, tt, tt.player, res, this.now(), 'eichelwurf');
+      } });
+      return;
+    }
     this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill, ms: m.def.attackDelay });
+    this.landStrike(e, m, t, p, res, now, skill);
+  }
+
+  /** Treffer eines Gegners kommt an: Schaden, Zusammenzucken, Gift. */
+  private landStrike(e: Entity, m: MonsterData, t: Entity, p: NonNullable<Entity['player']>, res: ReturnType<typeof physicalAttack>, now: number, skill?: string): void {
     if (!res.miss) {
       t.hp = Math.max(0, t.hp - res.damage);
       if (t.sitting) this.setSitting(t, false);
@@ -1566,12 +1618,14 @@ export class Game {
       if (m.dustAt === 0) m.dustAt = now + dust.everyMs * 0.5;
       if (now >= m.dustAt) {
         m.dustAt = now + dust.everyMs;
-        this.broadcast({ t: 'effect', kind: 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: dust.ms });
+        const leaves = m.def.dustKind === 'leaves';
+        if (leaves) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'laubsturm' });
+        this.broadcast({ t: 'effect', kind: leaves ? 'leaves' : 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: dust.ms });
         for (const o of this.entities.values()) {
           if (!o.player || o.dead || cheb(e.x, e.y, o.x, o.y) > dust.radius) continue;
           o.player.blindUntil = now + dust.ms;
           o.player.hitPenalty = dust.hitPenalty;
-          o.player.conn.send({ t: 'info', text: 'Flügelstaub in den Augen – du triffst schlechter.' });
+          o.player.conn.send({ t: 'info', text: leaves ? 'Laubsturm! Blätter wirbeln dir ins Gesicht – du triffst schlechter.' : 'Flügelstaub in den Augen – du triffst schlechter.' });
         }
       }
     }
@@ -1580,6 +1634,7 @@ export class Game {
   /** Gegner wurde getroffen: Schaden merken, zurückschlagen, Artgenossen helfen. */
   private monsterHurt(t: Entity, m: MonsterData, by: Entity, damage: number, now: number): void {
     m.damage.set(by.id, (m.damage.get(by.id) ?? 0) + damage);
+    m.hurtAt = now;
     this.monsterProvoked(t, m, by);
     if (m.nextAttackAt < now) m.nextAttackAt = now + 500; // kurz zusammenzucken, dann zurückschlagen
     if (t.hp > 0) this.beetleHurt(t, m, by, now);
@@ -1747,6 +1802,14 @@ export class Game {
 
   /** Pilze, auch ohne Ziel: Leuchtling heilt Pilze in der Nähe. */
   private pilzTick(e: Entity, m: MonsterData, now: number): void {
+    // Moosknorz: wächst wieder zusammen, wenn ihn eine Weile niemand trifft
+    const rg = m.def.regen;
+    if (rg && e.hp < e.maxHp && now - m.hurtAt >= rg.afterMs && now >= m.regenAt) {
+      m.regenAt = now + 1000;
+      const amount = Math.min(e.maxHp - e.hp, Math.max(1, Math.round(e.maxHp * rg.sharePerSec)));
+      e.hp += amount;
+      this.broadcast({ t: 'heal', id: e.id, amount, hp: e.hp, maxHp: e.maxHp });
+    }
     const h = m.def.healAura;
     if (!h) return;
     if (m.healAt === 0) m.healAt = now + h.everyMs;
@@ -1770,9 +1833,17 @@ export class Game {
     if (m.rootAt === 0) m.rootAt = now + r.everyMs * 0.5;
     if (now < m.rootAt || cheb(e.x, e.y, t.x, t.y) > r.range) return;
     m.rootAt = now + r.everyMs;
-    const targets = r.aoe ? [...this.entities.values()].filter((o) => o.player && !o.dead && cheb(o.x, o.y, e.x, e.y) <= r.range) : [t];
+    let targets = r.aoe ? [...this.entities.values()].filter((o) => o.player && !o.dead && cheb(o.x, o.y, e.x, e.y) <= r.range) : [t];
     e.dir = directionTo(e.x, e.y, t.x, t.y);
     this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'wurzeln' });
+    // Wurzelschlag: Wurzeln brechen in gerader Linie zum Ziel (und darüber hinaus) aus dem Boden;
+    // wer auf der Linie steht, wird festgehalten
+    if (r.line) {
+      const line = rootLine(e.x, e.y, t.x, t.y, r.range);
+      line.forEach(([x, y], i) => this.later.push({ at: now + i * 70, fn: () => this.broadcast({ t: 'effect', kind: 'rootline', x: x + 0.5, y: y + 0.5, ms: 1100 }) }));
+      const on = new Set(line.map(([x, y]) => x * 10_000 + y));
+      targets = [...this.entities.values()].filter((o) => o.player && !o.dead && on.has(o.x * 10_000 + o.y));
+    }
     for (const o of targets) {
       if (this.enduring(o.player!, now)) continue;
       o.player!.rootUntil = now + r.ms;

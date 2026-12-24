@@ -4,6 +4,7 @@
 
 import { KAEFER_MONSTERS } from './beetles.js';
 import { PILZ_MONSTERS } from './mushrooms.js';
+import { HOLZ_MONSTERS } from './wood.js';
 import { INSECT_MONSTERS } from './insects.js';
 import { type Figure, type MatSpec, type Material, type Prim, type Vec3, add, lerp, norm, ramp } from './render.js';
 
@@ -290,4 +291,5 @@ export const MONSTERS: Record<string, MonsterDef> = {
   // Kullerkäfer- und Kugelkäfer-Familie samt Bossen
   ...KAEFER_MONSTERS,
   ...PILZ_MONSTERS,
+  ...HOLZ_MONSTERS,
 };

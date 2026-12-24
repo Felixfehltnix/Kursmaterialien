@@ -417,6 +417,90 @@ export class Effects {
     });
   }
 
+  /** Wurzelschlag: eine Wurzel bricht an einer Zelle der Linie kurz aus dem Boden. */
+  rootline(x: number, y: number, ms: number, now: number): void {
+    const g = new THREE.Group();
+    const h = this.world.heightAt(x, y);
+    const mat = new THREE.MeshLambertMaterial({ color: 0x5e4026, transparent: true });
+    for (let i = 0; i < 4; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 0.3, len = 0.6 + Math.random() * 0.5;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.1, len, 5).translate(0, len / 2, 0), mat);
+      m.position.set(x + Math.cos(a) * r, h, y + Math.sin(a) * r);
+      m.rotation.set(Math.sin(a) * 0.5, 0, Math.cos(a) * -0.5);
+      g.add(m);
+    }
+    this.scene.add(g);
+    this.particles(x, y, 500, now, { n: 8, color: 0x6a5238, size: 0.09, rise: 0.6, spread: 0.6, base: 0.05 });
+    this.list.push({
+      obj: g,
+      until: now + ms,
+      ms,
+      update: (_t, k) => {
+        const s = k < 0.1 ? k / 0.1 : k > 0.75 ? (1 - k) / 0.25 : 1;
+        g.children.forEach((c) => c.scale.set(1, Math.max(0.01, s), 1));
+      },
+    });
+  }
+
+  /** Laubsturm: bunte Blätter wirbeln im Kreis um einen Punkt. */
+  leaves(x: number, y: number, ms: number, now: number): void {
+    const n = 140, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), seed: number[] = [];
+    const h = this.world.heightAt(x, y);
+    const pal = [0xd08a3a, 0xe0b048, 0xa8642a, 0x8a9a40, 0xc87a30, 0x6f8a3a].map((c) => new THREE.Color(c));
+    for (let i = 0; i < n; i++) {
+      seed.push(Math.random(), Math.random(), Math.random());
+      const c = pal[i % pal.length];
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.PointsMaterial({ size: 0.3, vertexColors: true, transparent: true, depthWrite: false });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    this.scene.add(pts);
+    const start = now;
+    this.list.push({
+      obj: pts,
+      until: now + ms,
+      ms,
+      update: (t, k) => {
+        const grow = Math.min(1, k * 5);
+        for (let i = 0; i < n; i++) {
+          const s = seed[i * 3], r = (0.6 + seed[i * 3 + 1] * 3.4) * grow;
+          const a = s * Math.PI * 2 + ((t - start) / 1000) * (1.6 + seed[i * 3 + 2]) * (2.2 / (0.6 + r * 0.5));
+          pos[i * 3] = x + Math.cos(a) * r;
+          pos[i * 3 + 1] = h + 0.2 + (((t - start) / 1400 + seed[i * 3 + 2]) % 1) * 2.6 + Math.sin(a * 3) * 0.15;
+          pos[i * 3 + 2] = y + Math.sin(a) * r;
+        }
+        geo.attributes.position.needsUpdate = true;
+        mat.opacity = k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2;
+      },
+    });
+  }
+
+  /** Geworfene Eichel: fliegt im Bogen von `from` nach `to` (Weltkoordinaten in Zellen). */
+  missile(from: { x: number; y: number }, to: { x: number; y: number }, ms: number, now: number, height = 0.6): void {
+    const geo = new THREE.SphereGeometry(0.09, 8, 6).scale(1, 1.25, 1);
+    const mat = new THREE.MeshLambertMaterial({ color: 0x9a5a22 });
+    const m = new THREE.Mesh(geo, mat);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x5a4026 }));
+    cap.position.y = 0.04;
+    m.add(cap);
+    this.scene.add(m);
+    const h0 = this.world.heightAt(from.x, from.y) + height, h1 = this.world.heightAt(to.x, to.y) + 0.7;
+    const d = Math.hypot(to.x - from.x, to.y - from.y);
+    this.list.push({
+      obj: m,
+      until: now + ms,
+      ms,
+      update: (_t, k) => {
+        m.position.set(from.x + (to.x - from.x) * k, h0 + (h1 - h0) * k + Math.sin(k * Math.PI) * (0.25 + d * 0.12), from.y + (to.y - from.y) * k);
+        m.rotation.z = k * 12;
+      },
+    });
+  }
+
   /** Flacher Lichtring am Boden, der sich ausbreitet und verblasst. */
   private ring(x: number, y: number, ms: number, now: number, color: number, radius: number): void {
     const mat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });

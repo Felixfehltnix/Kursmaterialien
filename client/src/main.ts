@@ -2,7 +2,7 @@
 
 import { setServerClock } from './harbor.js';
 import * as THREE from 'three';
-import { type EntityState, type GroundItem, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateMap } from '../../shared/src/index.js';
+import { type EntityState, type GroundItem, MISSILE_MS_PER_CELL, MONSTER_DEFS, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, directionToward, generateMap } from '../../shared/src/index.js';
 import { AccountScreens } from './account.js';
 import { Music } from './music.js';
 import { GameSound } from './sound/game-sound.js';
@@ -181,6 +181,8 @@ function handle(msg: ServerMessage): void {
       else if (msg.kind === 'poison') effects?.poison(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'glow') effects?.glow(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'roots') effects?.roots(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'rootline') effects?.rootline(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'leaves') effects?.leaves(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'dust') effects?.dust(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'splash') effects?.splash(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'flame') {
@@ -275,6 +277,9 @@ function handle(msg: ServerMessage): void {
     case 'attack': {
       const a = entities.get(msg.id);
       a?.attack(msg.dir, now, entities.get(msg.target)?.pos, msg.ms);
+      // Eichling: die Eichel fliegt so lange, wie der Server bis zum Treffer wartet
+      const tgt = entities.get(msg.target);
+      if (msg.skill === 'eichelwurf' && a && tgt) effects?.missile(a.pos, tgt.pos, Math.max(1, Math.max(Math.abs(Math.round(tgt.pos.x - a.pos.x)), Math.abs(Math.round(tgt.pos.y - a.pos.y)))) * MISSILE_MS_PER_CELL, now);
       if (a && msg.skill !== 'ballenstoss') sound.attack(a, msg.skill);
       if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].icon} ${SKILLS[msg.skill].name}!`);
       return;
@@ -283,7 +288,7 @@ function handle(msg: ServerMessage): void {
       const t = entities.get(msg.dst);
       if (!t) return;
       // Treffer erst, wenn der Schlag im Trefferbild ankommt
-      const delay = entities.get(msg.src)?.impactDelay() ?? 140;
+      const delay = msg.skill === 'eichelwurf' ? 0 : (entities.get(msg.src)?.impactDelay() ?? 140);
       setTimeout(() => {
         t.updateHp(msg.hp, msg.maxHp);
         if (!msg.miss) t.hurt(performance.now());

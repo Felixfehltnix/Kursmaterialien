@@ -93,6 +93,11 @@ function baseMaterials(look: Look): Record<string, Material> {
     // Schwertkämpfer
     steel: mk([214, 10, 66], { shine: true, edge: true }), steelDark: mk([216, 12, 44], { shine: true, edge: true }), steelHi: mk([210, 14, 86], { shine: true }),
     mail: mk([214, 8, 58], { shine: true }), mailDark: mk([216, 10, 40]), strap: mk([24, 40, 30], { edge: true }), tunicDark: mk([218, 40, 30], { edge: true }), capeDark: mk([356, 50, 32]), capeBack: mk([358, 54, 42]),
+    // Holzbeute
+    bark: mk([28, 34, 30], { edge: true }), barkLight: mk([32, 32, 42]), barkDeep: mk([24, 34, 18]), ring: mk([36, 46, 66]), ringDark: mk([30, 40, 48]),
+    nut: mk([30, 60, 46], { shine: true }), nutHi: mk([36, 66, 62], { shine: true }), nutCap: mk([30, 30, 34], { edge: true }), nutCapDark: mk([26, 30, 22]),
+    bread: mk([26, 44, 32], { edge: true }), breadLight: mk([32, 46, 48]), honey: mk([38, 86, 50], { shine: true }), honeyHi: mk([44, 90, 70], { shine: true }),
+    clay: mk([18, 42, 44], { edge: true }), clayDark: mk([16, 40, 32]), fern: mk([104, 42, 42]), ember: mk([28, 96, 58], { shine: true }), emberHi: mk([44, 100, 72], { shine: true }),
     myzel: mk([40, 18, 90], { shine: true }), kingCap: mk([2, 72, 46], { shine: true, edge: true }), kingRoot: mk([24, 30, 18], { edge: true }), kingRootLight: mk([28, 30, 30]), kingSpot: mk([40, 30, 94]), myzelShade: mk([38, 14, 72]), sack: mk([36, 30, 62], { edge: true }), sackShade: mk([32, 28, 48]),
   };
 }
@@ -1363,6 +1368,61 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
       }
       K.poly(pts, 0.55, 0.3, i ? 'root' : 'rootLight', K.G());
     }
+  },
+  // ---- Holzbeute
+  // Trockenzweig: Bündel trockener Zweige, in der Mitte mit Gras gebunden
+  twigBundle: (c, K) => {
+    for (let i = 0; i < 6; i++) {
+      const o = (i - 2.5) * 0.8, a = add(c, [-5.6, -2.4 + o * 0.5, o * 0.5], 1), b2 = add(c, [5.6, 2.4 + o * 0.4 + Math.sin(i) * 0.6, o * 0.4], 1);
+      K.chain(a, b2, 0.62, 0.4, i % 2 ? 'barkLight' : 'bark', K.G());
+      if (i % 2) K.chain(add(c, [2.4, 1.2 + o * 0.4, o * 0.5], 1), add(c, [4.2, 3.8 + o * 0.3, o * 0.5], 1), 0.32, 0.2, 'barkLight', K.G());
+    }
+    K.E(c, [1.0, 2.8, 2.4], 'grass', K.G());
+  },
+  // Eichel: glänzende Nuss mit geschuppter Kappe und Stielchen
+  acorn: (c, K) => {
+    K.E(add(c, [0, -1.2, 0], 1), [3.6, 4.4, 3.6], (p) => (p[0] - c[0] > 1.2 && p[1] - c[1] > -1 ? 'nutHi' : 'nut'), K.G());
+    K.E(add(c, [0, 2.2, 0], 1), [4.1, 2.4, 4.1], (p) => (Math.sin((p[0] - c[0]) * 2.4) * Math.sin((p[1] - c[1]) * 2.6) > 0.25 ? 'nutCapDark' : 'nutCap'), K.G(), (p) => p[1] < c[1] + 1.2);
+    K.chain(add(c, [0, 4.4, 0], 1), add(c, [0.6, 6.0, 0], 1), 0.45, 0.35, 'nutCapDark', K.G());
+  },
+  // Eichelbrot: runder dunkler Laib mit Einschnitten und zwei Eicheln
+  acornBread: (c, K) => {
+    K.E(add(c, [0, -1, 0], 1), [5.8, 3.6, 5.2], (p) => (Math.abs(Math.sin((p[0] - c[0]) * 0.9)) < 0.18 && p[1] > c[1] + 0.5 ? 'breadLight' : 'bread'), K.G(), (p) => p[1] < c[1] - 2.6);
+    for (const sd of [-1, 1]) {
+      K.E(add(c, [sd * 1.6, 2.6, 0.8], 1), [1.2, 1.5, 1.2], 'nut', K.G());
+      K.E(add(c, [sd * 1.6, 3.6, 0.8], 1), [1.4, 0.8, 1.4], 'nutCap', K.G());
+    }
+  },
+  // Rindenstück: gewölbte, tief gefurchte Rindenplatte, innen helles Holz
+  barkPiece: (c, K) => {
+    K.E(c, [6.0, 4.6, 2.2], (p) => (p[2] < c[2] - 0.6 ? 'ring' : Math.sin((p[0] - c[0]) * 1.9 + Math.sin((p[1] - c[1]) * 0.7) * 1.4) > 0.45 ? 'barkDeep' : 'bark'), K.G(), null, 0, 0.35);
+  },
+  // Moospolster: flaches, weiches Moospolster mit zwei Farnwedeln
+  mossPad: (c, K) => {
+    K.E(add(c, [0, -1, 0], 1), [6.0, 2.8, 5.0], (p) => (Math.sin((p[0] - c[0]) * 2.1) + Math.sin((p[2] - c[2]) * 1.7) > 0.9 ? 'mossLight' : p[1] < c[1] - 2 ? 'mossDark' : 'moss'), K.G());
+    for (const sd of [-1, 1]) K.E(add(c, [sd * 1.8, 2.6, -0.6], 1), [0.9, 3.0, 0.5], 'fern', K.G(), null, sd * 0.4, sd * 0.5);
+  },
+  // Waldhonig: kleiner Tontopf, Honig läuft über den Rand
+  honeyJar: (c, K) => {
+    K.E(add(c, [0, -1.2, 0], 1), [4.2, 4.4, 4.2], (p) => (p[1] > c[1] + 1.4 && Math.sin((p[0] - c[0]) * 1.4) > -0.2 ? 'honey' : p[0] < c[0] - 1.8 ? 'clayDark' : 'clay'), K.G());
+    K.E(add(c, [0, 3.0, 0], 1), [3.2, 0.9, 3.2], 'clayDark', K.G());
+    K.E(add(c, [0, 3.6, 0], 1), [2.6, 0.7, 2.6], 'honeyHi', K.G());
+    K.chain(add(c, [1.6, 3.2, 2.4], 1), add(c, [2.0, 0.6, 3.6], 1), 0.6, 0.45, 'honey', K.G());
+  },
+  // Knorrholz: kurzes knorriges Aststück mit Astloch und Jahresringen an der Schnittfläche
+  knorrWood: (c, K) => {
+    const a = add(c, [-5, -1.6, 0], 1), b2 = add(c, [4.4, 1.6, 0], 1);
+    K.chain(a, b2, 3.2, 2.8, (p) => (Math.sin((p[0] - c[0]) * 0.8 + (p[1] - c[1]) * 2.4) > 0.5 ? 'barkDeep' : 'bark'), K.G());
+    K.E(add(b2, [0.2, 0.06, 0], 1), [0.7, 2.7, 2.7], (p) => (Math.hypot(p[1] - b2[1], p[2] - b2[2]) % 1.2 < 0.45 ? 'ringDark' : 'ring'), K.G(), null, 0, 0.32);
+    K.S(add(c, [-1, 2.4, 1.6], 1), 1.4, 'bark', K.G());
+    K.S(add(c, [-1, 2.8, 2.4], 1), 0.7, 'barkDeep', K.G());
+  },
+  // Herzholz: rötlicher Holzkern, in dem eine Glut glimmt
+  heartwood: (c, K) => {
+    K.E(c, [4.2, 5.0, 3.8], (p) => {
+      const d = Math.hypot(p[0] - c[0] - 0.6, p[1] - c[1] - 0.4, p[2] - c[2] - 3);
+      return d < 1.6 ? 'emberHi' : d < 2.8 ? 'ember' : Math.sin((p[1] - c[1]) * 2.2) > 0.5 ? 'ringDark' : 'ring';
+    }, K.G());
   },
   // Brustpanzer aus Käferschalen
   armorMoss: (c, K) => breastplate(c, K, 'chitinDark', 'chitin', 'oldSeam', 'oldSeam', 'moss'),

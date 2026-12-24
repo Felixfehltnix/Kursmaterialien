@@ -301,6 +301,28 @@ Lichtschein um die Figur.
 Die Beute der Pilze (Materialien, Steinpilz, Morchel, Pilzhut, Hutschild, Giftlingskappe,
 Leuchtpilz-Anhänger, Wurzelstiefel, Myzelkrone) ist im Katalog; die Pilzkerne kommen später.
 
+## Holzwesen (Knorrhain)
+
+Holzwesen richten sich beim Erscheinen aus einem Laubhaufen auf. Sie leben im Knorrhain östlich von
+Perseia; der Altknorr wartet an der Uralten Knorreiche.
+
+| Holzwesen | Lvl | HP | Wo | Besonderheit |
+|---|---|---|---|---|
+| Zweigling | 7 | 190 | ganzer Wald | friedlich; greift man einen an, helfen alle Zweiglinge im Umkreis von 6 Feldern |
+| Eichling | 9 | 250 | ganzer Wald | friedlich; wirft Eicheln aus bis zu 5 Feldern, weicht zurück, wer näher als 2 Felder kommt |
+| Rindenwicht | 12 | 560 | Dickicht | greift an, wer ihm auf 3 Felder nahe kommt; sehr hohe DEF, langsam |
+| Moosknorz | 14 | 760 | am Laubtümpel | friedlich; nach 4 s ohne Treffer heilt er 3 % HP pro Sekunde |
+| Der Altknorr | 22 | 11 000 | Uralte Knorreiche (Boss, alle 2 h) | Wurzelschlag in einer Linie (hält 2 s fest), Laubsturm (4 Felder, trifft 5 s schlechter), ruft Zweiglinge |
+
+| Beute | Zweigling | Eichling | Rindenwicht | Moosknorz | Altknorr |
+|---|---|---|---|---|---|
+| Material | Trockenzweig 55 % | Eichel 60 % | Rindenstück 50 %, Harzklumpen 15 % | Moospolster 55 % | Knorrholz 100 % (5–8), Herzholz 0,5 % |
+| Essen | Apfel 10 % | Eichelbrot (60 HP) 8 % | – | Waldhonig (120 HP) 10 % | – |
+| Ausrüstung (noch nicht im Katalog) | Zweigkranz 0,8 % | Eichelhut 0,6 % | Rindenschild 0,5 % | Moosmantel 0,4 % | Knorrkrone 3 %, Altknorrstab 2 % |
+
+Die Ausrüstung der Holzwesen bekommt erst eine eigene Vorschau; bis sie im Katalog steht, fällt sie
+nicht. Die Kerne kommen später, wie bei den Pilzen.
+
 ## Verteilung, Umherziehen, Weglaufen
 
 - Gegner erscheinen überall auf der Karte, gewichtet nach ihrem Lieblingsgelände (Wald und Moos,

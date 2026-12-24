@@ -33,7 +33,8 @@ export type ItemShape =
   | 'potionRed' | 'potionOrange' | 'potionYellow' | 'potionBlue'
   | 'mossBall' | 'waelzerBall' | 'chitinShard' | 'shellPiece' | 'plateBlue' | 'plateStone' | 'burr'
   | 'armorMoss' | 'armorStone' | 'armorRoyal'
-  | 'sporePouch' | 'stemPiece' | 'capPiece' | 'poisonVial' | 'glowDust' | 'rootFiber' | 'porcini' | 'morel' | 'glowPendant' | 'rootBoots';
+  | 'sporePouch' | 'stemPiece' | 'capPiece' | 'poisonVial' | 'glowDust' | 'rootFiber' | 'porcini' | 'morel' | 'glowPendant' | 'rootBoots'
+  | 'twigBundle' | 'acorn' | 'acornBread' | 'barkPiece' | 'mossPad' | 'honeyJar' | 'knorrWood' | 'heartwood';
 
 export interface ItemDef {
   id: string;
@@ -129,6 +130,15 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'leuchtanhaenger', name: 'Leuchtpilz-Anhänger', kind: 'accessory', icon: { shape: 'glowPendant' }, bonus: { int: 1 }, maxSp: 20, weight: 5, sell: 800, description: 'Ein kleiner Leuchtling-Glockenpilz an einem Lederband. Hört nie ganz auf zu leuchten. INT +1, Max. SP +20.' },
     { id: 'wurzelstiefel', name: 'Wurzelstiefel', kind: 'shoes', icon: { shape: 'rootBoots' }, def: 2, maxHp: 80, weight: 40, sell: 900, description: 'Feste Lederstiefel, von den zähen Wurzeln eines Morchlings umrankt. Max. HP +80.' },
     { id: 'myzelkrone', name: 'Myzelkrone', kind: 'top', icon: { top: 'myzelkrone' }, def: 4, bonus: { int: 2, vit: 1 }, weight: 30, sell: 2500, description: 'Krone des Myzelkönigs aus dunklen Wurzeln mit leuchtendem Myzel, vorn ein Fliegenpilz. INT +2, VIT +1.' },
+    // ---- Holzwesen
+    { id: 'trockenzweig', name: 'Trockenzweig', kind: 'etc', icon: { shape: 'twigBundle' }, weight: 1, stack: true, sell: 8, description: 'Ein Bündel trockener Zweige, mit Gras zusammengebunden. Knackt beim Biegen.' },
+    { id: 'eichel', name: 'Eichel', kind: 'etc', icon: { shape: 'acorn' }, weight: 1, stack: true, sell: 11, description: 'Eine glatte, glänzende Eichel mit Hütchen. Eichlinge werfen sie erstaunlich zielsicher.' },
+    { id: 'rindenstueck', name: 'Rindenstück', kind: 'etc', icon: { shape: 'barkPiece' }, weight: 3, stack: true, sell: 24, description: 'Ein dickes, tief gefurchtes Stück Rinde von einem Rindenwicht. Hart wie ein Brett.' },
+    { id: 'moospolster', name: 'Moospolster', kind: 'etc', icon: { shape: 'mossPad' }, weight: 2, stack: true, sell: 30, description: 'Ein weiches, dichtes Moospolster vom Rücken eines Moosknorzes, mit ein paar Farnblättchen.' },
+    { id: 'knorrholz', name: 'Knorrholz', kind: 'etc', icon: { shape: 'knorrWood' }, weight: 4, stack: true, sell: 120, description: 'Ein knorriges Stück Holz vom Altknorr, schwer und so dicht, dass es im Wasser sinkt.' },
+    { id: 'herzholz', name: 'Herzholz', kind: 'etc', icon: { shape: 'heartwood' }, weight: 2, sell: 3000, description: 'Das innerste Holz des Altknorrs. Es ist warm und glimmt tief drinnen wie eine Glut, die nie ausgeht.' },
+    { id: 'eichelbrot', name: 'Eichelbrot', kind: 'usable', icon: { shape: 'acornBread' }, heal: 60, weight: 3, stack: true, sell: 26, description: 'Ein kleiner dunkler Laib aus Eichelmehl, mit Eicheln obendrauf. Nahrhaft. Heilt 60 HP.' },
+    { id: 'waldhonig', name: 'Waldhonig', kind: 'usable', icon: { shape: 'honeyJar' }, heal: 120, weight: 4, stack: true, sell: 55, description: 'Dunkler, würziger Honig in einem kleinen Tontopf. Moosknorze bewachen die Waben unter ihrem Moos. Heilt 120 HP.' },
     { id: 'schalenhelm', name: 'Schalenhelm', kind: 'top', icon: { top: 'schalenhelm' }, def: 2, weight: 25, sell: 200, description: 'Runde Haube aus Kugelkäfer-Schalen mit Schirm, Knauf und Lederriemen. Von Hutmacher Kuno.' },
     { id: 'glibberschleim', name: 'Glibberschleim', kind: 'etc', icon: { shape: 'slime' }, weight: 1, stack: true, sell: 3, description: 'Weiches, minzgrünes Gelee von einem Glibber. Händler nehmen es gern.' },
   ].map((d) => [d.id, d as ItemDef]),
