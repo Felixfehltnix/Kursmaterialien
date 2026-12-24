@@ -73,6 +73,25 @@ die Dauer stellt `SWIFT_RESTART_SECONDS` ein.
 
 Sicherung im laufenden Betrieb: `sqlite3 data/swift-tuttle.db ".backup sicherung.db"`.
 
+## Desktop-Programm (Windows)
+
+`desktop/` ist eine Electron-Hülle: ein Fenster ohne Browser-Leisten, das das Online-Spiel von
+game.torpedo-dc.de lädt. Damit ist das Programm immer auf dem Stand des Servers; neu bauen muss man
+es nur, wenn sich die Hülle selbst ändert. Ohne Verbindung zeigt es eine Seite mit „Erneut versuchen“
+(probiert es auch alle 15 Sekunden von selbst).
+
+```sh
+cd desktop
+npm ci
+npm start                 # zum Ausprobieren
+SWIFT_TUTTLE_URL=http://localhost:5173/?offline npm start   # gegen den lokalen Client
+npm run build:win         # Windows: Setup.exe und ZIP nach dist/desktop
+```
+
+Der Installer lässt sich nur auf Windows bauen (unter Linux bräuchte er Wine). Das erledigt der
+Workflow „Desktop (Windows)“ bei jeder Änderung in `desktop/` oder per Hand unter „Actions“; die Dateien
+liegen dann im Lauf unter „Artifacts“. Tasten: F11 Vollbild, Strg+R neu laden.
+
 ## Aufbau
 
 ```

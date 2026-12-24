@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>Swift-Tuttle</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body { display: grid; place-items: center; background: #1d201c; color: #eef0e6; font: 16px/1.5 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif; }
+      .box { background: #fbf5e6; color: #3a3026; border: 1px solid #c9b48d; border-radius: 12px; padding: 28px 32px; max-width: 440px; text-align: center; box-shadow: 0 10px 30px rgb(0 0 0 / 0.4); }
+      h1 { margin: 0 0 8px; font-size: 24px; color: #8a5a35; }
+      p { margin: 0 0 18px; }
+      small { display: block; color: #7d6e5c; margin-top: 14px; min-height: 1.2em; }
+      button { font: 700 15px inherit; font-family: inherit; color: #2b1e0c; background: #d9b36a; border: 1px solid #b8914a; border-radius: 9px; padding: 10px 22px; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #8a5a35; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <h1>Keine Verbindung</h1>
+      <p>Der Spielserver ist gerade nicht erreichbar. Vielleicht startet er eben neu, oder die Internetverbindung ist weg.</p>
+      <button id="retry" type="button">Erneut versuchen</button>
+      <small id="why"></small>
+    </div>
+    <script>
+      const q = new URLSearchParams(location.search);
+      const url = q.get('url') || 'https://game.torpedo-dc.de/';
+      document.getElementById('why').textContent = q.get('grund') || '';
+      const go = () => { location.href = url; };
+      document.getElementById('retry').addEventListener('click', go);
+      // von selbst alle 15 Sekunden noch einmal probieren
+      setTimeout(go, 15000);
+    </script>
+  </body>
+</html>

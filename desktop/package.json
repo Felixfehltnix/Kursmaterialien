@@ -1,0 +1,52 @@
+{
+  "name": "swift-tuttle-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Swift-Tuttle als Desktop-Programm (Electron-Hülle um das Online-Spiel).",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win --x64 --publish never"
+  },
+  "build": {
+    "appId": "de.torpedo-dc.swifttuttle",
+    "productName": "Swift-Tuttle",
+    "copyright": "Swift-Tuttle",
+    "directories": {
+      "output": "../dist/desktop"
+    },
+    "files": [
+      "main.cjs",
+      "offline.html",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Swift-Tuttle-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "shortcutName": "Swift-Tuttle",
+      "artifactName": "Swift-Tuttle-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
