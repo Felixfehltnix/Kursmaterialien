@@ -17,6 +17,7 @@ import {
   EQUIP_SLOTS,
   type EquipSlot,
   type InvItem,
+  sanitizeExtra,
   type Look,
   MAX_CHARACTERS,
   STAT_KEYS,
@@ -96,6 +97,7 @@ CREATE TABLE IF NOT EXISTS character_items (
   item_id      TEXT NOT NULL,
   count        INTEGER NOT NULL CHECK (count > 0),
   equip_slot   TEXT,                    -- gesetzt: angelegt in diesem Platz
+  extra        TEXT,                    -- JSON: Sockel und Kerne dieses Stücks
   PRIMARY KEY (character_id, pos)
 );
 CREATE TABLE IF NOT EXISTS sessions (
@@ -167,6 +169,9 @@ export class AccountStore {
       this.db.exec('PRAGMA synchronous = NORMAL');
     }
     this.db.exec(SCHEMA);
+    // Ältere Datenbanken: Spalte für Sockel und Kerne nachrüsten
+    const cols = this.db.prepare('PRAGMA table_info(character_items)').all() as { name: string }[];
+    if (!cols.some((c) => c.name === 'extra')) this.db.exec('ALTER TABLE character_items ADD COLUMN extra TEXT');
     this.db.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run('schema', String(SCHEMA_VERSION));
     this.q = {
       accountName: this.db.prepare('SELECT name FROM accounts WHERE id = ?'),
@@ -179,13 +184,13 @@ export class AccountStore {
       insertChar: this.db.prepare('INSERT INTO characters (id, account_id, slot, name, name_key, look, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'),
       deleteChar: this.db.prepare('DELETE FROM characters WHERE account_id = ? AND id = ?'),
       getChar: this.db.prepare('SELECT * FROM characters WHERE account_id = ? AND id = ?'),
-      getItems: this.db.prepare('SELECT item_id, count, equip_slot FROM character_items WHERE character_id = ? ORDER BY pos'),
+      getItems: this.db.prepare('SELECT item_id, count, equip_slot, extra FROM character_items WHERE character_id = ? ORDER BY pos'),
       getSkills: this.db.prepare('SELECT skill_id, level FROM character_skills WHERE character_id = ?'),
       updateChar: this.db.prepare(`UPDATE characters SET has_progress = 1, job = ?, base_level = ?, job_level = ?, base_exp = ?, job_exp = ?,
         skill_points = ?, stat_points = ?, str = ?, agi = ?, vit = ?, int = ?, dex = ?, luk = ?, gambila = ?,
         map = ?, x = ?, y = ?, dir = ?, hp = ?, sp = ?, saved_at = ? WHERE account_id = ? AND id = ?`),
       clearItems: this.db.prepare('DELETE FROM character_items WHERE character_id = ?'),
-      insertItem: this.db.prepare('INSERT INTO character_items (character_id, pos, item_id, count, equip_slot) VALUES (?, ?, ?, ?, ?)'),
+      insertItem: this.db.prepare('INSERT INTO character_items (character_id, pos, item_id, count, equip_slot, extra) VALUES (?, ?, ?, ?, ?, ?)'),
       clearSkills: this.db.prepare('DELETE FROM character_skills WHERE character_id = ?'),
       insertSkill: this.db.prepare('INSERT INTO character_skills (character_id, skill_id, level) VALUES (?, ?, ?)'),
       getQuests: this.db.prepare('SELECT quest_id, step FROM character_quests WHERE character_id = ?'),
@@ -308,8 +313,14 @@ export class AccountStore {
     const inventory: InvItem[] = [];
     const equipment: Partial<Record<EquipSlot, InvItem>> = {};
     let uid = 1;
-    for (const i of this.q.getItems.all(r.id) as { item_id: string; count: number; equip_slot: string | null }[]) {
-      const item = { uid: uid++, itemId: i.item_id, count: i.count };
+    for (const i of this.q.getItems.all(r.id) as { item_id: string; count: number; equip_slot: string | null; extra: string | null }[]) {
+      let raw: unknown = null;
+      try {
+        raw = i.extra ? JSON.parse(i.extra) : null;
+      } catch {
+        raw = null;
+      }
+      const item: InvItem = { uid: uid++, itemId: i.item_id, count: i.count, ...sanitizeExtra(i.item_id, raw) };
       if (i.equip_slot && (EQUIP_SLOTS as readonly string[]).includes(i.equip_slot)) equipment[i.equip_slot as EquipSlot] = item;
       else inventory.push(item);
     }
@@ -369,10 +380,10 @@ export class AccountStore {
     if (Number(res.changes) === 0) return; // Figur gibt es nicht (mehr)
     this.q.clearItems.run(id);
     let pos = 0;
-    for (const i of p.inventory ?? []) if (i && typeof i.itemId === 'string' && intOr(i.count, 0) > 0) this.q.insertItem.run(id, pos++, i.itemId, intOr(i.count, 1), null);
+    for (const i of p.inventory ?? []) if (i && typeof i.itemId === 'string' && intOr(i.count, 0) > 0) this.q.insertItem.run(id, pos++, i.itemId, intOr(i.count, 1), null, extraJson(i));
     for (const slot of EQUIP_SLOTS) {
       const i = p.equipment?.[slot];
-      if (i && typeof i.itemId === 'string') this.q.insertItem.run(id, pos++, i.itemId, 1, slot);
+      if (i && typeof i.itemId === 'string') this.q.insertItem.run(id, pos++, i.itemId, 1, slot, extraJson(i));
     }
     this.q.clearSkills.run(id);
     for (const [skill, lv] of Object.entries(p.skills ?? {})) if (intOr(lv, 0) > 0) this.q.insertSkill.run(id, skill, intOr(lv, 1));
@@ -410,4 +421,10 @@ export class AccountStore {
     });
     renameSync(path, `${path}.migriert`);
   }
+}
+
+/** Sockel und Kerne eines Stücks als JSON für die Datenbank (null, wenn nichts Besonderes) */
+function extraJson(i: { itemId: string }): string | null {
+  const e = sanitizeExtra(i.itemId, i);
+  return e.sockets !== undefined || e.cores ? JSON.stringify(e) : null;
 }

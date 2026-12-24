@@ -1,8 +1,9 @@
 // Inventar mit Ausrüstungsplätzen. Ziehen und Ablegen:
 // Taschen → Ausrüstungsplatz: anlegen · Ausrüstung → Taschen: ablegen · in die Welt: auf den Boden werfen.
-// Doppelklick: anlegen, ablegen oder benutzen.
+// Doppelklick: anlegen, ablegen oder benutzen. Doppelklick auf einen Kern: einen Gegenstand mit
+// freiem, passendem Sockel wählen, nach einer Rückfrage sitzt der Kern für immer fest.
 
-import { type EquipSlot, ITEMS, type InvItem, SLOT_LABELS, STAT_LABELS, type SelfState, type StatKey, isTwoHanded, slotsFor } from '../../shared/src/index.js';
+import { CORES, CORE_FITS_LABEL, type EquipSlot, ITEMS, type InvItem, SLOT_LABELS, STAT_LABELS, type SelfState, type StatKey, coreEffects, coreFits, isTwoHanded, itemDisplayName, slotsFor, socketsOf } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
 import { coinCanvas, gambilaAmount } from './gambila.js';
 import { showItemInfo } from './iteminfo.js';
@@ -12,6 +13,7 @@ export interface InvActions {
   equip(uid: number): void;
   unequip(slot: EquipSlot): void;
   use(uid: number): void;
+  socket(core: number, target: number): void;
 }
 
 /** Was beim Ziehen eines Gegenstands mitgeht. */
@@ -28,13 +30,16 @@ const LAYOUT: (EquipSlot | null)[] = ['top', 'mid', 'low', null, 'right', 'left'
 function tooltip(it: InvItem): string {
   const d = ITEMS[it.itemId];
   if (!d) return it.itemId;
-  const parts = [d.name + (it.count > 1 ? ` × ${it.count}` : ''), d.description];
+  const parts = [itemDisplayName(it) + (it.count > 1 ? ` × ${it.count}` : ''), d.description];
   if (d.atk) parts.push(`ATK ${d.atk}`);
   if (d.def) parts.push(`DEF ${d.def}`);
   if (d.maxHp) parts.push(`Max. HP +${d.maxHp}`);
   for (const [k, v] of Object.entries(d.bonus ?? {})) parts.push(`${STAT_LABELS[k as StatKey].short} +${v}`);
   if (d.heal) parts.push(`Heilt ${d.heal} HP`);
   if (d.healSp) parts.push(`Gibt ${d.healSp} SP zurück`);
+  for (const c of it.cores ?? []) if (CORES[c]) parts.push(`${CORES[c].name}: ${coreEffects(CORES[c]).join(', ')}`);
+  const free = socketsOf(it) - (it.cores?.length ?? 0);
+  if (free > 0) parts.push(`${free} ${free === 1 ? 'freier Sockel' : 'freie Sockel'}`);
   parts.push(`Gewicht ${d.weight}${it.count > 1 ? ` (zusammen ${d.weight * it.count})` : ''}`);
   return parts.join('\n');
 }
@@ -42,6 +47,8 @@ function tooltip(it: InvItem): string {
 export class InventoryWindow {
   readonly el: HTMLElement;
   private self: SelfState | null = null;
+  /** Kern einsetzen: welcher Kern, und (nach der Wahl) in welches Stück */
+  private socketing: { core: number; target: number | null } | null = null;
 
   constructor(private readonly actions: InvActions) {
     const el = document.createElement('section');
@@ -51,8 +58,12 @@ export class InventoryWindow {
     el.setAttribute('aria-label', 'Inventar und Ausrüstung');
     el.innerHTML = `<div class="win-head">Inventar <span class="muted">I</span><button type="button" class="close" aria-label="Schließen">×</button></div>
       <div class="inv-body"><div class="equip-grid"></div><div class="bag-side"><div class="bag-grid"></div><div class="weight"><div class="weight-bar"><div class="fill"></div></div><span class="weight-text"></span></div><div class="purse"></div></div></div>
-      <p class="muted inv-hint">Ziehen: auf einen Platz zum Anlegen, in die Taschen zum Ablegen, in die Welt zum Wegwerfen. Doppelklick: anlegen oder benutzen.</p>`;
+      <div class="socket-bar" hidden role="status"></div>
+      <p class="muted inv-hint">Ziehen: auf einen Platz zum Anlegen, in die Taschen zum Ablegen, in die Welt zum Wegwerfen. Doppelklick: anlegen, benutzen oder einen Kern einsetzen.</p>`;
     el.querySelector('.close')!.addEventListener('click', () => (el.hidden = true));
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.socketing) this.cancelSocket();
+    });
     document.body.append(el);
     this.el = el;
 
@@ -75,7 +86,72 @@ export class InventoryWindow {
 
   toggle(show = this.el.hidden): void {
     this.el.hidden = !show;
+    if (!show) this.socketing = null;
     if (show) this.render();
+  }
+
+  /** Kern-Modus beginnen (Doppelklick auf einen Kern) */
+  private startSocket(core: InvItem): void {
+    const c = CORES[core.itemId];
+    if (!c || !this.self) return;
+    this.socketing = { core: core.uid, target: null };
+    this.render();
+  }
+
+  private cancelSocket(): void {
+    this.socketing = null;
+    this.render();
+  }
+
+  /** Passt der gewählte Kern in dieses Stück, und ist ein Sockel frei? */
+  private socketOk(it: InvItem): boolean {
+    const core = this.socketing && this.self?.inventory.find((i) => i.uid === this.socketing!.core);
+    const c = core ? CORES[core.itemId] : undefined;
+    const d = ITEMS[it.itemId];
+    return !!c && !!d && it.uid !== core!.uid && coreFits(c.fits, d) && (it.cores?.length ?? 0) < socketsOf(it);
+  }
+
+  /** Leiste über dem Hinweis: was gerade passiert, und die Rückfrage */
+  private renderSocketBar(): void {
+    const bar = this.el.querySelector<HTMLElement>('.socket-bar')!;
+    const s = this.self;
+    const core = this.socketing && s?.inventory.find((i) => i.uid === this.socketing!.core);
+    const c = core ? CORES[core.itemId] : undefined;
+    this.el.classList.toggle('socketing', !!c);
+    if (!c || !s) {
+      this.socketing = null;
+      bar.hidden = true;
+      bar.replaceChildren();
+      return;
+    }
+    bar.hidden = false;
+    const text = document.createElement('span');
+    text.className = 'grow';
+    const target = this.socketing!.target !== null ? s.inventory.find((i) => i.uid === this.socketing!.target) : undefined;
+    const button = (label: string, fn: () => void): HTMLButtonElement => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      return b;
+    };
+    if (target) {
+      const after = itemDisplayName({ ...target, cores: [...(target.cores ?? []), c.id] });
+      text.textContent = `${c.name} in ${itemDisplayName(target)} einsetzen? Danach heißt es „${after}“. Der Kern lässt sich nie wieder herausnehmen.`;
+      const ok = button('Einsetzen', () => {
+        this.actions.socket(core!.uid, target.uid);
+        this.socketing = null;
+      });
+      ok.className = 'primary';
+      bar.replaceChildren(text, ok, button('Abbrechen', () => this.cancelSocket()));
+      ok.focus();
+    } else {
+      const any = s.inventory.some((i) => this.socketOk(i));
+      text.textContent = any
+        ? `${c.name} (${coreEffects(c).join(', ')}): Wähle in den Taschen ein Stück (${CORE_FITS_LABEL[c.fits]}) mit freiem Sockel.`
+        : `${c.name} passt in: ${CORE_FITS_LABEL[c.fits]}. In deinen Taschen ist nichts mit freiem Sockel, das passt. Angelegtes erst ablegen.`;
+      bar.replaceChildren(text, button('Abbrechen', () => this.cancelSocket()));
+    }
   }
 
   setSelf(s: SelfState): void {
@@ -96,10 +172,22 @@ export class InventoryWindow {
     }
     c.title = tooltip(it);
     c.tabIndex = 0;
+    // Sockel als kleine Punkte: hohl = frei, gefüllt = mit Kern
+    const n = socketsOf(it);
+    if (n > 0 && ITEMS[it.itemId] && slotsFor(ITEMS[it.itemId]).length) {
+      const pips = document.createElement('span');
+      pips.className = 'pips';
+      for (let i = 0; i < n; i++) {
+        const p = document.createElement('span');
+        p.className = `pip${i < (it.cores?.length ?? 0) ? ' full' : ''}`;
+        pips.append(p);
+      }
+      c.append(pips);
+    }
     // Rechtsklick: Info-Dialog mit Geschichte und Werten
     c.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      showItemInfo(it.itemId, e.clientX, e.clientY);
+      showItemInfo(it.itemId, e.clientX, e.clientY, undefined, it);
     });
     if (drag) {
       c.draggable = true;
@@ -170,13 +258,29 @@ export class InventoryWindow {
       const it = items[i];
       const cell = this.cell(it, it ? { itemId: it.itemId, uid: it.uid } : null);
       if (it) {
-        cell.addEventListener('dblclick', () => this.actions.use(it.uid));
+        const act = (): void => {
+          if (this.socketing) {
+            if (this.socketOk(it)) {
+              this.socketing.target = it.uid;
+              this.renderSocketBar();
+            }
+            return;
+          }
+          if (CORES[it.itemId]) this.startSocket(it);
+          else this.actions.use(it.uid);
+        };
+        if (this.socketing?.core === it.uid) cell.classList.add('socket-src');
+        else if (this.socketing && this.socketOk(it)) cell.classList.add('socket-ok');
+        // Im Kern-Modus reicht ein Klick
+        cell.addEventListener('click', () => this.socketing && act());
+        cell.addEventListener('dblclick', () => !this.socketing && act());
         cell.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') this.actions.use(it.uid);
+          if (e.key === 'Enter') act();
         });
       }
       bag.append(cell);
     }
+    this.renderSocketBar();
     // Gewicht
     const pct = Math.min(100, (s.weight / s.maxWeight) * 100);
     const fill = this.el.querySelector<HTMLElement>('.weight-bar .fill')!;

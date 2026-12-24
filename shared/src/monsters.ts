@@ -427,7 +427,7 @@ Object.assign(MONSTER_DEFS, {
     id: 'moosknorz', name: 'Moosknorz', level: 14, hp: 760, atk: [38, 50], def: 14, flee: 4, hit: 44,
     attackDelay: 2300, range: 1, msPerCell: 680, behaviour: 'passive', leash: 10,
     exp: { base: 170, job: 120 },
-    drops: [{ itemId: 'moospolster', chance: p(55) }, { itemId: 'waldhonig', chance: p(10) }, { itemId: 'moosmantel', chance: p(0.4) }, { itemId: 'mooskern', chance: 1 }],
+    drops: [{ itemId: 'moospolster', chance: p(55) }, { itemId: 'waldhonig', chance: p(10) }, { itemId: 'moosmantel', chance: p(0.4) }, { itemId: 'knorzkern', chance: 1 }],
     habitat: 'water', count: 3, respawnMs: 60_000, regen: { afterMs: 4000, sharePerSec: 0.03 },
   },
   altknorr: {

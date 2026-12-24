@@ -4,6 +4,7 @@
 // Die Waffenhand ist die rechte Hand (x < 0).
 
 import type { ItemIcon, ItemShape } from '../../../shared/src/items.js';
+import { CORE_GEMS, type CoreGem } from '../../../shared/src/cores.js';
 import { type Look, TWO_HANDED, type WeaponKind, defaultLook } from '../../../shared/src/look.js';
 import { type Figure, type Fx, type MatSpec, type Material, type Prim, type Vec3, add, clamp, cross, lerp, norm, ramp, rotY, rotZ, sub } from './render.js';
 
@@ -32,12 +33,18 @@ function materials(look: Look): Record<string, Material> {
 }
 
 /** Kerne: Farbe des Steins je Art (Grundton H, S, L) */
-const CORE_HUES = {
+const CORE_HUES: Record<CoreGem, readonly [number, number, number]> = {
+  Glibber: [150, 45, 62], Moss: [100, 35, 40], Brook: [195, 50, 55], Ur: [140, 55, 45],
+  Caterpillar: [95, 45, 45], Thistle: [285, 35, 55], Rust: [18, 55, 45], Cocoon: [48, 18, 82], Moth: [330, 30, 60], Mother: [75, 40, 42],
+  Kuller: [25, 40, 40], Waelzer: [125, 25, 28], Thorn: [8, 60, 42], Ancient: [90, 20, 45], Ball: [80, 30, 40], Armor: [215, 35, 50], Stone: [30, 4, 58], BallKing: [52, 60, 50],
+  Spore: [50, 55, 70], Cap: [28, 45, 38], Poison: [110, 60, 45], Glow: [190, 60, 65], Morel: [35, 25, 52], Mycel: [300, 25, 40],
+  Twig: [70, 30, 55], Acorn: [32, 55, 42], Bark: [25, 25, 30], Knorz: [105, 30, 35],
   Rat: [28, 30, 52], Runner: [62, 26, 62], Pest: [78, 42, 44], King: [44, 80, 56],
-  Bat: [268, 22, 46], Scream: [205, 34, 62], Blood: [356, 62, 44], Night: [248, 42, 32],
-  Mud: [20, 44, 30], Pipe: [160, 36, 48],
-} as const;
-type CoreName = keyof typeof CORE_HUES;
+  Bat: [268, 22, 46], Scream: [205, 34, 62], Blood: [356, 62, 44], Night: [248, 42, 32], Mud: [20, 44, 30], Pipe: [160, 36, 48],
+};
+/** Kerne von Bossen sitzen in Gold */
+const BOSS_GEMS = new Set<CoreGem>(['Ur', 'Mother', 'Ancient', 'BallKing', 'Mycel', 'King', 'Night']);
+type CoreName = CoreGem;
 
 function baseMaterials(look: Look): Record<string, Material> {
   const O = look.outfit === 'schwert' ? SCHWERT : NOVICE;
@@ -1666,16 +1673,7 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
     K.S(add(c, [-1, 2.8, 2.4], 1), 0.7, 'barkDeep', K.G());
   },
   // Herzholz: rötlicher Holzkern, in dem eine Glut glimmt
-  coreRat: (c, K) => core(c, K, 'Rat'),
-  coreRunner: (c, K) => core(c, K, 'Runner'),
-  corePest: (c, K) => core(c, K, 'Pest'),
-  coreKing: (c, K) => core(c, K, 'King', true),
-  coreBat: (c, K) => core(c, K, 'Bat'),
-  coreScream: (c, K) => core(c, K, 'Scream'),
-  coreBlood: (c, K) => core(c, K, 'Blood'),
-  coreNight: (c, K) => core(c, K, 'Night', true),
-  coreMud: (c, K) => core(c, K, 'Mud'),
-  corePipe: (c, K) => core(c, K, 'Pipe'),
+  ...(Object.fromEntries(CORE_GEMS.map((n) => [`core${n}`, (c: Vec3, K: Kit) => core(c, K, n, BOSS_GEMS.has(n))])) as Record<`core${CoreGem}`, (c: Vec3, K: Kit) => void>),
   heartwood: (c, K) => {
     K.E(c, [4.2, 5.0, 3.8], (p) => {
       const d = Math.hypot(p[0] - c[0] - 0.6, p[1] - c[1] - 0.4, p[2] - c[2] - 3);

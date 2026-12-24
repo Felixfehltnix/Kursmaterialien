@@ -12,6 +12,8 @@ export interface DropEntry {
   /** Menge, falls mehr als eins (z. B. bei Material) */
   min?: number;
   max?: number;
+  /** Ausrüstung: kommt mit so vielen Sockeln statt der üblichen */
+  sockets?: number;
 }
 
 export const DROP_TABLES: Record<string, DropEntry[]> = {
@@ -24,13 +26,13 @@ export const DROP_TABLES: Record<string, DropEntry[]> = {
 };
 
 /** Würfelt eine Droptabelle aus. `rand` liefert Zahlen in [0, 1). */
-export function rollDrops(table: readonly DropEntry[], rand: () => number): { itemId: string; count: number }[] {
-  const out: { itemId: string; count: number }[] = [];
+export function rollDrops(table: readonly DropEntry[], rand: () => number): { itemId: string; count: number; sockets?: number }[] {
+  const out: { itemId: string; count: number; sockets?: number }[] = [];
   for (const d of table) {
     if (!ITEMS[d.itemId]) continue;
     if (rand() * 10_000 < d.chance) {
       const min = d.min ?? 1, max = d.max ?? min;
-      out.push({ itemId: d.itemId, count: min + Math.floor(rand() * (max - min + 1)) });
+      out.push({ itemId: d.itemId, count: min + Math.floor(rand() * (max - min + 1)), ...(d.sockets !== undefined ? { sockets: d.sockets } : {}) });
     }
   }
   return out;

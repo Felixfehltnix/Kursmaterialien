@@ -108,6 +108,7 @@ const inventory = new InventoryWindow({
   equip: (uid) => net.send({ t: 'equip', uid }),
   unequip: (slot) => net.send({ t: 'unequip', slot }),
   use: (uid) => net.send({ t: 'useItem', uid }),
+  socket: (core, target) => net.send({ t: 'socket', core, target }),
 });
 
 // Wirkungen auf der eigenen Figur mit Restzeit (z. B. Standhaft und seine restlichen Treffer)

@@ -120,7 +120,7 @@ können (ein STR-Riese mit Zweihandknüppel trifft selten, aber gewaltig; ein AG
 rasend schnell) – die Grenze sind die Statuspunkte, nicht die Formeln.
 
 - **Angriffstempo:** Jede Waffenart hat ein Grundtempo (Dolch flink, Zweihandknüppel träge).
-  Pause = Grundtempo × (1 − AGI/250 − DEX/1000) × 20 ms; Tempo-Boni (später Kerne) kürzen weiter.
+  Pause = Grundtempo × (1 − AGI/250 − DEX/1000) × 20 ms; Tempo-Boni (z. B. aus Kernen) kürzen weiter.
   Anders als im Vorbild gibt es keine Obergrenze beim Tempo (dort ASPD 190).
 - **Schaden:** Status-ATK = STR + (STR/10)² + DEX/5 + LUK/5, dazu der Waffenwurf zwischen der
   DEX-Untergrenze und dem Waffen-ATK.

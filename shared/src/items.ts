@@ -1,6 +1,7 @@
 // Gegenstände: Katalog, Ausrüstungsplätze, Gewicht.
 // Client und Server teilen den Katalog; über das Netz gehen nur Kennungen und Mengen.
 
+import { CORES, CORE_FITS_LABEL, type CoreDef, type CoreFits, type CoreGem, coreEffects } from './cores.js';
 import type { Stats } from './stats.js';
 import { type HeadLow, type HeadMid, type HeadTop, type ShieldKind, TWO_HANDED, type WeaponKind } from './look.js';
 
@@ -35,7 +36,7 @@ export type ItemShape =
   | 'armorMoss' | 'armorStone' | 'armorRoyal'
   | 'sporePouch' | 'stemPiece' | 'capPiece' | 'poisonVial' | 'glowDust' | 'rootFiber' | 'porcini' | 'morel' | 'glowPendant' | 'rootBoots'
   | 'mossCloak' | 'twigBundle' | 'acorn' | 'acornBread' | 'barkPiece' | 'mossPad' | 'honeyJar' | 'knorrWood' | 'heartwood'
-  | 'coreRat' | 'coreRunner' | 'corePest' | 'coreKing' | 'coreBat' | 'coreScream' | 'coreBlood' | 'coreNight' | 'coreMud' | 'corePipe';
+  | `core${CoreGem}`;
 
 export interface ItemDef {
   id: string;
@@ -63,6 +64,10 @@ export interface ItemDef {
   stack?: boolean;
   /** Was ein Händler dafür zahlt (Gambila je Stück); fehlt der Wert, kauft ihn niemand */
   sell?: number;
+  /** Sockel, mit denen der Gegenstand im Laden oder als gewöhnliche Beute kommt */
+  sockets?: number;
+  /** Geschlecht des Namens (für „Zäher Dolch“, „Zähes Beil“); Standard männlich */
+  genus?: 'm' | 'f' | 'n' | 'pl';
 }
 
 const w = (id: string, name: string, weapon: WeaponKind, atk: number, weight: number, description: string): ItemDef => ({ id, name, kind: 'weapon', icon: { weapon }, atk, weight, description });
@@ -137,7 +142,6 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'rindenstueck', name: 'Rindenstück', kind: 'etc', icon: { shape: 'barkPiece' }, weight: 3, stack: true, sell: 24, description: 'Ein dickes, tief gefurchtes Stück Rinde von einem Rindenwicht. Hart wie ein Brett.' },
     { id: 'moospolster', name: 'Moospolster', kind: 'etc', icon: { shape: 'mossPad' }, weight: 2, stack: true, sell: 30, description: 'Ein weiches, dichtes Moospolster vom Rücken eines Moosknorzes, mit ein paar Farnblättchen.' },
     { id: 'knorrholz', name: 'Knorrholz', kind: 'etc', icon: { shape: 'knorrWood' }, weight: 4, stack: true, sell: 120, description: 'Ein knorriges Stück Holz vom Altknorr, schwer und so dicht, dass es im Wasser sinkt.' },
-    { id: 'herzholz', name: 'Herzholz', kind: 'etc', icon: { shape: 'heartwood' }, weight: 2, sell: 3000, description: 'Das innerste Holz des Altknorrs. Es ist warm und glimmt tief drinnen wie eine Glut, die nie ausgeht.' },
     { id: 'zweigkranz', name: 'Zweigkranz', kind: 'top', icon: { top: 'zweigkranz' }, def: 1, bonus: { agi: 1 }, weight: 10, sell: 120, description: 'Ein Kranz aus biegsamen Zweigen eines Zweiglings, hier und da treibt noch ein Blatt aus. AGI +1.' },
     { id: 'eichelhut', name: 'Eichelhut', kind: 'top', icon: { top: 'eichelhut' }, def: 2, bonus: { dex: 1 }, weight: 20, sell: 300, description: 'Die geschuppte Kappe einer Rieseneichel mit Stielchen obendrauf. Sitzt erstaunlich fest. DEX +1.' },
     { id: 'knorrkrone', name: 'Knorrkrone', kind: 'top', icon: { top: 'knorrkrone' }, def: 4, bonus: { vit: 2, str: 1 }, maxHp: 100, weight: 35, sell: 2800, description: 'Krone aus verdrehten Ästen des Altknorrs mit kleinen Laubbüscheln; vorn glimmt ein Stück Herzholz. VIT +2, STR +1, Max. HP +100.' },
@@ -148,8 +152,33 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'waldhonig', name: 'Waldhonig', kind: 'usable', icon: { shape: 'honeyJar' }, heal: 120, weight: 4, stack: true, sell: 55, description: 'Dunkler, würziger Honig in einem kleinen Tontopf. Moosknorze bewachen die Waben unter ihrem Moos. Heilt 120 HP.' },
     { id: 'schalenhelm', name: 'Schalenhelm', kind: 'top', icon: { top: 'schalenhelm' }, def: 2, weight: 25, sell: 200, description: 'Runde Haube aus Kugelkäfer-Schalen mit Schirm, Knauf und Lederriemen. Von Hutmacher Kuno.' },
     { id: 'glibberschleim', name: 'Glibberschleim', kind: 'etc', icon: { shape: 'slime' }, weight: 1, stack: true, sell: 3, description: 'Weiches, minzgrünes Gelee von einem Glibber. Händler nehmen es gern.' },
+    // Kerne (siehe cores.ts)
+    ...Object.values(CORES).map(coreItem),
   ].map((d) => [d.id, d as ItemDef]),
 );
+
+function coreItem(c: CoreDef): ItemDef {
+  const lore = c.id === 'herzholz'
+    ? 'Das innerste Holz des Altknorrs. Es ist warm und glimmt tief drinnen wie eine Glut, die nie ausgeht.'
+    : `Der Kern eines ${c.from.replace(/^(Der|Die) /, '')}: ein kleiner, harter Stein, der sich warm anfühlt.`;
+  return {
+    id: c.id, name: c.name, kind: 'etc', weight: 1, stack: true, sell: c.sell,
+    icon: { shape: c.gem ? `core${c.gem}` : 'heartwood' },
+    description: `${lore} Passt in: ${CORE_FITS_LABEL[c.fits]}. ${coreEffects(c).join(', ')}.`,
+  };
+}
+
+// Sockel: Laden- und Beuteausrüstung hat einen, die Anfangsausrüstung keinen, Bosswaffen zwei
+for (const d of Object.values(ITEMS)) if (slotsFor(d).length && d.sockets === undefined) d.sockets = 1;
+ITEMS.holzknueppel.sockets = 0;
+ITEMS.holzschild.sockets = 0;
+ITEMS.altknorrstab.sockets = 2;
+for (const id of ['kurzschwert', 'beil']) ITEMS[id].genus = 'n';
+for (const id of ['kokonhuelle', 'borstenkrone', 'giftlingskappe', 'myzelkrone', 'knorrkrone']) ITEMS[id].genus = 'f';
+ITEMS.wurzelstiefel.genus = 'pl';
+
+/** Höchstens so viele Sockel kann ein Gegenstand haben */
+export const MAX_SOCKETS = 3;
 
 /** Klassenstufe eines Jobs: Novice 0, erste Klassen 1, zweite Klassen 2 */
 export function jobTier(job: string): number {
@@ -184,14 +213,102 @@ export function maxWeight(str: number): number {
   return 800 + str * 30;
 }
 
-export interface InvItem {
+/** Was ein einzelnes Stück Ausrüstung von anderen gleicher Art unterscheidet */
+export interface ItemExtra {
+  /** Sockel dieses Stücks, falls anders als im Katalog (z. B. Beute mit zwei Sockeln) */
+  sockets?: number;
+  /** Eingesetzte Kerne, in der Reihenfolge des Einsetzens */
+  cores?: string[];
+}
+
+export interface InvItem extends ItemExtra {
   /** Kennung innerhalb des Inventars einer Figur */
   uid: number;
   itemId: string;
   count: number;
 }
 
-export interface GroundItem {
+/** Sockel eines Stücks (eigene Angabe oder Katalog) */
+export function socketsOf(it: { itemId: string; sockets?: number }): number {
+  return it.sockets ?? ITEMS[it.itemId]?.sockets ?? 0;
+}
+
+/** Wohin passt ein Kern in diesen Gegenstand? */
+export function coreFits(fits: CoreFits, def: ItemDef): boolean {
+  if (fits === 'head') return def.kind === 'top' || def.kind === 'mid' || def.kind === 'low';
+  return fits === def.kind;
+}
+
+/** Nur gültige Sockel und Kerne übernehmen (beim Laden aus der Datenbank) */
+export function sanitizeExtra(itemId: string, raw: unknown): ItemExtra {
+  const def = ITEMS[itemId];
+  if (!def || !raw || typeof raw !== 'object' || !slotsFor(def).length) return {};
+  const r = raw as { sockets?: unknown; cores?: unknown };
+  const out: ItemExtra = {};
+  if (Number.isInteger(r.sockets) && (r.sockets as number) >= 0 && (r.sockets as number) <= MAX_SOCKETS && r.sockets !== def.sockets) out.sockets = r.sockets as number;
+  const n = out.sockets ?? def.sockets ?? 0;
+  if (Array.isArray(r.cores)) {
+    const cores = r.cores.filter((c): c is string => typeof c === 'string' && !!CORES[c] && coreFits(CORES[c].fits, def)).slice(0, n);
+    if (cores.length) out.cores = cores;
+  }
+  return out;
+}
+
+/**
+ * Was ein Händler für ein Stück zahlt: jeder Sockel über den üblichen verdoppelt den Preis,
+ * eingesetzte Kerne zahlt er dazu. undefined: kauft niemand.
+ */
+export function sellPriceOf(it: { itemId: string; sockets?: number; cores?: string[] }): number | undefined {
+  const d = ITEMS[it.itemId];
+  if (!d?.sell) return undefined;
+  const extra = Math.max(0, socketsOf(it) - (d.sockets ?? 0));
+  return d.sell * 2 ** extra + (it.cores ?? []).reduce((sum, c) => sum + (CORES[c]?.sell ?? 0), 0);
+}
+
+/** Nur die Sockel-Angaben eines Stücks (zum Weiterreichen an Boden, Magen, Datenbank) */
+export function extraOf(it: ItemExtra): ItemExtra {
+  const out: ItemExtra = {};
+  if (it.sockets !== undefined) out.sockets = it.sockets;
+  if (it.cores?.length) out.cores = [...it.cores];
+  return out;
+}
+
+const ENDING = { m: 'er', f: 'e', n: 'es', pl: 'e' } as const;
+
+/**
+ * Name eines Stücks mit Sockeln und Kernen. Der häufigste Kern (bei Gleichstand der zuerst
+ * eingesetzte) gibt den Beinamen, mehrfach mit „zweifach“ oder „dreifach“; jeder weitere Kern
+ * wird ein Eigenschaftswort davor. „Dolch [1]“, „Dolch des Nagers [2]“,
+ * „Dolch des zweifachen Nagers [2]“, „Verpesteter, zäher Streitkolben des Rattenkönigs [3]“.
+ */
+export function itemDisplayName(it: { itemId: string; sockets?: number; cores?: string[] }): string {
+  const def = ITEMS[it.itemId];
+  if (!def) return it.itemId;
+  const n = socketsOf(it);
+  const groups: { c: CoreDef; n: number }[] = [];
+  for (const id of it.cores ?? []) {
+    const c = CORES[id];
+    if (!c) continue;
+    const g = groups.find((x) => x.c.id === id);
+    if (g) g.n++;
+    else groups.push({ c, n: 1 });
+  }
+  groups.sort((a, b) => b.n - a.n);
+  const ending = ENDING[def.genus ?? 'm'];
+  const pre = groups.slice(1).map((x, i) => {
+    const a = x.c.adj + ending;
+    return i ? a : a[0].toUpperCase() + a.slice(1);
+  }).join(', ');
+  let suf = '';
+  const main = groups[0];
+  if (main) {
+    const [art, ...rest] = main.c.suffix.split(' ');
+    suf = main.n > 1 ? ` ${art} ${main.n === 2 ? 'zweifachen' : 'dreifachen'} ${rest.join(' ')}` : ` ${main.c.suffix}`;
+  }
+  return `${pre ? `${pre} ` : ''}${def.name}${suf}${n > 0 ? ` [${n}]` : ''}`;
+}
+
+export interface GroundItem extends ItemExtra {
   id: number;
   itemId: string;
   count: number;

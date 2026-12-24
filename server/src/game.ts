@@ -33,6 +33,19 @@ import {
   TOSS_RANGE,
   groundCell,
   ITEMS,
+  CORES,
+  CORE_FITS_LABEL,
+  type CoreTotals,
+  FAMILY_OF,
+  type ItemExtra,
+  addCore,
+  coreFits,
+  emptyCoreTotals,
+  extraOf,
+  itemDisplayName,
+  sanitizeExtra,
+  sellPriceOf,
+  socketsOf,
   type InvItem,
   isTwoHanded,
   isWalkable,
@@ -137,6 +150,8 @@ interface PlayerData {
   rootUntil?: number;
   weaponAtk: number;
   armorDef: number;
+  /** Was die Kerne in der angelegten Ausrüstung zusammen bringen */
+  coreFx: CoreTotals;
   derived: Derived;
   target: number | null;
   pendingSkill: string | null;
@@ -218,7 +233,7 @@ interface MonsterData {
   /** Von einem Zwischengegner gerufen: kommt nach dem Umfallen nicht wieder */
   minion: boolean;
   /** Sammler: Verschlucktes, jeweils mit Zeitpunkt, zu dem es verdaut ist */
-  stomach: { itemId: string; count: number; digestAt: number }[];
+  stomach: { itemId: string; count: number; digestAt: number; extra: ItemExtra }[];
   /** Gegenstand am Boden, zu dem der Sammler gerade hüpft */
   lootTarget: number | null;
   nextLootScanAt: number;
@@ -444,13 +459,14 @@ export class Game {
     p.gambila = int(s.gambila, 0, MAX_GAMBILA, 0);
     for (const [id, step] of Object.entries(s.quests ?? {})) if (typeof id === 'string' && id.length <= 40) p.quests[id] = int(step, 0, 999, 0);
     const known = (i: InvItem | undefined): i is InvItem => !!i && !!ITEMS[i.itemId] && Number.isInteger(i.count) && i.count > 0;
-    for (const i of s.inventory ?? []) if (known(i)) p.inventory.push({ uid: p.nextUid++, itemId: i.itemId, count: i.count });
+    for (const i of s.inventory ?? []) if (known(i)) p.inventory.push({ uid: p.nextUid++, itemId: i.itemId, count: i.count, ...sanitizeExtra(i.itemId, i) });
     for (const slot of EQUIP_SLOTS) {
       const i = s.equipment?.[slot];
       if (!known(i)) continue;
       // Was die Figur (noch) nicht tragen darf, kommt in die Taschen
-      if (canWear(ITEMS[i.itemId], p.job)) p.equipment[slot] = { uid: p.nextUid++, itemId: i.itemId, count: 1 };
-      else p.inventory.push({ uid: p.nextUid++, itemId: i.itemId, count: 1 });
+      const extra = sanitizeExtra(i.itemId, i);
+      if (canWear(ITEMS[i.itemId], p.job)) p.equipment[slot] = { uid: p.nextUid++, itemId: i.itemId, count: 1, ...extra };
+      else p.inventory.push({ uid: p.nextUid++, itemId: i.itemId, count: 1, ...extra });
     }
   }
 
@@ -512,6 +528,7 @@ export class Game {
       sp: 0,
       weaponAtk: 12, // Holzknüppel
       armorDef: 1,
+      coreFx: emptyCoreTotals(),
       derived: derive({ baseLevel: 1, stats, weaponAtk: 12, armorDef: 1 }),
       target: null,
       pendingSkill: null,
@@ -708,6 +725,9 @@ export class Game {
       case 'answer':
         this.answer(e, p, msg.npc, msg.option);
         return;
+      case 'socket':
+        this.socketCore(e, p, msg.core, msg.target);
+        break;
       case 'sell':
         this.sell(e, p, msg.items);
         return;
@@ -854,12 +874,24 @@ export class Game {
     if (t.mon?.transform || t.mon?.form.burrow) Object.assign(res, { damage: 0, miss: true, crit: false });
     else if (!res.miss && t.mon?.form.curl && t.mon.def.curl) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.curl.damageTaken));
     else if (!res.miss && t.mon?.def.damageTaken !== undefined) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.damageTaken));
+    // Kerne: mehr Schaden gegen eine Familie
+    const fam = t.mon ? FAMILY_OF[t.mon.def.id] : undefined;
+    const vs = fam ? p.coreFx.vsFamily[fam] : undefined;
+    if (vs && !res.miss && res.damage > 0) res.damage = Math.max(1, Math.round(res.damage * (1 + vs)));
     return res;
   }
 
   /** Ein Schlag der Figur kommt an: Schaden, Zurückzucken, Gegenwehr, Treffer-Nachricht, Umfallen. */
   private landHit(e: Entity, p: PlayerData, t: Entity, res: AttackResult, skillId: string | undefined, now: number): void {
     if (!res.miss) t.hp = Math.max(0, t.hp - res.damage);
+    // Kerne: ein Teil des Schadens kommt als HP zurück (nicht von Übungspuppen)
+    if (!res.miss && t.mon && p.coreFx.lifesteal > 0 && e.hp < e.maxHp) {
+      const back = Math.min(e.maxHp - e.hp, Math.floor(res.damage * p.coreFx.lifesteal));
+      if (back > 0) {
+        e.hp += back;
+        this.broadcast({ t: 'heal', id: e.id, amount: back, hp: e.hp, maxHp: e.maxHp });
+      }
+    }
     // Gestaltwechsel bei einem HP-Anteil (die erste Gestalt eines Bosses fällt nicht um)
     const ph = t.mon?.def.phase;
     if (t.mon && ph?.atShare !== undefined && !t.mon.transform && t.hp <= t.maxHp * ph.atShare) {
@@ -1495,11 +1527,11 @@ export class Game {
         // verschlucken: verschwindet vom Boden und bleibt bis zum Verdauen im Bauch
         this.ground.delete(g.id);
         this.broadcast({ t: 'groundRemove', id: g.id });
-        const same = m.stomach.find((s) => s.itemId === g.itemId);
+        const same = ITEMS[g.itemId]?.stack ? m.stomach.find((s) => s.itemId === g.itemId) : undefined;
         if (same) {
           same.count += g.count;
           same.digestAt = now + L.digestMs;
-        } else m.stomach.push({ itemId: g.itemId, count: g.count, digestAt: now + L.digestMs });
+        } else m.stomach.push({ itemId: g.itemId, count: g.count, digestAt: now + L.digestMs, extra: extraOf(g) });
         m.stomach.sort((a, b) => a.digestAt - b.digestAt);
         m.lootTarget = null;
         m.nextMoveAt = now + 1500 + this.rand() * 2000;
@@ -1549,6 +1581,10 @@ export class Game {
     const [lo, hi] = m.def.atk.map((v) => Math.round(v * boost));
     const attacker = { statusAtk: 0, weaponAtk: hi, minWeaponAtk: lo, hit: m.def.hit, crit: 1 };
     const res = physicalAttack(attacker, { def: p.derived.def, flee: p.derived.flee, vit: p.stats.vit, lucky: p.derived.lucky }, this.rand, factor);
+    // Kerne: weniger Schaden von einer Familie
+    const fam = FAMILY_OF[m.def.id];
+    const guard = fam ? p.coreFx.guardFamily[fam] : undefined;
+    if (guard && !res.miss) res.damage = Math.max(1, Math.round(res.damage * (1 - guard)));
     // Eichling: die Eichel fliegt erst noch, getroffen wird beim Aufprall
     const dist = cheb(e.x, e.y, t.x, t.y);
     if (m.def.missile && !skill && dist > 1) {
@@ -1564,6 +1600,11 @@ export class Game {
     this.landStrike(e, m, t, p, res, now, skill);
   }
 
+  /** Gift und Bluten je Sekunde nach dem Widerstand aus Kernen */
+  private resisted(p: PlayerData, perSec: number): number {
+    return Math.max(1, Math.round(perSec * (1 - p.coreFx.poisonResist)));
+  }
+
   /** Treffer eines Gegners kommt an: Schaden, Zusammenzucken, Gift. */
   private landStrike(e: Entity, m: MonsterData, t: Entity, p: NonNullable<Entity['player']>, res: ReturnType<typeof physicalAttack>, now: number, skill?: string): void {
     if (!res.miss) {
@@ -1577,7 +1618,7 @@ export class Game {
       if ((p.bleedUntil ?? 0) <= now) p.conn.send({ t: 'info', text: 'Gift! Du verlierst ein paar Sekunden lang HP.' });
       p.bleedKind = 'gift';
       p.bleedUntil = now + m.def.poison.ms;
-      p.bleedPerSec = m.def.poison.perSec;
+      p.bleedPerSec = this.resisted(p, m.def.poison.perSec);
       p.bleedNextAt = now + 1000;
     }
     this.sendSelf(t);
@@ -1895,7 +1936,7 @@ export class Game {
           if (bs.bleed) {
             p.bleedKind = 'bluten';
             p.bleedUntil = this.now() + bs.bleed.ms;
-            p.bleedPerSec = bs.bleed.perSec;
+            p.bleedPerSec = this.resisted(p, bs.bleed.perSec);
             p.bleedNextAt = this.now() + 1000;
             p.conn.send({ t: 'info', text: 'Dornen! Du blutest.' });
           }
@@ -1995,9 +2036,9 @@ export class Game {
         this.gainExp(pe, Math.max(1, Math.round(m.def.exp.base * share)), Math.max(1, Math.round(m.def.exp.job * share)));
       }
     }
-    for (const d of rollDrops(m.def.drops, this.rand)) this.tossItem(d.itemId, d.count, t.x + 0.5, t.y + 0.5);
+    for (const d of rollDrops(m.def.drops, this.rand)) this.tossItem(d.itemId, d.count, t.x + 0.5, t.y + 0.5, d);
     // Sammler: alles noch nicht Verdaute fällt wieder heraus
-    for (const s of m.stomach) if (s.digestAt > now) this.tossItem(s.itemId, s.count, t.x + 0.5, t.y + 0.5);
+    for (const s of m.stomach) if (s.digestAt > now) this.tossItem(s.itemId, s.count, t.x + 0.5, t.y + 0.5, s.extra);
     m.stomach = [];
     m.lootTarget = null;
   }
@@ -2041,14 +2082,14 @@ export class Game {
   // ------------------------------------------------------------ Gegenstände
 
   /** Legt einen Gegenstand in die Taschen; Stapelbares kommt auf einen vorhandenen Stapel. */
-  private addItem(p: PlayerData, itemId: string, count: number): InvItem {
+  private addItem(p: PlayerData, itemId: string, count: number, extra: ItemExtra = {}): InvItem {
     const def = ITEMS[itemId];
     const existing = def?.stack ? p.inventory.find((i) => i.itemId === itemId) : undefined;
     if (existing) {
       existing.count += count;
       return existing;
     }
-    const item = { uid: p.nextUid++, itemId, count };
+    const item: InvItem = { uid: p.nextUid++, itemId, count, ...extraOf(extra) };
     p.inventory.push(item);
     return item;
   }
@@ -2066,8 +2107,8 @@ export class Game {
   /** Ausrüstung auf Werte und Aussehen übertragen. */
   /** Werte-Boni und feste Max-HP aus allem, was angelegt ist */
   private gearBonus(p: PlayerData): { bonus: Partial<Stats>; maxHp: number; maxSp: number } {
-    const bonus: Partial<Stats> = {};
-    let maxHp = 0, maxSp = 0;
+    const bonus: Partial<Stats> = { ...p.coreFx.bonus };
+    let maxHp = p.coreFx.maxHp, maxSp = p.coreFx.maxSp;
     // Job-Boni kommen erst mit der echten Klasse
     for (const [k, v] of Object.entries(jobBonus(p.job, p.jobLevel)) as [StatKey, number][]) bonus[k] = (bonus[k] ?? 0) + v;
     for (const i of Object.values(p.equipment)) {
@@ -2085,14 +2126,21 @@ export class Game {
     // Schwert- und Zweihandkunde: fester Angriff mit der passenden Waffe
     const w = e.look?.weapon;
     const mastery = MASTERY_ATK * (w === 'dagger' || w === 'sword' ? (p.skills.schwertkunde ?? 0) : w === 'greatsword' ? (p.skills.zweihandkunde ?? 0) : 0);
-    return derive({ baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: w, bonus: g.bonus, maxHpBonus: g.maxHp, maxSpBonus: g.maxSp, masteryAtk: mastery });
+    const fx = p.coreFx;
+    return derive({
+      baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: w, bonus: g.bonus, maxHpBonus: g.maxHp, maxSpBonus: g.maxSp, masteryAtk: mastery,
+      atkBonus: fx.atk, hitBonus: fx.hit, fleeBonus: fx.flee, critBonus: fx.crit, speedBonus: fx.aspd,
+    });
   }
 
   private applyGear(e: Entity, announce = true): void {
     const p = e.player!;
     const eq = p.equipment;
     p.weaponAtk = eq.right ? (ITEMS[eq.right.itemId]?.atk ?? 0) : 0;
-    p.armorDef = Object.values(eq).reduce((sum, i) => sum + (i ? (ITEMS[i.itemId]?.def ?? 0) : 0), 0);
+    // Kerne in allem, was angelegt ist (nur dort, wo sie hineinpassen)
+    p.coreFx = emptyCoreTotals();
+    for (const i of Object.values(eq)) for (const c of i?.cores ?? []) if (CORES[c]) addCore(p.coreFx, CORES[c]);
+    p.armorDef = Object.values(eq).reduce((sum, i) => sum + (i ? (ITEMS[i.itemId]?.def ?? 0) : 0), 0) + p.coreFx.def;
     const icon = <K extends string>(slot: EquipSlot, key: K): string | undefined => {
       const ic = eq[slot] ? (ITEMS[eq[slot]!.itemId]?.icon as Record<string, string> | undefined) : undefined;
       return ic?.[key];
@@ -2170,7 +2218,7 @@ export class Game {
     } else if (count >= item.count) {
       p.inventory.splice(p.inventory.indexOf(item), 1);
     } else item.count -= count;
-    this.tossItem(item.itemId, count, e.x + 0.5, e.y + 0.5);
+    this.tossItem(item.itemId, count, e.x + 0.5, e.y + 0.5, extraOf(item));
     if (fromSlot) this.applyGear(e);
     else this.sendSelf(e);
   }
@@ -2179,7 +2227,7 @@ export class Game {
    * Wirft einen Gegenstand von einem Punkt aus (Figur oder Gegner) in eine zufällige Richtung,
    * 0 bis 1,5 Meter weit, auf eine begehbare Stelle. Der Client zeigt den Bogen.
    */
-  tossItem(itemId: string, count: number, ox: number, oy: number): GroundItem {
+  tossItem(itemId: string, count: number, ox: number, oy: number, extra: ItemExtra = {}): GroundItem {
     let x = ox, y = oy;
     for (let tries = 0; tries < 8; tries++) {
       const a = this.rand() * Math.PI * 2, d = this.rand() * TOSS_RANGE;
@@ -2190,12 +2238,12 @@ export class Game {
         break;
       }
     }
-    return this.spawnGround(itemId, count, x, y, this.now() + GROUND_DESPAWN_MS, null, [ox, oy]);
+    return this.spawnGround(itemId, count, x, y, this.now() + GROUND_DESPAWN_MS, null, [ox, oy], extra);
   }
 
-  private spawnGround(itemId: string, count: number, x: number, y: number, despawnAt: number, spot: number | null, toss?: [number, number]): GroundItem {
+  private spawnGround(itemId: string, count: number, x: number, y: number, despawnAt: number, spot: number | null, toss?: [number, number], extra: ItemExtra = {}): GroundItem {
     // auf Zentimeter gerundet: reicht für die Lage und hält die Nachrichten klein
-    const g = { id: this.nextGroundId++, itemId, count, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, despawnAt, spot };
+    const g = { id: this.nextGroundId++, itemId, count, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, despawnAt, spot, ...extraOf(extra) };
     this.ground.set(g.id, g);
     if (this.ground.size > MAX_GROUND_ITEMS) this.trimGround();
     this.broadcast({ t: 'groundAdd', item: { ...this.groundView(g), ...(toss ? { toss } : {}) } });
@@ -2213,7 +2261,7 @@ export class Game {
   }
 
   private groundView(g: GroundItem): GroundItem {
-    return { id: g.id, itemId: g.itemId, count: g.count, x: g.x, y: g.y };
+    return { id: g.id, itemId: g.itemId, count: g.count, x: g.x, y: g.y, ...extraOf(g) };
   }
 
   /** Hinlaufen und aufheben, sobald die Figur daneben steht. */
@@ -2232,12 +2280,12 @@ export class Game {
         p.conn.send({ t: 'info', text: 'Das ist zu schwer. Du trägst schon zu viel.' });
         return;
       }
-      this.addItem(p, g.itemId, g.count);
+      this.addItem(p, g.itemId, g.count, g);
       this.ground.delete(g.id);
       this.broadcast({ t: 'groundRemove', id: g.id });
       // vom Baum: der nächste fällt frühestens nach der üblichen Zeit
       if (g.spot !== null) this.spots[g.spot].nextAt = Math.max(this.spots[g.spot].nextAt, this.now() + APPLE_DROP_MS);
-      p.conn.send({ t: 'info', text: `Aufgehoben: ${ITEMS[g.itemId]?.name ?? g.itemId}${g.count > 1 ? ` × ${g.count}` : ''}` });
+      p.conn.send({ t: 'info', text: `Aufgehoben: ${itemDisplayName(g)}${g.count > 1 ? ` × ${g.count}` : ''}` });
       this.sendSelf(e);
       return;
     }
@@ -2412,13 +2460,40 @@ export class Game {
     return found;
   }
 
+  /**
+   * Kern einsetzen: ein Kern aus den Taschen in einen freien Sockel eines Gegenstands in den
+   * Taschen (nicht angelegt). Der Kern sitzt danach für immer fest.
+   */
+  private socketCore(e: Entity, p: PlayerData, coreUid: unknown, targetUid: unknown): void {
+    const core = p.inventory.find((i) => i.uid === coreUid);
+    const target = p.inventory.find((i) => i.uid === targetUid);
+    const c = core ? CORES[core.itemId] : undefined;
+    const def = target ? ITEMS[target.itemId] : undefined;
+    if (!core || !c || !target || !def || target === core) return;
+    if (!coreFits(c.fits, def)) {
+      p.conn.send({ t: 'info', text: `${c.name} passt nur in: ${CORE_FITS_LABEL[c.fits]}.` });
+      return;
+    }
+    const used = target.cores?.length ?? 0;
+    if (used >= socketsOf(target)) {
+      p.conn.send({ t: 'info', text: socketsOf(target) ? `${itemDisplayName(target)} hat keinen freien Sockel mehr.` : `${def.name} hat keine Sockel.` });
+      return;
+    }
+    core.count -= 1;
+    if (core.count <= 0) p.inventory.splice(p.inventory.indexOf(core), 1);
+    target.cores = [...(target.cores ?? []), c.id];
+    this.broadcast({ t: 'effect', kind: 'glow', x: e.x + 0.5, y: e.y + 0.5, ms: 700 });
+    p.conn.send({ t: 'info', text: `${c.name} sitzt fest: ${itemDisplayName(target)}` });
+    this.sendSelf(e);
+  }
+
   /** Verkaufen: nur aus den Taschen (nie angelegte Ausrüstung) und nur, was der Händler nimmt. */
   private sell(e: Entity, p: PlayerData, items: unknown): void {
     if (!this.shopNear(e) || !Array.isArray(items)) return;
     let total = 0, pieces = 0;
     for (const raw of items.slice(0, 100) as { uid?: unknown; count?: unknown }[]) {
       const item = p.inventory.find((i) => i.uid === raw?.uid);
-      const price = item ? ITEMS[item.itemId]?.sell : undefined;
+      const price = item ? sellPriceOf(item) : undefined;
       const count = Number(raw?.count);
       if (!item || !price || !Number.isInteger(count) || count < 1) continue;
       const n = Math.min(count, item.count);

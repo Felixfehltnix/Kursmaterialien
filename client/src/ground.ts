@@ -8,7 +8,7 @@
 // einen weiteren. Nur was gerade fliegt, ist ein eigenes Objekt, bis es gelandet ist.
 
 import * as THREE from 'three';
-import { type GroundItem, ITEMS } from '../../shared/src/index.js';
+import { type GroundItem, ITEMS, itemDisplayName } from '../../shared/src/index.js';
 import { ICON, iconBottomGap, iconWorldSize, itemIcon } from './figure/icons.js';
 import type { World } from './world.js';
 
@@ -301,7 +301,7 @@ export class GroundLayer {
   nameOf(id: number): string {
     const it = this.entries.get(id)?.item;
     if (!it) return '';
-    return (ITEMS[it.itemId]?.name ?? it.itemId) + (it.count > 1 ? ` × ${it.count}` : '');
+    return itemDisplayName(it) + (it.count > 1 ? ` × ${it.count}` : '');
   }
 
   /** Wo der Gegenstand gerade ist (Boden bzw. im Flug). */

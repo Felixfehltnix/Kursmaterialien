@@ -3,7 +3,7 @@
 // Der Server prüft alles noch einmal; das Fenster zeigt nur an und schickt die Wünsche.
 
 import { showItemInfo } from './iteminfo.js';
-import { ITEMS, SHOPS, type SelfState } from '../../shared/src/index.js';
+import { type InvItem, ITEMS, SHOPS, type SelfState, itemDisplayName, sellPriceOf } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
 import { coinCanvas, gambilaAmount } from './gambila.js';
 
@@ -20,6 +20,8 @@ interface Row {
   max: number;
   price: number;
   have?: number;
+  /** Beim Verkaufen: das Stück aus den Taschen (für Sockel, Kerne und Namen) */
+  inst?: InvItem;
 }
 
 export class ShopWindow {
@@ -72,8 +74,8 @@ export class ShopWindow {
     if (!s) return [];
     if (this.tab === 'sell') {
       return s.inventory
-        .filter((i) => (ITEMS[i.itemId]?.sell ?? 0) > 0)
-        .map((i) => ({ key: `s${i.uid}`, itemId: i.itemId, max: i.count, have: i.count, price: ITEMS[i.itemId].sell! }));
+        .filter((i) => (sellPriceOf(i) ?? 0) > 0)
+        .map((i) => ({ key: `s${i.uid}`, itemId: i.itemId, max: i.count, have: i.count, price: sellPriceOf(i)!, inst: i }));
     }
     return SHOPS[this.shop].sells.map((o) => ({ key: `b${o.itemId}`, itemId: o.itemId, max: 99, price: o.price }));
   }
@@ -112,7 +114,7 @@ export class ShopWindow {
       const offer = this.tab === 'buy' ? def.sells.find((o) => o.itemId === r.itemId)?.price : undefined;
       li.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        showItemInfo(r.itemId, e.clientX, e.clientY, offer);
+        showItemInfo(r.itemId, e.clientX, e.clientY, offer, r.inst);
       });
       const cell = document.createElement('span');
       cell.className = 'inv-cell';
@@ -126,8 +128,8 @@ export class ShopWindow {
       const name = document.createElement('span');
       name.className = 'shop-name';
       name.innerHTML = `<b></b><small class="muted"></small>`;
-      name.querySelector('b')!.textContent = d?.name ?? r.itemId;
-      name.querySelector('small')!.textContent = this.tab === 'sell' ? `${r.have} in den Taschen` : d?.description ?? '';
+      name.querySelector('b')!.textContent = r.inst ? itemDisplayName(r.inst) : (d?.name ?? r.itemId);
+      name.querySelector('small')!.textContent = this.tab === 'sell' ? (r.inst?.cores?.length ? 'Kerne gehen mit weg' : `${r.have} in den Taschen`) : d?.description ?? '';
       const q = document.createElement('span');
       q.className = 'shop-qty';
       q.innerHTML = `<button type="button" data-d="-1" aria-label="Weniger">−</button><output></output><button type="button" data-d="1" aria-label="Mehr">+</button>${this.tab === 'sell' ? '<button type="button" data-d="all" class="all">Alle</button>' : ''}`;

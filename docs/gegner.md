@@ -299,7 +299,7 @@ Lichtschein um die Figur.
 | Der Myzelkönig | 24 | Pilzwelt (Boss) | Sporensturm, Wurzeln rundum, ruft Sporlinge |
 
 Die Beute der Pilze (Materialien, Steinpilz, Morchel, Pilzhut, Hutschild, Giftlingskappe,
-Leuchtpilz-Anhänger, Wurzelstiefel, Myzelkrone) ist im Katalog; die Pilzkerne kommen später.
+Leuchtpilz-Anhänger, Wurzelstiefel, Myzelkrone) ist im Katalog, die Pilzkerne auch (siehe „Sockel und Kerne“).
 
 ## Holzwesen (Knorrhain)
 
@@ -329,7 +329,7 @@ Perseia; der Altknorr wartet an der Uralten Knorreiche.
 | Moosmantel | Umhang | DEF 2, VIT +1, Max. HP +80 |
 | Altknorrstab | Rechte Hand | ATK 48, INT +3, ab der ersten Klasse |
 
-Die Kerne kommen später, wie bei den Pilzen.
+Die Kerne sind im Katalog (siehe „Sockel und Kerne“); der Moosknorz lässt den Knorzkern fallen, nicht den Mooskern des Moosglibbers.
 
 ## Verteilung, Umherziehen, Weglaufen
 
@@ -355,3 +355,51 @@ oder einen laufenden Gegner am nächsten Feld an. Gift- und Blutungsschaden zäh
 - **Ausnahmen:** Bosse und Festsitzende (Kokons) zucken nicht.
 - **Im Bild:** Figuren zeigen 260 ms lang eine Zuck-Pose (in die Knie, Arme bzw. Waffe zur Deckung hoch).
 - **Standhaft** (Schwertkämpfer, geplant) hebt das Anhalten für bis zu 7 Treffer auf.
+
+## Sockel und Kerne
+
+Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltenste Beute
+(0,01–0,05 %, Bosse 0,5 %). Daten: `shared/src/cores.ts`, Namen und Sockel: `shared/src/items.ts`.
+
+- **Sockel:** Ausrüstung aus Läden und Beute hat einen, Holzknüppel und Holzschild keinen, der
+  Altknorrstab zwei. Ein Drop-Eintrag kann mehr vorgeben (`sockets` in `DropEntry`, höchstens 3);
+  so sollen die Kanäle bekannte Waffen mit zwei oder drei Sockeln fallen lassen.
+- **Einsetzen:** Doppelklick auf den Kern im Inventar, dann ein passendes Stück in den Taschen mit
+  freiem Sockel anklicken, Rückfrage bestätigen. Für immer; der Server prüft alles (`socket`).
+- **Name:** Der häufigste Kern gibt den Beinamen („Dolch des Dorns [2]“, zweimal: „Dolch des
+  zweifachen Dorns [2]“), jeder weitere wird ein Eigenschaftswort davor („Stachliger Dolch des Dorns [3]“).
+- **Händler:** jeder Sockel über den üblichen verdoppelt den Preis, Kerne zahlen sie dazu.
+- **Wirkungen:** Werte, ATK, DEF, Max-HP/SP, FLEE, Krit; dazu mehr Schaden gegen eine Familie,
+  weniger Schaden von einer Familie, Lebensraub und Schutz vor Gift und Bluten.
+
+| Familie | Kern | Passt in | Wirkung |
+|---|---|---|---|
+| Glibber | Glibberkern | Rüstung | VIT +1, Max. HP +40 |
+| | Mooskern | Schild | DEF +1, Max. HP +60 |
+| | Bachkern | Schuhe | AGI +1, FLEE +5 |
+| | Urkern (Boss) | Rüstung | VIT +3, Max. HP +300 |
+| Raupen | Raupenkern | Waffe | STR +1, ATK +3 |
+| | Distelkern | Waffe | +15 % gegen Glibber |
+| | Rostkern | Rüstung | DEF +2 |
+| | Kokonkern | Umhang | DEF +1, −10 % von Raupen und Faltern |
+| | Falterkern | Kopf | AGI +1, FLEE +3 |
+| | Mutterkern (Boss) | Waffe | STR +2, ATK +10, +10 % gegen Raupen |
+| Käfer | Kullerkern | Schuhe | AGI +1, Max. HP +40 |
+| | Wälzerkern | Schild | DEF +1, VIT +1 |
+| | Dornkern | Waffe | +15 % gegen Käfer |
+| | Uralter Kern (Boss) | Rüstung | DEF +3, VIT +2, Max. HP +200 |
+| | Kugelkern | Schild | −10 % von Käfern |
+| | Panzerkern | Rüstung | DEF +1, VIT +2 |
+| | Steinkern | Schild | DEF +3, AGI −1 |
+| | Königskern (Boss) | Schild | DEF +3, Max. HP +250, −15 % von Käfern |
+| Pilze | Sporlingskern | Kopf | INT +1, Max. SP +20 |
+| | Hutlingskern | Kopf | DEF +1, VIT +1 |
+| | Giftkern | Umhang | Gift und Bluten −50 % |
+| | Leuchtkern | Accessoire | INT +1, DEX +1, Max. SP +30 |
+| | Morchelkern | Waffe | 3 % Lebensraub |
+| | Myzelkern (Boss) | Accessoire | INT +2, Max. SP +60, Gift −30 % |
+| Holzwesen | Zweigkern | Schuhe | AGI +2 |
+| | Eichelkern | Accessoire | LUK +2, Krit. +2 % |
+| | Rindenkern | Schild | DEF +2, −10 % von Holzwesen |
+| | Knorzkern | Umhang | VIT +1, FLEE +3 |
+| | Herzholz (Boss) | Waffe | STR +2, ATK +10, +15 % gegen Holzwesen |

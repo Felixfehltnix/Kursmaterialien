@@ -185,6 +185,8 @@ export type ClientMessage =
   | { t: 'talk'; id: number }
   /** Antwort im Gespräch (eine der angebotenen Möglichkeiten) */
   | { t: 'answer'; npc: number; option: string }
+  /** Kern (uid in den Taschen) in einen freien Sockel eines Gegenstands in den Taschen setzen */
+  | { t: 'socket'; core: number; target: number }
   | { t: 'sell'; items: { uid: number; count: number }[] }
   | { t: 'buy'; items: { itemId: string; count: number }[] }
   /** Beim Händler anfertigen lassen: Nummer des Rezepts in SHOPS[…].crafts */

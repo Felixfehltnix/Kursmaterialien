@@ -2,6 +2,7 @@ export * from './combat.js';
 export * from './drops.js';
 export * from './exp.js';
 export * from './items.js';
+export * from './cores.js';
 export * from './look.js';
 export * from './map.js';
 export * from './monsters.js';

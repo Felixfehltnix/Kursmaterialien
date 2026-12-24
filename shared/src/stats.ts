@@ -77,6 +77,11 @@ export interface Combatant {
   maxSpBonus?: number;
   /** Fester Angriff aus Waffenkunde (Schwertkunde u. ä.) */
   masteryAtk?: number;
+  /** Feste Zuschläge aus Kernen */
+  atkBonus?: number;
+  hitBonus?: number;
+  fleeBonus?: number;
+  critBonus?: number;
 }
 
 /** Werte nach dem klassischen Vorbild. Die einzige feste Grenze ist 99 je Wert. */
@@ -87,7 +92,7 @@ export function derive(c: Combatant): Derived {
   const lvl = c.baseLevel;
   const maxHp = Math.floor((40 + lvl * 9) * (1 + vit / 100)) + (c.maxHpBonus ?? 0);
   const maxSp = Math.floor((10 + lvl * 2) * (1 + int / 100)) + (c.maxSpBonus ?? 0);
-  const statusAtk = str + Math.floor(str / 10) ** 2 + Math.floor(dex / 5) + Math.floor(luk / 5) + (c.masteryAtk ?? 0);
+  const statusAtk = str + Math.floor(str / 10) ** 2 + Math.floor(dex / 5) + Math.floor(luk / 5) + (c.masteryAtk ?? 0) + (c.atkBonus ?? 0);
   // Pause zwischen Schlägen: Grundtempo der Waffe, AGI kürzt stark, DEX ein wenig
   const base = WEAPON_DELAY[c.weapon ?? 'none'];
   const units = base * (1 - agi / 250 - dex / 1000) * (1 - (c.speedBonus ?? 0));
@@ -101,10 +106,10 @@ export function derive(c: Combatant): Derived {
     minWeaponAtk: Math.min(c.weaponAtk, dex),
     def: c.armorDef,
     softDef: Math.floor(vit / 2),
-    hit: lvl + dex,
-    flee: lvl + agi,
+    hit: lvl + dex + (c.hitBonus ?? 0),
+    flee: lvl + agi + (c.fleeBonus ?? 0),
     lucky: 1 + Math.floor(luk / 10),
-    crit: Math.round((1 + luk * 0.3) * 10) / 10,
+    crit: Math.round((1 + luk * 0.3 + (c.critBonus ?? 0)) * 10) / 10,
     aspd: Math.round((200 - units) * 10) / 10,
     attackDelay,
     hpRegen: Math.max(1, Math.floor(maxHp / 200 + vit / 5)),
