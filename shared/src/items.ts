@@ -34,7 +34,8 @@ export type ItemShape =
   | 'mossBall' | 'waelzerBall' | 'chitinShard' | 'shellPiece' | 'plateBlue' | 'plateStone' | 'burr'
   | 'armorMoss' | 'armorStone' | 'armorRoyal'
   | 'sporePouch' | 'stemPiece' | 'capPiece' | 'poisonVial' | 'glowDust' | 'rootFiber' | 'porcini' | 'morel' | 'glowPendant' | 'rootBoots'
-  | 'mossCloak' | 'twigBundle' | 'acorn' | 'acornBread' | 'barkPiece' | 'mossPad' | 'honeyJar' | 'knorrWood' | 'heartwood';
+  | 'mossCloak' | 'twigBundle' | 'acorn' | 'acornBread' | 'barkPiece' | 'mossPad' | 'honeyJar' | 'knorrWood' | 'heartwood'
+  | 'coreRat' | 'coreRunner' | 'corePest' | 'coreKing' | 'coreBat' | 'coreScream' | 'coreBlood' | 'coreNight' | 'coreMud' | 'corePipe';
 
 export interface ItemDef {
   id: string;

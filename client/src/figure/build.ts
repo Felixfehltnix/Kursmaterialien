@@ -31,6 +31,14 @@ function materials(look: Look): Record<string, Material> {
   return m;
 }
 
+/** Kerne: Farbe des Steins je Art (Grundton H, S, L) */
+const CORE_HUES = {
+  Rat: [28, 30, 52], Runner: [62, 26, 62], Pest: [78, 42, 44], King: [44, 80, 56],
+  Bat: [268, 22, 46], Scream: [205, 34, 62], Blood: [356, 62, 44], Night: [248, 42, 32],
+  Mud: [20, 44, 30], Pipe: [160, 36, 48],
+} as const;
+type CoreName = keyof typeof CORE_HUES;
+
 function baseMaterials(look: Look): Record<string, Material> {
   const O = look.outfit === 'schwert' ? SCHWERT : NOVICE;
   const mk = (c: readonly number[], x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
@@ -71,6 +79,18 @@ function baseMaterials(look: Look): Record<string, Material> {
     crownBand: mk([74, 24, 32], { edge: true }), crownSpike: mk([38, 42, 70], { shine: true }), crownTip: mk([42, 24, 92], { shine: true }),
     crownRing: mk([30, 30, 34]), crownGold: mk([42, 64, 56], { shine: true, edge: true }),
     gemGreen: mk([110, 52, 50], { shine: true }), gemViolet: mk([280, 40, 56], { shine: true }), gemRust: mk([18, 62, 48], { shine: true }),
+    // Kanal-Ausrüstung: Rattenzahn, Lumpen, Kupferrohr mit Grünspan, Fledermausohren, Pestmaske
+    toothEnamel: mk([36, 70, 62], { shine: true }), toothIvory: mk([42, 36, 84], { shine: true }), toothRoot: mk([30, 22, 66]),
+    rag: mk([36, 12, 48], { edge: true }), ragDark: mk([30, 12, 32], { edge: true }), tailPink: mk([352, 36, 64]),
+    copper: mk([22, 52, 50], { shine: true, edge: true }), copperLight: mk([28, 62, 66], { shine: true }), verdigris: mk([158, 22, 44]), verdigrisLight: mk([152, 22, 58]),
+    pipeRust: mk([16, 48, 30], { edge: true }), pipeHole: mk([20, 20, 10]),
+    batEar: mk([255, 12, 30], { edge: true }), batEarIn: mk([350, 26, 50]), batEarRidge: mk([255, 12, 20]),
+    maskLeather: mk([30, 30, 34], { edge: true }), maskLeatherLight: mk([32, 32, 46]), maskStitch: mk([40, 26, 72]), maskBuckle: mk([42, 40, 60], { shine: true }),
+    ...Object.fromEntries(Object.entries(CORE_HUES).flatMap(([n, [h, sa, l]]) => [
+      [`core${n}`, mk([h, sa, l], { shine: true, edge: true })],
+      [`core${n}Hi`, mk([h, Math.max(10, sa - 6), Math.min(88, l + 16)], { shine: true })],
+      [`core${n}Deep`, mk([h, Math.min(90, sa + 8), Math.max(10, l - 20)], { edge: true })],
+    ])),
     coin: mk([40, 66, 56], { shine: true, edge: true }), coinRelief: mk([44, 74, 70], { shine: true }), coinRim: mk([34, 60, 44], { edge: true }),
     // Käfer: Moos, Chitin, Panzerplatten, Kletten
     moss: mk([96, 36, 40]), mossLight: mk([78, 44, 56]), mossDark: mk([104, 30, 28]),
@@ -162,7 +182,7 @@ export const STYLES: Record<string, Style> = {
   bow: { name: 'Schuss', ms: [240, 320, 120, 420] },
 };
 export const STYLE_OF: Record<WeaponKind, string> = {
-  none: 'thrust', dagger: 'thrust', sword: 'slash', club: 'side', mace: 'side', axe: 'side', staff: 'side', knorrstab: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
+  none: 'thrust', dagger: 'thrust', zahndolch: 'thrust', sword: 'slash', club: 'side', mace: 'side', axe: 'side', staff: 'side', knorrstab: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
 };
 const CARRY: KeyFrame = { h: [-5, -12, 6], d: n3(0.35, 0.75, 0.55), tw: 0, br: 0, st: 'ready' }; // Zweihänder schräg vor dem Körper
 const HURT_CARRY: KeyFrame = { h: [4, -9, 3], d: n3(0.45, -0.8, 0.4), tw: 0.18, br: -0.8, st: 'ready' }; // getroffen: Zweihänder sackt tief zur Seite weg
@@ -659,6 +679,38 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
     k.S(add(top, cd, 2.4), 2.1, 'ember', k.g);
     for (const s of [-1, 1]) k.E(add(add(top, cd, 4.6), p, s * 3.0), [1.5, 1.0, 1.5], 'leaf', k.g);
   } },
+  // Rattenzahndolch (Rattenkönig): ein riesiger, gebogener Nagezahn als Klinge, vorn orangegelber
+  // Schmelz, hinten Elfenbein, meißelförmige Spitze; Griff mit grauen Lumpen umwickelt, als Knauf
+  // ein Knoten aus Rattenschwanz, statt Parierstange zwei kleinere Zähne
+  zahndolch: { len: 14, build: (h, cd, k) => {
+    const pz = cross(cd, [0, 0, 1]);
+    const p = Math.hypot(pz[0], pz[1], pz[2]) > 0.3 ? norm(pz) : perp(cd);
+    const along = (q: Vec3): number => { const v = sub(q, h); return v[0] * cd[0] + v[1] * cd[1] + v[2] * cd[2]; };
+    const across = (q: Vec3): number => { const v = sub(q, h); return v[0] * p[0] + v[1] * p[1] + v[2] * p[2]; };
+    // Knauf: Schwanzknoten
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU;
+      k.S(add(add(h, cd, -2.6 + Math.sin(a) * 0.5), p, Math.cos(a) * 0.8), 0.62, 'tailPink', k.g);
+    }
+    k.chain(add(h, cd, -1.8), add(h, cd, 1.4), 0.85, 0.9, (q) => ((along(q) * 1.6 + across(q) * 0.9 + 9) % 1.0 < 0.35 ? 'ragDark' : 'rag'), k.g);
+    // zwei kleine Zähne als Parierstange
+    for (const sd of [-1, 1]) k.chain(add(add(h, cd, 1.9), p, sd * 0.6), add(add(h, cd, 2.6), p, sd * 2.6), 0.7, 0.3, 'toothIvory', k.g);
+    // Klinge: Bogen zur Schneide hin, unten breit, oben meißelförmig
+    const pts: Vec3[] = [];
+    const n = 9;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      pts.push(add(add(h, cd, 2.4 + t * 11.4), p, Math.sin(t * Math.PI * 0.85) * 1.8 - t * t * 0.6));
+    }
+    const mat = (q: Vec3): string => {
+      const t = (along(q) - 2.4) / 11.4;
+      if (t < 0.1) return 'toothRoot';
+      return across(q) > Math.sin(t * Math.PI * 0.85) * 1.8 - t * t * 0.6 + 0.15 ? 'toothEnamel' : 'toothIvory';
+    };
+    for (let i = 0; i < n; i++) k.chain(pts[i], pts[i + 1], 1.25 - (i / n) * 0.45, 1.25 - ((i + 1) / n) * 0.45, mat, k.g);
+    // Meißelkante
+    k.E(add(pts[n], cd, 0.3), [0.55, 0.55, 0.55], 'toothEnamel', k.g);
+  } },
   bow: null,
 };
 
@@ -767,6 +819,33 @@ const barkShield: ShieldBuild = (c, yaw, k) => {
   k.E(c, [SHIELD_THICK * 1.9, H, W], mat, k.g, null, yaw);
 };
 
+/**
+ * Rohrschild (Rohrkugler): runde, leicht gewölbte Platte aus altem Kupfer, großflächig grünspanig,
+ * eine waagerechte Lötnaht, rostiger Rand mit Nieten; in der Mitte steht ein Rohrstutzen mit
+ * Flansch heraus, innen dunkel.
+ */
+const pipeShield: ShieldBuild = (c, yaw, k) => {
+  const R = SHIELD_R * 1.02;
+  const mat = (p: Vec3): string => {
+    const l = rotY(sub(p, c), -yaw);
+    if (l[0] < 0) return Math.abs(l[1]) < 1.5 ? 'leather' : 'pipeRust';
+    const r = Math.hypot(l[1], l[2]) / R;
+    if (r > 0.82) {
+      const a = Math.atan2(l[1], l[2]) / (Math.PI / 5);
+      return Math.abs(a - Math.round(a)) < 0.14 && r > 0.85 && r < 0.95 ? 'rivet' : 'pipeRust';
+    }
+    if (Math.abs(l[1] + 2.6) < 0.35) return 'copperLight';
+    const n = Math.sin(l[1] * 0.9 + Math.sin(l[2] * 0.7) * 1.6) + Math.sin(l[2] * 0.6 - l[1] * 0.4);
+    return n > 0.9 ? 'copper' : n > 0.4 ? 'verdigrisLight' : 'verdigris';
+  };
+  k.E(c, [SHIELD_THICK * 1.1, R, R], mat, k.g, null, yaw);
+  // Rohrstutzen mit Flansch
+  const fwd = rotY([1, 0, 0], yaw);
+  k.E(add(c, fwd, 1.2), [0.6, 3.6, 3.6], 'copperLight', k.g, null, yaw);
+  k.chain(add(c, fwd, 1.0), add(c, fwd, 2.6), 2.2, 2.1, 'pipeRust', k.g);
+  k.E(add(c, fwd, 2.9), [0.5, 1.8, 1.8], 'pipeHole', k.g, null, yaw);
+};
+
 const SHIELDS: Record<string, ShieldBuild | null> = {
   none: null,
   round: roundShield,
@@ -774,6 +853,7 @@ const SHIELDS: Record<string, ShieldBuild | null> = {
   dorn: thornShield,
   hut: hutShield,
   rinde: barkShield,
+  rohr: pipeShield,
 };
 
 /**
@@ -1038,6 +1118,24 @@ function capHat(k: HeadKit, cap: string, gill: string, spot: string | null, w: n
   k.E(k.Hd(0, 72.9, -1.2), [(w - 0.5) * k.HS, 0.9 * k.HS, (w - 0.2) * k.HS], gill, g);
 }
 const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
+  // Lauscherohren (Kreischer): schmaler Lederreif, darauf zwei große Fledermausohren, außen
+  // dunkel mit Rippen, innen rosig; sie stehen schräg nach außen
+  lauscher: (k) => {
+    k.E(k.Hd(0, 75.2, -1.2), [8.6 * k.HS, 1.5 * k.HS, 8.8 * k.HS], 'leatherDark', k.G(), (p) => k.local(p)[1] < 74.2);
+    for (const sd of [-1, 1]) {
+      const g = k.G();
+      const base = k.Hd(sd * 5.6, 77.2, -1.6);
+      const roll = sd * 0.8;
+      // breite, spitze Ohrmuschel: unten breit, oben eine nach außen gebogene Spitze
+      k.E(k.Hd(sd * 8.6, 80.6, -1.8), [4.0 * k.HS, 4.4 * k.HS, 0.9 * k.HS], (p) => {
+        const l = k.local(p);
+        return Math.sin((l[1] - 76) * 1.3 + l[0] * 0.4) > 0.8 ? 'batEarRidge' : 'batEar';
+      }, g, null, sd * 0.2, roll);
+      k.E(k.Hd(sd * 8.6, 80.4, -1.05), [2.6 * k.HS, 3.1 * k.HS, 0.45 * k.HS], 'batEarIn', g, null, sd * 0.2, roll);
+      k.chain(k.Hd(sd * 10.4, 83.4, -1.8), k.Hd(sd * 13.4, 85.6, -2.0), 1.6 * k.HS, 0.35 * k.HS, 'batEar', g);
+      k.S(base, 1.2 * k.HS, 'batEar', g);
+    }
+  },
   // Pilzhut (Sporling): cremig-oranger runder Hut mit hellen Tupfen, breit über den Kopf gestülpt
   pilzhut: (k) => capHat(k, 'sporeCap', 'sporeGill', 'sporeSpot', 13.6, 7.6),
   // Giftlingskappe: violetter, etwas höherer Hut mit giftgrünen Tupfen, oben spitz zulaufend
@@ -1271,6 +1369,20 @@ const HEAD_MID: Record<string, ((k: HeadKit) => void) | undefined> = {
   elf: undefined, // Ohrform wird am Kopf selbst getauscht
 };
 const HEAD_LOW: Record<string, ((k: HeadKit) => void) | undefined> = {
+  // Pestmaske (Pestratte): lederner Schnabel über Nase und Mund mit heller Naht, Riemen um den
+  // Kopf mit Messingschnalle
+  pestmaske: (k) => {
+    const g = k.G();
+    k.E(k.Hd(0, 64.4, 3.0), [6.2 * k.HS, 3.6 * k.HS, 5.6 * k.HS], 'maskLeather', g, (p) => k.local(p)[2] < 2.2);
+    const pts: Vec3[] = [];
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      pts.push(k.Hd(0, 64.6 - t * 3.6 - t * t * 1.4, 6.6 + t * 7.4));
+    }
+    k.poly(pts, 2.9 * k.HS, 0.5 * k.HS, (p) => (Math.abs(k.local(p)[0]) < 0.35 ? 'maskStitch' : k.local(p)[1] > 63.6 ? 'maskLeatherLight' : 'maskLeather'), g);
+    k.E(k.Hd(0, 67.4, -0.6), [7.3 * k.HS, 0.9 * k.HS, 7.5 * k.HS], 'leatherDark', k.G(), (p) => k.local(p)[2] > 3.6);
+    k.S(k.Hd(6.6, 67.4, -1.2), 0.9 * k.HS, 'maskBuckle', k.G());
+  },
   pipe: (k) => { const g = k.G(); k.chain(k.Hd(1.4, 62.6, 5.4), k.Hd(4.2, 61.4, 8.4), 0.6, 0.6, 'woodD', g); k.chain(k.Hd(4.4, 61.2, 8.8), k.Hd(4.6, 63.6, 9.2), 1.35, 1.5, 'woodD', g); },
   scarf: (k) => { const g = k.G(); k.E(k.Hd(0, 63.2, 0.6), [6.1 * k.HS, 3.9 * k.HS, 6.4 * k.HS], 'scarf', g, (p) => k.local(p)[1] > 64.0); for (const s of [-1, 1]) k.poly([k.Hd(s * 1, 62.6, -6.2), k.Hd(s * 2.8, 59, -7.6), k.Hd(s * 3.4, 55.5, -7)], 1.3, 0.7, 'scarf', g); },
   straw: (k) => { const g = k.G(); k.chain(k.Hd(-1.4, 62.6, 5.5), k.Hd(-6.4, 64.6, 8.4), 0.55, 0.5, 'grass', g); k.S(k.Hd(-6.8, 64.9, 8.6), 0.9, 'grass', g); },
@@ -1335,6 +1447,39 @@ function breastplate(c: Vec3, K: Kit, base: string, ridge: string, seam: string,
   for (const s of [-1, 1]) K.E(add(c, [s * 7.2, 6.4, -0.4], 1), [3.6, 2.6, 3.4], (p) => (p[1] < c[1] + 5 ? trim : base), K.G());
   // Halsausschnitt
   K.E(add(c, [0, 8.6, 1.2], 1), [3.4, 1.2, 1.6], seam, K.G());
+}
+
+/**
+ * Kern: geschliffener Stein in einer Fassung mit vier Krallen. Oben links glänzende Facetten,
+ * unten rechts tief, innen glimmt ein heller Punkt. Kerne von Bossen sitzen in Gold.
+ */
+function core(c: Vec3, K: Kit, n: CoreName, boss = false): void {
+  const g = K.G();
+  const k = boss ? 1.18 : 1;
+  const W = 4.4 * k, D = 3.6 * k, gy = c[1] + 0.6 * k;
+  // Facetten: acht Sektoren rundum, abwechselnd hell und dunkel; links oben fällt das Licht ein
+  const facet = (p: Vec3, top: boolean): string => {
+    const a = Math.atan2(p[2] - c[2], p[0] - c[0]);
+    const s8 = ((Math.floor((a / TAU) * 8 + 8.5) % 8) + 8) % 8;
+    const lit = p[0] - c[0] < 0;
+    if (top) return s8 % 2 ? (lit ? `core${n}Hi` : `core${n}`) : `core${n}`;
+    return s8 % 2 ? `core${n}Deep` : lit ? `core${n}` : `core${n}Deep`;
+  };
+  // Unterteil (Pavillon): spitz nach unten
+  for (let i = 0; i < 5; i++) {
+    const t = i / 4;
+    K.E([c[0], gy - t * 4.2 * k, c[2]], [W * (1 - t * 0.85), 0.9 * k, D * (1 - t * 0.85)], (p) => facet(p, false), g);
+  }
+  // Oberteil (Krone) mit flacher Tafel
+  K.E([c[0], gy + 0.9 * k, c[2]], [W * 0.95, 1.3 * k, D * 0.95], (p) => facet(p, true), g);
+  K.E([c[0], gy + 1.9 * k, c[2]], [W * 0.62, 0.6 * k, D * 0.62], (p) => (p[0] - c[0] < W * 0.15 ? `core${n}Hi` : `core${n}`), g);
+  // Lichtpunkt im Stein
+  K.S([c[0] - W * 0.3, gy + 1.6 * k, c[2] + D * 0.5], 0.7 * k, `core${n}Hi`, g);
+  // Fassung: schmaler Ring an der Rundiste, vier Krallen greifen über die Krone
+  const metal = boss ? 'gold' : 'iron';
+  const gm = K.G();
+  K.E([c[0], gy, c[2]], [W * 1.04, 0.45 * k, D * 1.04], metal, gm);
+  for (const a of [0.6, 2.2, 3.8, 5.4]) K.chain([c[0] + Math.cos(a) * W * 1.0, gy, c[2] + Math.sin(a) * D * 1.0], [c[0] + Math.cos(a) * W * 0.8, gy + 1.5 * k, c[2] + Math.sin(a) * D * 0.8], 0.45, 0.35, metal, gm);
 }
 
 const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
@@ -1509,6 +1654,16 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
     K.S(add(c, [-1, 2.8, 2.4], 1), 0.7, 'barkDeep', K.G());
   },
   // Herzholz: rötlicher Holzkern, in dem eine Glut glimmt
+  coreRat: (c, K) => core(c, K, 'Rat'),
+  coreRunner: (c, K) => core(c, K, 'Runner'),
+  corePest: (c, K) => core(c, K, 'Pest'),
+  coreKing: (c, K) => core(c, K, 'King', true),
+  coreBat: (c, K) => core(c, K, 'Bat'),
+  coreScream: (c, K) => core(c, K, 'Scream'),
+  coreBlood: (c, K) => core(c, K, 'Blood'),
+  coreNight: (c, K) => core(c, K, 'Night', true),
+  coreMud: (c, K) => core(c, K, 'Mud'),
+  corePipe: (c, K) => core(c, K, 'Pipe'),
   heartwood: (c, K) => {
     K.E(c, [4.2, 5.0, 3.8], (p) => {
       const d = Math.hypot(p[0] - c[0] - 0.6, p[1] - c[1] - 0.4, p[2] - c[2] - 3);

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sockel und Kanal-Beute</title>
+    <meta name="claude:search" content="Vorschau für ein Browser-Rollenspiel: Sockelsystem mit Kernen, Waffen mit mehr Sockeln als Beute, vier neue Ausrüstungsteile aus den Abwasserkanälen und zehn Kerne." />
+    <style>
+      :root { color-scheme: dark; --bg: #1d201c; --panel: #2a2e28; --ink: #eef0e6; --muted: #aeb8a8; --accent: #d9b36a; --line: #454c40; --floor: #4a4740; --paper: #fbf5e6; --paper-ink: #3a3026; --paper-muted: #7d6e5c; --paper-line: #c9b48d; --wood: #8a5a35; }
+      @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #1d201c; } }
+      :root[data-theme='dark'] { --bg: #1d201c; }
+      * { box-sizing: border-box; min-width: 0; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, 'Segoe UI', sans-serif; overflow-x: clip; }
+      .band { padding: 28px max(16px, 5vw); }
+      .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+      h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; }
+      h2 { margin: 12px 0 0; font-size: 21px; }
+      p { margin: 0; max-width: 76ch; }
+      .muted { color: var(--muted); }
+      ul { margin: 0; padding-left: 20px; max-width: 82ch; }
+      li { margin: 4px 0; }
+      .facts { display: flex; flex-wrap: wrap; gap: 8px; }
+      .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; }
+      .fact b { color: var(--accent); }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+      .group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .group > span { color: var(--muted); font-size: 14px; }
+      button { font: 600 14px system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 9px; min-height: 40px; padding: 0 12px; cursor: pointer; }
+      button[aria-pressed='true'] { background: var(--accent); color: #2b1e0c; border-color: var(--accent); }
+      button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      table { border-collapse: collapse; width: 100%; font-size: 14px; }
+      th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+      th { color: var(--accent); font-weight: 700; }
+      td.ico .iw { display: flex; align-items: center; gap: 10px; }
+      td.ico canvas { image-rendering: pixelated; }
+      .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+      .slotbox { width: 42px; height: 42px; flex: none; display: grid; place-items: center; background: #f8f0dc; border: 1px solid #c9b48d; border-radius: 6px; }
+      .slotbox canvas { image-rendering: pixelated; }
+      /* Spielfenster-Optik wie im Spiel */
+      .try { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+      @media (max-width: 760px) { .try { grid-template-columns: 1fr; } }
+      #info { background: var(--paper); color: var(--paper-ink); border: 1px solid var(--paper-line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif; box-shadow: 0 6px 20px rgb(0 0 0 / 0.35); }
+      #info .info-top { display: flex; gap: 10px; align-items: center; }
+      #info .info-icon { width: 64px; height: 64px; display: grid; place-items: center; background: #f8f0dc; border: 1px solid var(--paper-line); border-radius: 6px; flex: none; }
+      #info .info-icon-canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+      #info .info-name { display: block; font-size: 15px; color: var(--wood); }
+      #info .muted { color: var(--paper-muted); }
+      #info .info-stats { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; padding-top: 6px; border-top: 1px solid var(--paper-line); }
+      #info .info-stats dt { color: var(--paper-muted); }
+      #info .info-stats dd { margin: 0; font-weight: 600; text-align: right; }
+      .sockets { display: flex; gap: 6px; align-items: center; color: var(--paper-muted); font-size: 13px; }
+      .socket { width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d8ccb0, #a8987a 70%); border: 2px solid #7a6a50; box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.45); display: grid; place-items: center; }
+      .socket canvas { image-rendering: pixelated; width: 32px; height: 32px; }
+      .coreInv { display: flex; flex-wrap: wrap; gap: 6px; }
+      .coreBtn { display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 4px; }
+      .coreBtn canvas { image-rendering: pixelated; width: 32px; height: 32px; }
+      #msg { min-height: 1.5em; color: var(--accent); }
+      .row { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 8px; background: var(--floor); border-radius: 12px; padding: 10px; border: 1px solid var(--line); }
+      .cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .cell canvas { image-rendering: pixelated; width: 100%; max-width: 192px; height: auto; }
+      .cell span { font-size: 12px; font-weight: 700; color: #e8e4d6; }
+      .icons { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; background: var(--floor); border-radius: 12px; padding: 14px; border: 1px solid var(--line); }
+      .icons figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      .icons figcaption { font-size: 12px; font-weight: 700; color: #e8e4d6; }
+      .icons canvas { image-rendering: pixelated; }
+      #ground { display: block; width: 100%; height: auto; aspect-ratio: 420 / 100; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); }
+      @media (max-width: 600px) { .row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    </style>
+  </head>
+  <body>
+    <div class="band"><div class="wrap">
+      <h1>Vorschau: Sockel und Beute der Kanäle</h1>
+      <p class="muted">Ein Sockelsystem wie im klassischen Vorbild: Ausrüstung hat Sockel, in die man Kerne setzt. Dieselbe Waffe gibt es im Laden mit einem Sockel, als Beute mit zwei oder drei. Dazu vier neue Teile aus den Kanälen und die zehn Kerne der dortigen Gegner. Gerendert mit dem echten Spielcode; Werte und Chancen sind ein Entwurf.</p>
+
+      <h2>So funktioniert es</h2>
+      <ul>
+        <li><b>Sockel</b> stehen im Namen in eckigen Klammern: „Dolch [1]“ aus dem Laden, „Dolch [2]“ als Beute. Waffen haben höchstens 3 Sockel, Schilde und Kopfschmuck höchstens 1.</li>
+        <li><b>Kerne</b> sind die seltenste Beute jeder Gegnerart (etwa 0,01 %, bei Bossen 0,5 %). Jeder Kern passt nur in eine Art Ausrüstung: Waffe, Schild oder Kopf.</li>
+        <li><b>Einsetzen:</b> Doppelklick auf einen Kern, dann einen passenden Gegenstand mit freiem Sockel wählen (nicht angelegt). Nach einer Sicherheitsfrage sitzt der Kern für immer fest.</li>
+        <li>Mit Kern bekommt der Gegenstand einen <b>Beinamen</b> vom ersten Kern, zum Beispiel „Dolch des Nagers [2]“. Die Werte aller Kerne zählen zusammen.</li>
+        <li>Was jemand schon besitzt, behält seine Werte; Dolch, Kurzschwert, Streitkolben und Beil aus dem Laden bekommen nachträglich ihren einen Sockel.</li>
+      </ul>
+
+      <h2>Zum Ausprobieren</h2>
+      <p class="muted">Links das Info-Fenster wie im Spiel. Wähle einen Gegenstand, dann einen Kern aus dem Inventar darunter: Passt er, wandert er in den nächsten freien Sockel.</p>
+      <div class="try">
+        <section id="info" aria-live="polite"></section>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <div class="controls"><div class="group" id="pieces"><span>Gegenstand</span></div></div>
+          <div class="coreInv" id="coreInv"></div>
+          <div class="controls"><button type="button" id="reset">Kerne entfernen (nur in der Vorschau)</button></div>
+          <p id="msg" role="status"></p>
+        </div>
+      </div>
+
+      <h2>Bekannte Waffen mit mehr Sockeln als Beute</h2>
+      <p class="muted">Gleiche Werte wie im Laden, nur mehr Sockel. Händler zahlen für eine Waffe mit 2 Sockeln das Doppelte, mit 3 Sockeln das Vierfache.</p>
+      <div class="tablewrap"><table id="loot"></table></div>
+
+      <h2>Vier neue Teile</h2>
+      <p class="muted">Am Boden in Spielgröße, links ein Novice; dahinter die zehn Kerne.</p>
+      <canvas id="ground" aria-label="Die neuen Teile und Kerne am Boden in Spielgröße"></canvas>
+      <div class="controls"><div class="group" id="gears"><span>Teil</span></div><div class="group" id="sexes"><span>Figur</span></div></div>
+      <p id="gearDesc"></p>
+      <div class="facts" id="facts"></div>
+      <div class="icons" id="gearIcons"></div>
+      <h2>An der Figur, im Stand</h2>
+      <div class="row" id="rowIdle"></div>
+      <h2>Laufen</h2>
+      <div class="row" id="rowWalk"></div>
+      <h2>Angriff</h2>
+      <div class="row" id="rowAtk" style="--n: 4"></div>
+
+      <h2>Die Kerne der Kanäle</h2>
+      <div class="tablewrap"><table id="cores"></table></div>
+      <p class="muted">Die Kerne der übrigen Familien (Glibber, Raupen, Käfer, Pilze, Holzwesen) stehen schon in deren Beutelisten. Ihre Wirkungen entwerfe ich nach deiner Freigabe in einer eigenen Vorschau.</p>
+    </div></div>
+    <script type="module" src="/src/vorschau-sockel.ts"></script>
+  </body>
+</html>
