@@ -135,6 +135,8 @@ interface PlayerData {
   protectedUntil?: number;
   /** Seidenspucke: so lange langsamer */
   slowUntil?: number;
+  /** Schlammstiefel: nichts verlangsamt */
+  slowImmune?: boolean;
   /** Standhaft: bis wann, und wie viele Gegnertreffer noch */
   endure?: { until: number; hits: number };
   /** Fertigkeit → wann wieder benutzbar */
@@ -977,6 +979,11 @@ export class Game {
     return !!p.endure && p.endure.until > now && p.endure.hits > 0;
   }
 
+  /** Verlangsamen prallt ab: unter Standhaft oder mit Schlammstiefeln */
+  private unslowable(p: PlayerData, now: number): boolean {
+    return p.slowImmune || this.enduring(p, now);
+  }
+
   /** Fähigkeit auf sich selbst oder rund um sich: Erste Hilfe, Standhaft, Flammenstoß. */
   private selfSkill(e: Entity, p: PlayerData, id: string): void {
     const skill = SKILLS[id];
@@ -1691,7 +1698,7 @@ export class Game {
       const p = t.player;
       if (p && now >= m.spitAt && cheb(e.x, e.y, t.x, t.y) <= spit.range) {
         m.spitAt = now + spit.everyMs;
-        if (!this.enduring(p, now)) {
+        if (!this.unslowable(p, now)) {
           p.slowUntil = now + spit.slowMs;
           p.slowFactor = spit.slowFactor;
         }
@@ -1993,7 +2000,7 @@ export class Game {
           this.monsterStrike(e, m, tt, this.now(), bs.factor, 'ballenstoss');
           if (tt.hp >= before || tt.dead) return;
           const p = tt.player;
-          if (bs.slowMs && !this.enduring(p, this.now())) {
+          if (bs.slowMs && !this.unslowable(p, this.now())) {
             p.slowUntil = this.now() + bs.slowMs;
             p.slowFactor = 1.8;
             p.conn.send({ t: 'info', text: 'Vom Ballen getroffen – du bist kurz langsamer.' });
@@ -2206,9 +2213,15 @@ export class Game {
     p.coreFx = emptyCoreTotals();
     for (const i of Object.values(eq)) for (const c of i?.cores ?? []) if (CORES[c]) addCore(p.coreFx, CORES[c]);
     // Ausrüstung mit Giftschutz (Pestmaske) zählt wie ein Kern mit Widerstand
+    // und Ausrüstung mit festem Angriff oder Ausweichen (Rattenzahnkette, Läuferschuhe, …) ebenso
+    p.slowImmune = false;
     for (const i of Object.values(eq)) {
-      const r = i ? ITEMS[i.itemId]?.poisonResist : undefined;
-      if (r) p.coreFx.poisonResist = 1 - (1 - p.coreFx.poisonResist) * (1 - r);
+      const d = i ? ITEMS[i.itemId] : undefined;
+      if (!d) continue;
+      if (d.poisonResist) p.coreFx.poisonResist = 1 - (1 - p.coreFx.poisonResist) * (1 - d.poisonResist);
+      p.coreFx.atk += d.atkBonus ?? 0;
+      p.coreFx.flee += d.flee ?? 0;
+      if (d.slowImmune) p.slowImmune = true;
     }
     p.armorDef = Object.values(eq).reduce((sum, i) => sum + (i ? (ITEMS[i.itemId]?.def ?? 0) : 0), 0) + p.coreFx.def;
     const icon = <K extends string>(slot: EquipSlot, key: K): string | undefined => {

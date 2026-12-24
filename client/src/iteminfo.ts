@@ -59,6 +59,10 @@ export function showItemInfo(itemId: string, x: number, y: number, price?: numbe
   for (const [k, v] of Object.entries(d.bonus ?? {})) rows.push([`${STAT_LABELS[k as StatKey].short} (${STAT_LABELS[k as StatKey].name})`, `+${v}`]);
   if (d.maxHp) rows.push(['Max. HP', `+${d.maxHp}`]);
   if (d.maxSp) rows.push(['Max. SP', `+${d.maxSp}`]);
+  if (d.atkBonus) rows.push(['ATK', `+${d.atkBonus}`]);
+  if (d.flee) rows.push(['FLEE (Ausweichen)', `+${d.flee}`]);
+  if (d.slowImmune) rows.push(['Besonders', 'nicht verlangsambar']);
+  if (d.poisonResist) rows.push(['Gift und Bluten', `−${Math.round(d.poisonResist * 100)} %`]);
   // Kerne im Stück: jede Wirkung einzeln
   for (const c of inst?.cores ?? []) if (CORES[c]) rows.push([CORES[c].name, coreEffects(CORES[c]).join(', ')]);
   // Ein Kern selbst: wohin er passt und was er bewirkt

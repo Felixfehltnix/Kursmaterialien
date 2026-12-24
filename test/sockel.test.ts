@@ -184,3 +184,35 @@ describe('Kerne im Kampf', () => {
     expect(meE.hp).toBe(10 + 12);
   });
 });
+
+describe('Kanal-Ausrüstung', () => {
+  it('Kette, Schuhe, Haube und Umhang bringen ATK und FLEE, Schlammstiefel machen unverlangsambar', () => {
+    const { game, id, me } = setup();
+    const before = { ...me.player.derived };
+    me.player.inventory.push(
+      { uid: 801, itemId: 'rattenzahnkette', count: 1 },
+      { uid: 802, itemId: 'laeuferschuhe', count: 1 },
+      { uid: 803, itemId: 'flederhaube', count: 1 },
+      { uid: 804, itemId: 'nachtumhang', count: 1 },
+    );
+    for (const uid of [801, 802, 803, 804]) game.handle(id, { t: 'equip', uid });
+    // ATK +4 plus STR +1; FLEE +3 +2 +6 plus AGI +5
+    expect(me.player.derived.atk - before.atk).toBeGreaterThanOrEqual(4);
+    expect(me.player.derived.flee - before.flee).toBeGreaterThanOrEqual(11);
+    const p = me.player as unknown as { slowImmune?: boolean };
+    expect(p.slowImmune).toBe(false);
+    me.player.inventory.push({ uid: 805, itemId: 'schlammstiefel', count: 1 });
+    game.handle(id, { t: 'equip', uid: 805 });
+    expect(p.slowImmune).toBe(true);
+    game.handle(id, { t: 'unequip', slot: 'shoes' });
+    expect(p.slowImmune).toBe(false);
+  });
+
+  it('die Haube sitzt an der Figur, die übrigen Teile nicht', () => {
+    const { game, id, me } = setup();
+    me.player.inventory.push({ uid: 803, itemId: 'flederhaube', count: 1 }, { uid: 804, itemId: 'nachtumhang', count: 1 });
+    game.handle(id, { t: 'equip', uid: 803 });
+    game.handle(id, { t: 'equip', uid: 804 });
+    expect((me as unknown as { look: { top: string } }).look.top).toBe('flederhaube');
+  });
+});

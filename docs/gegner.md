@@ -338,20 +338,30 @@ in Ebene 2, dort leben die beiden Bosse.
 
 | Gegner | Lvl | HP | Verhalten | Beute (Auswahl) | Kern |
 |---|---|---|---|---|---|
-| Kanalratte | 11 | 380 | friedlich, Rudel hilft (5 Felder) | Rattenschwanz 55 %, Käserinde 12 %, Dolch [2] 0,5 % | Rattenkern |
-| Rattenläufer | 13 | 430 | flink, hebt liegende Beute auf | Rattenschwanz, Kurzschwert [2] 0,4 % | Läuferkern |
+| Kanalratte | 11 | 380 | friedlich, Rudel hilft (5 Felder) | Rattenschwanz 55 %, Käserinde 12 %, Rattenzahnkette 0,2 %, Dolch [2] 0,5 % | Rattenkern |
+| Rattenläufer | 13 | 430 | flink, hebt liegende Beute auf | Rattenschwanz, Läuferschuhe 0,3 %, Kurzschwert [2] 0,4 % | Läuferkern |
 | Pestratte | 17 | 820 | angriffslustig, vergiftet | Pestfell 45 %, Pestmaske 0,3 %, Streitkolben [2] 0,3 % | Pestkern |
 | Der Rattenkönig | 26 | 16 000 | Boss: ruft Kanalratten, Stampfer, Gift | Königsknoten, Rattenzahndolch 3 %, Streitkolben/Kurzschwert [3] je 5 % | Königsherz |
-| Flederling | 10 | 240 | friedlich, schwer zu treffen | Fledermausflügel 55 %, Fledermauszahn 20 %, Dolch [2] 0,4 % | Flederkern |
+| Flederling | 10 | 240 | friedlich, schwer zu treffen | Fledermausflügel 55 %, Fledermauszahn 20 %, Flederhaube 0,3 %, Dolch [2] 0,4 % | Flederkern |
 | Kreischer | 15 | 520 | angriffslustig, Kreischen senkt Treffsicherheit | Fledermausflügel, Lauscherohren 0,4 % | Kreischkern |
 | Saugflatterer | 19 | 760 | angriffslustig, heilt sich am Schaden | Blutzahn 45 %, Kurzschwert [2] 0,3 % | Saugkern |
-| Die Alte Nachtschwinge | 28 | 18 000 | Boss: ruft Flederlinge, Kreischen, saugt | Schwingenhaut, Lauscherohren 3 %, Beil/Dolch [3] je 5 % | Nachtherz |
-| Schlammwälzer | 13 | 520 | friedlich, wirft bremsende Schlammkugeln | Schlammklumpen 55 %, Beil [2] 0,3 % | Schlammkern |
+| Die Alte Nachtschwinge | 28 | 18 000 | Boss: ruft Flederlinge, Kreischen, saugt | Schwingenhaut, Lauscherohren 3 %, Nachtumhang 3 %, Beil/Dolch [3] je 5 % | Nachtherz |
+| Schlammwälzer | 13 | 520 | friedlich, wirft bremsende Schlammkugeln | Schlammklumpen 55 %, Schlammstiefel 0,3 %, Beil [2] 0,3 % | Schlammkern |
 | Rohrkugler | 15 | 600 | friedlich, rollt sich ein | Grünspanplatte 50 %, Kupferdraht 20 %, Rohrschild 0,4 %, Holzschild [1] 1 % | Rohrkern |
 
 Neue Familien für Kerne: Ratten und Fledermäuse; die beiden Kanalkäfer zählen zu den Käfern.
 Neue Kernwirkungen: Pestkern vergiftet (8 % je Treffer), Schlammkern verlangsamt (8 % je Treffer).
 Die Pestmaske halbiert Gift- und Blutungsschaden.
+
+Weitere Kanal-Ausrüstung:
+
+| Teil | Platz | Werte |
+|---|---|---|
+| Flederhaube | Kopf oben (an der Figur sichtbar), 1 Sockel | DEF 2, AGI +1, FLEE +3 |
+| Rattenzahnkette | Accessoire | ATK +4, STR +1 |
+| Läuferschuhe | Schuhe | DEF 1, AGI +2, FLEE +2 |
+| Schlammstiefel | Schuhe | DEF 3, VIT +1, Max. HP +120, nichts kann einen verlangsamen |
+| Nachtumhang | Umhang, 1 Sockel | DEF 2, AGI +2, FLEE +6, Max. SP +30 |
 
 ## Verteilung, Umherziehen, Weglaufen
 

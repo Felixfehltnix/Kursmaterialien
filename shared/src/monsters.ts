@@ -456,7 +456,7 @@ Object.assign(MONSTER_DEFS, {
     id: 'kanalratte', name: 'Kanalratte', level: 11, hp: 380, atk: [28, 36], def: 6, flee: 20, hit: 34,
     attackDelay: 1600, range: 1, msPerCell: 420, behaviour: 'passive', leash: 10,
     exp: { base: 150, job: 105 },
-    drops: [{ itemId: 'rattenschwanz', chance: p(55) }, { itemId: 'kaeserinde', chance: p(12) }, { itemId: 'dolch', chance: p(0.5), sockets: 2 }, { itemId: 'rattenkern', chance: 1 }],
+    drops: [{ itemId: 'rattenschwanz', chance: p(55) }, { itemId: 'kaeserinde', chance: p(12) }, { itemId: 'rattenzahnkette', chance: p(0.2) }, { itemId: 'dolch', chance: p(0.5), sockets: 2 }, { itemId: 'rattenkern', chance: 1 }],
     habitat: 'meadow', count: 0, respawnMs: 40_000,
   },
   rattenlaeufer: {
@@ -464,7 +464,7 @@ Object.assign(MONSTER_DEFS, {
     id: 'rattenlaeufer', name: 'Rattenläufer', level: 13, hp: 430, atk: [30, 38], def: 5, flee: 35, hit: 40,
     attackDelay: 1500, range: 1, msPerCell: 330, behaviour: 'passive', leash: 12,
     exp: { base: 180, job: 125 },
-    drops: [{ itemId: 'rattenschwanz', chance: p(35) }, { itemId: 'kaeserinde', chance: p(15) }, { itemId: 'kurzschwert', chance: p(0.4), sockets: 2 }, { itemId: 'laeuferkern', chance: 1 }],
+    drops: [{ itemId: 'rattenschwanz', chance: p(35) }, { itemId: 'kaeserinde', chance: p(15) }, { itemId: 'laeuferschuhe', chance: p(0.3) }, { itemId: 'kurzschwert', chance: p(0.4), sockets: 2 }, { itemId: 'laeuferkern', chance: 1 }],
     habitat: 'meadow', count: 0, respawnMs: 45_000,
     // Langfinger: hebt liegende Beute auf; wer ihn erwischt, bekommt alles zurück
     looter: { digestMs: 20 * 60_000, capacity: 40 },
@@ -497,7 +497,7 @@ Object.assign(MONSTER_DEFS, {
     id: 'flederling', name: 'Flederling', level: 10, hp: 240, atk: [24, 32], def: 3, flee: 40, hit: 36,
     attackDelay: 1400, range: 1, msPerCell: 360, behaviour: 'passive', leash: 12,
     exp: { base: 120, job: 85 },
-    drops: [{ itemId: 'fledermausfluegel', chance: p(55) }, { itemId: 'fledermauszahn', chance: p(20) }, { itemId: 'dolch', chance: p(0.4), sockets: 2 }, { itemId: 'flederkern', chance: 1 }],
+    drops: [{ itemId: 'fledermausfluegel', chance: p(55) }, { itemId: 'fledermauszahn', chance: p(20) }, { itemId: 'flederhaube', chance: p(0.3) }, { itemId: 'dolch', chance: p(0.4), sockets: 2 }, { itemId: 'flederkern', chance: 1 }],
     habitat: 'meadow', count: 0, respawnMs: 40_000,
   },
   kreischer: {
@@ -525,7 +525,7 @@ Object.assign(MONSTER_DEFS, {
     exp: { base: 5200, job: 3600 },
     drops: [
       { itemId: 'schwingenhaut', chance: p(100), min: 3, max: 5 }, { itemId: 'fledermausfluegel', chance: p(100), min: 4, max: 8 },
-      { itemId: 'lauscherohren', chance: p(3) }, { itemId: 'beil', chance: p(5), sockets: 3 }, { itemId: 'dolch', chance: p(5), sockets: 3 },
+      { itemId: 'lauscherohren', chance: p(3) }, { itemId: 'nachtumhang', chance: p(3) }, { itemId: 'beil', chance: p(5), sockets: 3 }, { itemId: 'dolch', chance: p(5), sockets: 3 },
       { itemId: 'nachtherz', chance: p(0.5) },
     ],
     habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
@@ -539,7 +539,7 @@ Object.assign(MONSTER_DEFS, {
     id: 'schlammwaelzer', name: 'Schlammwälzer', level: 13, hp: 520, atk: [34, 44], def: 14, flee: 4, hit: 40,
     attackDelay: 2000, range: 1, msPerCell: 580, behaviour: 'passive', leash: 10,
     exp: { base: 190, job: 130 },
-    drops: [{ itemId: 'schlammklumpen', chance: p(55) }, { itemId: 'chitinsplitter', chance: p(25) }, { itemId: 'beil', chance: p(0.3), sockets: 2 }, { itemId: 'schlammkern', chance: 1 }],
+    drops: [{ itemId: 'schlammklumpen', chance: p(55) }, { itemId: 'chitinsplitter', chance: p(25) }, { itemId: 'schlammstiefel', chance: p(0.3) }, { itemId: 'beil', chance: p(0.3), sockets: 2 }, { itemId: 'schlammkern', chance: 1 }],
     habitat: 'meadow', count: 0, respawnMs: 45_000,
     ballShot: { everyMs: 6000, range: 6, factor: 1.2, slowMs: 3000 },
   },

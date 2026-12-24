@@ -34,7 +34,12 @@ function tooltip(it: InvItem): string {
   if (d.atk) parts.push(`ATK ${d.atk}`);
   if (d.def) parts.push(`DEF ${d.def}`);
   if (d.maxHp) parts.push(`Max. HP +${d.maxHp}`);
+  if (d.maxSp) parts.push(`Max. SP +${d.maxSp}`);
+  if (d.atkBonus) parts.push(`ATK +${d.atkBonus}`);
+  if (d.flee) parts.push(`FLEE +${d.flee}`);
   for (const [k, v] of Object.entries(d.bonus ?? {})) parts.push(`${STAT_LABELS[k as StatKey].short} +${v}`);
+  if (d.poisonResist) parts.push(`Gift und Bluten −${Math.round(d.poisonResist * 100)} %`);
+  if (d.slowImmune) parts.push('Nicht verlangsambar');
   if (d.heal) parts.push(`Heilt ${d.heal} HP`);
   if (d.healSp) parts.push(`Gibt ${d.healSp} SP zurück`);
   for (const c of it.cores ?? []) if (CORES[c]) parts.push(`${CORES[c].name}: ${coreEffects(CORES[c]).join(', ')}`);

@@ -70,6 +70,12 @@ export interface ItemDef {
   sockets?: number;
   /** Gift und Bluten schaden um diesen Anteil weniger, solange angelegt */
   poisonResist?: number;
+  /** Angriff, solange angelegt (bei Rüstung und Accessoires; bei Waffen zählt atk) */
+  atkBonus?: number;
+  /** Ausweichen, solange angelegt */
+  flee?: number;
+  /** Nichts kann einen verlangsamen, solange angelegt */
+  slowImmune?: boolean;
   /** Geschlecht des Namens (für „Zäher Dolch“, „Zähes Beil“); Standard männlich */
   genus?: 'm' | 'f' | 'n' | 'pl';
 }
@@ -172,6 +178,11 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'rohrschild', name: 'Rohrschild', kind: 'shield', icon: { shield: 'rohr' }, def: 5, bonus: { vit: 1 }, weight: 90, sell: 850, description: 'Runde Platte aus altem Kupfer mit Grünspan, rostigem Nietenrand und einem Rohrstutzen in der Mitte. VIT +1.' },
     { id: 'lauscherohren', name: 'Lauscherohren', kind: 'top', icon: { top: 'lauscher' }, def: 1, bonus: { dex: 2 }, weight: 10, sell: 700, genus: 'pl', description: 'Lederreif mit zwei großen Fledermausohren. Man hört jedes Tropfen im Kanal. DEX +2.' },
     { id: 'pestmaske', name: 'Pestmaske', kind: 'low', icon: { low: 'pestmaske' }, def: 1, bonus: { vit: 1 }, poisonResist: 0.5, weight: 15, sell: 600, genus: 'f', sockets: 0, description: 'Lederner Schnabel über Nase und Mund, gefüllt mit Kräutern gegen den Gestank. VIT +1, Gift und Bluten nur halb so schlimm.' },
+    { id: 'flederhaube', name: 'Flederhaube', kind: 'top', icon: { top: 'flederhaube' }, def: 2, bonus: { agi: 1 }, flee: 3, weight: 20, sell: 700, genus: 'f', sockets: 1, description: 'Eng anliegende Haube aus dunkler Schwingenhaut mit zwei gefalteten Flügeln an den Seiten. AGI +1, FLEE +3.' },
+    { id: 'rattenzahnkette', name: 'Rattenzahnkette', kind: 'accessory', icon: { shape: 'ratToothChain' }, bonus: { str: 1 }, atkBonus: 4, weight: 5, sell: 650, genus: 'f', description: 'Ein Lederband mit fünf orange angelaufenen Nagezähnen. Klappert leise beim Laufen. ATK +4, STR +1.' },
+    { id: 'laeuferschuhe', name: 'Läuferschuhe', kind: 'shoes', icon: { shape: 'runnerShoes' }, def: 1, bonus: { agi: 2 }, flee: 2, weight: 15, sell: 800, genus: 'pl', description: 'Leichte Schuhe aus grauem Rattenfell, geschnürt mit einem Schwanzriemen. Man hört sich selbst kaum. AGI +2, FLEE +2.' },
+    { id: 'schlammstiefel', name: 'Schlammstiefel', kind: 'shoes', icon: { shape: 'mudBoots' }, def: 3, bonus: { vit: 1 }, maxHp: 120, slowImmune: true, weight: 60, sell: 1100, genus: 'pl', description: 'Schwere Lederstiefel, bis über den Knöchel mit trockenem Schlamm verkrustet. VIT +1, Max. HP +120, nichts kann dich verlangsamen.' },
+    { id: 'nachtumhang', name: 'Nachtumhang', kind: 'garment', icon: { shape: 'nightCloak' }, def: 2, bonus: { agi: 2 }, flee: 6, maxSp: 30, weight: 30, sell: 2400, sockets: 1, description: 'Umhang aus der Flughaut der Alten Nachtschwinge, mit Fingerknochen als Rippen und einer blutroten Fibel. AGI +2, FLEE +6, Max. SP +30.' },
     // Kerne (siehe cores.ts)
     ...Object.values(CORES).map(coreItem),
   ].map((d) => [d.id, d as ItemDef]),
