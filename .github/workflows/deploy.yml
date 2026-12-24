@@ -1,0 +1,37 @@
+name: Deploy
+
+on:
+  push:
+    branches: [claude/repository-implementation-plan-dnu7v7]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx eslint client shared server test
+      - run: npx vitest run
+      - name: Auf dem Server bauen und starten
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          # solange der Server noch nicht eingerichtet ist (keine Secrets), nur prüfen, nicht deployen
+          if [ -z "$HOST" ] || [ -z "$SSH_KEY" ]; then echo "Deploy-Secrets fehlen – übersprungen."; exit 0; fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Der Schlüssel darf auf dem Server nur das Deploy-Skript ausführen (forced command)
+          ssh -i ~/.ssh/deploy -o BatchMode=yes deploy@"$HOST"

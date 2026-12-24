@@ -4,8 +4,9 @@
 import { execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-let git = 'ohne-git';
-try {
+// GIT_REV: Git-Stand von außen (z. B. beim Docker-Build, wo .git fehlt)
+let git = process.env.GIT_REV || 'ohne-git';
+if (!process.env.GIT_REV) try {
   git = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
 } catch {
   // kein Git (z. B. aus einem Archiv gebaut): nur die Zeit zählt

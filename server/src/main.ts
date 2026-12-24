@@ -115,6 +115,24 @@ process.on('SIGUSR2', () => {
   }, RESTART_SECONDS * 1000);
 });
 
+// Lebenszeichen: Ein Proxy davor (nginx) trennt Verbindungen, über die eine Weile nichts läuft.
+// Alle 25 s ein Ping; wer auf den letzten nicht geantwortet hat, ist weg und wird geschlossen.
+const alive = new WeakMap<WebSocket, boolean>();
+wss.on('connection', (ws) => {
+  alive.set(ws, true);
+  ws.on('pong', () => alive.set(ws, true));
+});
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (alive.get(ws) === false) {
+      ws.terminate();
+      continue;
+    }
+    alive.set(ws, false);
+    ws.ping();
+  }
+}, 25_000);
+
 setInterval(() => realm.tick(), TICK_MS);
 setInterval(() => sessions.saveAll(), AUTOSAVE_MS);
 // Beim Beenden alles sichern

@@ -1,0 +1,32 @@
+# Vorlage für den Server (torpedo-dc): /home/swift-tuttle/docker-compose.yml, der Repo-Stand liegt
+# daneben in ./repo. Der vorhandene nginx-proxy samt acme-companion (Netzwerk ssl_default) leitet
+# game.torpedo-dc.de weiter und holt das Zertifikat. Kein Port auf dem Host: alles läuft über 443.
+# Genau eine Instanz – der Spielzustand liegt im Speicher dieses einen Prozesses.
+services:
+  game:
+    build:
+      context: ./repo
+      args:
+        GIT_REV: ${GIT_REV:-ohne-git}
+    restart: unless-stopped
+    init: true
+    environment:
+      - PORT=7400
+      - DATA_DIR=/data
+      - SWIFT_LOGIN=1
+      - SWIFT_RESTART_SECONDS=60
+      - VIRTUAL_HOST=game.torpedo-dc.de
+      - VIRTUAL_PORT=7400
+      - LETSENCRYPT_HOST=game.torpedo-dc.de
+    volumes:
+      - swift-data:/data
+    mem_limit: 512m
+    cpu_shares: 1024
+    networks: [ssl_default]
+
+networks:
+  ssl_default:
+    external: true
+
+volumes:
+  swift-data: {}
