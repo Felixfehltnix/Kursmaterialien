@@ -88,7 +88,7 @@ function baseMaterials(look: Look): Record<string, Material> {
     gemGreen: mk([110, 52, 50], { shine: true }), gemViolet: mk([280, 40, 56], { shine: true }), gemRust: mk([18, 62, 48], { shine: true }),
     // Kanal-Ausrüstung: Rattenzahn, Lumpen, Kupferrohr mit Grünspan, Fledermausohren, Pestmaske
     toothEnamel: mk([30, 72, 50], { shine: true, edge: true }), toothIvory: mk([44, 24, 86], { shine: true }), toothShade: mk([38, 16, 68], { edge: true }), toothRoot: mk([30, 18, 56]),
-    rag: mk([36, 12, 48], { edge: true }), ragDark: mk([30, 12, 32], { edge: true }), tailPink: mk([352, 36, 64]),
+    rag: mk([36, 12, 48], { edge: true }), ratFur: mk([30, 8, 38], { edge: true }), ragDark: mk([30, 12, 32], { edge: true }), tailPink: mk([352, 36, 64]),
     copper: mk([22, 52, 50], { shine: true, edge: true }), copperLight: mk([28, 62, 66], { shine: true }), verdigris: mk([158, 22, 44]), verdigrisLight: mk([152, 22, 58]),
     pipeRust: mk([16, 48, 30], { edge: true }), pipeHole: mk([20, 20, 10]),
     batEar: mk([255, 12, 30], { edge: true }), batEarIn: mk([350, 26, 50]), batEarRidge: mk([255, 12, 20]),
@@ -1148,6 +1148,40 @@ function capHat(k: HeadKit, cap: string, gill: string, spot: string | null, w: n
   k.E(k.Hd(0, 72.9, -1.2), [(w - 0.5) * k.HS, 0.9 * k.HS, (w - 0.2) * k.HS], gill, g);
 }
 const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
+  // Flederhaube (Flederlinge): eng anliegende Haube aus dunkelvioletter Schwingenhaut. Über der
+  // Stirn sitzt ein kleiner Nasenaufsatz wie bei Blattnasen; an den Seiten liegen zwei gefaltete
+  // Flügel nach hinten an, die Fingerknochen als Rippen, oben eine kleine Kralle.
+  flederhaube: (k) => {
+    const g = k.G();
+    k.E(k.Hd(0, 72.6, -1.4), [9.3 * k.HS, 8.4 * k.HS, 9.6 * k.HS], (p) => {
+      const l = k.local(p);
+      return Math.sin(Math.atan2(l[2] + 1.4, l[0]) * 6) > 0.85 ? 'nightSkinLight' : 'nightSkin';
+    }, g, (p) => k.local(p)[1] < 70.6);
+    // Stirnrand aus schwarzem Fell
+    ring(k, 71.0, 9.3, 9.6, -1.4, 0.8 * k.HS, 'ragDark');
+    // Nasenaufsatz: kleines, spitzes Hautblatt mittig über der Stirn
+    k.E(k.Hd(0, 74.6, 7.9), [1.5 * k.HS, 2.6 * k.HS, 0.5 * k.HS], 'nightSkinLight', k.G());
+    k.S(k.Hd(0, 72.4, 8.3), 0.7 * k.HS, 'batEarIn', k.G());
+    for (const sd of [-1, 1]) {
+      // gefalteter Flügel: steht schräg nach hinten oben ab, drei Fingerknochen fächern vom
+      // Gelenk über der Schläfe aus, die Haut dazwischen ist am hinteren Rand bogig eingeschnitten
+      const root = k.Hd(sd * 8.6, 75.0, 1.0);
+      const tips: Vec3[] = [k.Hd(sd * 12.2, 85.2, -5.4), k.Hd(sd * 12.8, 80.6, -9.2), k.Hd(sd * 11.8, 75.4, -10.2)];
+      k.E(k.Hd(sd * 11.0, 79.4, -5.0), [0.8 * k.HS, 5.6 * k.HS, 5.4 * k.HS], (p) => {
+        const l = k.local(p);
+        return Math.sin(l[1] * 1.2 - l[2] * 0.8) > 0.7 ? 'nightSkinLight' : 'nightSkin';
+      }, k.G(), (p) => {
+        const l = k.local(p);
+        // Bogenkanten zwischen den Knochen hinten unten
+        const ang = Math.atan2(l[1] - 75.0, -(l[2] - 1.0));
+        const r = Math.hypot(l[1] - 75.0, l[2] - 1.0);
+        return r > 10.6 - Math.abs(Math.sin(ang * 3.2)) * 2.4;
+      });
+      for (const t of tips) k.chain(root, t, 0.6 * k.HS, 0.32 * k.HS, 'batEarRidge', k.G());
+      // Daumenkralle am Gelenk
+      k.chain(root, k.Hd(sd * 9.4, 78.0, 3.4), 0.6 * k.HS, 0.2 * k.HS, 'toothIvory', k.G());
+    }
+  },
   // Lauscherohren (Kreischer): schmaler Lederreif, darauf zwei große Fledermausohren, außen
   // dunkel mit Rippen, innen rosig; sie stehen schräg nach außen
   lauscher: (k) => {
@@ -1761,6 +1795,67 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
       return z > 3.2 + Math.abs(Math.sin((p[0] - c[0]) * 0.9)) * 2;
     });
     for (const dx of [-4, 0, 4]) K.chain(add(c, [dx * 0.3, 0.6, -4], 1), add(c, [dx, 0.6, 3.6], 1), 0.45, 0.3, 'batEarRidge', K.G());
+  },
+  // Rattenzahnkette: Lederband, unten fünf orange Nagezähne, dazwischen Knochenperlen
+  ratToothChain: (c, K) => {
+    const pts: Vec3[] = [];
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * TAU;
+      pts.push(add(c, [Math.sin(a) * 4.2, 3.6 + Math.cos(a) * 4.4, Math.cos(a) * 0.6], 1));
+    }
+    K.poly(pts, 0.3, 0.3, 'leatherDark', K.G());
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI + (i - 2) * 0.46, x = Math.sin(a) * 4.2, y = 3.6 + Math.cos(a) * 4.4;
+      const out = [Math.sin(a), Math.cos(a)];
+      const len = i === 2 ? 5.0 : 4.0;
+      K.poly([add(c, [x, y, 0.4], 1), add(c, [x + out[0] * len * 0.55, y + out[1] * len * 0.55, 0.5], 1), add(c, [x + out[0] * len + 0.5, y + out[1] * len, 0.5], 1)], 1.3, 0.35, (p) => (Math.hypot(p[0] - c[0] - x, p[1] - c[1] - y) > len * 0.55 ? 'toothEnamel' : 'toothIvory'), K.G());
+      if (i < 4) K.S(add(c, [Math.sin(a + 0.23) * 4.2, 3.6 + Math.cos(a + 0.23) * 4.4, 0.5], 1), 0.6, 'toothRoot', K.G());
+    }
+  },
+  // Läuferschuhe: leichte, flache Schuhe aus grauem Rattenfell, Sohle aus dünnem Leder,
+  // geschnürt mit einem rosa Schwanzriemen, der hinten als Schlaufe absteht
+  runnerShoes: (c, K) => {
+    for (const [dx, dz] of [[-2.6, -1.6], [2.4, 1.4]] as const) {
+      const g = K.G();
+      K.E(add(c, [dx, -1.8, dz], 1), [2.4, 1.0, 5.0], 'leatherDark', g);
+      K.E(add(c, [dx, -0.4, dz - 0.4], 1), [2.2, 1.9, 4.4], (p) => (Math.sin((p[2] - c[2]) * 2.6 + (p[0] - c[0])) > 0.5 ? 'rag' : 'ratFur'), g, (p) => p[1] > c[1] + 0.6 && p[2] > c[2] + dz - 1);
+      K.E(add(c, [dx, 1.2, dz - 2.6], 1), [2.0, 1.8, 1.4], 'ratFur', g);
+      for (const t of [-0.4, 1.0]) K.chain(add(c, [dx - 2.1, 0.6, dz + t], 1), add(c, [dx + 2.1, 0.6, dz + t], 1), 0.32, 0.32, 'tailPink', K.G());
+      K.poly([add(c, [dx, 2.6, dz - 3.4], 1), add(c, [dx + 0.4, 3.8, dz - 4.6], 1), add(c, [dx - 0.2, 2.4, dz - 5.0], 1)], 0.35, 0.3, 'tailPink', K.G());
+    }
+  },
+  // Nachtumhang: Umhang aus dunkelvioletter Schwingenhaut, oben ein Kragen aus schwarzem Fell,
+  // durch die Haut laufen Fingerknochen wie Rippen, der Saum ist zwischen ihnen gezackt
+  nightCloak: (c, K) => {
+    const g = K.G();
+    const ribs = [-4.2, -1.4, 1.4, 4.2];
+    K.E(add(c, [0, -0.8, 0], 1), [7.6, 7.8, 2.4], (p) => {
+      const y = p[1] - c[1];
+      return y < -4 && Math.sin((p[0] - c[0]) * 1.1) > 0.2 ? 'nightSkinLight' : 'nightSkin';
+    }, g, (p) => {
+      const x = p[0] - c[0], y = p[1] - c[1];
+      // Zacken: zwischen den Rippen schneidet der Saum bogenförmig ein
+      const nearest = Math.min(...ribs.map((r) => Math.abs(x - r)));
+      return y < -8.4 + (1.4 - nearest) * 1.2 || p[2] < c[2] - 0.4 || Math.abs(x) > 2.8 + (c[1] + 6 - p[1]) * 0.44;
+    });
+    for (const r of ribs) K.chain(add(c, [r * 0.42, 5.4, 1.9], 1), add(c, [r * 1.12, -7.2, 1.8], 1), 0.42, 0.26, 'batEarRidge', K.G());
+    K.E(add(c, [0, 6.0, 0.8], 1), [3.6, 1.6, 2.2], (p) => (Math.sin((p[0] - c[0]) * 3.2) > 0.3 ? 'ragDark' : 'batEarRidge'), K.G());
+    K.S(add(c, [0, 5.6, 2.6], 1), 0.7, 'bloodTip', K.G());
+  },
+  // Schlammstiefel: hohe, schwere Lederstiefel, bis über den Knöchel mit trockenem Schlamm
+  // überzogen, oben eine Schnalle aus Grünspan-Kupfer
+  mudBoots: (c, K) => {
+    const g = K.G();
+    const crust = (p: Vec3): string => {
+      const y = p[1] - c[1] + Math.sin((p[0] - c[0]) * 2.1 + (p[2] - c[2]) * 1.7) * 0.7;
+      return y < -0.6 ? (Math.sin((p[0] - c[0]) * 3.3 + (p[1] - c[1]) * 2.4) > 0.55 ? 'mudLight' : 'mud') : 'leather';
+    };
+    K.chain(add(c, [-0.8, 5.6, 0], 1), add(c, [-0.6, -2.2, 0], 1), 2.9, 2.6, crust, g);
+    K.E(add(c, [0.9, -3.3, 0.6], 1), [4.6, 2.2, 2.9], crust, g);
+    K.E(add(c, [-0.8, 5.4, 0], 1), [3.3, 0.9, 3.3], 'leatherDark', K.G());
+    K.chain(add(c, [-3.6, 3.0, 0.6], 1), add(c, [2.1, 3.0, 0.6], 1), 0.6, 0.6, 'leatherDark', K.G());
+    K.E(add(c, [1.6, 3.0, 2.4], 1), [1.0, 1.1, 0.4], (p) => (Math.abs(p[0] - c[0] - 1.6) > 0.5 ? 'copper' : 'verdigrisLight'), K.G());
+    for (const [x, z, r] of [[-3, 2.4, 0.9], [3.6, -1.4, 0.8], [-1.2, -4.6, 0.7]]) K.S(add(c, [x, -4.8 + r * 0.3, z], 1), r, 'mud', K.G());
   },
   // Herzholz: rötlicher Holzkern, in dem eine Glut glimmt
   ...(Object.fromEntries(CORE_GEMS.map((n) => [`core${n}`, (c: Vec3, K: Kit) => core(c, K, n, BOSS_GEMS.has(n))])) as Record<`core${CoreGem}`, (c: Vec3, K: Kit) => void>),

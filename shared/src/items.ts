@@ -37,6 +37,7 @@ export type ItemShape =
   | 'sporePouch' | 'stemPiece' | 'capPiece' | 'poisonVial' | 'glowDust' | 'rootFiber' | 'porcini' | 'morel' | 'glowPendant' | 'rootBoots'
   | 'mossCloak' | 'twigBundle' | 'acorn' | 'acornBread' | 'barkPiece' | 'mossPad' | 'honeyJar' | 'knorrWood' | 'heartwood'
   | 'ratTail' | 'cheeseRind' | 'pestFur' | 'batWing' | 'batFang' | 'bloodFang' | 'mudLump' | 'verdigrisPlate' | 'copperWire' | 'ratKnot' | 'nightWing'
+  | 'ratToothChain' | 'runnerShoes' | 'nightCloak' | 'mudBoots'
   | `core${CoreGem}`;
 
 export interface ItemDef {

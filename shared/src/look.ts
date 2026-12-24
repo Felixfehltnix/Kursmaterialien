@@ -6,7 +6,7 @@ export const BUILDS = ['slim', 'strong'] as const;
 export const HAIR_STYLES = ['spiky', 'short', 'parted', 'tail', 'bun', 'twin', 'long', 'mane'] as const;
 export const WEAPON_KINDS = ['none', 'dagger', 'sword', 'greatsword', 'club', 'bigclub', 'mace', 'axe', 'staff', 'knorrstab', 'zahndolch', 'bow'] as const;
 export const SHIELD_KINDS = ['none', 'round', 'chitin', 'dorn', 'hut', 'rinde', 'rohr'] as const;
-export const HEAD_TOP = ['none', 'band', 'cap', 'hat', 'ribbon', 'borstenkrone', 'kokonkappe', 'fuehlerreif', 'asselhelm', 'waelzerhelm', 'schalenhelm', 'pilzhut', 'giftlingskappe', 'myzelkrone', 'zweigkranz', 'eichelhut', 'knorrkrone', 'lauscher'] as const;
+export const HEAD_TOP = ['none', 'band', 'cap', 'hat', 'ribbon', 'borstenkrone', 'kokonkappe', 'fuehlerreif', 'asselhelm', 'waelzerhelm', 'schalenhelm', 'pilzhut', 'giftlingskappe', 'myzelkrone', 'zweigkranz', 'eichelhut', 'knorrkrone', 'lauscher', 'flederhaube'] as const;
 export const HEAD_MID = ['none', 'glasses', 'patch', 'elf'] as const;
 export const HEAD_LOW = ['none', 'pipe', 'scarf', 'straw', 'pestmaske'] as const;
 /** Gewand der Klasse: kommt vom Job, nicht von der Ausrüstung. */
