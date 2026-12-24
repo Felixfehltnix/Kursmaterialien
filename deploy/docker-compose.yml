@@ -8,6 +8,7 @@ services:
       context: ./repo
       args:
         GIT_REV: ${GIT_REV:-ohne-git}
+    container_name: swift-tuttle-game
     restart: unless-stopped
     init: true
     environment:
@@ -23,6 +24,11 @@ services:
     mem_limit: 512m
     cpu_shares: 1024
     networks: [ssl_default]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
 
 networks:
   ssl_default:
