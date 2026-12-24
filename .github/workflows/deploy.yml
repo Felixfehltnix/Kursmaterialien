@@ -14,6 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # volle History: der Server nimmt den Stand nur per Fast-Forward an
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -33,5 +36,6 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # Der Schlüssel darf auf dem Server nur das Deploy-Skript ausführen (forced command)
-          ssh -i ~/.ssh/deploy -o BatchMode=yes deploy@"$HOST"
+          # Der Code geht als git bundle über SSH; der Schlüssel darf auf dem Server nur das
+          # Deploy-Skript ausführen (forced command), das Bundle prüft und per Fast-Forward übernimmt
+          git bundle create - HEAD | ssh -i ~/.ssh/deploy -o BatchMode=yes deploy@"$HOST"
