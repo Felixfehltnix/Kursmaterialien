@@ -194,6 +194,7 @@ function handle(msg: ServerMessage): void {
       else if (msg.kind === 'rootline') effects?.rootline(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'leaves') effects?.leaves(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'dust') effects?.dust(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'scream') effects?.scream(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'splash') effects?.splash(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'flame') {
         effects?.flame(msg.x, msg.y, msg.ms, now);

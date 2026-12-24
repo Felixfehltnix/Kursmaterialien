@@ -264,6 +264,10 @@ interface MonsterData {
   rollStrike: number | null;
   /** Lauftempo, solange gerollt wird */
   speed?: number;
+  /** Von einem Kern vergiftet: Schaden je Sekunde, bis wann, von wem */
+  dot?: { until: number; perSec: number; nextAt: number; by: number };
+  /** Von einem Kern verlangsamt: bis wann, um welchen Faktor */
+  slowed?: { until: number; factor: number };
   shotAt: number;
   rollAt: number;
   wallAt: number;
@@ -892,6 +896,15 @@ export class Game {
         this.broadcast({ t: 'heal', id: e.id, amount: back, hp: e.hp, maxHp: e.maxHp });
       }
     }
+    // Kerne: Treffer vergiften oder verlangsamen mit einer Chance
+    if (!res.miss && t.mon && t.hp > 0) {
+      const ph = p.coreFx.poisonHit, sh = p.coreFx.slowHit;
+      if (ph && this.rand() < ph.chance) t.mon.dot = { until: now + ph.ms, perSec: ph.perSec, nextAt: now + 1000, by: e.id };
+      if (sh && this.rand() < sh.chance) {
+        t.mon.slowed = { until: now + sh.ms, factor: sh.factor };
+        this.broadcast({ t: 'effect', kind: 'silk', x: t.x + 0.5, y: t.y + 0.5, ms: 800 });
+      }
+    }
     // Gestaltwechsel bei einem HP-Anteil (die erste Gestalt eines Bosses fällt nicht um)
     const ph = t.mon?.def.phase;
     if (t.mon && ph?.atShare !== undefined && !t.mon.transform && t.hp <= t.maxHp * ph.atShare) {
@@ -1400,6 +1413,8 @@ export class Game {
     }
     // fließt noch zusammen
     if (now < m.activeAt) return;
+    // Gift aus einem Kern: jede Sekunde ein wenig Schaden
+    if (m.dot && now >= m.dot.nextAt && this.monsterDot(e, m, now)) return;
     if (this.transformTick(e, m, now)) return;
     if (this.beetleTick(e, m, now)) return;
     this.pilzTick(e, m, now);
@@ -1608,6 +1623,14 @@ export class Game {
   /** Treffer eines Gegners kommt an: Schaden, Zusammenzucken, Gift. */
   private landStrike(e: Entity, m: MonsterData, t: Entity, p: NonNullable<Entity['player']>, res: ReturnType<typeof physicalAttack>, now: number, skill?: string): void {
     if (!res.miss) {
+      // Blutsauger: heilt sich um einen Teil des Schadens
+      if (m.def.drain && !e.dead && e.hp < e.maxHp) {
+        const back = Math.min(e.maxHp - e.hp, Math.round(Math.min(t.hp, res.damage) * m.def.drain));
+        if (back > 0) {
+          e.hp += back;
+          this.broadcast({ t: 'heal', id: e.id, amount: back, hp: e.hp, maxHp: e.maxHp });
+        }
+      }
       t.hp = Math.max(0, t.hp - res.damage);
       if (t.sitting) this.setSitting(t, false);
       if (res.damage > 0) this.flinch(t, now);
@@ -1672,17 +1695,44 @@ export class Game {
       if (m.dustAt === 0) m.dustAt = now + dust.everyMs * 0.5;
       if (now >= m.dustAt) {
         m.dustAt = now + dust.everyMs;
-        const leaves = m.def.dustKind === 'leaves';
+        const leaves = m.def.dustKind === 'leaves', scream = m.def.dustKind === 'scream';
         if (leaves) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'laubsturm' });
-        this.broadcast({ t: 'effect', kind: leaves ? 'leaves' : 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: dust.ms });
+        if (scream) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'kreischen' });
+        this.broadcast({ t: 'effect', kind: leaves ? 'leaves' : scream ? 'scream' : 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: scream ? 1400 : dust.ms });
         for (const o of this.entities.values()) {
           if (!o.player || o.dead || cheb(e.x, e.y, o.x, o.y) > dust.radius) continue;
           o.player.blindUntil = now + dust.ms;
           o.player.hitPenalty = dust.hitPenalty;
-          o.player.conn.send({ t: 'info', text: leaves ? 'Laubsturm! Blätter wirbeln dir ins Gesicht – du triffst schlechter.' : 'Flügelstaub in den Augen – du triffst schlechter.' });
+          o.player.conn.send({ t: 'info', text: leaves ? 'Laubsturm! Blätter wirbeln dir ins Gesicht – du triffst schlechter.' : scream ? 'Ein schrilles Kreischen! Dir dröhnt der Kopf – du triffst schlechter.' : 'Flügelstaub in den Augen – du triffst schlechter.' });
         }
       }
     }
+  }
+
+  /**
+   * Gift aus einem Kern wirkt: Schaden, der dem Vergifter zählt. Gibt true zurück, wenn der Gegner
+   * daran umgefallen ist. Bosse mit Gestaltwechsel fallen nicht am Gift unter die Schwelle.
+   */
+  private monsterDot(e: Entity, m: MonsterData, now: number): boolean {
+    const d = m.dot!;
+    if (now > d.until || m.transform || m.form.burrow) {
+      m.dot = undefined;
+      return false;
+    }
+    d.nextAt = now + 1000;
+    const floor = m.def.phase?.atShare !== undefined ? Math.ceil(e.maxHp * m.def.phase.atShare) : 0;
+    const dmg = Math.max(0, Math.min(d.perSec, e.hp - floor));
+    if (dmg <= 0) return false;
+    e.hp -= dmg;
+    m.damage.set(d.by, (m.damage.get(d.by) ?? 0) + dmg);
+    this.broadcast({ t: 'hit', src: d.by, dst: e.id, damage: dmg, crit: false, miss: false, skill: 'gift', hp: e.hp, maxHp: e.maxHp });
+    this.broadcast({ t: 'effect', kind: 'poison', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+    if (e.hp > 0) return false;
+    e.dead = true;
+    this.broadcast({ t: 'dead', id: e.id });
+    for (const o of this.entities.values()) if (o.player?.target === e.id) o.player.target = null;
+    this.monsterDie(e, m, now);
+    return true;
   }
 
   /** Gegner wurde getroffen: Schaden merken, zurückschlagen, Artgenossen helfen. */
@@ -2140,6 +2190,11 @@ export class Game {
     // Kerne in allem, was angelegt ist (nur dort, wo sie hineinpassen)
     p.coreFx = emptyCoreTotals();
     for (const i of Object.values(eq)) for (const c of i?.cores ?? []) if (CORES[c]) addCore(p.coreFx, CORES[c]);
+    // Ausrüstung mit Giftschutz (Pestmaske) zählt wie ein Kern mit Widerstand
+    for (const i of Object.values(eq)) {
+      const r = i ? ITEMS[i.itemId]?.poisonResist : undefined;
+      if (r) p.coreFx.poisonResist = 1 - (1 - p.coreFx.poisonResist) * (1 - r);
+    }
     p.armorDef = Object.values(eq).reduce((sum, i) => sum + (i ? (ITEMS[i.itemId]?.def ?? 0) : 0), 0) + p.coreFx.def;
     const icon = <K extends string>(slot: EquipSlot, key: K): string | undefined => {
       const ic = eq[slot] ? (ITEMS[eq[slot]!.itemId]?.icon as Record<string, string> | undefined) : undefined;
@@ -2648,7 +2703,12 @@ export class Game {
   private walkSpeed(e: Entity): number {
     const p = e.player;
     if (p && (p.slowUntil ?? 0) > this.now()) return Math.round(WALK_MS_PER_CELL * (p.slowFactor ?? 1));
-    return e.mon ? (e.mon.speed ?? e.mon.def.msPerCell) : WALK_MS_PER_CELL;
+    if (e.mon) {
+      const base = e.mon.speed ?? e.mon.def.msPerCell;
+      const sl = e.mon.slowed;
+      return sl && sl.until > this.now() ? Math.round(base * sl.factor) : base;
+    }
+    return WALK_MS_PER_CELL;
   }
 
   /** Startet einen Weg, der an walkOrigin(e) beginnt. */

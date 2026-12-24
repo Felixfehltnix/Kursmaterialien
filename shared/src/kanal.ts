@@ -11,6 +11,7 @@
 // Die Karte entsteht aus Rechtecken: Wand (Mauerwerk), Gehweg und Wasser. Was davon wie aussieht,
 // baut der Client (client/src/sewer.ts) aus der Karte selbst und aus den Bauwerken.
 
+import { KANAL1_ARRIVAL } from './links.js';
 import { CULVERT } from './moderbruch.js';
 import { Ground, type MapData, type Structure, idx } from './map.js';
 
@@ -18,11 +19,11 @@ import { Ground, type MapData, type Structure, idx } from './map.js';
 const WALL = 0, WALK = 1, WATER = 2;
 
 /** Ankunft: unten an der Leiter (aus dem Moderbruch), auf Ebene 1 an der Treppe (von unten) und auf Ebene 2 (von oben) */
-export const KANAL1_LADDER = { x: 5, y: 4, dir: 0 };
+export const KANAL1_LADDER = KANAL1_ARRIVAL;
 export const KANAL1_STAIRS = { x: 53, y: 39, dir: 4 };
 export const KANAL2_STAIRS = { x: 5, y: 46, dir: 6 };
 /** Vor dem Kanaleingang im Moderbruch (dorthin führt die Leiter hinauf) */
-export const MODERBRUCH_CULVERT_ARRIVAL = { x: CULVERT.x + 1, y: CULVERT.y + CULVERT.h + 1, dir: 0 };
+export const MODERBRUCH_CULVERT_ARRIVAL = { x: CULVERT.x + 1, y: CULVERT.y + CULVERT.h, dir: 0 };
 
 /** Gebiete für die Gegner (x0, y0, x1, y1) */
 export const KANAL_AREAS = {
@@ -230,6 +231,18 @@ export function generateKanal1(seed = 1907): MapData {
   map.exits.push({ x0: 5, y0: 2, x1: 5, y1: 2, to: 'moderbruch', tx: MODERBRUCH_CULVERT_ARRIVAL.x, ty: MODERBRUCH_CULVERT_ARRIVAL.y, dir: MODERBRUCH_CULVERT_ARRIVAL.dir });
   map.exits.push({ x0: 55, y0: 42, x1: 56, y1: 42, to: 'kanal2', tx: KANAL2_STAIRS.x, ty: KANAL2_STAIRS.y, dir: KANAL2_STAIRS.dir });
   block(map, p, ['pump', 'ratnest', 'crates', 'barrel']);
+  const a = KANAL_AREAS;
+  map.spawns = [
+    { id: 'kanalratte', count: 5, area: a.k1Nest },
+    { id: 'kanalratte', count: 4, area: a.k1TunnelA },
+    { id: 'kanalratte', count: 3, area: a.k1TunnelB },
+    { id: 'rattenlaeufer', count: 4, area: a.k1Middle },
+    { id: 'flederling', count: 4, area: a.k1TunnelB },
+    { id: 'flederling', count: 2, area: a.k1TunnelA },
+    { id: 'schlammwaelzer', count: 3, area: a.k1TunnelA },
+    { id: 'schlammwaelzer', count: 2, area: a.k1TunnelB },
+    { id: 'rohrkugler', count: 3, area: a.k1Pump },
+  ];
   return map;
 }
 
@@ -275,6 +288,18 @@ export function generateKanal2(seed = 1907): MapData {
   map.playerSpawn = { x: KANAL2_STAIRS.x, y: KANAL2_STAIRS.y };
   map.exits.push({ x0: 2, y0: 45, x1: 2, y1: 46, to: 'kanal1', tx: KANAL1_STAIRS.x, ty: KANAL1_STAIRS.y, dir: KANAL1_STAIRS.dir });
   block(map, p, ['junkthrone', 'ratnest', 'coffin']);
+  const a = KANAL_AREAS;
+  map.spawns = [
+    { id: 'pestratte', count: 6, area: a.k2Hall },
+    { id: 'pestratte', count: 2, area: a.k2Lair },
+    { id: 'kreischer', count: 3, area: a.k2East },
+    { id: 'kreischer', count: 2, area: a.k2Crypt },
+    { id: 'saugflatterer', count: 4, area: a.k2Roost },
+    { id: 'flederling', count: 3, area: a.k2Crypt },
+    { id: 'rohrkugler', count: 3, area: a.k2Hall },
+    { id: 'rattenkoenig', count: 1, area: a.k2Lair },
+    { id: 'nachtschwinge', count: 1, area: a.k2Roost },
+  ];
   return map;
 }
 

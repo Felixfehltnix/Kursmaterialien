@@ -5,6 +5,7 @@
 // Wie alle Karten aus dem Seed erzeugt, auf Server und Client gleich.
 
 import { Ground, type MapData, type Structure, idx, inBounds, placeAppleTrees } from './map.js';
+import { KANAL1_ARRIVAL } from './links.js';
 import { PERSEIA_WEST_ARRIVAL, generatePerseia } from './perseia.js';
 import { Rng, fbm, hash2 } from './rng.js';
 
@@ -137,6 +138,9 @@ export function generateModerbruch(seed = 1907): MapData {
   // Kanaleingang: gemauerter Tunnel mit Gitter im Hügel am Nordufer des Bachs (später der Weg in die Unterstadt)
   map.structures.push({ kind: 'culvert', x: CULVERT.x, y: CULVERT.y, w: CULVERT.w, h: CULVERT.h, face: 0, label: 'Kanaleingang' });
   for (let y = CULVERT.y; y < CULVERT.y + CULVERT.h; y++) for (let x = CULVERT.x; x < CULVERT.x + CULVERT.w; x++) block(x, y);
+  // Das Gitter steht offen: die mittlere Zelle unten in der Öffnung führt hinunter in die Kanäle
+  walkable[idx(map, CULVERT.x + 1, CULVERT.y + CULVERT.h - 1)] = 1;
+  map.exits.push({ x0: CULVERT.x + 1, y0: CULVERT.y + CULVERT.h - 1, x1: CULVERT.x + 1, y1: CULVERT.y + CULVERT.h - 1, to: 'kanal1', tx: KANAL1_ARRIVAL.x, ty: KANAL1_ARRIVAL.y, dir: KANAL1_ARRIVAL.dir });
 
   // Hutmacher Kuno: kleine Werkstatt-Hütte, davor die Werkbank, er selbst steht davor
   const shop: Structure = { kind: 'house', x: 61, y: 5, w: 4, h: 3, face: 0, variant: 1 };

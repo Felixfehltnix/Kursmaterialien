@@ -92,6 +92,11 @@ function baseMaterials(look: Look): Record<string, Material> {
     copper: mk([22, 52, 50], { shine: true, edge: true }), copperLight: mk([28, 62, 66], { shine: true }), verdigris: mk([158, 22, 44]), verdigrisLight: mk([152, 22, 58]),
     pipeRust: mk([16, 48, 30], { edge: true }), pipeHole: mk([20, 20, 10]),
     batEar: mk([255, 12, 30], { edge: true }), batEarIn: mk([350, 26, 50]), batEarRidge: mk([255, 12, 20]),
+    // Kanal-Beute
+    cheese: mk([46, 78, 70], { shine: true }), cheeseHole: mk([42, 70, 50]), cheeseRind: mk([28, 56, 40], { edge: true }),
+    pestFur: mk([84, 18, 36], { edge: true }), pestFurLight: mk([78, 22, 50]), pestBare: mk([350, 24, 54]),
+    mud: mk([30, 28, 22], { shine: true, edge: true }), mudLight: mk([34, 26, 34], { shine: true }),
+    nightSkin: mk([268, 22, 20], { edge: true }), nightSkinLight: mk([272, 20, 32]), bloodTip: mk([356, 64, 40], { shine: true }),
     maskLeather: mk([30, 30, 34], { edge: true }), maskLeatherLight: mk([32, 32, 46]), maskStitch: mk([40, 26, 72]), maskBuckle: mk([42, 40, 60], { shine: true }),
     ...Object.fromEntries(Object.entries(CORE_HUES).flatMap(([n, [h, sa, l]]) => [
       [`core${n}`, mk([h, sa, l], { shine: true, edge: true })],
@@ -1671,6 +1676,85 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
     K.E(add(b2, [0.2, 0.06, 0], 1), [0.7, 2.7, 2.7], (p) => (Math.hypot(p[1] - b2[1], p[2] - b2[2]) % 1.2 < 0.45 ? 'ringDark' : 'ring'), K.G(), null, 0, 0.32);
     K.S(add(c, [-1, 2.4, 1.6], 1), 1.4, 'bark', K.G());
     K.S(add(c, [-1, 2.8, 2.4], 1), 0.7, 'barkDeep', K.G());
+  },
+  // ---- Kanal-Beute
+  // Rattenschwanz: langer, nackter, rosa Schwanz in einer S-Kurve, am Ansatz ein Fellbüschel
+  ratTail: (c, K) => {
+    K.poly([add(c, [-6, -1, 0], 1), add(c, [-3, 1.6, 0.6], 1), add(c, [0, -0.6, 1.2], 1), add(c, [3, -2.4, 0.6], 1), add(c, [5.6, -0.4, 0], 1), add(c, [7, 2, -0.4], 1)], 1.1, 0.3, (p) => (Math.sin((p[0] - c[0]) * 3) > 0.7 ? 'pestBare' : 'tailPink'), K.G());
+    K.E(add(c, [-6.6, -1.2, 0], 1), [1.8, 1.6, 1.6], 'ragDark', K.G());
+  },
+  // Käserinde: Käsekeil mit Löchern, dicke Rinde hinten, eine Ecke angenagt
+  cheeseRind: (c, K) => {
+    const g = K.G();
+    K.E(c, [6, 3.2, 4], (p) => {
+      if (p[2] < c[2] - 2.6) return 'cheeseRind';
+      return Math.sin((p[0] - c[0]) * 1.7) * Math.cos((p[1] - c[1]) * 2.1) > 0.75 ? 'cheeseHole' : 'cheese';
+    }, g, (p) => p[1] - c[1] > 2.2 - (p[0] - c[0]) * 0.45 || Math.hypot(p[0] - c[0] - 4.6, p[1] - c[1] - 1, p[2] - c[2] - 2.6) < 1.8);
+  },
+  // Pestfell: zottiges grünlich-graues Fellstück mit kahlen Stellen
+  pestFur: (c, K) => {
+    K.E(c, [6.2, 1.6, 4.6], (p) => (Math.hypot(p[0] - c[0] - 2, p[2] - c[2] - 1) < 1.2 ? 'pestBare' : Math.sin((p[0] - c[0]) * 2.4 + (p[2] - c[2]) * 1.3) > 0.4 ? 'pestFurLight' : 'pestFur'), K.G());
+    for (const [dx, dz] of [[-4.4, 2], [-2, 3.4], [3.6, 3.2], [5, 0.4]]) K.chain(add(c, [dx * 0.8, 0.4, dz * 0.7], 1), add(c, [dx, -0.6, dz], 1), 0.9, 0.35, 'pestFur', K.G());
+  },
+  // Fledermausflügel: ledrige Flughaut zwischen drei Fingerknochen
+  batWing: (c, K) => {
+    const root = add(c, [-5, 0, 0], 1);
+    const tips: Vec3[] = [add(c, [5.4, 4.2, 0], 1), add(c, [6.4, 0.2, 0.4], 1), add(c, [4, -3.8, 0.8], 1)];
+    for (const tip of tips) K.chain(root, tip, 0.55, 0.3, 'batEarRidge', K.G());
+    const g = K.G();
+    K.E(add(c, [0.6, 0.2, 0.2], 1), [5.6, 4.0, 0.4], (p) => (Math.sin((p[1] - c[1]) * 1.2 - (p[0] - c[0]) * 0.3) > 0.6 ? 'batEarIn' : 'batEar'), g, (p) => p[0] > c[0] + 2 && Math.abs(p[1] - c[1] - 0.2) < (p[0] - c[0] - 2) * 0.35);
+  },
+  // Fledermauszahn: kleiner, gekrümmter, nadelspitzer Eckzahn mit Wurzel
+  batFang: (c, K) => {
+    K.poly([add(c, [0, 4, 0], 1), add(c, [0.3, 1.2, 0.2], 1), add(c, [-0.4, -2, 0.4], 1), add(c, [-1.6, -4.6, 0.6], 1)], 1.6, 0.25, (p) => (p[1] > c[1] + 2.6 ? 'toothRoot' : 'toothIvory'), K.G());
+  },
+  // Blutzahn: längerer Fangzahn, an der Spitze rot
+  bloodFang: (c, K) => {
+    K.poly([add(c, [0.2, 5.4, 0], 1), add(c, [0.4, 2, 0.2], 1), add(c, [-0.3, -1.6, 0.4], 1), add(c, [-1.8, -5.4, 0.6], 1)], 1.9, 0.3, (p) => (p[1] > c[1] + 3.8 ? 'toothRoot' : p[1] < c[1] - 2.2 ? 'bloodTip' : 'toothIvory'), K.G());
+  },
+  // Schlammklumpen: dunkler, glänzender Klumpen mit kleineren Klecksen
+  mudLump: (c, K) => {
+    K.E(c, [5, 3.8, 4.6], (p) => (Math.sin((p[0] - c[0]) * 1.8 + (p[2] - c[2]) * 1.4) > 0.6 ? 'mudLight' : 'mud'), K.G());
+    K.S(add(c, [3.6, 2.4, 1.2], 1), 1.8, 'mud', K.G());
+    K.S(add(c, [-3.4, -2.4, 2.4], 1), 1.4, 'mudLight', K.G());
+  },
+  // Grünspanplatte: gewölbte Kupferplatte, grün angelaufen, mit Nietenrand
+  verdigrisPlate: (c, K) => {
+    K.E(c, [6, 2.2, 5], (p) => {
+      const r = Math.hypot((p[0] - c[0]) / 6, (p[2] - c[2]) / 5);
+      return r > 0.82 ? 'copper' : Math.sin((p[0] - c[0]) * 1.3 + (p[2] - c[2]) * 0.9) > 0.3 ? 'verdigrisLight' : 'verdigris';
+    }, K.G(), (p) => p[1] < c[1]);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      K.S(add(c, [Math.cos(a) * 5.1, 0.7, Math.sin(a) * 4.2], 1), 0.55, 'pipeRust', K.G());
+    }
+  },
+  // Kupferdraht: gewickelte Rolle mit losem Ende
+  copperWire: (c, K) => {
+    for (let i = 0; i < 5; i++) K.E(add(c, [(i - 2) * 1.05, 0, 0], 1), [0.6, 4, 4], (p) => (p[1] > c[1] + 1 ? 'copperLight' : 'copper'), K.G(), (p) => Math.hypot(p[1] - c[1], p[2] - c[2]) < 2.6);
+    K.poly([add(c, [2.6, 0, 3.6], 1), add(c, [4.4, -1.6, 4.4], 1), add(c, [6.2, -0.8, 3], 1), add(c, [7.4, -2.6, 2.2], 1)], 0.45, 0.4, 'copper', K.G());
+  },
+  // Königsknoten: drei ineinander verschlungene Schwanzschlingen
+  ratKnot: (c, K) => {
+    for (let k = 0; k < 3; k++) {
+      const pts: Vec3[] = [];
+      for (let i = 0; i <= 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const o = (k / 3) * Math.PI * 2;
+        pts.push(add(c, [Math.cos(o) * 1.8 + Math.cos(a) * 3, Math.sin(a * 2) * 0.8 + (k - 1) * 0.6, Math.sin(o) * 1.8 + Math.sin(a) * 3], 1));
+      }
+      K.poly(pts, 1.0, 1.0, k === 1 ? 'pestBare' : 'tailPink', K.G());
+    }
+    K.S(c, 1.8, 'ragDark', K.G());
+  },
+  // Schwingenhaut: großes, dunkelviolettes Hautstück mit gezacktem Rand
+  nightWing: (c, K) => {
+    K.E(c, [7, 0.8, 5.4], (p) => (Math.sin((p[0] - c[0]) * 0.9 + (p[2] - c[2]) * 1.6) > 0.55 ? 'nightSkinLight' : 'nightSkin'), K.G(), (p) => {
+      // Zacken am vorderen Rand
+      const z = p[2] - c[2];
+      return z > 3.2 + Math.abs(Math.sin((p[0] - c[0]) * 0.9)) * 2;
+    });
+    for (const dx of [-4, 0, 4]) K.chain(add(c, [dx * 0.3, 0.6, -4], 1), add(c, [dx, 0.6, 3.6], 1), 0.45, 0.3, 'batEarRidge', K.G());
   },
   // Herzholz: rötlicher Holzkern, in dem eine Glut glimmt
   ...(Object.fromEntries(CORE_GEMS.map((n) => [`core${n}`, (c: Vec3, K: Kit) => core(c, K, n, BOSS_GEMS.has(n))])) as Record<`core${CoreGem}`, (c: Vec3, K: Kit) => void>),

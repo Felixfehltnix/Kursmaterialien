@@ -36,6 +36,7 @@ export type ItemShape =
   | 'armorMoss' | 'armorStone' | 'armorRoyal'
   | 'sporePouch' | 'stemPiece' | 'capPiece' | 'poisonVial' | 'glowDust' | 'rootFiber' | 'porcini' | 'morel' | 'glowPendant' | 'rootBoots'
   | 'mossCloak' | 'twigBundle' | 'acorn' | 'acornBread' | 'barkPiece' | 'mossPad' | 'honeyJar' | 'knorrWood' | 'heartwood'
+  | 'ratTail' | 'cheeseRind' | 'pestFur' | 'batWing' | 'batFang' | 'bloodFang' | 'mudLump' | 'verdigrisPlate' | 'copperWire' | 'ratKnot' | 'nightWing'
   | `core${CoreGem}`;
 
 export interface ItemDef {
@@ -66,6 +67,8 @@ export interface ItemDef {
   sell?: number;
   /** Sockel, mit denen der Gegenstand im Laden oder als gewöhnliche Beute kommt */
   sockets?: number;
+  /** Gift und Bluten schaden um diesen Anteil weniger, solange angelegt */
+  poisonResist?: number;
   /** Geschlecht des Namens (für „Zäher Dolch“, „Zähes Beil“); Standard männlich */
   genus?: 'm' | 'f' | 'n' | 'pl';
 }
@@ -152,6 +155,22 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { id: 'waldhonig', name: 'Waldhonig', kind: 'usable', icon: { shape: 'honeyJar' }, heal: 120, weight: 4, stack: true, sell: 55, description: 'Dunkler, würziger Honig in einem kleinen Tontopf. Moosknorze bewachen die Waben unter ihrem Moos. Heilt 120 HP.' },
     { id: 'schalenhelm', name: 'Schalenhelm', kind: 'top', icon: { top: 'schalenhelm' }, def: 2, weight: 25, sell: 200, description: 'Runde Haube aus Kugelkäfer-Schalen mit Schirm, Knauf und Lederriemen. Von Hutmacher Kuno.' },
     { id: 'glibberschleim', name: 'Glibberschleim', kind: 'etc', icon: { shape: 'slime' }, weight: 1, stack: true, sell: 3, description: 'Weiches, minzgrünes Gelee von einem Glibber. Händler nehmen es gern.' },
+    // ---- Abwasserkanäle: Ratten, Fledermäuse, Kanalkäfer
+    { id: 'rattenschwanz', name: 'Rattenschwanz', kind: 'etc', icon: { shape: 'ratTail' }, weight: 1, stack: true, sell: 8, description: 'Ein langer, nackter Rattenschwanz. Gerber zahlen ein paar Münzen dafür, warum, sagen sie nicht.' },
+    { id: 'kaeserinde', name: 'Käserinde', kind: 'usable', icon: { shape: 'cheeseRind' }, heal: 40, weight: 2, stack: true, sell: 12, description: 'Ein angenagtes Stück Käse mit dicker Rinde aus einem Rattenlager. Noch gut. Heilt 40 HP.' },
+    { id: 'pestfell', name: 'Pestfell', kind: 'etc', icon: { shape: 'pestFur' }, weight: 2, stack: true, sell: 30, description: 'Räudiges, grünlich verfärbtes Fell einer Pestratte. Nur mit Handschuhen anfassen.' },
+    { id: 'fledermausfluegel', name: 'Fledermausflügel', kind: 'etc', icon: { shape: 'batWing' }, weight: 1, stack: true, sell: 10, description: 'Eine dünne, ledrige Flughaut mit feinen Knochen. Kräuterkundige trocknen sie für Tränke.' },
+    { id: 'fledermauszahn', name: 'Fledermauszahn', kind: 'etc', icon: { shape: 'batFang' }, weight: 1, stack: true, sell: 18, description: 'Ein kleiner, nadelspitzer Eckzahn. Schmuckmacher fädeln sie zu Ketten auf.' },
+    { id: 'blutzahn', name: 'Blutzahn', kind: 'etc', icon: { shape: 'bloodFang' }, weight: 1, stack: true, sell: 45, description: 'Der lange Fangzahn eines Saugflatterers, an der Spitze rötlich verfärbt.' },
+    { id: 'schlammklumpen', name: 'Schlammklumpen', kind: 'etc', icon: { shape: 'mudLump' }, weight: 3, stack: true, sell: 14, description: 'Zäher, dunkler Kanalschlamm, zu einem Klumpen gerollt. Riecht genau so, wie man denkt.' },
+    { id: 'gruenspanplatte', name: 'Grünspanplatte', kind: 'etc', icon: { shape: 'verdigrisPlate' }, weight: 3, stack: true, sell: 35, description: 'Eine gewölbte Panzerplatte eines Rohrkuglers, grün angelaufen wie altes Kupfer.' },
+    { id: 'kupferdraht', name: 'Kupferdraht', kind: 'etc', icon: { shape: 'copperWire' }, weight: 1, stack: true, sell: 28, description: 'Eine Rolle alter Kupferdraht aus den Rohren. Rohrkugler sammeln ihn, niemand weiß wozu.' },
+    { id: 'koenigsknoten', name: 'Königsknoten', kind: 'etc', icon: { shape: 'ratKnot' }, weight: 2, stack: true, sell: 150, description: 'Ein Stück aus dem Knoten verknoteter Schwänze, der der Rattenkönig ist. Zuckt manchmal noch.' },
+    { id: 'schwingenhaut', name: 'Schwingenhaut', kind: 'etc', icon: { shape: 'nightWing' }, weight: 2, stack: true, sell: 160, description: 'Ein großes Stück Flughaut der Alten Nachtschwinge, dunkel wie die Nacht und zäh wie Leder.' },
+    { ...w('rattenzahndolch', 'Rattenzahndolch', 'zahndolch', 32, 40, 'Ein ausgeschlagener Nagezahn des Rattenkönigs als Klinge, mit orangem Schmelz an der Schneide. AGI +2.'), bonus: { agi: 2 }, sell: 1800, sockets: 2 },
+    { id: 'rohrschild', name: 'Rohrschild', kind: 'shield', icon: { shield: 'rohr' }, def: 5, bonus: { vit: 1 }, weight: 90, sell: 850, description: 'Runde Platte aus altem Kupfer mit Grünspan, rostigem Nietenrand und einem Rohrstutzen in der Mitte. VIT +1.' },
+    { id: 'lauscherohren', name: 'Lauscherohren', kind: 'top', icon: { top: 'lauscher' }, def: 1, bonus: { dex: 2 }, weight: 10, sell: 700, genus: 'pl', description: 'Lederreif mit zwei großen Fledermausohren. Man hört jedes Tropfen im Kanal. DEX +2.' },
+    { id: 'pestmaske', name: 'Pestmaske', kind: 'low', icon: { low: 'pestmaske' }, def: 1, bonus: { vit: 1 }, poisonResist: 0.5, weight: 15, sell: 600, genus: 'f', sockets: 0, description: 'Lederner Schnabel über Nase und Mund, gefüllt mit Kräutern gegen den Gestank. VIT +1, Gift und Bluten nur halb so schlimm.' },
     // Kerne (siehe cores.ts)
     ...Object.values(CORES).map(coreItem),
   ].map((d) => [d.id, d as ItemDef]),

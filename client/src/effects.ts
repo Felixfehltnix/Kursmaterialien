@@ -387,6 +387,11 @@ export class Effects {
     this.particles(x, y, ms, now, { n: 30, color: 0xf4fbfc, size: 0.14, rise: 2.2, spread: 2.4, base: 0.3, additive: false });
   }
 
+  /** Kreischen: drei Schallringe laufen nacheinander nach außen. */
+  scream(x: number, y: number, ms: number, now: number): void {
+    for (let i = 0; i < 3; i++) this.ring(x, y, ms - i * 250, now + i * 250, 0xd8c8f0, 4.5);
+  }
+
   glow(x: number, y: number, ms: number, now: number): void {
     this.ring(x, y, ms, now, 0x9fdcff, 4);
     this.particles(x, y, ms, now, { n: 24, color: 0xc8ecff, size: 0.1, rise: 1.2, spread: 3, base: 0.2, additive: true });
@@ -512,9 +517,10 @@ export class Effects {
       until: now + ms,
       ms,
       update: (_t, k) => {
-        const r = 0.3 + (radius - 0.3) * Math.sqrt(k);
+        // (verzögert gestartete Ringe: k ist anfangs negativ)
+        const r = 0.3 + (radius - 0.3) * Math.sqrt(Math.max(0, k));
         m.scale.set(r, 1, r);
-        mat.opacity = 0.7 * (1 - k);
+        mat.opacity = k < 0 ? 0 : 0.7 * (1 - k);
       },
     });
   }

@@ -12,10 +12,10 @@ export const CORE_FITS_LABEL: Record<CoreFits, string> = {
 };
 
 /** Gegnerfamilien, gegen die manche Kerne wirken */
-export type Family = 'glibber' | 'raupen' | 'kaefer' | 'pilze' | 'holz';
-export const FAMILY_LABEL: Record<Family, string> = { glibber: 'Glibber', raupen: 'Raupen und Falter', kaefer: 'Käfer', pilze: 'Pilzwesen', holz: 'Holzwesen' };
+export type Family = 'glibber' | 'raupen' | 'kaefer' | 'pilze' | 'holz' | 'ratten' | 'fledermaeuse';
+export const FAMILY_LABEL: Record<Family, string> = { glibber: 'Glibber', raupen: 'Raupen und Falter', kaefer: 'Käfer', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäuse' };
 /** Für „Schaden von …“ */
-export const FAMILY_DATIVE: Record<Family, string> = { glibber: 'Glibbern', raupen: 'Raupen und Faltern', kaefer: 'Käfern', pilze: 'Pilzwesen', holz: 'Holzwesen' };
+export const FAMILY_DATIVE: Record<Family, string> = { glibber: 'Glibbern', raupen: 'Raupen und Faltern', kaefer: 'Käfern', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäusen' };
 export const FAMILY_OF: Record<string, Family> = {
   glibber: 'glibber', moosglibber: 'glibber', bachglibber: 'glibber', urglibber: 'glibber',
   stachelraupe: 'raupen', distelraupe: 'raupen', rostraupe: 'raupen', seidenkokon: 'raupen', daemmerfalter: 'raupen',
@@ -24,6 +24,9 @@ export const FAMILY_OF: Record<string, Family> = {
   kugelkaefer: 'kaefer', panzerkugler: 'kaefer', steinkugler: 'kaefer', kugelkoenig: 'kaefer',
   sporling: 'pilze', hutling: 'pilze', giftling: 'pilze', leuchtling: 'pilze', morchling: 'pilze', myzelkoenig: 'pilze',
   zweigling: 'holz', eichling: 'holz', rindenwicht: 'holz', moosknorz: 'holz', altknorr: 'holz',
+  kanalratte: 'ratten', rattenlaeufer: 'ratten', pestratte: 'ratten', rattenkoenig: 'ratten',
+  flederling: 'fledermaeuse', kreischer: 'fledermaeuse', saugflatterer: 'fledermaeuse', nachtschwinge: 'fledermaeuse',
+  schlammwaelzer: 'kaefer', rohrkugler: 'kaefer',
 };
 
 /** Steinfarben der Kern-Symbole (das Zeichnen steckt im Client) */
@@ -33,7 +36,7 @@ export const CORE_GEMS = [
   'Kuller', 'Waelzer', 'Thorn', 'Ancient', 'Ball', 'Armor', 'Stone', 'BallKing',
   'Spore', 'Cap', 'Poison', 'Glow', 'Morel', 'Mycel',
   'Twig', 'Acorn', 'Bark', 'Knorz',
-  // Kanäle (kommen mit den Kanälen ins Spiel)
+  // Abwasserkanäle
   'Rat', 'Runner', 'Pest', 'King', 'Bat', 'Scream', 'Blood', 'Night', 'Mud', 'Pipe',
 ] as const;
 export type CoreGem = (typeof CORE_GEMS)[number];
@@ -68,6 +71,10 @@ export interface CoreDef {
   guardFamily?: { family: Family; pct: number };
   /** Gift und Bluten schaden um diesen Anteil weniger */
   poisonResist?: number;
+  /** Treffer vergiften den Gegner mit dieser Chance (Schaden je Sekunde) */
+  poisonHit?: { chance: number; ms: number; perSec: number };
+  /** Treffer verlangsamen den Gegner mit dieser Chance (Lauftempo × factor langsamer) */
+  slowHit?: { chance: number; ms: number; factor: number };
 }
 
 const C = (c: CoreDef): CoreDef => c;
@@ -107,6 +114,17 @@ export const CORES: Record<string, CoreDef> = Object.fromEntries(
     C({ id: 'eichelkern', name: 'Eichelkern', gem: 'Acorn', fits: 'accessory', suffix: 'der Eichel', adj: 'glücklich', from: 'Eichling', sell: 600, bonus: { luk: 2 }, crit: 2 }),
     C({ id: 'rindenkern', name: 'Rindenkern', gem: 'Bark', fits: 'shield', suffix: 'der Rinde', adj: 'berindet', from: 'Rindenwicht', sell: 700, def: 2, guardFamily: { family: 'holz', pct: 0.1 } }),
     C({ id: 'knorzkern', name: 'Knorzkern', gem: 'Knorz', fits: 'garment', suffix: 'des Knorzes', adj: 'knorrig', from: 'Moosknorz', sell: 700, bonus: { vit: 1 }, flee: 3 }),
+    // Abwasserkanäle: Ratten, Fledermäuse, Kanalkäfer
+    C({ id: 'rattenkern', name: 'Rattenkern', gem: 'Rat', fits: 'weapon', suffix: 'des Nagers', adj: 'nagend', from: 'Kanalratte', sell: 600, atk: 5, bonus: { agi: 1 } }),
+    C({ id: 'laeuferkern', name: 'Läuferkern', gem: 'Runner', fits: 'shield', suffix: 'des Läufers', adj: 'wendig', from: 'Rattenläufer', sell: 700, flee: 4, bonus: { agi: 1 } }),
+    C({ id: 'pestkern', name: 'Pestkern', gem: 'Pest', fits: 'weapon', suffix: 'der Pest', adj: 'verpestet', from: 'Pestratte', sell: 900, poisonHit: { chance: 0.08, ms: 5000, perSec: 14 } }),
+    C({ id: 'koenigsherz', name: 'Königsherz', gem: 'King', fits: 'weapon', suffix: 'des Rattenkönigs', adj: 'königlich', from: 'Der Rattenkönig', sell: 4000, bonus: { str: 2 }, atk: 12, vsFamily: { family: 'ratten', pct: 0.15 } }),
+    C({ id: 'flederkern', name: 'Flederkern', gem: 'Bat', fits: 'head', suffix: 'des Flatterers', adj: 'flatternd', from: 'Flederling', sell: 600, flee: 5 }),
+    C({ id: 'kreischkern', name: 'Kreischkern', gem: 'Scream', fits: 'head', suffix: 'des Lauschers', adj: 'hellhörig', from: 'Kreischer', sell: 800, bonus: { dex: 2 }, hit: 3 }),
+    C({ id: 'saugkern', name: 'Saugkern', gem: 'Blood', fits: 'weapon', suffix: 'des Blutsaugers', adj: 'durstig', from: 'Saugflatterer', sell: 1000, lifesteal: 0.04 }),
+    C({ id: 'nachtherz', name: 'Nachtherz', gem: 'Night', fits: 'head', suffix: 'der Nacht', adj: 'nächtlich', from: 'Die Alte Nachtschwinge', sell: 4000, bonus: { agi: 2 }, flee: 8, maxSp: 30 }),
+    C({ id: 'schlammkern', name: 'Schlammkern', gem: 'Mud', fits: 'weapon', suffix: 'des Schlamms', adj: 'zäh', from: 'Schlammwälzer', sell: 800, slowHit: { chance: 0.08, ms: 3000, factor: 1.8 } }),
+    C({ id: 'rohrkern', name: 'Rohrkern', gem: 'Pipe', fits: 'shield', suffix: 'des Rohrs', adj: 'beschlagen', from: 'Rohrkugler', sell: 800, def: 2, maxHp: 80 }),
     C({ id: 'herzholz', name: 'Herzholz', gem: null, fits: 'weapon', suffix: 'des Altknorrs', adj: 'glühend', from: 'Der Altknorr', sell: 3500, bonus: { str: 2 }, atk: 10, vsFamily: { family: 'holz', pct: 0.15 } }),
   ].map((c) => [c.id, c]),
 );
@@ -131,6 +149,8 @@ export function coreEffects(c: CoreDef): string[] {
   if (c.vsFamily) out.push(`+${pct(c.vsFamily.pct)} Schaden gegen ${FAMILY_LABEL[c.vsFamily.family]}`);
   if (c.guardFamily) out.push(`−${pct(c.guardFamily.pct)} Schaden von ${FAMILY_DATIVE[c.guardFamily.family]}`);
   if (c.poisonResist) out.push(`Gift und Bluten −${pct(c.poisonResist)}`);
+  if (c.poisonHit) out.push(`vergiftet mit ${pct(c.poisonHit.chance)} Chance (${c.poisonHit.ms / 1000}\u00a0s)`);
+  if (c.slowHit) out.push(`verlangsamt mit ${pct(c.slowHit.chance)} Chance (${c.slowHit.ms / 1000}\u00a0s)`);
   return out;
 }
 
@@ -149,10 +169,12 @@ export interface CoreTotals {
   vsFamily: Partial<Record<Family, number>>;
   guardFamily: Partial<Record<Family, number>>;
   poisonResist: number;
+  poisonHit: { chance: number; ms: number; perSec: number } | null;
+  slowHit: { chance: number; ms: number; factor: number } | null;
 }
 
 export function emptyCoreTotals(): CoreTotals {
-  return { bonus: {}, atk: 0, def: 0, maxHp: 0, maxSp: 0, hit: 0, flee: 0, crit: 0, aspd: 0, lifesteal: 0, vsFamily: {}, guardFamily: {}, poisonResist: 0 };
+  return { bonus: {}, atk: 0, def: 0, maxHp: 0, maxSp: 0, hit: 0, flee: 0, crit: 0, aspd: 0, lifesteal: 0, vsFamily: {}, guardFamily: {}, poisonResist: 0, poisonHit: null, slowHit: null };
 }
 
 export function addCore(t: CoreTotals, c: CoreDef): void {
@@ -170,4 +192,7 @@ export function addCore(t: CoreTotals, c: CoreDef): void {
   if (c.guardFamily) t.guardFamily[c.guardFamily.family] = Math.min(0.5, (t.guardFamily[c.guardFamily.family] ?? 0) + c.guardFamily.pct);
   // Widerstand: zwei Kerne zu je 50 % ergeben 75 %, nie ganz immun
   if (c.poisonResist) t.poisonResist = 1 - (1 - t.poisonResist) * (1 - c.poisonResist);
+  // mehrere gleiche Kerne: die Chance zählt zusammen, Dauer und Stärke bleiben
+  if (c.poisonHit) t.poisonHit = { ...c.poisonHit, chance: (t.poisonHit?.chance ?? 0) + c.poisonHit.chance };
+  if (c.slowHit) t.slowHit = { ...c.slowHit, chance: (t.slowHit?.chance ?? 0) + c.slowHit.chance };
 }

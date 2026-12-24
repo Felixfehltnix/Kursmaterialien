@@ -160,9 +160,13 @@ function culvert(P: Parts, s: Structure, base: number): void {
     P.box('stoneDark', cx + Math.cos(a) * (hw + 0.12), base + 0.72 + Math.sin(a) * 0.62, front + 0.04, 0.22, 0.2, 0.1, 0, 0, a - Math.PI / 2);
   }
   for (const sx of [-1, 1]) P.box('stoneDark', cx + sx * (hw + 0.12), base + 0.3, front + 0.04, 0.2, 0.8, 0.1);
-  // Eisengitter: senkrechte Stäbe und zwei Querstreben
-  for (let i = 0; i < 6; i++) P.box('iron', cx - hw + 0.12 + (i * (2 * hw - 0.24)) / 5, base + 0.5, front + 0.06, 0.06, 1.5 - Math.abs(i - 2.5) * 0.08, 0.06);
-  for (const y of [0.35, 0.95]) P.box('iron', cx, base + y, front + 0.07, 2 * hw - 0.1, 0.06, 0.06);
+  // Eisengitter: steht offen, links an der Angel nach vorn aufgeschwenkt (man kann hinein)
+  const gw = 2 * hw - 0.1, hx = cx - hw - 0.04;
+  for (let i = 0; i < 6; i++) P.box('iron', hx, base + 0.5, front + 0.12 + (i * (gw - 0.12)) / 5, 0.06, 1.5 - Math.abs(i - 2.5) * 0.08, 0.06);
+  for (const y of [0.35, 0.95]) P.box('iron', hx, base + y, front + 0.06 + gw / 2, 0.06, 0.06, gw);
+  // Angeln und ein Kettenrest am Riegel
+  for (const y of [0.25, 1.05]) P.box('stoneDark', hx - 0.02, base + y, front + 0.04, 0.12, 0.1, 0.12);
+  P.box('iron', cx + hw - 0.02, base + 0.6, front + 0.05, 0.08, 0.14, 0.08);
   // Moos auf der Mauer und ein paar Steine im Hügel
   for (let i = 0; i < 6; i++) P.box(i % 2 ? 'mossy' : 'mossyLight', s.x + 0.3 + i * ((s.w - 0.6) / 5), base + 1.84, front - 0.25 + (i % 3) * 0.05, 0.4 + (i % 2) * 0.2, 0.08, 0.35);
   for (const [dx, dz] of [[-0.9, -0.9], [0.8, -1.3], [0.1, -1.8]]) P.add('stoneDark', new THREE.DodecahedronGeometry(0.22, 0), cx + dx, base + 0.55, front + dz);

@@ -30,3 +30,6 @@ export const GILDENHALLE_ARRIVAL: Arrival = { x: 9, y: 12, dir: 4 };
 export const TRIAL_RETURN: Arrival = { x: 40, y: 50, dir: 4 };
 /** Brandungslauf: am Start auf dem ersten Steg */
 export const BRANDUNGSLAUF_START: Arrival = { x: 3, y: 20, dir: 6 };
+
+/** Kanäle, Ebene 1: unten an der Leiter (aus dem Kanaleingang im Moderbruch) */
+export const KANAL1_ARRIVAL: Arrival = { x: 5, y: 4, dir: 0 };

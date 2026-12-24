@@ -23,7 +23,7 @@ describe('Moderbruch', () => {
     for (let i = 0; i < m.width; i++) {
       for (const [cx, cy] of [[i, 0], [0, i], [i, m.height - 1]]) if (isWalkable(m, cx, cy)) expect(findPath(m, x, y, cx, cy), `${cx},${cy}`).toBeNull();
     }
-    expect(m.exits.map((e) => e.to)).toEqual(['perseia']);
+    expect(m.exits.map((e) => e.to)).toEqual(['kanal1', 'perseia']);
   });
 
   it('Gegner sind über die ganze Karte verteilt, halten sich aber am liebsten in ihrem Gelände auf', () => {

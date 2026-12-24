@@ -96,8 +96,10 @@ export interface MonsterDef {
   missile?: { kind: 'eichel'; keepAway: number };
   /** Moosknorz: heilt sich selbst, wenn ihn eine Weile niemand trifft (Anteil der HP je Sekunde) */
   regen?: { afterMs: number; sharePerSec: number };
-  /** Laubsturm statt Flügelstaub: dieselbe Wirkung, anderes Bild */
-  dustKind?: 'leaves';
+  /** Laubsturm oder Kreischen statt Flügelstaub: dieselbe Wirkung, anderes Bild */
+  dustKind?: 'leaves' | 'scream';
+  /** Blutsauger: heilt sich um diesen Anteil des Schadens, den er macht */
+  drain?: number;
 }
 
 /** Art eines Gestaltwechsels; der Client zeigt die passende Bildfolge. */
@@ -439,6 +441,116 @@ Object.assign(MONSTER_DEFS, {
     boss: { summon: 'zweigling', summonCount: [2, 4] },
     roots: { everyMs: 8000, range: 7, ms: 2000, line: true },
     dust: { everyMs: 11_000, radius: 4, hitPenalty: 30, ms: 5000 }, dustKind: 'leaves',
+  },
+} satisfies Record<string, MonsterDef>);
+
+// ---------------------------------------------------------------- Abwasserkanäle: Ratten und Fledermäuse
+
+// Greift man eine Ratte an, kommt das Rudel im Umkreis von 5 Feldern; Fledermäuse helfen sich auf 6
+const RATTEN_HELP = { group: 'ratten', range: 5 };
+const FLEDER_HELP = { group: 'fledermaeuse', range: 6 };
+
+Object.assign(MONSTER_DEFS, {
+  kanalratte: {
+    assistGroup: RATTEN_HELP,
+    id: 'kanalratte', name: 'Kanalratte', level: 11, hp: 380, atk: [28, 36], def: 6, flee: 20, hit: 34,
+    attackDelay: 1600, range: 1, msPerCell: 420, behaviour: 'passive', leash: 10,
+    exp: { base: 150, job: 105 },
+    drops: [{ itemId: 'rattenschwanz', chance: p(55) }, { itemId: 'kaeserinde', chance: p(12) }, { itemId: 'dolch', chance: p(0.5), sockets: 2 }, { itemId: 'rattenkern', chance: 1 }],
+    habitat: 'meadow', count: 0, respawnMs: 40_000,
+  },
+  rattenlaeufer: {
+    assistGroup: RATTEN_HELP,
+    id: 'rattenlaeufer', name: 'Rattenläufer', level: 13, hp: 430, atk: [30, 38], def: 5, flee: 35, hit: 40,
+    attackDelay: 1500, range: 1, msPerCell: 330, behaviour: 'passive', leash: 12,
+    exp: { base: 180, job: 125 },
+    drops: [{ itemId: 'rattenschwanz', chance: p(35) }, { itemId: 'kaeserinde', chance: p(15) }, { itemId: 'kurzschwert', chance: p(0.4), sockets: 2 }, { itemId: 'laeuferkern', chance: 1 }],
+    habitat: 'meadow', count: 0, respawnMs: 45_000,
+    // Langfinger: hebt liegende Beute auf; wer ihn erwischt, bekommt alles zurück
+    looter: { digestMs: 20 * 60_000, capacity: 40 },
+  },
+  pestratte: {
+    assistGroup: RATTEN_HELP,
+    id: 'pestratte', name: 'Pestratte', level: 17, hp: 820, atk: [46, 58], def: 10, flee: 22, hit: 50,
+    attackDelay: 1700, range: 1, msPerCell: 460, behaviour: 'aggressive', leash: 10, aggroRange: 4,
+    exp: { base: 320, job: 220 },
+    drops: [{ itemId: 'pestfell', chance: p(45) }, { itemId: 'kaeserinde', chance: p(10) }, { itemId: 'pestmaske', chance: p(0.3) }, { itemId: 'streitkolben', chance: p(0.3), sockets: 2 }, { itemId: 'pestkern', chance: 1 }],
+    habitat: 'meadow', count: 0, respawnMs: 55_000,
+    poison: { ms: 5000, perSec: 10 },
+  },
+  rattenkoenig: {
+    assistGroup: RATTEN_HELP,
+    id: 'rattenkoenig', name: 'Der Rattenkönig', level: 26, hp: 16_000, atk: [90, 118], def: 20, flee: 10, hit: 90,
+    attackDelay: 2200, range: 2, msPerCell: 600, behaviour: 'aggressive', leash: 9,
+    exp: { base: 4400, job: 3100 },
+    drops: [
+      { itemId: 'koenigsknoten', chance: p(100), min: 3, max: 5 }, { itemId: 'rattenschwanz', chance: p(100), min: 5, max: 8 },
+      { itemId: 'rattenzahndolch', chance: p(3) }, { itemId: 'streitkolben', chance: p(5), sockets: 3 }, { itemId: 'kurzschwert', chance: p(5), sockets: 3 },
+      { itemId: 'koenigsherz', chance: p(0.5) },
+    ],
+    habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'kanalratte', summonCount: [3, 5], slam: { everyMs: 9000, radius: 2, factor: 1.5 } },
+    poison: { ms: 5000, perSec: 14 },
+  },
+  flederling: {
+    assistGroup: FLEDER_HELP,
+    id: 'flederling', name: 'Flederling', level: 10, hp: 240, atk: [24, 32], def: 3, flee: 40, hit: 36,
+    attackDelay: 1400, range: 1, msPerCell: 360, behaviour: 'passive', leash: 12,
+    exp: { base: 120, job: 85 },
+    drops: [{ itemId: 'fledermausfluegel', chance: p(55) }, { itemId: 'fledermauszahn', chance: p(20) }, { itemId: 'dolch', chance: p(0.4), sockets: 2 }, { itemId: 'flederkern', chance: 1 }],
+    habitat: 'meadow', count: 0, respawnMs: 40_000,
+  },
+  kreischer: {
+    assistGroup: FLEDER_HELP,
+    id: 'kreischer', name: 'Kreischer', level: 15, hp: 520, atk: [38, 48], def: 6, flee: 45, hit: 46,
+    attackDelay: 1500, range: 1, msPerCell: 380, behaviour: 'aggressive', leash: 12,
+    exp: { base: 240, job: 170 },
+    drops: [{ itemId: 'fledermausfluegel', chance: p(50) }, { itemId: 'fledermauszahn', chance: p(15) }, { itemId: 'lauscherohren', chance: p(0.4) }, { itemId: 'kreischkern', chance: 1 }],
+    habitat: 'meadow', count: 0, respawnMs: 50_000,
+    dust: { everyMs: 7000, radius: 4, hitPenalty: 25, ms: 4000 }, dustKind: 'scream',
+  },
+  saugflatterer: {
+    assistGroup: FLEDER_HELP,
+    id: 'saugflatterer', name: 'Saugflatterer', level: 19, hp: 760, atk: [50, 64], def: 8, flee: 50, hit: 56,
+    attackDelay: 1500, range: 1, msPerCell: 380, behaviour: 'aggressive', leash: 12,
+    exp: { base: 380, job: 265 },
+    drops: [{ itemId: 'blutzahn', chance: p(45) }, { itemId: 'oranger_trank', chance: p(8) }, { itemId: 'kurzschwert', chance: p(0.3), sockets: 2 }, { itemId: 'saugkern', chance: 1 }],
+    habitat: 'meadow', count: 0, respawnMs: 55_000,
+    drain: 0.5,
+  },
+  nachtschwinge: {
+    assistGroup: FLEDER_HELP,
+    id: 'nachtschwinge', name: 'Die Alte Nachtschwinge', level: 28, hp: 18_000, atk: [95, 125], def: 16, flee: 70, hit: 96,
+    attackDelay: 1800, range: 2, msPerCell: 420, behaviour: 'aggressive', leash: 10,
+    exp: { base: 5200, job: 3600 },
+    drops: [
+      { itemId: 'schwingenhaut', chance: p(100), min: 3, max: 5 }, { itemId: 'fledermausfluegel', chance: p(100), min: 4, max: 8 },
+      { itemId: 'lauscherohren', chance: p(3) }, { itemId: 'beil', chance: p(5), sockets: 3 }, { itemId: 'dolch', chance: p(5), sockets: 3 },
+      { itemId: 'nachtherz', chance: p(0.5) },
+    ],
+    habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'flederling', summonCount: [3, 5], slam: { everyMs: 8000, radius: 3, factor: 1.4 } },
+    dust: { everyMs: 10_000, radius: 5, hitPenalty: 35, ms: 5000 }, dustKind: 'scream',
+    drain: 0.2,
+  },
+  // Kanalkäfer: gehören zu den Käfern und rufen sie zu Hilfe
+  schlammwaelzer: {
+    assistGroup: KAEFER_HELP,
+    id: 'schlammwaelzer', name: 'Schlammwälzer', level: 13, hp: 520, atk: [34, 44], def: 14, flee: 4, hit: 40,
+    attackDelay: 2000, range: 1, msPerCell: 580, behaviour: 'passive', leash: 10,
+    exp: { base: 190, job: 130 },
+    drops: [{ itemId: 'schlammklumpen', chance: p(55) }, { itemId: 'chitinsplitter', chance: p(25) }, { itemId: 'beil', chance: p(0.3), sockets: 2 }, { itemId: 'schlammkern', chance: 1 }],
+    habitat: 'meadow', count: 0, respawnMs: 45_000,
+    ballShot: { everyMs: 6000, range: 6, factor: 1.2, slowMs: 3000 },
+  },
+  rohrkugler: {
+    assistGroup: KAEFER_HELP,
+    id: 'rohrkugler', name: 'Rohrkugler', level: 15, hp: 600, atk: [38, 50], def: 24, flee: 2, hit: 44,
+    attackDelay: 2200, range: 1, msPerCell: 700, behaviour: 'passive', leash: 10,
+    exp: { base: 230, job: 160 },
+    drops: [{ itemId: 'gruenspanplatte', chance: p(50) }, { itemId: 'kupferdraht', chance: p(20) }, { itemId: 'rohrschild', chance: p(0.4) }, { itemId: 'holzschild', chance: p(1), sockets: 1 }, { itemId: 'rohrkern', chance: 1 }],
+    habitat: 'meadow', count: 0, respawnMs: 50_000,
+    curl: { atShare: 0.4, ms: 3000, damageTaken: 0.5, rollCells: 4 },
   },
 } satisfies Record<string, MonsterDef>);
 

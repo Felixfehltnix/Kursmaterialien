@@ -213,6 +213,32 @@ const RECIPES = {
     for (let i = 0; i < 6; i++) hiss(c, { type: 'lowpass', f0: 900, at: i * 0.055, vol: 0.24, attack: 0.008, decay: 0.03 });
   },
 
+  // ---- Ratten und Fledermäuse
+  ratSqueak: (c: Ctx) => {
+    // kurzes, hohes Quieken mit kleinem Triller
+    tone(c, { type: 'triangle', f0: 2300, f1: 3100, vol: 0.14, attack: 0.01, decay: 0.07 });
+    tone(c, { type: 'triangle', f0: 2900, f1: 2200, at: 0.07, vol: 0.1, decay: 0.06 });
+  },
+  ratBite: (c: Ctx) => {
+    hiss(c, { f0: 2600, q: 4, vol: 0.35, decay: 0.03 });
+    hiss(c, { f0: 2200, q: 4, at: 0.06, vol: 0.3, decay: 0.03 });
+  },
+  ratDie: (c: Ctx) => {
+    tone(c, { type: 'triangle', f0: 2600, f1: 1200, vol: 0.13, attack: 0.01, decay: 0.28 });
+    hiss(c, { type: 'lowpass', f0: 700, at: 0.2, vol: 0.12, decay: 0.12 });
+  },
+  batScreech: (c: Ctx) => {
+    // schrilles Fiepen, zweimal
+    for (const at of [0, 0.09]) tone(c, { type: 'sawtooth', f0: 3800, f1: 2600, at, vol: 0.05, attack: 0.005, decay: 0.07 });
+  },
+  batFlutter: (c: Ctx) => {
+    for (let i = 0; i < 5; i++) hiss(c, { type: 'lowpass', f0: 600, at: i * 0.07, vol: 0.2, attack: 0.01, decay: 0.035 });
+  },
+  batDie: (c: Ctx) => {
+    tone(c, { type: 'sawtooth', f0: 3400, f1: 1400, vol: 0.05, decay: 0.3 });
+    for (let i = 0; i < 3; i++) hiss(c, { type: 'lowpass', f0: 500, at: 0.1 + i * 0.09, vol: 0.18, decay: 0.04 });
+  },
+
   // ---- Käfer
   kaeferWalk: (c: Ctx) => {
     for (let i = 0; i < 3; i++) hiss(c, { f0: 3200 + c.r() * 1200, q: 8, at: i * 0.05 + c.r() * 0.01, vol: 0.495, attack: 0.002, decay: 0.015 });
