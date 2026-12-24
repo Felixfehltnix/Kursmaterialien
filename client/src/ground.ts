@@ -328,7 +328,7 @@ export class GroundLayer {
       this.v.project(camera);
       if (this.v.z > 1) continue;
       const sx = ((this.v.x + 1) / 2) * width, sy = ((1 - this.v.y) / 2) * height;
-      const r = Math.max(10, ((e.size * 0.5) / dist) * pxPerUnit);
+      const r = Math.max(18, ((e.size * 0.75) / dist) * pxPerUnit);
       if (Math.hypot(sx - px, sy - py) <= r && dist < bestDepth) {
         bestDepth = dist;
         best = e.item.id;

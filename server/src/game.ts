@@ -2341,6 +2341,7 @@ export class Game {
       // vom Baum: der nächste fällt frühestens nach der üblichen Zeit
       if (g.spot !== null) this.spots[g.spot].nextAt = Math.max(this.spots[g.spot].nextAt, this.now() + APPLE_DROP_MS);
       p.conn.send({ t: 'info', text: `Aufgehoben: ${itemDisplayName(g)}${g.count > 1 ? ` × ${g.count}` : ''}` });
+      this.broadcast({ t: 'stoop', id: e.id });
       this.sendSelf(e);
       return;
     }

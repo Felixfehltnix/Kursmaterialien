@@ -331,6 +331,9 @@ function handle(msg: ServerMessage): void {
       entities.get(msg.id)?.setDead(false, now);
       entities.get(msg.id)?.updateHp(msg.hp, msg.maxHp);
       return;
+    case 'stoop':
+      entities.get(msg.id)?.stoop(now);
+      return;
     case 'sit':
       if (msg.id === myId) meSitting = msg.sitting;
       entities.get(msg.id)?.setSitting(msg.sitting, now);
@@ -417,6 +420,8 @@ function addEntity(e: EntityState): void {
 
 // ------------------------------------------------------------ Eingabe
 
+/** Mindest-Fangbereich um Figuren und Gegner in Bildpunkten (kleine Ziele bleiben gut klickbar) */
+const PICK_SLACK_PX = 16;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
@@ -434,7 +439,32 @@ function pick(clientX: number, clientY: number): { entity: EntityView | null; ce
       break;
     }
   }
+  // Danebengeklickt? Gegner, Händler und Mitspieler haben einen Fangbereich um ihre Mitte:
+  // ein Streifen von den Füßen bis zum Kopf, ein Stück breiter als die Figur selbst
   const item = ground ? ground.pickAt(clientX - r.left, clientY - r.top, camera, r.width, r.height) : null;
+  if (!entity && item === null) {
+    let bestD = Infinity;
+    const px = clientX - r.left, py = clientY - r.top;
+    const toScreen = (v: THREE.Vector3): [number, number, number] => {
+      v.project(camera);
+      return [((v.x + 1) / 2) * r.width, ((1 - v.y) / 2) * r.height, v.z];
+    };
+    for (const ev of entities.values()) {
+      if (ev.id === myId || ev.state.dead || ev.state.kind === 'player') continue;
+      const [fx, fy, fz] = toScreen(ev.footPosition());
+      const [hx, hy] = toScreen(ev.headPosition(camUp));
+      if (fz > 1) continue;
+      // Abstand zur Strecke Füße–Kopf
+      const dx = hx - fx, dy = hy - fy, len2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((px - fx) * dx + (py - fy) * dy) / len2));
+      const d = Math.hypot(px - (fx + dx * t), py - (fy + dy * t));
+      const reach = Math.max(PICK_SLACK_PX, Math.sqrt(len2) * 0.28);
+      if (d <= reach && d < bestD) {
+        bestD = d;
+        entity = ev;
+      }
+    }
+  }
   let cell: [number, number] | null = null;
   if (world) {
     const hit = raycaster.intersectObject(world.terrain, false)[0];
@@ -553,7 +583,10 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   const { entity, item, cell } = pick(e.clientX, e.clientY);
-  document.body.classList.toggle('over-target', entity !== null || item !== null || exitMarkers.pick(raycaster.ray, cell) !== null);
+  // Zeiger passend zum Ziel: Schwert über Gegnern, Sprechblase über Händlern, Tür über Eingängen, Hand über Beute
+  const kind = entity?.state.kind;
+  const over = kind === 'monster' || kind === 'dummy' ? 'attack' : kind === 'npc' ? 'talk' : item !== null ? 'loot' : !entity && exitMarkers.pick(raycaster.ray, cell) ? 'door' : entity ? 'target' : null;
+  setHoverCursor(over);
   hovered = entity?.id ?? null;
   hoveredItem = entity ? null : item;
 });
@@ -612,6 +645,14 @@ window.addEventListener('keydown', (e) => {
 });
 
 let hovered: number | null = null;
+const HOVER_CLASSES = ['over-target', 'over-attack', 'over-talk', 'over-door', 'over-loot'];
+let hoverCursor: string | null = null;
+function setHoverCursor(over: string | null): void {
+  if (over === hoverCursor) return;
+  hoverCursor = over;
+  document.body.classList.remove(...HOVER_CLASSES);
+  if (over) document.body.classList.add(`over-${over}`);
+}
 let hoveredItem: number | null = null;
 const itemLabel = document.createElement('div');
 itemLabel.className = 'name-label item-label';

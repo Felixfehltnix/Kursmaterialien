@@ -8,7 +8,7 @@ import { CORE_GEMS, type CoreGem } from '../../../shared/src/cores.js';
 import { type Look, TWO_HANDED, type WeaponKind, defaultLook } from '../../../shared/src/look.js';
 import { type Figure, type Fx, type MatSpec, type Material, type Prim, type Vec3, add, clamp, cross, lerp, norm, ramp, rotY, rotZ, sub } from './render.js';
 
-export type Anim = 'idle' | 'walk' | 'attack' | 'sit' | 'hurt';
+export type Anim = 'idle' | 'walk' | 'attack' | 'sit' | 'hurt' | 'stoop';
 /** headfull: Kopf samt hinterem Haar in einem Durchgang (eine zusammenhängende Haarfläche). */
 export type Part = 'body' | 'head' | 'hairback' | 'headfull';
 
@@ -148,9 +148,9 @@ const BODY: Record<string, BodyShape> = {
 
 // ---------------------------------------------------------------- Animationen
 
-export const FRAMES: Record<Anim, number> = { idle: 4, walk: 8, attack: 4, sit: 1, hurt: 1 };
+export const FRAMES: Record<Anim, number> = { idle: 4, walk: 8, attack: 4, sit: 1, hurt: 1, stoop: 3 };
 // Laufen: 8 Bilder je Doppelschritt; bei 210 ms pro Feld ergibt 72 ms je Bild Schritte, die zum Tempo passen
-const FRAME_MS: Record<Exclude<Anim, 'attack'>, number[]> = { idle: [420, 420, 420, 420], walk: Array(8).fill(72), sit: [1000], hurt: [260] };
+const FRAME_MS: Record<Exclude<Anim, 'attack'>, number[]> = { idle: [420, 420, 420, 420], walk: Array(8).fill(72), sit: [1000], hurt: [260], stoop: [90, 150, 80] };
 
 type Stance = (sx: number) => number[];
 const STANCE: Record<string, Stance> = {
@@ -282,6 +282,12 @@ function pose(anim: Anim, f: number, look: Look): Pose {
     // Arme nach unten und hinten, ein Stück vom Körper weg (wie vom Stoß zurückgeworfen)
     P.arm = (sx) => (sx === 1 && shield ? [-0.25, 0.42, -0.05, 0.5] : [-0.4, 0.5, -0.2, 0.62]);
     P.wrel = [0.9, 0.9];
+  } else if (anim === 'stoop') {
+    // Bücken zum Aufheben: in die Knie, Oberkörper sackt nach vorn, die Waffenhand greift zum Boden
+    const k = [0.6, 1, 0.55][f] ?? 0;
+    P.breath = -1.6 * k;
+    P.leg = (sx) => (sx === -1 ? [1.35 * k, 0.12, -0.75 * k, 0.08] : [0.75 * k, 0.12, -1.15 * k, 0.08]);
+    P.arm = (sx) => (sx === -1 ? [0.08 + 0.32 * k, 0.1, 0.3 + 0.2 * k, 0.04] : off(sx, [0.1 + 0.2 * k, 0.22, 0.45 + 0.15 * k, 0.1]));
   } else if (anim === 'sit') {
     P.sit = true;
     P.lift = -29;

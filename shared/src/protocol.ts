@@ -130,6 +130,8 @@ export type ServerMessage =
   | { t: 'dead'; id: number }
   | { t: 'revive'; id: number; hp: number; maxHp: number }
   | { t: 'sit'; id: number; sitting: boolean }
+  /** Figur bückt sich kurz (hebt etwas vom Boden auf) */
+  | { t: 'stoop'; id: number }
   | { t: 'look'; id: number; look: Look }
   | { t: 'heal'; id: number; amount: number; hp: number; maxHp: number; skill?: string }
   | { t: 'levelup'; id: number; kind: 'base' | 'job'; level: number }

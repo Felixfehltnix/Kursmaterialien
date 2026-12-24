@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Zeiger mit offener Tür (Hotspot 2,2) -->
+  <path d="M2 2 L2 18 L6.5 14 L9.5 21 L12.5 19.7 L9.6 13 L15.5 13 Z" fill="#fff8e8" stroke="#2a1d10" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M16 30 V14 a6 6 0 0 1 12 0 V30 Z" fill="#3a2a1a" stroke="#2a1d10" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M16 30 V14.5 L22 16.5 V31 Z" fill="#a8743e" stroke="#2a1d10" stroke-width="1.3" stroke-linejoin="round"/>
+  <circle cx="20.6" cy="23.5" r="1" fill="#f3d27a"/>
+  <path d="M24 22 h5 M27 19.5 l2.5 2.5 l-2.5 2.5" fill="none" stroke="#f3d27a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

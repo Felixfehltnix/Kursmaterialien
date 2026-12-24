@@ -13,9 +13,11 @@ import type { World } from './world.js';
 
 /** So lange zeigt eine Figur nach einem Treffer die Zuck-Pose (ms) */
 const HURT_MS = 260;
+/** Bücken beim Aufheben: kurz und schnell (siehe FRAME_MS.stoop) */
+const STOOP_MS = 320;
 const SPRITE_HEIGHT = 1.75; // Welteinheiten (Puppen)
 /** Spielraum beim Anklicken in Bildpixeln rund um die sichtbare Figur */
-const HIT_TOLERANCE_PX = 3;
+const HIT_TOLERANCE_PX = 6;
 /** Spielfiguren: die Person ist etwa 82 von 100 Pixeln hoch und soll gut 1,75 Einheiten messen. */
 const FIGURE_SCALE = 1.75 / 82;
 /** Gegnerleichen verblassen zum Schluss (der Server entfernt sie nach 2,5 s). */
@@ -113,6 +115,8 @@ export class EntityView {
   private walk: WalkState | null = null;
   private pose: Pose = 'idle';
   private poseStart = 0;
+  /** Bückt sich gerade (Aufheben): seit wann */
+  private stoopAt = -1e9;
   private dir = 0;
   readonly label: HTMLDivElement;
   readonly hpBar: HTMLDivElement;
@@ -285,6 +289,11 @@ export class EntityView {
 
   hurt(now: number): void {
     if (this.pose !== 'dead') this.setPose('hurt', now);
+  }
+
+  /** Kurz bücken, z. B. beim Aufheben von Beute (nur Figuren). */
+  stoop(now: number): void {
+    this.stoopAt = now;
   }
 
   setSitting(sitting: boolean, now: number): void {
@@ -590,6 +599,10 @@ export class EntityView {
       if (this.pose === 'hurt' && elapsed < HURT_MS) anim = 'hurt';
       else if (moving) anim = 'walk';
       else if (this.pose === 'sit') anim = 'sit';
+      else if (now - this.stoopAt < STOOP_MS) {
+        anim = 'stoop';
+        t = now - this.stoopAt;
+      }
       if (this.pose === 'hurt' && elapsed >= HURT_MS) this.pose = 'idle';
     }
     // Die Laufanimation läuft im Verhältnis zum Lauftempo: schneller laufen (Buff) heißt schneller
