@@ -179,6 +179,7 @@ export function textures(): Record<string, THREE.CanvasTexture> {
 export const SURFACE: Record<string, [string, number]> = {
   stone: ['masonry', 1.4], stoneLight: ['masonry', 1.4], stoneDark: ['masonry', 1.4],
   plaster0: ['plaster', 2], plaster1: ['plaster', 2], plaster2: ['plaster', 2], plasterSage: ['plaster', 2],
+  churchStone: ['masonry', 1.6], roofBerry: ['tiles', 1.2],
   roofRed: ['tiles', 1.2], roofSlate: ['tiles', 1.2], roofBrown: ['tiles', 1.2], slate: ['tiles', 1.2], slateDark: ['tiles', 1.2], slateDeep: ['tiles', 1.2],
   wood: ['wood', 1.2], woodDark: ['wood', 1.2], plank: ['wood', 1.2], timber: ['wood', 1.6], door: ['wood', 0.9], log: ['bark', 1], gondola: ['wood', 1.2],
   hullTar: ['wood', 1.4], hullBlue: ['wood', 1.4], hullCream: ['wood', 1.4],

@@ -27,6 +27,7 @@
     "build:vorschau:sound": "PAGE=vorschau-sound vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-sound.html vorschau-sound-einzeln.html",
     "build:vorschau:pilze": "PAGE=vorschau-pilze vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-pilze.html vorschau-pilze-einzeln.html",
     "build:vorschau:schwert": "PAGE=vorschau-schwert vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-schwert.html vorschau-schwert-einzeln.html",
+    "build:vorschau:kirche": "PAGE=vorschau-kirche vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-kirche.html vorschau-kirche-einzeln.html",
     "build:vorschau:heiler": "PAGE=vorschau-heiler vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-heiler.html vorschau-heiler-einzeln.html",
     "build:vorschau:gegner": "PAGE=vorschau-gegner vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-gegner.html vorschau-gegner-einzeln.html",
     "start": "node --disable-warning=ExperimentalWarning dist/server/src/main.js",

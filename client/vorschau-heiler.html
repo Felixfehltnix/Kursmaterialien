@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Heiler: Gewand und Orden</title>
-    <meta name="claude:search" content="Vorschau der Klasse Heiler für ein Browser-Rollenspiel: Gewand in drei Farben aus allen Richtungen, dazu Geschichte des Laternenordens, die Kirche in der Hauptstadt und die Prüfung." />
+    <meta name="claude:search" content="Vorschau der Klasse Heiler für ein Browser-Rollenspiel: Gewand aus allen Richtungen, dazu Geschichte des Laternenordens, die Kirche in der Hauptstadt und die Prüfung." />
     <style>
       :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
       @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
@@ -61,15 +61,12 @@
     <div class="band"><div class="wrap">
       <h1>Heiler: Gewand und Orden</h1>
       <p class="muted">Der Look der neuen Klasse, gerendert mit dem echten Spielcode. Waffe und Schild kommen wie immer von der Ausrüstung.</p>
-      <h2>Drei Farben zur Auswahl</h2>
-      <div class="row" id="rowColor" style="--n:6"></div>
       <ul>
         <li>Lange Robe bis über die Knöchel, sie schwingt beim Laufen mit. Beim Mann ist sie etwas kürzer und gerade geschnitten, bei der Frau weiter ausgestellt.</li>
         <li>Schulterkragen und Mittelbahn in der Farbe des Ordens, alle Säume in Gold, auf dem Rücken das Zeichen des Ordens.</li>
         <li>Weite Ärmel und eine kleine brennende Laterne am Gürtel: Daran erkennt man Heiler schon von Weitem.</li>
       </ul>
       <div class="controls">
-        <div class="group" id="colors"><span>Farbe</span><button type="button" data-v="heiler" aria-pressed="true">A Petrol</button><button type="button" data-v="heilerB" aria-pressed="false">B Beere</button><button type="button" data-v="heilerC" aria-pressed="false">C Moosgrün</button></div>
         <div class="group" id="sexes"><span>Geschlecht</span><button type="button" data-v="m" aria-pressed="false">Männlich</button><button type="button" data-v="f" aria-pressed="true">Weiblich</button></div>
         <div class="group" id="builds"><span>Körperbau</span><button type="button" data-v="slim" aria-pressed="true">Schlank</button><button type="button" data-v="strong" aria-pressed="false">Kräftig</button></div>
         <div class="group" id="weapons"><span>Waffe</span><button type="button" data-v="mace" aria-pressed="true">Streitkolben und Schild</button><button type="button" data-v="staff" aria-pressed="false">Stab</button><button type="button" data-v="none" aria-pressed="false">Ohne</button></div>
@@ -96,7 +93,7 @@
       <h2>Die Laternenkirche in Perseia</h2>
       <ul>
         <li><b>Platz:</b> auf dem Tempel-Bauplatz im Nordosten, gleich neben dem Ratshof.</li>
-        <li><b>Außen:</b> heller Stein, petrolfarbenes Dach und statt einer Glocke eine große Laterne im Turm, die man nachts in der ganzen Stadt sieht.</li>
+        <li><b>Außen:</b> heller Stein, beerenfarbenes Dach und statt einer Glocke eine große Laterne im Turm, die man nachts in der ganzen Stadt sieht.</li>
         <li><b>Innen:</b> Bankreihen, bunte Fenster mit Almas Geschichte, vorn die ewige Laterne. In einem Seitenraum stehen die Betten für Kranke.</li>
         <li><b>Mutter Isolde</b>, Hüterin der Flamme: leitet den Orden und macht dich zum Heiler.</li>
         <li><b>Bruder Anselm</b>, Prüfer: streng, aber mit weichem Herz, und immer auf der Suche nach seiner Brille.</li>

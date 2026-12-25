@@ -14,15 +14,22 @@ export const ROOM_DOOR = { x: 5, y: ROOM_H - 1 };
 export const ROOM_ARRIVAL = { x: 5, y: ROOM_H - 2, dir: 4 };
 
 interface Furniture { kind: Structure['kind']; x: number; y: number; w?: number; h?: number; variant?: number; face?: number; block?: boolean }
-interface InteriorDef {
+export interface InteriorDef {
   /** Name der Karte (wie das Gebäude) */
   name: string;
   /** Laden der Händlerfigur hinter der Theke (oder eine andere Figur) */
   shop: string;
   /** Wo die Figur steht (sonst hinter der Theke) */
   npcAt?: { x: number; y: number };
-  /** Größe (sonst ROOM_W × ROOM_H); die Tür liegt mitten in der Südwand */
+  /** Weitere Figuren im Raum */
+  others?: { x: number; y: number; dir: number; shop: string }[];
+  /** Größe (sonst ROOM_W × ROOM_H); die Tür liegt mitten in der Südwand, außer `doorX` nennt die Spalte */
   size?: { w: number; h: number };
+  doorX?: number;
+  /** Eigene Wände statt des einfachen Raums; `variant` geht an den Baustein */
+  shell?: { kind: Structure['kind']; variant?: number };
+  /** Abweichender Boden in Teilen des Raums [x0, y0, x1, y1, Boden] */
+  floors?: [number, number, number, number, Ground][];
   /** Wohin die Tür führt (sonst zurück vor den Laden in Perseia) */
   back?: { to: string; x: number; y: number; dir: number };
   /** Boden und Wände: 0 = Stein (Schmiede), 1 = Holz und Putz (Kräuterstube) */
@@ -107,13 +114,45 @@ INTERIORS.gildenhalle = {
   ],
 };
 
+/**
+ * Die Laternenkirche: links das Kirchenschiff mit Bankreihen, Almas Fenstern und der ewigen Laterne,
+ * rechts hinter der Trennwand die Krankenstube, links vorn die Luke ins Gewölbe. Noch Vorschau, steht
+ * deshalb nicht in INTERIORS.
+ */
+export const LATERNENKIRCHE: InteriorDef = {
+  name: 'Laternenkirche',
+  shop: 'isolde',
+  npcAt: { x: 6, y: 4 },
+  others: [{ x: 3, y: 5, dir: 7, shop: 'anselm' }, { x: 16, y: 7, dir: 6, shop: 'fenja' }],
+  size: { w: 21, h: 16 },
+  doorX: 7,
+  back: { to: 'perseia', x: 50, y: 13, dir: 0 },
+  style: 0,
+  shell: { kind: 'nave', variant: 14 },
+  floor: Ground.Stone,
+  floors: [[14, 0, 20, 15, Ground.Wood]],
+  furniture: [
+    { kind: 'altar', x: 4, y: 1, w: 7, h: 3 },
+    { kind: 'carpet', x: 6.6, y: 4, w: 1.8, h: 11, block: false },
+    { kind: 'hatch', x: 1, y: 3, w: 2, h: 2 },
+    { kind: 'votives', x: 12, y: 3, w: 2, h: 1 },
+    ...[7, 9, 11, 13].flatMap((y): Furniture[] => [{ kind: 'pew', x: 2, y, w: 4, h: 1, variant: y % 4 === 3 ? 1 : 0 }, { kind: 'pew', x: 9, y, w: 4, h: 1, variant: y % 4 === 3 ? 2 : 0 }]),
+    // Krankenstube: vier Betten an der Ostwand, Regal mit Tränken, Tisch, Kräuter
+    { kind: 'partition', x: 14, y: 1, w: 1, h: 5, face: 0 },
+    { kind: 'partition', x: 14, y: 9, w: 1, h: 6, face: 4 },
+    { kind: 'shelf', x: 15, y: 1, w: 3, h: 1, variant: 2 },
+    ...[3, 6, 9, 12].flatMap((y, k): Furniture[] => [{ kind: 'sickbed', x: 18, y, w: 2, h: 1, variant: k }, { kind: 'nightstand', x: 19, y: y + 1, variant: k % 2 }]),
+    { kind: 'table', x: 15, y: 12, w: 2, h: 1 },
+    { kind: 'plant', x: 15, y: 14, variant: 1 },
+  ],
+};
+
 export const INTERIOR_IDS = Object.keys(INTERIORS);
 void GILDENHALLE_ARRIVAL;
 
-export function generateInterior(id: string): MapData {
-  const def = INTERIORS[id];
+export function generateInterior(id: string, def: InteriorDef = INTERIORS[id]): MapData {
   const W = def.size?.w ?? ROOM_W, H = def.size?.h ?? ROOM_H;
-  const door = { x: Math.floor(W / 2), y: H - 1 };
+  const door = { x: def.doorX ?? Math.floor(W / 2), y: H - 1 };
   const ground = new Uint8Array(W * H).fill(def.floor);
   const walkable = new Uint8Array(W * H).fill(1);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -122,6 +161,7 @@ export function generateInterior(id: string): MapData {
       walkable[y * W + x] = 0;
     }
   }
+  for (const [x0, y0, x1, y1, g] of def.floors ?? []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) ground[y * W + x] = g;
   walkable[door.y * W + door.x] = 1;
   ground[door.y * W + door.x] = def.floor;
   // Zurück vor die Tür: in Perseia aus der Gebäudeliste, sonst wie angegeben
@@ -140,9 +180,9 @@ export function generateInterior(id: string): MapData {
     playerSpawn: { x: door.x, y: door.y - 1 },
     dummySpawns: [],
     waterLevel: -5,
-    structures: [{ kind: 'room', x: 0, y: 0, w: W, h: H, variant: def.style, face: door.x }],
+    structures: [{ kind: def.shell?.kind ?? 'room', x: 0, y: 0, w: W, h: H, variant: def.shell?.variant ?? def.style, face: door.x }],
     exits: [{ x0: door.x, y0: door.y, x1: door.x, y1: door.y, to: out.to, tx: out.outside.x, ty: out.outside.y, dir: out.outside.dir }],
-    npcs: [{ x: def.npcAt?.x ?? 5, y: def.npcAt?.y ?? 2, dir: 0, shop: def.shop }],
+    npcs: [{ x: def.npcAt?.x ?? 5, y: def.npcAt?.y ?? 2, dir: 0, shop: def.shop }, ...(def.others ?? [])],
     monsters: false,
     outside: { ground: Ground.Stone, zones: [] },
     walled: true,

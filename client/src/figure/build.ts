@@ -27,19 +27,13 @@ const NOVICE = { shirt: [42, 34, 84], vest: [26, 36, 46], cape: [100, 24, 46], t
 const SCHWERT = { shirt: [216, 40, 42], vest: [216, 40, 42], cape: [358, 54, 42], trim: [358, 54, 42], pants: [26, 14, 30], boots: [22, 38, 28] } as const;
 
 /** Heiler: helle Robe, Schulterkragen und Mittelbahn in der Ordensfarbe, goldene Säume, Laterne am Gürtel. */
-const HEILER = { robe: [40, 32, 87], fold: [34, 24, 72], cloth: [186, 44, 34], pants: [30, 14, 40], boots: [24, 36, 32] };
-/** Farbvarianten zur Auswahl in der Vorschau; ins Spiel kommt nur eine */
-const HEILER_VARIANTS: Record<string, typeof HEILER> = {
-  heiler: HEILER,
-  heilerB: { ...HEILER, cloth: [340, 44, 38] },
-  heilerC: { ...HEILER, robe: [152, 24, 36], fold: [156, 26, 27], cloth: [42, 34, 86] },
-};
-const isHeiler = (look: Look): boolean => (look.outfit ?? '').startsWith('heiler');
+const HEILER = { robe: [40, 32, 87], fold: [34, 24, 72], cloth: [340, 44, 38], pants: [30, 14, 40], boots: [24, 36, 32] };
+const isHeiler = (look: Look): boolean => look.outfit === 'heiler';
 
 function materials(look: Look): Record<string, Material> {
   const m = baseMaterials(look);
   if (isHeiler(look)) {
-    const H = HEILER_VARIANTS[look.outfit!] ?? HEILER;
+    const H = HEILER;
     const mk = (c: number[], x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
     const robe = mk(H.robe, { edge: true }), cloth = mk(H.cloth, { edge: true }), hem = mk([42, 66, 56], { shine: true });
     Object.assign(m, { vest: robe, shirt: robe, robe, robeFold: mk(H.fold), cloth, hem, trim: hem, pants: mk(H.pants), boots: mk(H.boots, { shine: true, edge: true }), belt: mk([30, 46, 38], { edge: true }), buckle: hem });

@@ -96,6 +96,12 @@ export const COLORS: Record<string, number> = {
   capSpot: 0xfbf0d2,
   stemPale: 0xe4d8bc,
   gill: 0xc9a878,
+  // Laternenkirche: heller Stein, Beere wie das Gewand der Heiler
+  churchStone: 0xfff6e2,
+  churchTrim: 0xfffaf0,
+  roofBerry: 0xa8446c,
+  berryDark: 0x74294a,
+  berryCloth: 0x98385f,
 };
 
 /** Sammelt Teile je Material und fügt sie am Ende zu wenigen Meshes zusammen. */

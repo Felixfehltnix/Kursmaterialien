@@ -68,6 +68,8 @@ export interface Structure {
     // Ameisenhölle (client/src/nest.ts)
     | 'nestglow' | 'eggs' | 'larvae' | 'seedstore' | 'honeypot' | 'nesthole' | 'nestshaft' | 'antthrone'
     | 'laundry' | 'netrack' | 'baskets' | 'flowerpot' | 'buoy' | 'searock' | 'blowhole'
+    // Laternenkirche außen und innen (client/src/church.ts)
+    | 'church' | 'nave' | 'partition' | 'carpet' | 'altar' | 'pew' | 'votives' | 'hatch' | 'sickbed' | 'nightstand'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs'
     // Abwasserkanäle (client/src/sewer.ts)

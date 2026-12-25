@@ -11,6 +11,7 @@ import { LANDMARKS } from './landmarks.js';
 import { SEWER_BUILDERS } from './sewer.js';
 import { DESERT_BUILDERS } from './desert.js';
 import { NEST_BUILDERS } from './nest.js';
+import { CHURCH_BUILDERS } from './church.js';
 import { Parts, ROOF_SIGNS, SIGNS, pixelTexture, signBoard, woodSign } from './parts.js';
 
 type Height = (x: number, y: number) => number;
@@ -737,7 +738,7 @@ export function buildStructures(list: Structure[], heightAt: Height): THREE.Grou
       case 'table': table(P, s); break;
       case 'plant': plant(P, s); break;
       case 'herbs': herbs(P, s); break;
-      default: (LANDMARKS[s.kind] ?? HARBOR_BUILDERS[s.kind] ?? SEWER_BUILDERS[s.kind] ?? DESERT_BUILDERS[s.kind] ?? NEST_BUILDERS[s.kind])?.(P, s, base, heightAt);
+      default: (LANDMARKS[s.kind] ?? HARBOR_BUILDERS[s.kind] ?? SEWER_BUILDERS[s.kind] ?? DESERT_BUILDERS[s.kind] ?? NEST_BUILDERS[s.kind] ?? CHURCH_BUILDERS[s.kind])?.(P, s, base, heightAt);
     }
   }
   return P.finish();
