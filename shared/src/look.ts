@@ -4,7 +4,7 @@
 export const SEXES = ['m', 'f'] as const;
 export const BUILDS = ['slim', 'strong'] as const;
 export const HAIR_STYLES = ['spiky', 'short', 'parted', 'tail', 'bun', 'twin', 'long', 'mane'] as const;
-export const WEAPON_KINDS = ['none', 'dagger', 'sword', 'greatsword', 'club', 'bigclub', 'mace', 'axe', 'staff', 'knorrstab', 'zahndolch', 'bow'] as const;
+export const WEAPON_KINDS = ['none', 'dagger', 'sword', 'greatsword', 'club', 'bigclub', 'mace', 'axe', 'staff', 'knorrstab', 'zahndolch', 'fahlzahn', 'zepter', 'bow'] as const;
 export const SHIELD_KINDS = ['none', 'round', 'chitin', 'dorn', 'hut', 'rinde', 'rohr'] as const;
 export const HEAD_TOP = ['none', 'band', 'cap', 'hat', 'ribbon', 'borstenkrone', 'kokonkappe', 'fuehlerreif', 'asselhelm', 'waelzerhelm', 'schalenhelm', 'pilzhut', 'giftlingskappe', 'myzelkrone', 'zweigkranz', 'eichelhut', 'knorrkrone', 'lauscher', 'flederhaube'] as const;
 export const HEAD_MID = ['none', 'glasses', 'patch', 'elf'] as const;
@@ -48,7 +48,7 @@ export const LABELS = {
   hair: { spiky: 'Strubbel', short: 'Kurz', parted: 'Seitenscheitel', tail: 'Zopf', bun: 'Dutt', twin: 'Zwei Zöpfe', long: 'Lang', mane: 'Mähne' },
   weapon: {
     none: 'Ohne', dagger: 'Dolch', sword: 'Einhandschwert', greatsword: 'Zweihandschwert', club: 'Knüppel',
-    bigclub: 'Zweihandknüppel', mace: 'Streitkolben', axe: 'Axt', staff: 'Stab', knorrstab: 'Altknorrstab', zahndolch: 'Rattenzahndolch', bow: 'Bogen',
+    bigclub: 'Zweihandknüppel', mace: 'Streitkolben', axe: 'Axt', staff: 'Stab', knorrstab: 'Altknorrstab', zahndolch: 'Rattenzahndolch', fahlzahn: 'Fahlzahn', zepter: 'Bernsteinzepter', bow: 'Bogen',
   },
   shield: { none: 'Ohne', round: 'Holzschild' },
   top: { none: 'Ohne', band: 'Stirnband', cap: 'Kappe', hat: 'Wanderhut', ribbon: 'Schleife', borstenkrone: 'Borstenkrone', kokonkappe: 'Kokonhülle' },

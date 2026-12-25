@@ -2254,7 +2254,7 @@ export class Game {
     const g = this.gearBonus(p);
     // Schwert- und Zweihandkunde: fester Angriff mit der passenden Waffe
     const w = e.look?.weapon;
-    const mastery = MASTERY_ATK * (w === 'dagger' || w === 'sword' ? (p.skills.schwertkunde ?? 0) : w === 'greatsword' ? (p.skills.zweihandkunde ?? 0) : 0);
+    const mastery = MASTERY_ATK * (w === 'dagger' || w === 'zahndolch' || w === 'sword' || w === 'fahlzahn' ? (p.skills.schwertkunde ?? 0) : w === 'greatsword' ? (p.skills.zweihandkunde ?? 0) : 0);
     const fx = p.coreFx;
     return derive({
       baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: w, bonus: g.bonus, maxHpBonus: g.maxHp, maxSpBonus: g.maxSp, masteryAtk: mastery,

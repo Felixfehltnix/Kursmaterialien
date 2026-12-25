@@ -41,9 +41,10 @@ const CORE_HUES: Record<CoreGem, readonly [number, number, number]> = {
   Twig: [70, 30, 55], Acorn: [32, 55, 42], Bark: [25, 25, 30], Knorz: [105, 30, 35],
   Rat: [28, 30, 52], Runner: [62, 26, 62], Pest: [78, 42, 44], King: [44, 80, 56],
   Bat: [268, 22, 46], Scream: [205, 34, 62], Blood: [356, 62, 44], Night: [248, 42, 32], Mud: [20, 44, 30], Pipe: [160, 36, 48],
+  Eagle: [36, 46, 48], Wolf: [28, 40, 62], Ant: [356, 38, 34], Storm: [208, 62, 58], Mane: [44, 16, 84], Queen: [34, 88, 54],
 };
 /** Kerne von Bossen sitzen in Gold */
-const BOSS_GEMS = new Set<CoreGem>(['Ur', 'Mother', 'Ancient', 'BallKing', 'Mycel', 'King', 'Night']);
+const BOSS_GEMS = new Set<CoreGem>(['Ur', 'Mother', 'Ancient', 'BallKing', 'Mycel', 'King', 'Night', 'Storm', 'Mane', 'Queen']);
 type CoreName = CoreGem;
 
 function baseMaterials(look: Look): Record<string, Material> {
@@ -92,6 +93,17 @@ function baseMaterials(look: Look): Record<string, Material> {
     copper: mk([22, 52, 50], { shine: true, edge: true }), copperLight: mk([28, 62, 66], { shine: true }), verdigris: mk([158, 22, 44]), verdigrisLight: mk([152, 22, 58]),
     pipeRust: mk([16, 48, 30], { edge: true }), pipeHole: mk([20, 20, 10]),
     batEar: mk([255, 12, 30], { edge: true }), batEarIn: mk([350, 26, 50]), batEarRidge: mk([255, 12, 20]),
+    // Fahlzahn (Mondklinge mit Wolfsfell), Bernsteinzepter der Ameisenkönigin
+    moonBlade: mk([214, 24, 74], { shine: true }), moonDark: mk([222, 26, 40], { shine: true }), moonEdge: mk([198, 34, 94], { shine: true }),
+    wolfFur: mk([40, 14, 84]), wolfFurDark: mk([34, 12, 58]),
+    antPlate: mk([350, 44, 24], { shine: true, edge: true }), antPlateLight: mk([354, 42, 40], { shine: true }),
+    amber: mk([38, 96, 62], { shine: true }), amberHi: mk([46, 96, 76], { shine: true }), amberDeep: mk([28, 92, 48]),
+    // Heil- und Zauberkost aus Adlerhorst, Wüste und Ameisenbau
+    egg: mk([36, 26, 84], { shine: true }), eggSpot: mk([24, 34, 48]), nestTwig: mk([30, 34, 38], { edge: true }), nestTwigLight: mk([36, 36, 56]),
+    fig: mk([338, 58, 46], { shine: true, edge: true }), figHi: mk([350, 62, 62], { shine: true }), figGreen: mk([88, 42, 44]), figSpine: mk([46, 40, 88]),
+    dewGlass: mk([200, 26, 88], { shine: true }), dew: mk([196, 72, 62], { shine: true }), dewHi: mk([186, 80, 84], { shine: true }),
+    jelly: mk([336, 66, 72], { shine: true }), jellyHi: mk([346, 80, 92], { shine: true }), jellyDeep: mk([326, 50, 54]), waxCell: mk([34, 66, 48], { edge: true }),
+    stormVane: mk([212, 40, 40], { shine: true }), stormVaneHi: mk([200, 60, 72], { shine: true }), stormQuill: mk([44, 30, 88]),
     // Kanal-Beute
     cheese: mk([46, 78, 70], { shine: true }), cheeseHole: mk([42, 70, 50]), cheeseRind: mk([28, 56, 40], { edge: true }),
     pestFur: mk([84, 18, 36], { edge: true }), pestFurLight: mk([78, 22, 50]), pestBare: mk([350, 24, 54]),
@@ -194,7 +206,7 @@ export const STYLES: Record<string, Style> = {
   bow: { name: 'Schuss', ms: [240, 320, 120, 420] },
 };
 export const STYLE_OF: Record<WeaponKind, string> = {
-  none: 'thrust', dagger: 'thrust', zahndolch: 'thrust', sword: 'slash', club: 'side', mace: 'side', axe: 'side', staff: 'side', knorrstab: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
+  none: 'thrust', dagger: 'thrust', zahndolch: 'thrust', sword: 'slash', fahlzahn: 'slash', zepter: 'side', club: 'side', mace: 'side', axe: 'side', staff: 'side', knorrstab: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
 };
 const CARRY: KeyFrame = { h: [-5, -12, 6], d: n3(0.35, 0.75, 0.55), tw: 0, br: 0, st: 'ready' }; // Zweihänder schräg vor dem Körper
 const HURT_CARRY: KeyFrame = { h: [4, -9, 3], d: n3(0.45, -0.8, 0.4), tw: 0.18, br: -0.8, st: 'ready' }; // getroffen: Zweihänder sackt tief zur Seite weg
@@ -299,7 +311,7 @@ function pose(anim: Anim, f: number, look: Look): Pose {
     P.kf = anim === 'hurt' ? HURT_CARRY : CARRY;
     P.style = { name: '', ms: [], two: true };
   }
-  if ((look.weapon === 'staff' || look.weapon === 'knorrstab') && anim !== 'attack') P.staffUp = true;
+  if ((look.weapon === 'staff' || look.weapon === 'knorrstab' || look.weapon === 'zepter') && anim !== 'attack') P.staffUp = true;
   return P;
 }
 
@@ -739,6 +751,58 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
         if (t > 0.85 && u < -1 + ((t - 0.85) / 0.15) * 1.6) continue;
         k.S(add(add(h, cd, t0 + t * (t1 - t0)), p, u * w * 0.75 + hook(t)), 0.3 + w * 0.28, mat, k.g);
       }
+    }
+  } },
+  // Fahlzahn (Fahlmähne): schlanke, nach hinten geschwungene Mondklinge aus hellem Stahl mit dunklem
+  // Rücken. Statt der Parierstange zwei Wolfsfänge, darunter ein Kragen aus fahlem Fell.
+  fahlzahn: { len: 29, build: (h, cd, k) => {
+    const pz = cross(cd, [0, 0, 1]);
+    const p = Math.hypot(pz[0], pz[1], pz[2]) > 0.3 ? norm(pz) : perp(cd);
+    const along = (q: Vec3): number => { const v = sub(q, h); return v[0] * cd[0] + v[1] * cd[1] + v[2] * cd[2]; };
+    const across = (q: Vec3): number => { const v = sub(q, h); return v[0] * p[0] + v[1] * p[1] + v[2] * p[2]; };
+    k.S(add(h, cd, -3.2), 1.0, 'moonDark', k.g);
+    k.S(add(h, cd, -4.0), 0.55, 'gold', k.g);
+    k.chain(add(h, cd, -2.4), add(h, cd, 1.2), 0.84, 0.88, (q) => ((along(q) + across(q) * 0.7 + 6) % 1.0 < 0.3 ? 'leatherDark' : 'leather'), k.g);
+    // Fellkragen
+    for (let i = -2; i <= 2; i++) k.chain(add(add(h, cd, 2.0), p, i * 0.7), add(add(h, cd, 0.5 - Math.abs(i) * 0.1), p, i * 1.05), 0.75, 0.3, i % 2 ? 'wolfFurDark' : 'wolfFur', k.g);
+    // zwei Fänge, zur Klinge hin gebogen
+    for (const sd of [-1, 1]) k.poly([add(add(h, cd, 2.3), p, sd * 0.8), add(add(h, cd, 2.5), p, sd * 2.6), add(add(h, cd, 4.0), p, sd * 3.9), add(add(h, cd, 5.8), p, sd * 4.0)], 0.85, 0.2, 'toothIvory', k.g);
+    k.E(add(h, cd, 2.3), [1.05, 1.05, 1.05], 'gold', k.g);
+    // Klinge: erst gerade, dann sanft geschwungen, im vorderen Drittel am breitesten
+    const t0 = 3.0, t1 = 29, n = 26;
+    const bend = (u: number): number => -4.4 * u * u;
+    const half = (u: number): number => (u < 0.62 ? 1.05 + u * 0.75 : 1.52 * Math.pow(Math.max(0, (1 - u) / 0.38), 0.72));
+    const mat = (q: Vec3): string => {
+      const u = (along(q) - t0) / (t1 - t0), a = across(q) - bend(u), w = Math.max(0.3, half(u));
+      if (a > w * 0.42) return 'moonEdge';
+      return a < -w * 0.45 ? 'moonDark' : 'moonBlade';
+    };
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, w = half(u);
+      for (let j = -2; j <= 2; j++) k.S(add(add(h, cd, t0 + u * (t1 - t0)), p, bend(u) + (j / 2) * w * 0.72), 0.22 + w * 0.3, mat, k.g);
+    }
+  } },
+  // Bernsteinzepter (Ameisenkönigin): Schaft aus dunklen Chitingliedern mit Goldringen; oben halten
+  // zwei Zangen einen großen, leuchtenden Bernstein, darunter ein kleiner Kranz aus Goldzacken
+  zepter: { len: 21, build: (h, cd, k) => {
+    const pz = cross(cd, [0, 0, 1]);
+    const p = Math.hypot(pz[0], pz[1], pz[2]) > 0.3 ? norm(pz) : perp(cd);
+    const along = (q: Vec3): number => { const v = sub(q, h); return v[0] * cd[0] + v[1] * cd[1] + v[2] * cd[2]; };
+    k.chain(add(h, cd, -10.5), add(h, cd, -9), 0.3, 0.9, 'gold', k.g);
+    k.chain(add(h, cd, -9), add(h, cd, 12.6), 0.86, 1.0, (q) => {
+      const t = (along(q) + 20) % 3.6;
+      return t < 0.55 ? 'gold' : t < 1.5 ? 'antPlateLight' : 'antPlate';
+    }, k.g);
+    const top = add(h, cd, 13);
+    k.E(top, [1.5, 1.5, 1.5], 'gold', k.g);
+    for (const sd of [-1, 1]) k.chain(add(top, cd, 0.2), add(add(top, cd, 1.8), p, sd * 3.0), 0.7, 0.25, 'gold', k.g);
+    const gem = add(top, cd, 4.6);
+    k.S(gem, 3.1, (q) => {
+      const v = sub(q, gem), d = v[0] * p[0] + v[1] * p[1] + v[2] * p[2], u = v[0] * cd[0] + v[1] * cd[1] + v[2] * cd[2];
+      return Math.hypot(d - 0.7, u - 0.8) < 1.35 ? 'amberHi' : d * 0.6 + u < -1.3 ? 'amberDeep' : 'amber';
+    }, k.G());
+    for (const sd of [-1, 1]) {
+      k.poly([add(add(top, cd, 0.8), p, sd * 1.2), add(add(top, cd, 2.6), p, sd * 4.0), add(add(top, cd, 5.4), p, sd * 4.7), add(add(top, cd, 8.2), p, sd * 3.6), add(add(top, cd, 10.0), p, sd * 1.5)], 0.95, 0.3, (q) => (along(q) > 20.4 ? 'gold' : 'antPlate'), k.g);
     }
   } },
   bow: null,
@@ -1701,6 +1765,57 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
   mossPad: (c, K) => {
     K.E(add(c, [0, -1, 0], 1), [6.0, 2.8, 5.0], (p) => (Math.sin((p[0] - c[0]) * 2.1) + Math.sin((p[2] - c[2]) * 1.7) > 0.9 ? 'mossLight' : p[1] < c[1] - 2 ? 'mossDark' : 'moss'), K.G());
     for (const sd of [-1, 1]) K.E(add(c, [sd * 1.8, 2.6, -0.6], 1), [0.9, 3.0, 0.5], 'fern', K.G(), null, sd * 0.4, sd * 0.5);
+  },
+  // Adlerei: großes, gesprenkeltes Ei in einem kleinen Nest aus Zweigen
+  eagleEgg: (c, K) => {
+    K.E(add(c, [0, 1.6, 0], 1), [3.9, 5.2, 3.9], (p) => (Math.sin((p[0] - c[0]) * 2.7 + p[1] * 1.1) * Math.sin(p[1] * 2.3 - (p[2] - c[2]) * 1.9) > 0.52 ? 'eggSpot' : 'egg'), K.G());
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + r * 0.35, b = a + 0.95, q = 5.0 + r * 0.45, y = -4.0 + r * 1.05;
+      K.chain(add(c, [Math.cos(a) * q, y, Math.sin(a) * q], 1), add(c, [Math.cos(b) * q, y + 0.6, Math.sin(b) * q], 1), 0.62, 0.45, (i + r) % 3 ? 'nestTwig' : 'nestTwigLight', K.G());
+    }
+  },
+  // Kaktusfeige: pralle rote Frucht mit Stachelpunkten, daneben eine aufgeschnittene Hälfte
+  cactusFig: (c, K) => {
+    K.E(add(c, [-1.4, 0.8, -0.4], 1), [3.9, 5.2, 3.7], (p) => (p[1] < c[1] - 2.6 ? 'figGreen' : p[0] < c[0] - 2.4 && p[1] > c[1] + 1 ? 'figHi' : 'fig'), K.G(), null, 0, 0.16);
+    for (const [x, y] of [[-3.6, 2.6], [-1.6, 4.0], [-2.6, -0.4], [-0.6, 1.6], [-0.8, -2.0], [0.8, 3.4]]) K.S(add(c, [x, y, 3.2 - Math.abs(x + 1.4) * 0.3], 1), 0.42, 'figSpine', K.G());
+    K.E(add(c, [-2.2, 5.9, -0.4], 1), [2.0, 0.6, 1.8], 'figGreen', K.G());
+    const h = add(c, [4.0, -2.4, 2.4], 1);
+    K.E(h, [3.0, 3.4, 1.3], (p) => {
+      const r = Math.hypot((p[0] - h[0]) / 3, (p[1] - h[1]) / 3.4);
+      return r > 0.8 || p[2] < h[2] ? 'figGreen' : Math.sin((p[0] - h[0]) * 3.4) * Math.sin((p[1] - h[1]) * 3.2) > 0.6 ? 'figSpine' : 'figHi';
+    }, K.G());
+  },
+  // Honigtau: Fläschchen aus dünnem Glas voll türkis schimmerndem Tau, mit Wachspfropfen
+  honeydew: (c, K) => {
+    K.E(add(c, [0, -0.8, 0], 1), [3.4, 4.8, 3.4], (p) => (p[1] > c[1] + 1.6 ? 'dewGlass' : Math.hypot(p[0] - c[0] + 1.2, p[1] - c[1] + 0.4) < 1.1 ? 'dewHi' : 'dew'), K.G());
+    K.chain(add(c, [0, 3.4, 0], 1), add(c, [0, 5.0, 0], 1), 1.4, 1.3, 'dewGlass', K.G());
+    K.chain(add(c, [0, 5.4, 0], 1), add(c, [0, 6.8, 0], 1), 1.6, 1.2, 'waxCell', K.G());
+    K.S(add(c, [4.6, -4.2, 2.2], 1), 1.0, 'dew', K.G());
+  },
+  // Königinnengelee: bauchiges Glas mit rosig schimmerndem Gelee, Goldring am Hals und Krone als Deckel
+  queenJelly: (c, K) => {
+    K.E(add(c, [0, -2.2, 0], 1), [5.2, 4.6, 5.0], (p) => (Math.hypot(p[0] - c[0] + 2.0, p[1] - c[1] + 0.8) < 1.3 ? 'jellyHi' : p[1] > c[1] + 0.8 ? 'dewGlass' : p[1] < c[1] - 4.6 ? 'jellyDeep' : 'jelly'), K.G());
+    K.E(add(c, [0, 2.4, 0], 1), [3.7, 1.0, 3.7], 'gold', K.G());
+    const g = K.G();
+    K.E(add(c, [0, 3.6, 0], 1), [3.3, 1.2, 3.3], 'gold', g);
+    for (const [x, y] of [[-3.0, 6.4], [0, 7.6], [3.0, 6.4]]) {
+      K.chain(add(c, [x * 0.8, 3.8, 1.4], 1), add(c, [x, y, 1.2], 1), 1.0, 0.45, 'gold', g);
+      K.S(add(c, [x, y + 0.3, 1.2], 1), 0.75, 'jelly', K.G());
+    }
+  },
+  // Sturmfeder: große blaue Schwungfeder mit hellem Kiel, an einer goldenen Kapsel mit Lederschnur
+  stormFeather: (c, K) => {
+    const a = add(c, [-4.4, -5.2, 0], 1), b2 = add(c, [4.6, 6.6, 0], 1), d = norm(sub(b2, a)), s: Vec3 = [d[1], -d[0], 0];
+    const at = (t: number, x: number): Vec3 => add(add(a, d, t * 14.8 + Math.abs(x) * 0.35), s, x + Math.sin(t * Math.PI) * 0.9);
+    const g = K.G();
+    for (let i = 3; i <= 24; i++) {
+      const t = i / 24, w = Math.sin(Math.min(1, t * 0.86 + 0.13) * Math.PI) * 3.1;
+      // zwei Kerben in der Fahne
+      for (const sd of [-1, 1]) if (!(sd > 0 && (i === 10 || i === 17)) && !(sd < 0 && i === 14)) K.chain(at(t, 0), at(t, sd * w), 0.62, 0.42, t > 0.74 ? 'stormVaneHi' : (i + (sd > 0 ? 1 : 0)) % 5 === 0 ? 'stormVaneHi' : 'stormVane', g);
+    }
+    K.chain(at(0, 0), at(0.96, 0), 0.5, 0.25, 'stormQuill', K.G());
+    K.chain(at(-0.05, 0), at(0.12, 0), 1.15, 1.0, 'gold', K.G());
+    K.poly([at(-0.05, 0), add(c, [-6.6, -4.0, 0], 1), add(c, [-7.2, -0.6, 0], 1), add(c, [-5.6, 2.0, 0], 1)], 0.42, 0.42, 'leatherLight', K.G());
   },
   // Waldhonig: kleiner Tontopf, Honig läuft über den Rand
   honeyJar: (c, K) => {

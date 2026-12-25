@@ -41,6 +41,8 @@ export const CORE_GEMS = [
   'Twig', 'Acorn', 'Bark', 'Knorz',
   // Abwasserkanäle
   'Rat', 'Runner', 'Pest', 'King', 'Bat', 'Scream', 'Blood', 'Night', 'Mud', 'Pipe',
+  // Adler, Wüstenwölfe, Ameisen
+  'Eagle', 'Wolf', 'Ant', 'Storm', 'Mane', 'Queen',
 ] as const;
 export type CoreGem = (typeof CORE_GEMS)[number];
 
