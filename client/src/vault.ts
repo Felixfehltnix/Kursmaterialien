@@ -200,18 +200,17 @@ function nightlamp(P: Parts, s: Structure): void {
   P.add('gold', new THREE.TorusGeometry(0.12, 0.035, 5, 12).rotateX(Math.PI / 2), x, 0.74, z);
   cage(P, x, 1.3, z, 0.34, 0.6);
   light(P, x, 1.42, z, 1.6, () => bright[k]);
-  // Kreis am Boden: hier stehen, um die Laterne zu pflegen
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffcf80, transparent: true, opacity: 0.3, depthWrite: false });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.42, 1.52, 40).rotateX(-Math.PI / 2), ringMat);
-  ring.position.set(x, 0.05, z);
+  // Wird das Licht knapp, glimmt die Laterne unruhig rot
+  const alarm = new THREE.Sprite(new THREE.SpriteMaterial({ map: fogTexture(), color: 0xff4a28, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  alarm.position.set(x, 1.42, z);
+  alarm.scale.setScalar(2.4);
   // Nebelstoß: dunkle Schwaden ziehen sich um die Laterne zusammen
   const n = 9, fog = Array.from({ length: n }, () => new THREE.Sprite(new THREE.SpriteMaterial({ map: fogTexture(), color: 0x8fa2cc, transparent: true, opacity: 0, depthWrite: false })));
   let power = 0;
-  ring.userData.tick = (t: number): void => {
+  alarm.userData.tick = (t: number): void => {
     const st = state?.part === 'nacht' ? state : null;
     bright[k] += ((st?.lamps[k] ?? 0) - bright[k]) * 0.15;
-    ringMat.color.set(st && !st.done && st.left !== null && bright[k] < 0.35 ? 0xff7050 : 0xffcf80);
-    ringMat.opacity = st?.done ? 0 : 0.22 + (bright[k] < 0.35 ? 0.35 * (0.5 + 0.5 * Math.sin(t * 0.008)) : 0);
+    alarm.material.opacity = st && !st.done && st.left !== null && bright[k] < 0.35 ? 0.45 + 0.45 * Math.sin(t * 0.008) : 0;
     power += ((st?.gust === k ? 1 : 0) - power) * 0.06;
     fog.forEach((f, i) => {
       const a = t * 0.0016 + (i / n) * Math.PI * 2, r = 1.1 + 1.5 * (1 - power) + (i % 3) * 0.25;
@@ -221,7 +220,7 @@ function nightlamp(P: Parts, s: Structure): void {
       f.scale.setScalar(1.7);
     });
   };
-  P.extra.push(ring, ...fog);
+  P.extra.push(alarm, ...fog);
 }
 
 let fogTex: THREE.CanvasTexture | null = null;

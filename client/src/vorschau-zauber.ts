@@ -295,7 +295,7 @@ function frame(now: number): void {
   up.setFromMatrixColumn(camera.matrixWorld, 1);
   world.follow(tx, tz);
   world.update(now);
-  fx.update(now);
+  fx.update(now, up);
   sound.update(now, hero.pos, 0, entities.values());
   for (const e of entities.values()) {
     e.update(now, now, 0);
@@ -314,4 +314,4 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 show('heilen');
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) startTour();
-if (import.meta.env.DEV) (window as unknown as { zauber: unknown }).zauber = { play, stopTour, fx, sound };
+if (import.meta.env.DEV) (window as unknown as { zauber: unknown }).zauber = { play, stopTour, fx, sound, hero };

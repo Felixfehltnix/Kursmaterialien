@@ -926,9 +926,16 @@ function castOn(id: number): void {
   hud.setArmedSkill(null);
 }
 
-// Markierung für das Laufziel
+// Markierung für das Laufziel: vier kleine Winkel an den Ecken des Feldes
+function cornerMarks(): THREE.BufferGeometry {
+  const at = 0.4, len = 0.17, w = 0.05, v: number[] = [];
+  const box = (x0: number, z0: number, x1: number, z1: number): void => void v.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0);
+  for (const [x, z] of [[-at, -at], [at - len, -at], [-at, at - w], [at - len, at - w]]) box(x, z, x + len, z + w);
+  for (const [x, z] of [[-at, -at], [at - w, -at], [-at, at - len], [at - w, at - len]]) box(x, z, x + w, z + len);
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+}
 const marker = new THREE.Mesh(
-  new THREE.RingGeometry(0.22, 0.34, 24).rotateX(-Math.PI / 2),
+  cornerMarks(),
   new THREE.MeshBasicMaterial({ color: 0xfff1c2, transparent: true, opacity: 0, depthWrite: false }),
 );
 scene.add(marker);
@@ -1022,7 +1029,7 @@ function frame(now: number): void {
   world?.update(now);
   exitMarkers.update(now);
   ground?.update(now);
-  effects?.update(now);
+  effects?.update(now, camUp);
   const hoverPos = hoveredItem !== null ? ground?.positionOf(hoveredItem) : null;
   if (hoveredItem !== null && hoverPos) {
     const p = project(hoverPos.addScaledVector(camUp, 0.45));
@@ -1070,7 +1077,7 @@ function frame(now: number): void {
   castBars.update(now, entities, project, camUp);
   const mt = (now - markerAt) / 700;
   (marker.material as THREE.MeshBasicMaterial).opacity = mt < 1 ? 0.9 * (1 - mt) : 0;
-  marker.scale.setScalar(1 + mt * 0.4);
+  marker.scale.setScalar(1.15 - Math.min(1, mt * 3) * 0.15);
 
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
