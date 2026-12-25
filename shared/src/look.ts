@@ -10,7 +10,7 @@ export const HEAD_TOP = ['none', 'band', 'cap', 'hat', 'ribbon', 'borstenkrone',
 export const HEAD_MID = ['none', 'glasses', 'patch', 'elf'] as const;
 export const HEAD_LOW = ['none', 'pipe', 'scarf', 'straw', 'pestmaske'] as const;
 /** Gewand der Klasse: kommt vom Job, nicht von der Ausrüstung. */
-export const OUTFITS = ['novice', 'schwert'] as const;
+export const OUTFITS = ['novice', 'schwert', 'heiler'] as const;
 
 export type Sex = (typeof SEXES)[number];
 export type Build = (typeof BUILDS)[number];

@@ -26,8 +26,24 @@ const NOVICE = { shirt: [42, 34, 84], vest: [26, 36, 46], cape: [100, 24, 46], t
 /** Schwertkämpfer: blauer Waffenrock, Kettenhemd am Ausschnitt, Stahlschultern, roter Kragen und Saum. */
 const SCHWERT = { shirt: [216, 40, 42], vest: [216, 40, 42], cape: [358, 54, 42], trim: [358, 54, 42], pants: [26, 14, 30], boots: [22, 38, 28] } as const;
 
+/** Heiler: helle Robe, Schulterkragen und Mittelbahn in der Ordensfarbe, goldene Säume, Laterne am Gürtel. */
+const HEILER = { robe: [40, 32, 87], fold: [34, 24, 72], cloth: [186, 44, 34], pants: [30, 14, 40], boots: [24, 36, 32] };
+/** Farbvarianten zur Auswahl in der Vorschau; ins Spiel kommt nur eine */
+const HEILER_VARIANTS: Record<string, typeof HEILER> = {
+  heiler: HEILER,
+  heilerB: { ...HEILER, cloth: [340, 44, 38] },
+  heilerC: { ...HEILER, robe: [152, 24, 36], fold: [156, 26, 27], cloth: [42, 34, 86] },
+};
+const isHeiler = (look: Look): boolean => (look.outfit ?? '').startsWith('heiler');
+
 function materials(look: Look): Record<string, Material> {
   const m = baseMaterials(look);
+  if (isHeiler(look)) {
+    const H = HEILER_VARIANTS[look.outfit!] ?? HEILER;
+    const mk = (c: number[], x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
+    const robe = mk(H.robe, { edge: true }), cloth = mk(H.cloth, { edge: true }), hem = mk([42, 66, 56], { shine: true });
+    Object.assign(m, { vest: robe, shirt: robe, robe, robeFold: mk(H.fold), cloth, hem, trim: hem, pants: mk(H.pants), boots: mk(H.boots, { shine: true, edge: true }), belt: mk([30, 46, 38], { edge: true }), buckle: hem });
+  }
   if (look.outfit === 'schwert') Object.assign(m, { bracer: m.steel, belt: m.strap, buckle: m.steelHi });
   return m;
 }
@@ -361,7 +377,7 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
   const B = BODY[`${look.sex}-${look.build}`];
   const P = pose(anim, f, look);
   const bow = look.weapon === 'bow';
-  const sw = look.outfit === 'schwert';
+  const sw = look.outfit === 'schwert', he = isHeiler(look);
   const legs = [-1, 1].map((sx) => {
     const lp = P.leg(sx);
     const d1 = dirFrom(sx, lp[0], lp[1]), d2 = dirFrom(sx, lp[2], lp[3]);
@@ -392,6 +408,12 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
   }
   const torsoMat = (p: Vec3): string => {
     const y = p[1] - lift;
+    if (he) {
+      // Mittelbahn in der Ordensfarbe mit goldenen Kanten, nur vorn
+      if (y > 41.4 && y < 43.4) return 'belt';
+      const ax = p[2] > 0 ? Math.abs(p[0]) : 9;
+      return ax < 2.1 ? 'cloth' : ax < 2.9 ? 'hem' : 'robe';
+    }
     if (y > 41.3 && y < 43.7) return Math.abs(p[0]) < 1.5 && p[2] > 2 ? 'buckle' : 'belt';
     if (y <= 41.3) return y > 35.2 ? 'vest' : 'pants';
     if (y > 46 && p[2] > 1.2 && Math.abs(p[0]) < 1.4 + (y - 46) * 0.24) return sw ? (Math.floor(y * 1.6) % 2 ? 'mail' : 'mailDark') : 'shirt';
@@ -404,7 +426,52 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
   E(U(0, 44, 0.1), B.abd, torsoTw, gT, null, tw);
   E(U(0, 50.5, 0), B.chest, torsoTw, gT, null, tw);
   S(Lw(-B.pel[0] * 0.82, 40.4, 2.2), 2.1, 'belt', G());
-  if (look.sex === 'f') {
+  if (he) {
+    // Lange Robe: eine Glocke von der Hüfte bis über die Knöchel. Sie wird so weit, dass beide Beine
+    // in jeder Haltung hineinpassen, und schwingt dadurch beim Laufen mit.
+    const f0 = look.sex === 'f', hemY = P.sit ? 3.2 : f0 ? 5.6 : 7.6, top = 41.8 + lift;
+    let hgt = (top - hemY) * 1.22;
+    const at = (y: number): number => Math.sqrt(Math.max(0.12, 1 - ((y - hemY) / hgt) ** 2));
+    let rx = B.pel[0] * (f0 ? 1.72 : 1.5), z0 = -B.pel[2] * (f0 ? 1.8 : 1.55), z1 = -z0;
+    const inside: Vec3[] = [];
+    for (const l of legs) {
+      const hip = Lw(l.sx * B.hipX, 37, 0);
+      for (let i = 2; i <= 16; i++) {
+        const t = i / 8, a = t <= 1 ? [0, 0, 0] as Vec3 : l.k, b = t <= 1 ? l.k : l.a, u = t <= 1 ? t : t - 1;
+        const q: Vec3 = [hip[0] + lerp(a[0], b[0], u), hip[1] + lerp(a[1], b[1], u), hip[2] + lerp(a[2], b[2], u)];
+        if (q[1] < hemY - 1) continue;
+        inside.push(q);
+        const w = at(q[1]), r = B.boot + 1;
+        rx = Math.max(rx, (Math.abs(q[0]) + r) / w);
+        z0 = Math.min(z0, (q[2] - r) / w);
+        z1 = Math.max(z1, (q[2] + r) / w);
+      }
+    }
+    const cz = (z0 + z1) / 2;
+    let rz = (z1 - z0) / 2, need = 1;
+    // bei weitem Schritt oben schmal bleiben, sonst steht der Rock an der Hüfte kastig ab
+    hgt = Math.min(hgt, (top - hemY) / Math.sqrt(1 - Math.min(0.57, (B.pel[2] * 1.15) / rz) ** 2));
+    // steht ein Bein schräg heraus, reicht die Breite je Achse nicht: dann insgesamt etwas weiter
+    for (const q of inside) need = Math.max(need, q[1] > top - 6 ? 1 : Math.hypot((Math.abs(q[0]) + (B.boot + 1) * 0.8) / rx, (Math.abs(q[2] - cz) + (B.boot + 1) * 0.8) / rz) / at(q[1]));
+    rx *= Math.min(1.35, need);
+    rz *= Math.min(1.35, need);
+    E([0, hemY, cz], [rx, hgt, rz], (p) => {
+      const h = p[1] - hemY, ax = Math.abs(p[0]) / (1 + (top - p[1]) * 0.012);
+      if (h < 1.7) return 'hem';
+      if (p[2] > cz && ax < 2.3) return 'cloth';
+      if (p[2] > cz && ax < 3.1) return 'hem';
+      // Falten: laufen nach oben aus
+      const ang = (Math.atan2(p[0] / rx, (p[2] - cz) / rz) / Math.PI) * 5 + 0.5, k = Math.round(ang);
+      return h < (top - hemY) * (k % 2 ? 0.72 : 0.5) && Math.abs(ang - k) < 0.085 ? 'robeFold' : 'robe';
+    }, G(), (p) => p[1] < hemY || p[1] > top);
+    // Laterne am Gürtel, an der linken Hüfte: das Zeichen des Ordens
+    const lx = B.pel[0] * 0.86, lz = B.pel[2] * 1.12 + 0.6, gl = G();
+    const lt = Lw(lx, 40.6, lz);
+    chain(lt, add(lt, [0, -1, 0], 2), 0.4, 0.4, 'hem', gl);
+    S(add(lt, [0, -1, 0], 2.6), 1.15, 'hem', gl);
+    E(add(lt, [0, -1, 0], 4.5), [1.6, 1.75, 1.6], 'amberHi', gl);
+    E(add(lt, [0, -1, 0], 6.2), [1.6, 0.7, 1.6], 'hem', gl);
+  } else if (look.sex === 'f') {
     // Rock des weiblichen Gewands, unten mit Borte
     E(Lw(0, 35.2, 0.2), [B.pel[0] * 1.24, 6.6, B.pel[2] * 1.34], (p) => (p[1] - lift < 31 ? 'trim' : 'vest'), G(), (p) => p[1] - lift < 29.2 || p[1] - lift > 41.4);
   } else if (sw) {
@@ -455,8 +522,15 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     const g = G();
     S(A.sh, B.armR * 1.15, 'shirt', g);
     chain(A.sh, A.el, B.armR, B.armR * 0.86, 'shirt', g);
-    chain(A.el, A.wr, B.armR * 0.82, B.armR * 0.7, 'bracer', g);
-    S(A.hand, B.armR * 0.85, 'skin', g);
+    if (he) {
+      // weiter Ärmel, zum Handgelenk hin offen, mit goldenem Saum
+      chain(A.el, A.wr, B.armR * 0.95, B.armR * 1.3, 'robe', g);
+      E(A.wr, [B.armR * 1.42, B.armR * 1.42, B.armR * 1.42], 'hem', G(), (p) => {
+        const q = sub(p, A.wr), d = q[0] * A.d2[0] + q[1] * A.d2[1] + q[2] * A.d2[2];
+        return d < -0.3 || d > 0.95;
+      });
+    } else chain(A.el, A.wr, B.armR * 0.82, B.armR * 0.7, 'bracer', g);
+    S(he ? add(A.hand, A.d2, 1.5) : A.hand, B.armR * 0.85, 'skin', g);
   }
   if (sw) {
     // Schulterstücke: zwei übereinanderliegende Stahlplatten, die untere ragt über den Oberarm
@@ -556,6 +630,23 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     }
     poly(pts, 0.75, 0.75, 'strap', gs);
     S(pts[4], 0.8, 'steelHi', gs);
+    chain(U(0, 55.5, -0.6), U(0, 61.5, -0.3), 2.5, 2.4, 'skin', G());
+    return { prims, eyes: [], mats, anchor: lift + br, weaponG, fx };
+  }
+  if (he) {
+    // Schulterkragen bis über die Oberarme, goldener Saum, hinten das Laternenzeichen; Stehkragen
+    const base = 54.2 + lift + br, low = base - 4.6;
+    const R: Vec3 = [B.cape[0] * 1.1, B.cape[1] * 1.5, B.cape[2] * 1.12];
+    E(U(0, 54.2, -0.3), R, (p) => {
+      const q = rotY(p, -tw), dx = Math.abs(q[0]), dy = p[1] - (base + 0.7);
+      if (p[1] < low + 1.5) return 'hem';
+      if (q[2] < 0 && Math.abs(Math.hypot(dx, dy) - 2.1) < 0.6) return 'hem';
+      return q[2] < 0 && Math.hypot(dx, dy) < 1.2 ? 'amberHi' : 'cloth';
+    }, gC, (p) => p[1] < low, tw);
+    E(U(0, 58.6, -0.4), [3.7, 1.9, 3.7], 'robe', G(), null, tw);
+    const gs = G();
+    S(U(0, 55.6, B.cape[2] * 0.98 + 0.4), 1.7, 'hem', gs);
+    S(U(0, 55.6, B.cape[2] * 0.98 + 1.4), 1.05, 'amberHi', gs);
     chain(U(0, 55.5, -0.6), U(0, 61.5, -0.3), 2.5, 2.4, 'skin', G());
     return { prims, eyes: [], mats, anchor: lift + br, weaponG, fx };
   }
