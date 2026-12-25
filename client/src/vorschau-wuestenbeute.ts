@@ -20,12 +20,12 @@ const GEAR: Piece[] = [
   { id: 'sturmfeder', name: 'Sturmfeder', slot: 'Accessoire', icon: { shape: 'stormFeather' }, desc: 'Eine blaue Schwungfeder des Sturmkönigs in goldener Fassung. Sie zeigt immer in den Wind.', facts: [['AGI', '+2'], ['DEX', '+2'], ['FLEE', '+4'], ['Sockel', '1'], ['Gewicht', '3'], ['Tragbar', 'alle'], ['Beute', 'Der Sturmkönig 4 %'], ['Händler zahlen', '2600 G']] },
 ];
 const CORES: Piece[] = [
-  { id: 'adlerkern', name: 'Adlerkern', slot: 'Passt in Kopfschmuck', icon: { shape: 'coreEagle' }, desc: 'Adleraugen: Man trifft, was man ansieht.', facts: [['HIT', '+8'], ['Kritisch', '+2 %'], ['Von', 'Felsadler']] },
-  { id: 'wolfskern', name: 'Wolfskern', slot: 'Passt in Waffe', icon: { shape: 'coreWolf' }, desc: 'Der erste Kern, der schneller zuschlagen lässt.', facts: [['Angriffstempo', '+5 %'], ['Von', 'Wüstenwolf']] },
-  { id: 'ameisenkern', name: 'Ameisenkern', slot: 'Passt in Rüstung', icon: { shape: 'coreAnt' }, desc: 'Hart wie der Panzer einer Soldatin.', facts: [['DEF', '+2'], ['STR', '+1'], ['Max. HP', '+80'], ['Von', 'Soldatenameise']] },
-  { id: 'sturmherz', name: 'Sturmherz', slot: 'Bosskern · passt in Schuhe', icon: { shape: 'coreStorm' }, desc: 'Leicht wie im Aufwind.', facts: [['AGI', '+3'], ['FLEE', '+10'], ['Von', 'Der Sturmkönig']] },
-  { id: 'maehnenherz', name: 'Mähnenherz', slot: 'Bosskern · passt in Waffe', icon: { shape: 'coreMane' }, desc: 'Fahlmähnes Biss, in Gold gefasst.', facts: [['ATK', '+14'], ['Kritisch', '+5 %'], ['Angriffstempo', '+5 %'], ['Von', 'Fahlmähne']] },
-  { id: 'koeniginnenherz', name: 'Königinnenherz', slot: 'Bosskern · passt in Accessoire', icon: { shape: 'coreQueen' }, desc: 'Es pocht noch, ganz langsam.', facts: [['INT', '+3'], ['VIT', '+2'], ['Max. SP', '+80'], ['Max. HP', '+150'], ['Von', 'Die Ameisenkönigin']] },
+  { id: 'adlerkern', name: 'Adlerkern', slot: 'Passt in Kopfschmuck', icon: { shape: 'coreEagle' }, desc: 'Sturzangriff: Dein erster Schlag auf einen unverletzten Gegner trifft immer und macht 50 % mehr Schaden.', facts: [['Löst aus', 'beim ersten Schlag'], ['Von', 'Felsadler']] },
+  { id: 'wolfskern', name: 'Wolfskern', slot: 'Passt in Waffe', icon: { shape: 'coreWolf' }, desc: 'Blutrausch: Fällt ein Gegner durch deine Hand, schlägst du 6 Sekunden lang 20 % schneller zu. Jeder weitere Sieg verlängert den Rausch.', facts: [['Löst aus', 'bei jedem Sieg'], ['Von', 'Wüstenwolf']] },
+  { id: 'ameisenkern', name: 'Ameisenkern', slot: 'Passt in Rüstung', icon: { shape: 'coreAnt' }, desc: 'Säurepanzer: Wer dich im Nahkampf trifft, verätzt sich. 15 % des Schadens gehen an ihn zurück.', facts: [['Löst aus', 'bei jedem Nahkampftreffer'], ['Von', 'Soldatenameise']] },
+  { id: 'sturmherz', name: 'Sturmherz', slot: 'Bosskern · passt in Schuhe', icon: { shape: 'coreStorm' }, desc: 'Windstoß: Wirst du getroffen, fegt manchmal eine Böe alle Gegner um dich 2 Felder weg, und du läufst 4 Sekunden lang 30 % schneller.', facts: [['Chance', '10 %'], ['Pause', '8 Sekunden'], ['Von', 'Der Sturmkönig']] },
+  { id: 'maehnenherz', name: 'Mähnenherz', slot: 'Bosskern · passt in Waffe', icon: { shape: 'coreMane' }, desc: 'Geheul: Beim Zuschlagen heult manchmal der Wolf in der Klinge. Gegner im Umkreis von 3 Feldern erstarren 2 Sekunden vor Angst. Bosse lässt das kalt.', facts: [['Chance', '6 %'], ['Von', 'Fahlmähne']] },
+  { id: 'koeniginnenherz', name: 'Königinnenherz', slot: 'Bosskern · passt in Accessoire', icon: { shape: 'coreQueen' }, desc: 'Leibwache: Wirst du getroffen, gräbt sich manchmal eine Soldatenameise aus dem Boden und kämpft 15 Sekunden für dich.', facts: [['Chance', '5 %'], ['Höchstens', 'eine Ameise zugleich'], ['Von', 'Die Ameisenkönigin']] },
 ];
 
 const scaled = (src: HTMLCanvasElement, k: number): HTMLCanvasElement => {
