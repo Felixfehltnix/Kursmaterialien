@@ -112,7 +112,7 @@ export const LORE: Record<string, string> = {
   mutterkern: 'Der Kern der Borstenmutter ist borstig und warm. Raupen weichen vor einer Waffe zurück, in der er sitzt – sie erkennen ihn.',
   kullerkern: 'Ein kupferbrauner Stein, der nie liegen bleibt, wo man ihn hinlegt. In Schuhen sorgt er für flinke Füße.',
   waelzerkern: 'Schwarzgrün und schwer wie ein Moosballen. Ein Schild mit diesem Kern rollt Stöße einfach ab.',
-  dornkern: 'Rotbraun und voller winziger Haken. Eine Waffe mit diesem Kern findet jede Fuge im Panzer, ob Käfer, Raupe oder Ameise.',
+  dornkern: 'Rotbraun und voller winziger Haken. Eine Waffe mit diesem Kern findet die Fugen in jedem Käferpanzer.',
   uralter_kern: 'Mit Flechten überzogen, schwer und still. Der Alte Wälzer hat ihn Jahrhunderte mit sich getragen; in einer Rüstung macht er unerschütterlich.',
   kugelkern: 'Glatt und gewölbt wie eine Käferschale. Käfer rutschen an einem Schild mit diesem Kern ab.',
   panzerkern: 'Stahlblau und klingt wie Metall, wenn man daraufklopft. Rüstungsmacher reißen sich um ihn.',
@@ -140,6 +140,7 @@ export const LORE: Record<string, string> = {
   sturmherz: 'Hält man das Sturmherz ans Ohr, pfeift darin der Wind vom Gipfel. In Schuhen trägt er einen fort, wenn es eng wird.',
   wolfskern: 'Warm und rötlich, und er pocht schneller, sobald Blut fließt. Wölfe jagen nicht für eine Beute, sondern für die nächste.',
   maehnenherz: 'Nachts summt das Mähnenherz einen tiefen Ton. Hunde legen dann die Ohren an, und Wölfe gehen einen Umweg.',
+  glutkern: 'Er glimmt, als läge er noch im Feuer. Feuerameisen halten damit alles vom Nest fern, was sechs Beine hat und nicht zur Familie gehört.',
   ameisenkern: 'Dunkelrot und ein wenig feucht. Handschuhe sind ratsam: Was ihn berührt, bekommt etwas zurück.',
   koeniginnenherz: 'Es pocht noch, ganz langsam. Irgendwo unter dem Sand hören es die Soldatinnen und kommen, ohne zu fragen, wer da ruft.',
 };

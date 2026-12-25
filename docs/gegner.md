@@ -26,7 +26,7 @@ eigene Karten; ihre Mechaniken sind fertig und getestet.
   | häufig | Material des Gegners (Schleim, Fell, Stroh …) | 30–70 % |
   | gelegentlich | Verbrauchsgut (Apfel, Möhre, Honig …) | 5–20 % |
   | selten | Ausrüstung, die zum Gegner passt | 0,5–5 % |
-  | sehr selten | Fundstück für Sockel, einmalig je Gegnerart | 0,01–0,05 % |
+  | sehr selten | Fundstück für Sockel, einmalig je Gegnerart | 0,1 % |
 
 - **Kein Vorrecht:** Beute gehört dem, der sie zuerst aufhebt.
 - **Liegezeit:** Was fällt oder weggeworfen wird, liegt eine Stunde. Jeder auf der Karte sieht
@@ -77,7 +77,7 @@ freundlich. Vorschau: `npm run build:vorschau:gegner`.
 | Glibberschleim (Material, bringt 3 Gambila) | 90 % |
 | Apfel | 15 % |
 | Grashalm (Kopf unten) | 1 % |
-| Glibberkern (Fundstück) | 0,01 % |
+| Glibberkern (Fundstück) | 0,1 % |
 
 ### Die Glibber-Familie
 Alle Glibber teilen Körper und Bewegungen; Farbe, Größe, Aufsatz, Haut und Augen unterscheiden
@@ -428,7 +428,7 @@ oder einen laufenden Gegner am nächsten Feld an. Gift- und Blutungsschaden zäh
 ## Sockel und Kerne
 
 Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltenste Beute
-(0,01–0,05 %, Bosse 0,5 %). Daten: `shared/src/cores.ts`, Namen und Sockel: `shared/src/items.ts`.
+(0,1 %, Bosse 0,5 %). Daten: `shared/src/cores.ts`, Namen und Sockel: `shared/src/items.ts`.
 
 - **Sockel:** Ausrüstung aus Läden und Beute hat einen, Holzknüppel und Holzschild keinen, der
   Altknorrstab zwei. Ein Drop-Eintrag kann mehr vorgeben (`sockets` in `DropEntry`, höchstens 3);
@@ -460,7 +460,7 @@ Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltens
 | | Mutterkern (Boss) | Waffe | STR +2, ATK +10, +10 % gegen Raupen |
 | Käfer | Kullerkern | Schuhe | AGI +1, Max. HP +40 |
 | | Wälzerkern | Schild | DEF +1, VIT +1 |
-| | Dornkern | Waffe | +10 % gegen alle Insekten |
+| | Dornkern | Waffe | +15 % gegen Käfer |
 | | Uralter Kern (Boss) | Rüstung | DEF +3, VIT +2, Max. HP +200 |
 | | Kugelkern | Schild | −10 % von Käfern |
 | | Panzerkern | Rüstung | DEF +1, VIT +2 |
@@ -482,4 +482,5 @@ Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltens
 | Wölfe | Wolfskern (Wüstenwolf) | Waffe | nach einem Sieg 6 s lang 20 % schneller zuschlagen, verlängerbar bis 18 s |
 | | Mähnenherz (Boss) | Waffe | beim Treffen, 6 %: Gegner im Umkreis von 3 Feldern erstarren 2 s (Bosse nicht) |
 | Ameisen | Ameisenkern (Soldatenameise) | Rüstung | 15 % des Nahkampfschadens gehen zurück |
+| | Glutkern (Feuerameise) | Waffe | +10 % gegen alle Insekten |
 | | Königinnenherz (Boss) | Accessoire | getroffen, 5 %: eine Soldatenameise kämpft 15 s mit |

@@ -48,15 +48,15 @@ describe('Rassen', () => {
     for (const id of Object.keys(FAMILY_OF)) expect(raceOf(id), id).toBeDefined();
   });
 
-  it('Dornkern: 10 % mehr Schaden gegen Insekten, sonst nichts', () => {
-    expect(coreEffects(CORES.dornkern)).toEqual(['+10\u00a0% Schaden gegen Insekten']);
+  it('Glutkern: 10 % mehr Schaden gegen Insekten, sonst nichts', () => {
+    expect(coreEffects(CORES.glutkern)).toEqual(['+10\u00a0% Schaden gegen Insekten']);
     for (const [mon, k] of [['sandameise', 1.1], ['wuestenwolf', 1]] as const) {
       const hit = (core: string): number => {
         const w = setup(core, 'fahlzahn', mon);
         w.rnd.fix = 0.5;
         return w.g.playerAttack(w.me, w.p, w.foes[0], null, 0, w.clock.t).damage;
       };
-      expect(hit('dornkern')).toBe(Math.round(hit('') * k));
+      expect(hit('glutkern')).toBe(Math.round(hit('') * k));
     }
   });
 });
@@ -164,7 +164,7 @@ describe('Beute von Adlern, Wölfen und Ameisen', () => {
       adlerei: ['jungadler', 'felsadler', 'seeadler', 'sturmkoenig'], kaktusfeige: ['duenenschakal', 'wuestenwolf', 'glutwolf', 'fahlmaehne'],
       honigtau: ['sandameise', 'saeureameise', 'brutpflegerin'], koeniginnengelee: ['brutpflegerin', 'soldatenameise', 'ameisenkoenigin'],
       fahlzahn: ['fahlmaehne'], bernsteinzepter: ['ameisenkoenigin'], sturmfeder: ['sturmkoenig'],
-      adlerkern: ['felsadler'], wolfskern: ['wuestenwolf'], ameisenkern: ['soldatenameise'],
+      adlerkern: ['felsadler'], glutkern: ['feuerameise'], wolfskern: ['wuestenwolf'], ameisenkern: ['soldatenameise'],
       sturmherz: ['sturmkoenig'], maehnenherz: ['fahlmaehne'], koeniginnenherz: ['ameisenkoenigin'],
     };
     for (const [item, mons] of Object.entries(from)) {
@@ -172,6 +172,10 @@ describe('Beute von Adlern, Wölfen und Ameisen', () => {
       expect(LORE[item], item).toBeTruthy();
       expect(Object.values(MONSTER_DEFS).filter((d) => d.drops.some((x) => x.itemId === item)).map((d) => d.id).sort(), item).toEqual([...mons].sort());
     }
+  });
+
+  it('Kerne: gewöhnliche Gegner 0,1 %, Bosse 0,5 %', () => {
+    for (const d of Object.values(MONSTER_DEFS)) for (const x of d.drops) if (CORES[x.itemId]) expect(x.chance, `${d.id}: ${x.itemId}`).toBe(d.boss || d.respawnAs ? 50 : 10);
   });
 
   it('Kaktusfeige heilt HP und SP zugleich', () => {

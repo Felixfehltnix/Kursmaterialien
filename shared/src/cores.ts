@@ -22,7 +22,7 @@ export const CORE_GEMS = [
   // Abwasserkanäle
   'Rat', 'Runner', 'Pest', 'King', 'Bat', 'Scream', 'Blood', 'Night', 'Mud', 'Pipe',
   // Adler, Wüstenwölfe, Ameisen
-  'Eagle', 'Wolf', 'Ant', 'Storm', 'Mane', 'Queen',
+  'Eagle', 'Wolf', 'Ant', 'Storm', 'Mane', 'Queen', 'Ember',
 ] as const;
 export type CoreGem = (typeof CORE_GEMS)[number];
 
@@ -98,7 +98,7 @@ export const CORES: Record<string, CoreDef> = Object.fromEntries(
     // Käfer
     C({ id: 'kullerkern', name: 'Kullerkern', gem: 'Kuller', fits: 'shoes', suffix: 'des Kullerers', adj: 'kullernd', from: 'Kullerkäfer', sell: 400, bonus: { agi: 1 }, maxHp: 40 }),
     C({ id: 'waelzerkern', name: 'Wälzerkern', gem: 'Waelzer', fits: 'shield', suffix: 'des Wälzers', adj: 'rollend', from: 'Mooswälzer', sell: 600, def: 1, bonus: { vit: 1 } }),
-    C({ id: 'dornkern', name: 'Dornkern', gem: 'Thorn', fits: 'weapon', suffix: 'des Dorns', adj: 'dornig', from: 'Dornwälzer', sell: 700, vsRace: { race: 'insekten', pct: 0.1 } }),
+    C({ id: 'dornkern', name: 'Dornkern', gem: 'Thorn', fits: 'weapon', suffix: 'des Dorns', adj: 'dornig', from: 'Dornwälzer', sell: 700, vsFamily: { family: 'kaefer', pct: 0.15 } }),
     C({ id: 'uralter_kern', name: 'Uralter Kern', gem: 'Ancient', fits: 'armor', suffix: 'des Alten Wälzers', adj: 'uralt', from: 'Der Alte Wälzer', sell: 3500, def: 3, bonus: { vit: 2 }, maxHp: 200 }),
     C({ id: 'kugelkern', name: 'Kugelkern', gem: 'Ball', fits: 'shield', suffix: 'der Kugel', adj: 'gewölbt', from: 'Kugelkäfer', sell: 500, guardFamily: { family: 'kaefer', pct: 0.1 } }),
     C({ id: 'panzerkern', name: 'Panzerkern', gem: 'Armor', fits: 'armor', suffix: 'des Panzers', adj: 'gepanzert', from: 'Panzerkugler', sell: 700, def: 1, bonus: { vit: 2 } }),
@@ -128,11 +128,12 @@ export const CORES: Record<string, CoreDef> = Object.fromEntries(
     C({ id: 'schlammkern', name: 'Schlammkern', gem: 'Mud', fits: 'weapon', suffix: 'des Schlamms', adj: 'zäh', from: 'Schlammwälzer', sell: 800, slowHit: { chance: 0.08, ms: 3000, factor: 1.8 } }),
     C({ id: 'rohrkern', name: 'Rohrkern', gem: 'Pipe', fits: 'shield', suffix: 'des Rohrs', adj: 'beschlagen', from: 'Rohrkugler', sell: 800, def: 2, maxHp: 80 }),
     C({ id: 'herzholz', name: 'Herzholz', gem: null, fits: 'weapon', suffix: 'des Altknorrs', adj: 'glühend', from: 'Der Altknorr', sell: 3500, bonus: { str: 2 }, atk: 10, vsFamily: { family: 'holz', pct: 0.15 } }),
-    // Adler, Wüstenwölfe, Ameisen: Fähigkeiten statt Werten
+    // Adler, Wüstenwölfe, Ameisen: meist Fähigkeiten statt Werten
     C({ id: 'adlerkern', name: 'Adlerkern', gem: 'Eagle', fits: 'head', suffix: 'des Adlers', adj: 'scharfäugig', from: 'Felsadler', sell: 900, opener: 0.5 }),
     C({ id: 'sturmherz', name: 'Sturmherz', gem: 'Storm', fits: 'shoes', suffix: 'des Sturms', adj: 'stürmisch', from: 'Der Sturmkönig', sell: 4500, gust: { chance: 0.1, radius: 2, cells: 2, haste: 0.3, ms: 4000, cooldownMs: 8000 } }),
     C({ id: 'wolfskern', name: 'Wolfskern', gem: 'Wolf', fits: 'weapon', suffix: 'des Wolfs', adj: 'blutrünstig', from: 'Wüstenwolf', sell: 1200, frenzy: { pct: 0.2, ms: 6000 } }),
     C({ id: 'maehnenherz', name: 'Mähnenherz', gem: 'Mane', fits: 'weapon', suffix: 'der Fahlmähne', adj: 'heulend', from: 'Fahlmähne', sell: 5000, fear: { chance: 0.06, radius: 3, ms: 2000 } }),
+    C({ id: 'glutkern', name: 'Glutkern', gem: 'Ember', fits: 'weapon', suffix: 'der Glut', adj: 'glutheiß', from: 'Feuerameise', sell: 1000, vsRace: { race: 'insekten', pct: 0.1 } }),
     C({ id: 'ameisenkern', name: 'Ameisenkern', gem: 'Ant', fits: 'armor', suffix: 'der Ameise', adj: 'ätzend', from: 'Soldatenameise', sell: 1200, thorns: 0.15 }),
     C({ id: 'koeniginnenherz', name: 'Königinnenherz', gem: 'Queen', fits: 'accessory', suffix: 'der Ameisenkönigin', adj: 'bewacht', from: 'Die Ameisenkönigin', sell: 6000, guard: { chance: 0.05, ms: 15_000, monster: 'soldatenameise' } }),
   ].map((c) => [c.id, c]),

@@ -41,7 +41,7 @@ const CORE_HUES: Record<CoreGem, readonly [number, number, number]> = {
   Twig: [70, 30, 55], Acorn: [32, 55, 42], Bark: [25, 25, 30], Knorz: [105, 30, 35],
   Rat: [28, 30, 52], Runner: [62, 26, 62], Pest: [78, 42, 44], King: [44, 80, 56],
   Bat: [268, 22, 46], Scream: [205, 34, 62], Blood: [356, 62, 44], Night: [248, 42, 32], Mud: [20, 44, 30], Pipe: [160, 36, 48],
-  Eagle: [36, 46, 48], Wolf: [28, 40, 62], Ant: [356, 38, 34], Storm: [208, 62, 58], Mane: [44, 16, 84], Queen: [34, 88, 54],
+  Eagle: [36, 46, 48], Wolf: [28, 40, 62], Ant: [356, 38, 34], Storm: [208, 62, 58], Mane: [44, 16, 84], Queen: [34, 88, 54], Ember: [6, 90, 54],
 };
 /** Kerne von Bossen sitzen in Gold */
 const BOSS_GEMS = new Set<CoreGem>(['Ur', 'Mother', 'Ancient', 'BallKing', 'Mycel', 'King', 'Night', 'Storm', 'Mane', 'Queen']);
