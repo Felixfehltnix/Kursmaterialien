@@ -8,6 +8,8 @@ export interface PartyActions {
   invite(id: number): void;
   answer(accept: boolean): void;
   leave(): void;
+  /** Mitglied in der Liste angeklickt (auf derselben Karte), z. B. um es zu heilen */
+  pick(id: number): void;
 }
 
 /** So lange bleibt die Einladung stehen (der Server lässt sie nach 30 s verfallen) */
@@ -144,6 +146,9 @@ export class PartyUi {
       top.append(name, lvl);
       row.append(top);
       if (m.map === myMap) {
+        row.classList.add('here');
+        row.title = 'Mit einer Heiler-Fertigkeit in der Hand anklicken, um sie hier zu wirken';
+        row.addEventListener('click', () => this.actions.pick(m.id));
         const bar = document.createElement('div');
         bar.className = 'bar hp small';
         const fill = document.createElement('div');

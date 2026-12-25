@@ -37,6 +37,8 @@ const LOW_WALL = 0.5;
 export function buildSewerShell(map: MapData): THREE.Group {
   const P = new Parts();
   const { width: W, height: H } = map;
+  // Gewölbe unter der Kirche: heller, trockener Stein
+  const [WALL, DARK] = map.vault ? ['vaultStone', 'vaultDark'] : ['brick', 'brickDark'];
   const kind = (x: number, y: number): 'wall' | 'walk' | 'water' => {
     if (x < 0 || y < 0 || x >= W || y >= H) return 'wall';
     const i = y * W + x;
@@ -63,9 +65,9 @@ export function buildSewerShell(map: MapData): THREE.Group {
       const low = kind(x, y - 1) !== 'wall' || kind(x, y - 2) === 'walk';
       const top = low ? LOW_WALL : SEWER_WALL;
       const dark = hash2(x, y, 31) > 0.7;
-      P.block(dark ? 'brickDark' : 'brick', x, y, x + 1, y + 1, -1.1, top);
-      P.block(low ? 'brickDark' : 'brickTop', x - 0.001, y - 0.001, x + 1.001, y + 1.001, top, top + 0.06);
-      if (!low) {
+      P.block(dark ? DARK : WALL, x, y, x + 1, y + 1, -1.1, top);
+      P.block(low ? DARK : 'brickTop', x - 0.001, y - 0.001, x + 1.001, y + 1.001, top, top + 0.06);
+      if (!low && !map.vault) {
         // Schleimspuren unten an der Wand, wo sie an Wasser oder Gang grenzt
         for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0]] as const) {
           if (kind(x + dx, y + dy) === 'wall' || hash2(x, y, 40 + dx * 3 + dy) < 0.45) continue;

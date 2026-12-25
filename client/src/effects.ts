@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import type { World } from './world.js';
 
 interface Effect {
+  /** Zauberkreis dieser Figur (endet mit dem Zauber) */
+  cast?: number;
   obj: THREE.Object3D;
   until: number;
   ms: number;
@@ -58,6 +60,21 @@ function healTexture(): THREE.Texture {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+let softTex: THREE.Texture | null = null;
+/** Weicher runder Lichtfleck */
+function softTexture(): THREE.Texture {
+  if (softTex) return softTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(0.3, 'rgba(255,255,255,0.45)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  return (softTex = new THREE.CanvasTexture(c));
 }
 
 /** Zornzeichen über einem herausgeforderten Gegner: vier rote Bögen wie ein Kreuz, mit dunklem Rand. */
@@ -533,10 +550,18 @@ export class Effects {
   }
 
   /** Flacher Lichtring am Boden, der sich ausbreitet und verblasst. */
+  /** Flaches auf den Boden legen, am Hang entlang geneigt (sonst verschwindet die Hälfte im Gelände) */
+  private lay(o: THREE.Object3D, x: number, y: number, reach = 1): void {
+    const h = (dx: number, dy: number): number => this.world.heightAt(x + dx * reach, y + dy * reach);
+    const n = new THREE.Vector3((h(-1, 0) - h(1, 0)) / (2 * reach), 1, (h(0, -1) - h(0, 1)) / (2 * reach)).normalize();
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+    o.position.set(x, Math.max(h(0, 0), (h(-1, 0) + h(1, 0) + h(0, -1) + h(0, 1)) / 4) + 0.06, y);
+  }
+
   private ring(x: number, y: number, ms: number, now: number, color: number, radius: number): void {
     const mat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2), mat);
-    m.position.set(x, this.world.heightAt(x, y) + 0.05, y);
+    this.lay(m, x, y, Math.min(1.5, radius * 0.6));
     this.scene.add(m);
     this.list.push({
       obj: m,
@@ -779,6 +804,211 @@ export class Effects {
     // Brocken und Funken
     this.particles(x, y, 520, now, { n: 14, color: 0x8a6a48, size: 0.1, rise: 0.5, spread: 0.9, base: 0.05 });
     this.particles(x, y, 380, now, { n: 16, color: 0xfff0b0, size: 0.08, rise: 0.9, spread: 0.7, base: height * 0.8, additive: true });
+  }
+
+  // ---------------------------------------------------------------- Zauber der Heiler: warmes Laternenlicht
+
+  private add(obj: THREE.Object3D, ms: number, now: number, update: (t: number, k: number) => void, cast?: number): void {
+    this.scene.add(obj);
+    this.list.push({ obj, until: now + ms, ms, update, cast });
+  }
+
+  private lightMat(color: number, map?: THREE.Texture): THREE.MeshBasicMaterial {
+    return new THREE.MeshBasicMaterial({ color, map: map ?? null, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  }
+
+  /** Lichtsäule um eine Figur */
+  private pillarOfLight(x: number, y: number, ms: number, now: number, color: number, r = 0.55, h = 2.2): void {
+    this.healTex ??= healTexture();
+    const mat = this.lightMat(color, this.healTex);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.2, r, h, 20, 1, true).translate(0, h / 2, 0), mat);
+    col.position.set(x, this.world.heightAt(x, y), y);
+    this.add(col, ms, now, (_t, k) => {
+      const s = k < 0.2 ? 0.6 + k * 2 : 1;
+      col.scale.set(s, 0.7 + Math.min(1, k * 3) * 0.3, s);
+      mat.opacity = k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8;
+    });
+  }
+
+  /** Reif, der an einer Figur auf- oder abwärts gleitet */
+  private hoop(at: () => { x: number; y: number }, ms: number, now: number, color: number, r: number, from: number, to: number, delay = 0): void {
+    const mat = this.lightMat(color);
+    mat.blending = THREE.NormalBlending;
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 6, 36).rotateX(Math.PI / 2), mat);
+    this.add(m, ms, now + delay, (_t, k) => {
+      const p = at(), q = Math.max(0, k), e = 1 - (1 - q) ** 2;
+      m.position.set(p.x, this.world.heightAt(p.x, p.y) + from + (to - from) * e, p.y);
+      mat.opacity = k < 0 ? 0 : Math.sin(Math.min(1, q) * Math.PI) * 0.95;
+    });
+  }
+
+  /** Zauberkreis am Boden, solange jemand zaubert */
+  cast(id: number, at: () => { x: number; y: number } | null, ms: number, now: number): void {
+    this.endCast(id);
+    const g = new THREE.Group(), mat = this.lightMat(0xffc45a), rays: THREE.BufferGeometry[] = [];
+    mat.blending = THREE.NormalBlending;
+    g.add(new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 40).rotateX(-Math.PI / 2), mat), new THREE.Mesh(new THREE.RingGeometry(0.6, 0.64, 40).rotateX(-Math.PI / 2), mat));
+    for (let i = 0; i < 8; i++) rays.push(new THREE.PlaneGeometry(0.05, 0.24).rotateX(-Math.PI / 2).translate(0, 0, 0.78).rotateY((i / 8) * Math.PI * 2));
+    for (const r of rays) g.add(new THREE.Mesh(r, mat));
+    const base = new THREE.Group();
+    base.add(g);
+    this.add(base, ms, now, (t, k) => {
+      const p = at();
+      if (p) this.lay(base, p.x, p.y);
+      g.rotation.y = t * 0.0016;
+      g.scale.setScalar(0.7 + 0.3 * Math.min(1, k * 3));
+      mat.opacity = Math.min(1, k * 4) * 0.8;
+    }, id);
+  }
+
+  endCast(id: number): void {
+    for (const e of this.list) if (e.cast === id) e.until = 0;
+  }
+
+  /** Heilen: warmes Licht schließt sich um die Figur (zusätzlich zum grünen Schein jeder Heilung) */
+  lanternHeal(x: number, y: number, now: number): void {
+    this.pillarOfLight(x, y, 900, now, 0xffd890, 0.62, 2.4);
+    for (let i = 0; i < 2; i++) this.hoop(() => ({ x, y }), 700, now, 0xffe6a8, 0.55, 0.1, 1.7, i * 140);
+  }
+
+  segen(x: number, y: number, ms: number, now: number, at = (): { x: number; y: number } => ({ x, y })): void {
+    this.pillarOfLight(x, y, ms * 0.8, now, 0xffc860, 0.5, 2.6);
+    for (let i = 0; i < 3; i++) this.hoop(at, ms * 0.7, now, i === 1 ? 0xff9ac0 : 0xffd870, 0.62 - i * 0.08, 2.5, 0.1, i * 180);
+    this.particles(x, y, ms, now, { n: 30, color: 0xffe9a8, size: 0.11, rise: 1.4, spread: 0.8, base: 0.6, additive: true });
+  }
+
+  beschwingen(x: number, y: number, ms: number, now: number, at = (): { x: number; y: number } => ({ x, y })): void {
+    for (let i = 0; i < 4; i++) this.hoop(at, 520, now, 0xe8fbd0, 0.42 + i * 0.07, 0.05, 1.9, i * 110);
+    this.particles(x, y, ms, now, { n: 26, color: 0xf6ffe0, size: 0.13, rise: 2.4, spread: 0.6, base: 0.1, additive: true });
+  }
+
+  bleibeine(x: number, y: number, ms: number, now: number): void {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x4a3a66, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.55, 1, 32).rotateX(-Math.PI / 2), mat);
+    this.lay(m, x, y);
+    this.add(m, ms, now, (_t, k) => {
+      m.scale.setScalar(1.7 - 1.1 * Math.min(1, k * 2));
+      mat.opacity = 0.75 * (1 - k);
+    });
+    for (let i = 0; i < 3; i++) this.hoop(() => ({ x, y }), 500, now, 0xa98cf0, 0.6, 1.2, 0.08, i * 130);
+  }
+
+  gebet(x: number, y: number, ms: number, now: number): void {
+    this.ring(x, y, ms * 0.7, now, 0xffc060, 2.6);
+    this.ring(x, y, ms * 0.7, now + 180, 0xe86a98, 2.2);
+    this.particles(x, y, ms, now, { n: 34, color: 0xffd48a, size: 0.12, rise: 1.9, spread: 1.1, base: 0.1, additive: true });
+  }
+
+  laeutern(x: number, y: number, ms: number, now: number): void {
+    this.pillarOfLight(x, y, ms * 0.8, now, 0x9fd8ff, 0.5, 2);
+    this.hoop(() => ({ x, y }), 600, now, 0xd8f4ff, 0.6, 1.9, 0.05);
+    this.particles(x, y, ms, now, { n: 24, color: 0xe4f7ff, size: 0.1, rise: 1.2, spread: 0.7, base: 0.2, additive: true });
+  }
+
+  /** Lichtstrahl: schießt von oben herab, blitzt auf und zerstiebt */
+  strahl(x: number, y: number, ms: number, now: number, height = 0.7): void {
+    const h = this.world.heightAt(x, y);
+    for (const [r, color, a] of [[0.34, 0xffc050, 0.75], [0.13, 0xfffbe8, 1]] as const) {
+      const mat = this.lightMat(color);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.75, 7, 14, 1, true).translate(0, 3.5, 0), mat);
+      m.position.set(x, h, y);
+      this.add(m, ms, now, (_t, k) => {
+        const s = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
+        m.scale.set(0.25 + s * 0.75, 1, 0.25 + s * 0.75);
+        mat.opacity = a * s;
+      });
+    }
+    this.ring(x, y, ms * 0.7, now, 0xffe09a, 1.4);
+    this.particles(x, y, ms, now, { n: 26, color: 0xfff0b8, size: 0.1, rise: 1, spread: 1.1, base: height * 0.6, additive: true });
+  }
+
+  /** Laternenschein: ein Licht kreist um die Figur und wandert mit ihr */
+  schein(ms: number, now: number, at: () => { x: number; y: number } | null): void {
+    const g = new THREE.Group(), core = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true }));
+    const shell = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    shell.scale.setScalar(1.3);
+    const floorMat = this.lightMat(0xffb850), floor = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.5, 48).rotateX(-Math.PI / 2), floorMat);
+    floorMat.blending = THREE.NormalBlending;
+    g.add(core, shell, floor);
+    this.add(g, ms, now, (t, k) => {
+      const p = at();
+      g.visible = !!p;
+      if (!p) return;
+      const fade = Math.min(1, k * 20, (1 - k) * 12), a = t * 0.0042;
+      g.position.set(p.x, this.world.heightAt(p.x, p.y), p.y);
+      core.position.set(Math.cos(a) * 1.15, 1.1 + Math.sin(t * 0.004) * 0.15, Math.sin(a) * 1.15);
+      shell.position.copy(core.position);
+      core.material.opacity = fade;
+      shell.material.opacity = 0.9 * fade;
+      this.lay(floor, p.x, p.y, 1.8);
+      floor.position.sub(g.position);
+      floor.position.y += 0.12;
+      floorMat.opacity = 0.28 * fade;
+    });
+  }
+
+  /** Stille Luft: eine flache, schimmernde Kuppel über drei mal drei Feldern */
+  stilleluft(x: number, y: number, ms: number, now: number): void {
+    const g = new THREE.Group(), dome = this.lightMat(0x8fc8e8), edge = this.lightMat(0xd0f0ff);
+    dome.side = THREE.FrontSide;
+    edge.blending = THREE.NormalBlending;
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(1.75, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.85, 1), dome), new THREE.Mesh(new THREE.RingGeometry(1.68, 1.76, 48).rotateX(-Math.PI / 2).translate(0, 0.05, 0), edge));
+    this.lay(g, x, y, 1.4);
+    this.add(g, ms, now, (t, k) => {
+      const f = Math.min(1, k * 25, (1 - k) * 15);
+      dome.opacity = (0.16 + 0.04 * Math.sin(t * 0.003)) * f;
+      edge.opacity = 0.75 * f;
+    });
+  }
+
+  /** Lichttor: ein goldenes Oval mit wirbelndem Licht; man geht einfach hinein */
+  lichttor(x: number, y: number, ms: number, now: number): void {
+    const g = new THREE.Group(), stand = new THREE.Group(), face = new THREE.Quaternion();
+    const rim = new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true }), fill = this.lightMat(0xe07a30), back = new THREE.MeshBasicMaterial({ color: 0x6a2440, transparent: true, depthWrite: false, side: THREE.DoubleSide }), floor = this.lightMat(0xffc060, softTexture());
+    const oval = new THREE.CircleGeometry(0.7, 40).scale(1, 1.45, 1).translate(0, 1.12, 0);
+    const glow = new THREE.Mesh(oval, fill), pool = new THREE.Mesh(new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2), floor);
+    // das Oval dreht sich wie die Figuren zur Kamera (deren Lage liefert das vorige Bild)
+    glow.onBeforeRender = (_r, _s, cam): void => void face.copy(cam.quaternion);
+    glow.position.z = 0.02;
+    stand.add(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.06, 8, 40).scale(1, 1.45, 1).translate(0, 1.12, 0), rim), new THREE.Mesh(oval, back), glow);
+    g.add(stand, pool);
+    const arms: THREE.Mesh[] = [], armMat = this.lightMat(0xffe0a0);
+    for (let i = 0; i < 3; i++) {
+      const pts = Array.from({ length: 16 }, (_, j) => new THREE.Vector3(Math.cos(j * 0.28) * (0.08 + j * 0.036), Math.sin(j * 0.28) * (0.08 + j * 0.036), 0.04));
+      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.022, 5), armMat);
+      arms.push(m);
+      const hold = new THREE.Group();
+      hold.scale.y = 1.45;
+      hold.position.y = 1.12;
+      hold.add(m);
+      stand.add(hold);
+    }
+    g.position.set(x, this.world.heightAt(x, y), y);
+    this.add(g, ms, now, (t, k) => {
+      const f = Math.min(1, (k * ms) / 400, ((1 - k) * ms) / 700);
+      stand.quaternion.copy(face);
+      stand.scale.set(f, 0.3 + 0.7 * f, f);
+      this.lay(pool, x, y);
+      pool.position.sub(g.position);
+      back.opacity = 0.75 * f;
+      rim.opacity = f;
+      fill.opacity = (0.5 + 0.1 * Math.sin(t * 0.004)) * f;
+      armMat.opacity = 0.8 * f;
+      floor.opacity = 0.7 * f;
+      arms.forEach((m, i) => (m.rotation.z = -t * 0.0024 + (i / 3) * Math.PI * 2));
+    });
+  }
+
+  sprung(x: number, y: number, ms: number, now: number): void {
+    this.pillarOfLight(x, y, ms, now, 0xffe0a0, 0.5, 3.2);
+    this.ring(x, y, ms * 0.8, now, 0xffd080, 1.5);
+    this.particles(x, y, ms, now, { n: 26, color: 0xfff0c0, size: 0.11, rise: 2.6, spread: 0.5, base: 0.1, additive: true });
+  }
+
+  /** Alles weg (Kartenwechsel) */
+  clear(): void {
+    for (const e of this.list) e.until = 0;
+    this.update(performance.now());
   }
 
   update(now: number): void {

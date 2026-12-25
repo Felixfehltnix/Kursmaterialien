@@ -71,7 +71,7 @@ export interface Structure {
     // Laternenkirche außen und innen (client/src/church.ts)
     | 'church' | 'nave' | 'partition' | 'carpet' | 'altar' | 'pew' | 'votives' | 'hatch' | 'sickbed' | 'nightstand'
     // Almas Weg (client/src/vault.ts)
-    | 'draught' | 'pillar' | 'lampstand' | 'crypt' | 'mat' | 'supply' | 'nightlamp' | 'nightfog'
+    | 'draught' | 'pillar' | 'lampstand' | 'crypt' | 'mat' | 'supply' | 'nightlamp' | 'nightfog' | 'vaultdoor'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs'
     // Abwasserkanäle (client/src/sewer.ts)

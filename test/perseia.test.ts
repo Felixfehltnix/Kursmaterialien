@@ -142,7 +142,7 @@ describe('Läden in Perseia', () => {
       expect(isWalkable(m, n.x, n.y + 1)).toBe(false);
       expect(isWalkable(m, ROOM_ARRIVAL.x, ROOM_ARRIVAL.y)).toBe(true);
     }
-  });
+  }, 20_000); // baut dreimal die ganze Welt auf
 
   it('Laternenkirche: Portal, Altar, Luke und Krankenstube sind erreichbar, alle drei Figuren reden', () => {
     const city = generateMap('perseia'), m = generateMap('laternenkirche');

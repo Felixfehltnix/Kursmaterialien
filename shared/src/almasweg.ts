@@ -30,6 +30,8 @@ function vault(id: WegMap, name: string, W: number, H: number, rooms: Rect[], so
     trees: [], decorations: [], playerSpawn: { x: start.x, y: start.y }, dummySpawns: [], waterLevel: -5,
     structures: [{ kind: 'sewer', x: 0, y: 0, w: W, h: H }, ...structures],
     exits, npcs: [], monsters: false, outside: { ground: Ground.Stone, zones: [] },
+    // etwas Luft rundum, damit am Rand niemand unter den Fenstern verschwindet
+    view: { x0: -5, y0: -5, x1: W + 5, y1: H + 4 },
     walled: true, indoor: true, sewer: true, vault: true,
   };
 }
@@ -79,8 +81,8 @@ export function generateGewoelbe(): MapData {
   for (const p of PILLARS) S.push({ kind: 'pillar', x: p.x, y: p.y, w: 2, h: 1 });
   for (const [k, s] of STANDS.entries()) S.push({ kind: 'lampstand', x: s.x, y: s.y, w: 1, h: 1, variant: k });
   for (const x of [3, 9, 17, 32, 48, 62]) S.push(wallTorch(x, GANG.y0));
-  S.push({ kind: 'crypt', x: 30, y: 4, w: 2, h: 1 }, { kind: 'coffin', x: 16, y: 11, w: 2, h: 1 }, { kind: 'coffin', x: 47, y: 11, w: 2, h: 1 });
-  S.push({ kind: 'trialgate', x: 2, y: 7, w: 1, h: 3, face: 2, label: 'Zurück in die Kirche' }, { kind: 'trialgate', x: 66, y: 7, w: 1, h: 3, face: 6, label: 'Zum Krankenlager' });
+  S.push({ kind: 'crypt', x: 30, y: 4, w: 2, h: 1 }, { kind: 'crypt', x: 16, y: 11, w: 2, h: 1 }, { kind: 'crypt', x: 47, y: 11, w: 2, h: 1 });
+  S.push({ kind: 'vaultdoor', x: 2, y: 7, w: 1, h: 3, face: 2, label: 'Zurück in die Kirche' }, { kind: 'vaultdoor', x: 66, y: 7, w: 1, h: 3, face: 6, label: 'Zum Krankenlager' });
   return vault('gewoelbe', 'Almas Weg: Die Flamme', 69, 17, [[2, GANG.y0, 66, GANG.y1]],
     [...PILLARS.map((p): Rect => [p.x, p.y, p.x + 1, p.y]), ...STANDS.map((s): Rect => [s.x, s.y, s.x, s.y]), [30, 4, 31, 4], [16, 11, 17, 11], [47, 11, 48, 11]],
     S, [back(2, 7, 2, 9), { x0: 66, y0: 7, x1: 66, y1: 9, to: 'krankenlager', tx: KRANKENLAGER_START.x, ty: KRANKENLAGER_START.y, dir: KRANKENLAGER_START.dir }], GEWOELBE_START);
@@ -117,7 +119,7 @@ export function generateKrankenlager(): MapData {
   for (const [k, s] of SUPPLIES.entries()) S.push({ kind: 'supply', x: s.x, y: s.y, w: 2, h: 1, variant: k });
   for (const x of [4, 12, 20]) S.push(wallTorch(x, 2));
   S.push(wallTorch(2, 11, 6), wallTorch(22, 7, 2));
-  S.push({ kind: 'trialgate', x: 11, y: 16, w: 3, h: 1, face: 0, label: 'Zurück in die Kirche' }, { kind: 'trialgate', x: 11, y: 2, w: 3, h: 1, face: 4, label: 'Hinaus in die Nacht' });
+  S.push({ kind: 'vaultdoor', x: 11, y: 16, w: 3, h: 1, face: 0, label: 'Zurück in die Kirche' }, { kind: 'vaultdoor', x: 11, y: 2, w: 3, h: 1, face: 4, label: 'Hinaus in die Nacht' });
   return vault('krankenlager', 'Almas Weg: Das Krankenlager', 25, 19, [[2, 2, 22, 16]],
     [...PATIENTS.map((p): Rect => [p.x - (p.x < 12 ? 1 : 0), p.y, p.x + (p.x < 12 ? 0 : 1), p.y]), ...SUPPLIES.map((s): Rect => [s.x, s.y, s.x + 1, s.y])],
     S, [back(11, 16, 13, 16), { x0: 11, y0: 2, x1: 13, y1: 2, to: 'nebelnacht', tx: NEBELNACHT_START.x, ty: NEBELNACHT_START.y, dir: NEBELNACHT_START.dir }], KRANKENLAGER_START);
@@ -141,7 +143,7 @@ export function generateNebelnacht(): MapData {
   const S: Structure[] = LAMPS.map((l, k) => ({ kind: 'nightlamp', x: l.x, y: l.y, w: 1, h: 1, variant: k }));
   S.push({ kind: 'nightfog', x: 2, y: 2, w: 23, h: 18 });
   for (const [x, y, v] of [[4, 4, 0], [22, 4, 1], [3, 16, 1], [23, 16, 0]] as const) S.push({ kind: 'crypt', x, y, w: 1, h: 1, variant: v });
-  S.push({ kind: 'trialgate', x: 12, y: 19, w: 3, h: 1, face: 0, label: 'Zurück in die Kirche' }, { kind: 'trialgate', x: 12, y: 2, w: 3, h: 1, face: 4, label: 'In den Morgen' });
+  S.push({ kind: 'vaultdoor', x: 12, y: 19, w: 3, h: 1, face: 0, label: 'Zurück in die Kirche' }, { kind: 'vaultdoor', x: 12, y: 2, w: 3, h: 1, face: 4, label: 'In den Morgen' });
   return vault('nebelnacht', 'Almas Weg: Die Nacht ohne Morgen', 27, 22, [[2, 2, 24, 19]],
     [...LAMPS.map((l): Rect => [l.x, l.y, l.x, l.y]), [4, 4, 4, 4], [22, 4, 22, 4], [3, 16, 3, 16], [23, 16, 23, 16]],
     S, [back(12, 19, 14, 19), back(12, 2, 14, 2)], NEBELNACHT_START);

@@ -11,6 +11,7 @@ import { buildCanal, buildStructures, streamCenter } from './city.js';
 import { giantMushroom, glowshroomParts } from './fungi.js';
 import { buildGulls, buildScatter, lumpyStone } from './scatter.js';
 import { type Sea, buildSea } from './sea.js';
+import { vaultDawn } from './vault.js';
 import { SewerLights, buildSewerShell } from './sewer.js';
 import { boxUV, textures } from './textures.js';
 import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
@@ -111,7 +112,7 @@ export class World {
     }
     this.map = map;
     // Innenräume: dunkler Hintergrund, kein Nebel, kein Umland
-    this.scene.background = map.sewer ? new THREE.Color(0x0a0b09) : map.nest ? new THREE.Color(NEST_DARK) : map.mood === 'wueste' ? new THREE.Color(DESERT_HAZE) : map.indoor ? new THREE.Color(0x1c1712) : this.sky.bg;
+    this.scene.background = map.sewer ? new THREE.Color(map.vault ? 0x100c0c : 0x0a0b09) : map.nest ? new THREE.Color(NEST_DARK) : map.mood === 'wueste' ? new THREE.Color(DESERT_HAZE) : map.indoor ? new THREE.Color(0x1c1712) : this.sky.bg;
     // Pilzwelt: violettes Dämmerlicht, damit das Leuchten der Pilze zur Geltung kommt
     const dusk = map.mood === 'pilz';
     // Kanäle: kaum Tageslicht, grünlich-dunkle Grundhelligkeit, dafür Fackeln
@@ -123,11 +124,13 @@ export class World {
     this.sun.intensity = map.sewer || map.nest ? 0.8 : dusk ? 0.95 : desert ? 1.85 : 1.7;
     this.sun.color.set(map.sewer ? 0xb8c8d8 : map.nest ? 0xffcf9a : desert ? 0xffe6b8 : dusk ? 0xd8c4f4 : 0xfff0d2);
     (this.motes?.material as THREE.PointsMaterial | undefined)?.color.set(dusk ? 0x7fd8ff : map.nest ? 0xffb850 : desert ? 0xffe0a0 : 0xffffff);
+    // Gewölbe unter der Kirche: warm wie Kerzenschein; die Nebelnacht kühl und dunkel
+    if (map.vault) this.vaultLight(map.id === 'nebelnacht' ? 0 : 1);
     this.scene.fog = map.indoor ? null : this.sky.fog;
     this.sky.fog?.color.copy(desert ? new THREE.Color(DESERT_HAZE) : (this.sky.bg ?? new THREE.Color(0xb9cfc4)));
     this.terrain = this.buildTerrain();
     // Kanäle: feuchter, dunklerer Stein
-    if (map.sewer) (this.terrain.material as THREE.MeshLambertMaterial).color.set(0x9a958a);
+    if (map.sewer) (this.terrain.material as THREE.MeshLambertMaterial).color.set(map.vault ? 0xc8b49a : 0x9a958a);
     this.group.add(this.terrain);
     // Liegt das Umland tiefer (Gebirge), fällt der Kartenrand als Felswand dorthin ab
     if (map.outsideHeight !== undefined && !map.indoor) this.group.add(this.buildSkirt(map.outsideHeight));
@@ -311,7 +314,17 @@ export class World {
     this.followAt = { x, z };
   }
 
+  /** k: 0 kalte Nebelnacht, 1 warmer Kerzenschein (dazwischen: der Morgen kommt) */
+  private vaultLight(k: number): void {
+    this.hemi.color.set(0x7f92c8).lerp(new THREE.Color(0xffe2b8), k);
+    this.hemi.groundColor.set(0x1c2038).lerp(new THREE.Color(0x4a3422), k);
+    this.hemi.intensity = 0.75 + 0.35 * k;
+    this.sun.color.set(0x8fa4e0).lerp(new THREE.Color(0xffdcae), k);
+    this.sun.intensity = 0.55 + 0.45 * k;
+  }
+
   update(time: number): void {
+    if (this.map.id === 'nebelnacht') this.vaultLight(vaultDawn() * 1.25);
     for (const t of this.tickers) t(time);
     this.sewerLights.update(this.followAt.x, this.followAt.z, time);
     // Das Meer hebt und senkt sich ein wenig

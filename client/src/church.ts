@@ -174,7 +174,7 @@ const roseTexture = (): THREE.CanvasTexture => {
 
 let halo: THREE.CanvasTexture | null = null;
 /** Weicher Lichtschein, additiv (statt einer echten Lichtquelle, die jede Fläche verteuern würde) */
-function glow(P: Parts, x: number, y: number, z: number, size: number, strength: number): void {
+export function glow(P: Parts, x: number, y: number, z: number, size: number, strength: number): void {
   halo ??= (() => {
     const t = pixelTexture(64, 64, (g) => {
       const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -204,7 +204,7 @@ const lit = (P: Parts, geo: THREE.BufferGeometry, color: number, x: number, y: n
 };
 
 /** Flamme, die leise flackert */
-function flame(P: Parts, x: number, y: number, z: number, r: number, h: number): void {
+export function flame(P: Parts, x: number, y: number, z: number, r: number, h: number): void {
   for (const [k, c] of [[1, 0xffb040], [0.58, 0xfff0b8]]) {
     const geo = new THREE.SphereGeometry(r * k, 8, 6);
     const p = geo.getAttribute('position');
@@ -234,7 +234,7 @@ function archWindow(P: Parts, tex: THREE.Texture, x: number, y: number, z: numbe
 }
 
 /** Goldener Ring mit Bernstein: das Zeichen des Ordens */
-function sign(P: Parts, x: number, y: number, z: number, r: number): void {
+export function sign(P: Parts, x: number, y: number, z: number, r: number): void {
   P.add('gold', new THREE.TorusGeometry(r, r * 0.2, 6, 18), x, y, z);
   lit(P, new THREE.SphereGeometry(r * 0.46, 10, 8), 0xffb850, x, y, z);
 }

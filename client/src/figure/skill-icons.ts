@@ -209,9 +209,182 @@ const DRAW: Record<string, () => Paint> = {
   },
 };
 
+const rect = (x0: number, y0: number, x1: number, y1: number) => (x: number, y: number): boolean => x > x0 && x < x1 && y > y0 && y < y1;
+
+// ---- Heiler: Laternenlicht in Gold und Beere, dazu die Bilder der Dinge im Krankenlager
+const BERRY = ramp('#4a1530', '#7a2a4c', '#b04474', '#e884ac');
+const AIR = ramp('#2c5a78', '#5c9cc0', '#a4dcf0', '#eefcff');
+const DUSK = ramp('#2a1c48', '#4a3a78', '#7c66b8', '#b8a4ec');
+/** Schein aus feinen Strahlen */
+const rays = (p: Paint, cx: number, cy: number, n: number, r0: number, r1: number, off = 0): void => {
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + off;
+    p.shape((x, y) => { const { t, d } = along(x, y, [cx + Math.cos(a) * r0, cy + Math.sin(a) * r0], [cx + Math.cos(a) * r1, cy + Math.sin(a) * r1]); return t > 0 && t < 1 && Math.abs(d) < 1.15 * (1 - t) + 0.35 ? GOLD(0.95 - t * 0.35) : null; }, null);
+  }
+};
+/** Laterne: Dach, Glas mit Flamme, Boden */
+const lantern = (p: Paint, cx: number, cy: number, s: number): void => {
+  p.shape((x, y) => { const r = Math.hypot(x - cx, y - (cy - 10.5 * s)); return r < 2.6 * s && r > 1.3 * s ? GOLD(0.6) : null; });
+  p.shape((x, y) => (Math.abs(x - cx) < 5 * s && y > cy - 5 * s && y < cy + 6 * s ? FIRE(0.98 - Math.hypot(x - cx, y - cy - s) / (11 * s)) : null));
+  for (const q of [-5, 5]) p.shape((x, y) => (Math.abs(x - cx - q * s) < 0.8 && y > cy - 5 * s && y < cy + 6 * s ? GOLD(0.4) : null), null);
+  p.shape((x, y) => { const v = (y - (cy - 9 * s)) / (4.5 * s); return v > 0 && v < 1 && Math.abs(x - cx) < (1.5 + 5.6 * v) * s ? GOLD(x < cx ? 0.85 : 0.45) : null; });
+  p.shape((x, y) => (Math.abs(x - cx) < 6.6 * s && y > cy + 6 * s && y < cy + 8.6 * s ? GOLD(x < cx ? 0.75 : 0.35) : null));
+};
+const hoop = (p: Paint, cx: number, cy: number, rx: number, ry: number, w: number, c: (v: number) => RGB): void => p.shape((x, y) => { const q = Math.hypot((x - cx) / rx, (y - cy) / ry); return Math.abs(q - 1) < w / rx ? c(x + y < cx + cy ? 0.9 : 0.5) : null; });
+
+Object.assign(DRAW, {
+  // Herz, in dem ein Licht brennt
+  heilen: () => {
+    const p = new Paint('#d89a48', '#40181c');
+    rays(p, 16, 15, 12, 10, 16, 0.13);
+    p.shape((x, y) => {
+      const u = (x - 16) / 10.4, v = (17 - y) / 9.8, q = u * u + v * v - 1;
+      return q * q * q - u * u * v * v * v * 1.15 > 0 ? null : BERRY(0.72 - (x + y - 30) * 0.03 + (Math.hypot(x - 11, y - 11) < 2.4 ? 0.4 : 0));
+    });
+    p.flame([16, 23], [16, 8], 4, 0.15);
+    return p;
+  },
+  // Schild mit Laternenring
+  schutzsegen: () => {
+    const p = new Paint('#a85a7c', '#2a0e20');
+    const sh = (k: number): P[] => [[16, 16 - 13 * k], [16 + 10.5 * k, 16 - 9 * k], [16 + 10 * k, 16 + 3 * k], [16 + 6 * k, 16 + 9.5 * k], [16, 16 + 13.4 * k], [16 - 6 * k, 16 + 9.5 * k], [16 - 10 * k, 16 + 3 * k], [16 - 10.5 * k, 16 - 9 * k]];
+    p.shape((x, y) => (inPoly(x, y, sh(1)) ? LINEN(x + y < 28 ? 0.9 : x > 20 ? 0.3 : 0.6) : null));
+    p.shape((x, y) => (inPoly(x, y, sh(0.76)) ? BERRY(x < 16 ? 0.6 : 0.3) : null), '#3a1226');
+    hoop(p, 16, 15, 5, 5, 1.3, GOLD);
+    p.shape((x, y) => (Math.hypot(x - 16, y - 15) < 2.2 ? FIRE(0.85) : null), null);
+    return p;
+  },
+  // Streitkolben
+  keulenkunde: () => {
+    const p = new Paint('#6f86a8', '#141a30');
+    p.shape((x, y) => { const { t, d } = along(x, y, [6, 27], [20, 12]); return t > 0 && t < 1 && Math.abs(d) < 1.5 ? LEATHER(d < 0 ? 0.95 : 0.5) : null; });
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; p.shape((x, y) => { const { t, d } = along(x, y, [21.5 + Math.cos(a) * 5, 10.5 + Math.sin(a) * 5], [21.5 + Math.cos(a) * 9.4, 10.5 + Math.sin(a) * 9.4]); return t > 0 && t < 1 && Math.abs(d) < 1.8 * (1 - t) + 0.3 ? STEEL(0.6) : null; }); }
+    p.shape((x, y) => { const r = Math.hypot(x - 21.5, y - 10.5); return r < 6.2 ? STEEL(0.85 - Math.hypot(x - 19.5, y - 8.5) / 11) : null; });
+    p.shape((x, y) => (Math.hypot(x - 21.5, y - 10.5) < 2 ? GOLD(0.8) : null));
+    p.shape((x, y) => (Math.hypot(x - 5.6, y - 27.4) < 2.4 ? GOLD(0.6) : null));
+    return p;
+  },
+  // Licht fällt in offene Hände
+  segen: () => {
+    const p = new Paint('#e0a840', '#4a1c34');
+    rays(p, 16, 11, 10, 5.5, 13, 0.3);
+    p.shape((x, y) => (Math.hypot(x - 16, y - 11) < 5 ? FIRE(1 - Math.hypot(x - 15, y - 10) / 9) : null));
+    for (const s of [-1, 1]) p.shape((x, y) => {
+      const u = (x - 16) * s;
+      return u > 0.7 && u < 12 && y > 20 + (u - 3) * -0.55 + Math.max(0, 4 - u) * 0.7 && y < 28.5 - u * 0.55 ? LINEN(s < 0 ? 0.8 : 0.5) : null;
+    }, '#5a3020');
+    return p;
+  },
+  // Stiefel mit Feder
+  beschwingen: () => {
+    const p = new Paint('#7cb86a', '#123020');
+    const boot: P[] = [[13, 8], [20, 8], [20.5, 19], [27, 22], [28, 26.5], [13, 26.5]];
+    p.shape((x, y) => (inPoly(x, y, boot) ? (y < 11 ? GOLD(0.7) : LEATHER(x < 17 ? 0.95 : 0.6)) : null));
+    p.shape((x, y) => (x > 12.5 && x < 28.6 && y > 26 && y < 28.4 ? LEATHER(0.2) : null));
+    for (const [k, l] of [[0, 11], [1, 9], [2, 7]]) p.shape((x, y) => { const { t, d } = along(x, y, [14, 13 + k * 3.6], [14 - l, 6.5 + k * 4.6]); return t > 0 && t < 1 && Math.abs(d) < 2.3 * Math.sin(Math.min(1, t * 1.2 + 0.15) * Math.PI * 0.9) + 0.3 ? LINEN(d > 0 ? 0.95 : 0.6) : null; });
+    return p;
+  },
+  // Fußfessel mit Kugel
+  bleibeine: () => {
+    const p = new Paint('#6a5a9c', '#150f2c');
+    hoop(p, 10, 9, 6, 5, 1.7, STEEL);
+    for (const [x0, y0] of [[14.5, 13], [17, 15.6], [19, 18]] as P[]) hoop(p, x0, y0, 2.3, 2.3, 0.9, STEEL);
+    p.shape((x, y) => (Math.hypot(x - 20.5, y - 22) < 7 ? DUSK(0.95 - Math.hypot(x - 18, y - 19) / 9.5) : null));
+    return p;
+  },
+  // Drei Kerzen, ein gemeinsamer Schein
+  gebet: () => {
+    const p = new Paint('#c8784a', '#38101e');
+    hoop(p, 16, 13, 12.5, 9.5, 0.7, GOLD);
+    for (const [cx, top, w] of [[8, 17, 2.4], [24, 17, 2.4], [16, 13.5, 3]] as const) {
+      p.shape((x, y) => (Math.abs(x - cx) < w && y > top && y < 28 ? LINEN(x < cx - 0.6 ? 0.95 : x < cx + 1 ? 0.7 : 0.3) : null));
+      p.flame([cx, top], [cx, top - 9], w * 0.95, 0.15);
+    }
+    return p;
+  },
+  // Klarer Tropfen
+  laeutern: () => {
+    const p = new Paint('#4aa0c4', '#0c2440');
+    p.shape((x, y) => {
+      const r = Math.hypot(x - 16, y - 19.5), v = (y - 3) / 14;
+      return r < 8.6 || (v > 0 && v < 1 && Math.abs(x - 16) < v * v * 7.6) ? AIR(0.9 - Math.hypot(x - 13, y - 16) / 13) : null;
+    });
+    p.shape((x, y) => (Math.hypot(x - 12.6, y - 18.5) < 1.9 ? [255, 255, 255] : null), null);
+    spark(p, 25, 8, 4);
+    spark(p, 6, 13, 2.8);
+    return p;
+  },
+  // Strahl von oben
+  lichtstrahl: () => {
+    const p = new Paint('#5a4a8c', '#140c2c');
+    p.shape((x, y) => { const { t, d } = along(x, y, [26, -2], [12, 23]); return t < 1 && Math.abs(d) < 5 - t * 1.4 ? FIRE(0.98 - Math.abs(d) * 0.15) : null; }, '#a85a18');
+    rays(p, 12, 23, 9, 3, 10, 0.2);
+    p.shape((x, y) => (Math.hypot(x - 12, y - 23) < 4 ? [255, 252, 232] : null), '#f8c050');
+    return p;
+  },
+  // Laterne im Dunkeln
+  laternenschein: () => {
+    const p = new Paint('#8c5a30', '#10101e');
+    rays(p, 16, 17, 14, 9, 15.5);
+    lantern(p, 16, 17, 1.05);
+    return p;
+  },
+  // Haus mit erleuchtetem Fenster
+  heimweg: () => {
+    const p = new Paint('#4a5a94', '#10142e');
+    p.shape((x, y) => (rect(7, 15, 25, 28)(x, y) ? LINEN(x < 13 ? 0.7 : 0.45) : null));
+    p.shape((x, y) => (y > 5 && y < 16 && Math.abs(x - 16) < (y - 4) * 1.12 ? BERRY(x < 16 ? 0.75 : 0.4) : null));
+    p.shape((x, y) => (rect(13, 18, 19, 28)(x, y) || Math.hypot(x - 16, y - 18.5) < 3 ? FIRE(0.95 - (y - 16) * 0.025) : null));
+    spark(p, 25, 6, 3.6);
+    return p;
+  },
+  // Ovales Tor aus Licht
+  lichttor: () => {
+    const p = new Paint('#a8683c', '#1c1028');
+    p.shape((x, y) => (Math.hypot((x - 16) / 8.4, (y - 16) / 12.4) < 1 ? FIRE(0.95 - 0.5 * Math.abs(Math.sin(Math.atan2(y - 16, (x - 16) * 1.4) * 1.5 + Math.hypot(x - 16, (y - 16) * 0.7) * 0.6))) : null), null);
+    hoop(p, 16, 16, 9.4, 13.2, 1.9, GOLD);
+    return p;
+  },
+  // Ruhige Luft unter einer Kuppel, ein Pfeil prallt ab
+  stilleluft: () => {
+    const p = new Paint('#5c98b8', '#10263c');
+    p.shape((x, y) => (Math.hypot(x - 14, (y - 26) * 1.02) < 12.5 && y < 26 ? AIR(0.2 + Math.hypot(x - 14, y - 26) / 20) : null));
+    for (const [y0, w] of [[16, 5], [20, 8], [23.6, 6]]) p.shape((x, y) => (Math.abs(x - 14) < w && Math.abs(y - y0 - Math.sin(x * 0.8) * 0.8) < 0.75 ? [255, 255, 255] : null), null);
+    p.shape((x, y) => { const { t, d } = along(x, y, [30, 3], [22, 13]); return t > 0 && t < 1 && Math.abs(d) < (t > 0.68 ? (1 - t) * 8 : 0.9) ? (t > 0.68 ? STEEL(0.7) : LEATHER(0.9)) : null; });
+    return p;
+  },
+  // ---- Krankenlager
+  need_wasser: () => {
+    const p = new Paint('#4f90b8', '#102844');
+    p.shape((x, y) => { const r = Math.hypot(x - 24, y - 16); return r < 5.4 && r > 3 ? AIR(0.3) : null; });
+    p.shape((x, y) => (y > 7 && y < 28 && Math.abs(x - 14.5) < 5 + 4.2 * Math.sin(Math.max(0, (y - 9) / 19) * Math.PI * 0.85) ? AIR(x < 11 ? 0.75 : x < 17 ? 0.45 : 0.15) : null));
+    p.shape((x, y) => (Math.hypot((x - 14.5) / 5.6, (y - 7.5) / 2.3) < 1 ? [225, 248, 255] : null));
+    return p;
+  },
+  need_decke: () => {
+    const p = new Paint('#b0607c', '#301020');
+    for (const [k, y0] of [[2, 21], [1, 15], [0, 9]]) p.shape((x, y) => (rect(4 + k * 0.4, y0, 28 - k * 0.4, y0 + 6.6)(x, y) ? (k === 1 ? LINEN(x < 9 ? 0.95 : 0.6) : BERRY(x < 9 ? 0.9 : y < y0 + 2 ? 0.65 : 0.4)) : null));
+    return p;
+  },
+  need_verband: () => {
+    const p = new Paint('#5a9c74', '#0f2c22');
+    p.shape((x, y) => (rect(14, 20, 30, 26)(x, y) ? LINEN(y < 22 ? 0.9 : 0.5) : null));
+    p.shape((x, y) => { const r = Math.hypot(x - 14, y - 16); return r < 10.4 ? LINEN(Math.floor(r * 0.9) % 2 ? 0.95 : 0.45) : null; });
+    p.shape((x, y) => (Math.hypot(x - 14, y - 16) < 2.4 ? LEATHER(0.4) : null));
+    return p;
+  },
+  need_tee: () => {
+    const p = new Paint('#c07a3c', '#38180c');
+    p.shape((x, y) => { const r = Math.hypot(x - 23.5, y - 19); return r < 5 && r > 2.8 ? LINEN(0.4) : null; });
+    p.shape((x, y) => (y > 14 && y < 28 && Math.abs(x - 14) < 9 - Math.max(0, y - 21) * 0.75 ? LINEN(x < 10 ? 0.95 : x < 17 ? 0.7 : 0.35) : null));
+    p.shape((x, y) => (Math.hypot((x - 14) / 7.6, (y - 14.4) / 2.3) < 1 ? HERB(0.5) : null));
+    for (const cx of [10, 16]) p.shape((x, y) => (y > 3 && y < 11 && Math.abs(x - cx - Math.sin(y * 0.9) * 1.4) < 0.9 ? [255, 250, 236] : null), null);
+    return p;
+  },
+});
+
 const PARCH = ramp('#9c7440', '#cfa766', '#ecd3a0', '#faeccb');
 const ground = (): Paint => new Paint('#7a5a3c', '#2c1c12');
-const rect = (x0: number, y0: number, x1: number, y1: number) => (x: number, y: number): boolean => x > x0 && x < x1 && y > y0 && y < y1;
 
 /** Menüknöpfe neben der Skillleiste, alle auf dunklem Leder */
 const MENU: Record<string, () => Paint> = {
@@ -311,6 +484,9 @@ function source(id: string): HTMLCanvasElement {
   cache.set(id, c);
   return c;
 }
+
+/** Das Bild selbst (für Flächen in der Welt) */
+export const skillIconCanvas = (id: string): HTMLCanvasElement => source(id);
 
 const urls = new Map<string, string>();
 /** Bild einer Fertigkeit oder eines Menüknopfs als Markup */

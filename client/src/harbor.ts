@@ -10,7 +10,7 @@ import { lumpyStone } from './scatter.js';
 type Height = (x: number, y: number) => number;
 
 /** Uhr des Servers (für die Brecher); main.ts setzt sie, sobald die Verbindung steht */
-let clock: () => number = () => Date.now();
+export let clock: () => number = () => Date.now();
 export function setServerClock(f: () => number): void {
   clock = f;
 }

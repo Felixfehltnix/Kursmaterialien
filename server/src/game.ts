@@ -669,6 +669,8 @@ export class Game {
     for (const z of this.zones) conn.send({ t: 'effect', kind: z.kind, x: z.x + 0.5, y: z.y + 0.5, ms: z.until - this.now() });
     this.broadcast({ t: 'spawn', e: this.view(e) }, e.id);
     this.weg?.enter(e.id);
+    // Lichttore und stille Luft, die schon da sind
+    for (const z of this.zones) if (z.until > this.now()) conn.send({ t: 'effect', kind: z.kind, x: z.x + 0.5, y: z.y + 0.5, ms: z.until - this.now() });
     return e.id;
   }
 

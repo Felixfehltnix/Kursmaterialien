@@ -19,6 +19,7 @@ import { Net } from './net.js';
 import { ShopWindow } from './shop.js';
 import { DialogWindow } from './dialog.js';
 import { PartyUi } from './party.js';
+import { CastBars, TrialUi } from './trial.js';
 import { ExitMarkers } from './exits.js';
 import { DevWindow } from './devtools.js';
 import { DRAG, OptionsWindow, SkillBook, Skillbar, barsShown, initHelp } from './skillbar.js';
@@ -103,7 +104,12 @@ const party = new PartyUi({
   invite: (target) => net.send({ t: 'partyInvite', target }),
   answer: (accept) => net.send({ t: 'partyAnswer', accept }),
   leave: () => net.send({ t: 'partyLeave' }),
+  pick: (id) => castOn(id),
 });
+const trial = new TrialUi(scene, overlay, (npc) => net.send({ t: 'talk', id: npc }));
+const castBars = new CastBars(overlay);
+/** Offene Lichttore: Wo sie stehen, damit man sie anklicken kann */
+let gates: { x: number; y: number; until: number }[] = [];
 const skillbook = new SkillBook((id) => useSkill(id), (id) => net.send({ t: 'learnSkill', skill: id }));
 // Hintergrundmusik (startet mit der ersten Eingabe)
 const music = new Music();
@@ -167,6 +173,10 @@ const GREETINGS: Record<string, string> = {
   hoelle1: 'Du steigst hinab in die Ameisenhölle. Überall kratzt und klickt es.',
   hoelle2: 'Du betrittst die Brutkammern. Die Wände pulsieren vor Eiern.',
   hoelle3: 'Du betrittst die Thronkammer. Es duftet süß und gefährlich.',
+  laternenkirche: 'Du betrittst die Laternenkirche. Es riecht nach Bienenwachs.',
+  gewoelbe: 'Almas Weg, erster Teil: Trag die Flamme durch das Gewölbe.',
+  krankenlager: 'Almas Weg, zweiter Teil: Kümmere dich um die Kranken.',
+  nebelnacht: 'Almas Weg, letzter Teil: Lass die Laternen nicht ausgehen.',
   pilzwelt: 'Du betrittst die Pilzwelt. Hoch über dir leuchten Hüte statt Kronen.',
 };
 // Einzelspieler-Bau (npm run build:offline) oder ?offline: Server läuft im Browser
@@ -229,8 +239,25 @@ function handle(msg: ServerMessage): void {
       } else if (msg.kind === 'endure') {
         effects?.endure(msg.x, msg.y, msg.ms, now);
         sound.skill('standhaft', msg);
-      }
+      } else healerEffect(msg, now);
       return;
+    case 'cast': {
+      const e = entities.get(msg.id);
+      if (!e) return;
+      castBars.start(msg.id, msg.skill, msg.ms, now);
+      effects?.cast(msg.id, () => entities.get(msg.id)?.pos ?? null, msg.ms, now);
+      sound.spell('zauberStart', e.pos);
+      return;
+    }
+    case 'castEnd':
+      castBars.end(msg.id);
+      effects?.endCast(msg.id);
+      return;
+    case 'trial': {
+      const what = trial.set(msg.id, myId, msg.state, now), e = entities.get(msg.id);
+      if (what && e) sound.spell(what === 'an' ? 'flammeAn' : 'flammeAus', e.pos);
+      return;
+    }
     case 'form': {
       const e = entities.get(msg.id);
       if (e) sound.form(e, e.currentForm, msg.form);
@@ -276,6 +303,10 @@ function handle(msg: ServerMessage): void {
       if (changed) exitMarkers.setMap(world.map);
       if (changed) sound.setMap(world.map);
       if (changed) minimap.setMap(world.map);
+      trial.setMap(world.map);
+      castBars.clear();
+      effects?.clear();
+      gates = [];
       worldMap.setMap(msg.mapId, msg.seed);
       target = null;
       myId = msg.you;
@@ -302,6 +333,7 @@ function handle(msg: ServerMessage): void {
     case 'despawn':
       entities.get(msg.id)?.dispose(scene);
       entities.delete(msg.id);
+      trial.drop(msg.id);
       return;
     case 'walk':
       entities.get(msg.id)?.startWalk(msg.walk);
@@ -373,6 +405,10 @@ function handle(msg: ServerMessage): void {
       t.updateHp(msg.hp, msg.maxHp);
       // jede Heilung: kurzer hellgrüner Lichtschein um die Figur
       if (msg.amount > 0) effects?.heal(t.pos.x, t.pos.y, now);
+      if (msg.skill === 'heilen') {
+        effects?.lanternHeal(t.pos.x, t.pos.y, now);
+        sound.spell('lichtHeilen', t.pos);
+      }
       if (msg.amount > 0) {
         const p = project(t.headPosition(camUp));
         hud.damageNumber(p.x, p.y, `+${msg.amount}`, 'heal');
@@ -443,6 +479,29 @@ function handle(msg: ServerMessage): void {
   }
 }
 
+/** Wirkungen der Heiler-Fertigkeiten; `id`: die Figur, mit der das Licht wandert */
+function healerEffect(msg: Extract<ServerMessage, { t: 'effect' }>, now: number): void {
+  const { x, y, ms } = msg, who = msg.id === undefined ? undefined : entities.get(msg.id);
+  const at = (): { x: number; y: number } => who?.pos ?? msg;
+  const p = at();
+  if (!effects) return;
+  switch (msg.kind) {
+    case 'segen': effects.segen(p.x, p.y, ms, now, at); sound.spell('lichtSegen', p); return;
+    case 'gebet': effects.gebet(p.x, p.y, ms, now); sound.spell('lichtSegen', p); return;
+    case 'beschwingen': effects.beschwingen(p.x, p.y, ms, now, at); sound.spell('lichtSchwung', p); return;
+    case 'bleibeine': effects.bleibeine(p.x, p.y, ms, now); sound.spell('lichtSchwer', p); return;
+    case 'laeutern': effects.laeutern(p.x, p.y, ms, now); sound.spell('lichtHeilen', p); return;
+    case 'strahl': effects.strahl(p.x, p.y, ms, now, who?.midHeight()); sound.spell('lichtStrahl', p); return;
+    case 'schein': effects.schein(ms, now, () => (who && entities.has(who.id) && !who.state.dead ? who.pos : null)); sound.spell('flammeAn', p); return;
+    case 'stilleluft': effects.stilleluft(x, y, ms, now); sound.spell('luftStill', p); return;
+    case 'sprung': effects.sprung(x, y, ms, now); sound.spell('lichtSchwung', p); return;
+    case 'lichttor':
+      effects.lichttor(x, y, ms, now);
+      sound.spell('lichtTor', p);
+      gates.push({ x: Math.floor(x), y: Math.floor(y), until: now + ms });
+  }
+}
+
 function addEntity(e: EntityState): void {
   if (!world || entities.has(e.id)) return;
   const view = new EntityView(e, world, scene, overlay);
@@ -499,11 +558,26 @@ function clickCell(w: World): [number, number] | null {
   return best;
 }
 
-function pick(clientX: number, clientY: number): { entity: EntityView | null; cell: [number, number] | null; item: number | null } {
+/** Was der Zeiger meint, das kein Boden ist: offenes Lichttor, in der Prüfung Laternen und Tische */
+const gateBox = new THREE.Box3(), gateHit = new THREE.Vector3();
+function pickSpot(): [number, number] | null {
+  const now = performance.now();
+  for (const g of gates) {
+    if (g.until < now || !world) continue;
+    const h = world.heightAt(g.x + 0.5, g.y + 0.5);
+    gateBox.min.set(g.x - 0.3, h, g.y + 0.2);
+    gateBox.max.set(g.x + 1.3, h + 2.3, g.y + 0.8);
+    if (raycaster.ray.intersectBox(gateBox, gateHit)) return [g.x, g.y];
+  }
+  return trial.pick(raycaster.ray);
+}
+
+/** `friends`: nur Spielfiguren, auch die eigene (für Heilung und Segen) */
+function pick(clientX: number, clientY: number, friends = false): { entity: EntityView | null; cell: [number, number] | null; item: number | null } {
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const sprites = [...entities.values()].filter((e) => e.id !== myId && !e.state.dead && !e.state.ally).map((e) => e.sprite);
+  const sprites = [...entities.values()].filter((e) => (friends ? e.state.kind === 'player' && !e.state.dead : e.id !== myId && !e.state.dead && !e.state.ally)).map((e) => e.sprite);
   // Nur sichtbare Pixel zählen: Der Strahl trifft das ganze Bildrechteck, geprüft wird das Pixel darunter
   let entity: EntityView | null = null;
   for (const hit of raycaster.intersectObjects(sprites, false)) {
@@ -515,7 +589,7 @@ function pick(clientX: number, clientY: number): { entity: EntityView | null; ce
   }
   // Danebengeklickt? Gegner, Händler und Mitspieler haben einen Fangbereich um ihre Mitte:
   // ein Streifen von den Füßen bis zum Kopf, ein Stück breiter als die Figur selbst
-  const item = ground ? ground.pickAt(clientX - r.left, clientY - r.top, camera, r.width, r.height) : null;
+  const item = ground && !friends ? ground.pickAt(clientX - r.left, clientY - r.top, camera, r.width, r.height) : null;
   if (!entity && item === null) {
     let bestD = Infinity;
     const px = clientX - r.left, py = clientY - r.top;
@@ -524,7 +598,7 @@ function pick(clientX: number, clientY: number): { entity: EntityView | null; ce
       return [((v.x + 1) / 2) * r.width, ((1 - v.y) / 2) * r.height, v.z];
     };
     for (const ev of entities.values()) {
-      if (ev.id === myId || ev.state.dead || ev.state.ally || ev.state.kind === 'player') continue;
+      if (ev.state.dead || (friends ? ev.state.kind !== 'player' : ev.id === myId || ev.state.ally || ev.state.kind === 'player')) continue;
       const [fx, fy, fz] = toScreen(ev.footPosition());
       const [hx, hy] = toScreen(ev.headPosition(camUp));
       if (fz > 1) continue;
@@ -595,6 +669,15 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   if (e.button !== 0) return;
+  if (supportArmed()) {
+    // Heilung oder Segen in der Hand: Figur anklicken (auch die eigene); daneben geklickt legt sie weg
+    const friend = pick(e.clientX, e.clientY, true).entity;
+    if (friend) {
+      castOn(friend.id);
+      return;
+    }
+    hud.setArmedSkill(null);
+  }
   const { entity, cell, item } = pick(e.clientX, e.clientY);
   if (item !== null && !entity) {
     // Gegenstand aufheben: Die Figur läuft hin, falls sie nicht daneben steht
@@ -626,6 +709,14 @@ canvas.addEventListener('pointerdown', (e) => {
     net.send({ t: 'face', dir: directionToward(me.state.x, me.state.y, cell[0], cell[1]) });
     return;
   }
+  // Laterne, Tisch oder Lichttor angeklickt: hingehen
+  const spot = pickSpot();
+  if (spot) {
+    target = null;
+    net.send({ t: 'move', x: spot[0], y: spot[1] });
+    showMarker(spot);
+    return;
+  }
   // Tür, Torbogen oder Wand neben einem Eingang angeklickt: hineingehen
   const exit = exitMarkers.pick(raycaster.ray, cell);
   const me2 = entities.get(myId);
@@ -655,10 +746,10 @@ canvas.addEventListener('pointermove', (e) => {
     lastX = e.clientX;
     return;
   }
-  const { entity, item, cell } = pick(e.clientX, e.clientY);
+  const { entity, item, cell } = pick(e.clientX, e.clientY, supportArmed());
   // Zeiger passend zum Ziel: Schwert über Gegnern, Sprechblase über Händlern, Tür über Eingängen, Hand über Beute
   const kind = entity?.state.kind;
-  const over = kind === 'monster' || kind === 'dummy' ? 'attack' : kind === 'npc' ? 'talk' : item !== null ? 'loot' : !entity && exitMarkers.pick(raycaster.ray, cell) ? 'door' : entity ? 'target' : null;
+  const over = kind === 'monster' || kind === 'dummy' ? 'attack' : kind === 'npc' ? 'talk' : item !== null ? 'loot' : !entity && pickSpot() ? 'target' : !entity && exitMarkers.pick(raycaster.ray, cell) ? 'door' : entity ? 'target' : null;
   setHoverCursor(over);
   hovered = entity?.id ?? null;
   hoveredItem = entity ? null : item;
@@ -803,11 +894,36 @@ function useSkill(id: string): void {
     net.send({ t: 'skill', skill: id, target: myId });
     return;
   }
+  if (kind === 'menu') {
+    net.send({ t: 'skill', skill: id, target: myId });
+    return;
+  }
+  if (kind === 'support') {
+    // zweimal drücken wirkt auf die eigene Figur, sonst wartet sie auf einen Klick
+    if (hud.armed === id) castOn(myId);
+    else {
+      hud.setArmedSkill(id);
+      hud.info(`${SKILLS[id].name}: Figur anklicken – oder die Taste noch einmal drücken für dich selbst.`);
+    }
+    return;
+  }
   if (target !== null && entities.get(target) && !entities.get(target)!.state.dead) {
     net.send({ t: 'skill', skill: id, target });
   } else {
     hud.setArmedSkill(hud.armed === id ? null : id);
   }
+}
+
+/** Liegt gerade eine Fertigkeit für andere in der Hand? */
+function supportArmed(): boolean {
+  return hud.armed !== null && SKILLS[hud.armed]?.kind === 'support';
+}
+
+/** Die Fertigkeit in der Hand auf eine Figur wirken */
+function castOn(id: number): void {
+  if (!supportArmed()) return;
+  net.send({ t: 'skill', skill: hud.armed!, target: id });
+  hud.setArmedSkill(null);
 }
 
 // Markierung für das Laufziel
@@ -950,6 +1066,8 @@ function frame(now: number): void {
     e.hpBar.style.top = `${foot.y + 6}px`;
   }
   minimap.update(now, me, entities.values());
+  trial.update(now, me, entities, project, camUp);
+  castBars.update(now, entities, project, camUp);
   const mt = (now - markerAt) / 700;
   (marker.material as THREE.MeshBasicMaterial).opacity = mt < 1 ? 0.9 * (1 - mt) : 0;
   marker.scale.setScalar(1 + mt * 0.4);

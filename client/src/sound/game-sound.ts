@@ -157,7 +157,7 @@ export class GameSound {
   /** Jemand holt zum Schlag aus (mit Fertigkeit eigener Schwung). */
   attack(e: Hearable, skill?: string): void {
     if (skill === 'wuchtschlag') this.at('wuchtSwing', e.pos);
-    else if (skill === 'flammenstoss' || skill === 'herausfordern' || skill === 'standhaft') return; // eigene Geräusche über skill()
+    else if (skill === 'flammenstoss' || skill === 'herausfordern' || skill === 'standhaft' || skill === 'lichtstrahl') return; // eigene Geräusche über skill()
     else if (e.monster) {
       const f = FAMILY[e.monster];
       if (f) this.at(ATTACK[f], e.pos, 0.7);
@@ -171,6 +171,12 @@ export class GameSound {
       this.at('miss', dst.pos);
       return;
     }
+    // Zauber: der Strahl hat sein eigenes Geräusch
+    if (skill === 'lichtstrahl' || skill === 'laternenschein') {
+      const f = dst.monster ? FAMILY[dst.monster] : undefined;
+      if (f) this.at(HURT[f], dst.pos, 0.9, 0.03);
+      return;
+    }
     this.at(src && !src.monster ? weaponSounds(src.state.look?.weapon)[1] : 'hitFist', dst.pos);
     if (crit) this.at('crit', dst.pos, 1, 0.015);
     if (skill === 'wuchtschlag') this.at('wuchtHit', dst.pos, 1, 0.005);
@@ -182,6 +188,11 @@ export class GameSound {
   skill(name: 'flammenstoss' | 'herausfordern' | 'standhaft' | 'geheul', p: { x: number; y: number }): void {
     if (name === 'herausfordern') this.at('schildschlag', p);
     this.at(name === 'geheul' ? 'wolfHowl' : name, p);
+  }
+
+  /** Zauber und Prüfung der Heiler */
+  spell(name: 'zauberStart' | 'lichtHeilen' | 'lichtSegen' | 'lichtSchwung' | 'lichtSchwer' | 'lichtStrahl' | 'lichtTor' | 'luftStill' | 'flammeAn' | 'flammeAus', p: { x: number; y: number }): void {
+    this.at(name, p);
   }
 
   died(e: Hearable): void {

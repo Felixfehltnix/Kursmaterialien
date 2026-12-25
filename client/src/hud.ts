@@ -151,6 +151,7 @@ export class Hud {
         <div class="stats-col">${rows}<div class="points">Punkte übrig: <b>${s.statPoints}</b></div></div>
         <div class="stats-col derived">
           <div title="Aus den Werten + Waffe"><span>ATK</span><b>${d.statusAtk} + ${d.weaponAtk}</b></div>
+          <div title="Zauberkraft aus INT (für Zauber der Heiler)"><span>MATK</span><b>${d.matkMin}–${d.matk}</b></div>
           <div title="Rüstung (Prozent) + VIT"><span>DEF</span><b>${d.def} + ${d.softDef}</b></div>
           <div><span>HIT</span><b>${d.hit}</b></div>
           <div title="Ausweichen + glücklich ausweichen"><span>FLEE</span><b>${d.flee} + ${d.lucky}</b></div>

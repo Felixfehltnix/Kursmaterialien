@@ -95,7 +95,7 @@ Wesen und einen eigenen Stil.
 - Base-Level bis 99, getrennt vom Job-Level. Zwei schmale Erfahrungsbalken im Figurenfenster,
   genaue Zahlen im Tooltip. Pro Base-Level gibt es `3 + floor(Level / 5)` Statuspunkte.
 - **Boni je Klasse** (`shared/src/jobs.ts`, Novizen bekommen keine): Jede Klasse hat eigene Faktoren für
-  HP und SP je Level (Schwertkämpfer +30 % HP; Magier und Heiler sollen später mehr SP bekommen), auf
+  HP und SP je Level (Schwertkämpfer +30 % HP; Heiler +10 % HP und +70 % SP; Magier sollen später noch mehr SP bekommen), auf
   festen Job-Leveln +1 auf einen Wert und alle zehn Job-Level einen Meilenstein. Der Aufstieg zeigt an
   der Figur, was dazukommt, das Wertefenster den nächsten Bonus.
 - **Zweite Klassen (geplant):** Der Wechsel geht ab Job-Level 40. Wer bis 50 bleibt, nimmt zehn
@@ -251,6 +251,22 @@ rasend schnell) – die Grenze sind die Statuspunkte, nicht die Formeln.
 - Die sechs ersten Klassen: Namen, Rollen, Kernfähigkeiten.
 - Wie hart soll es sein? (Tempo beim Leveln; Umfallen kostet 1 % EXP zum nächsten Level)
 - Monster-Stil: zwischen süß und gruselig (Entwurf in [gegner.md](gegner.md), noch abzunehmen).
+
+## Heiler und ihre Prüfung: Almas Weg
+
+Ort: Laternenkirche im Nordwesten von Perseia. Mutter Isolde nimmt Novizen ab Job-Level 10 an, Bruder
+Anselm schickt sie durch die Luke ins Gewölbe. Karten und Zahlen: `shared/src/almasweg.ts`, Regeln:
+`server/src/almasweg.ts`. Jede Figur hat ihren eigenen Stand; geschaffte Teile bleiben gespeichert.
+
+1. **Die Flamme tragen:** Feuer durch vier zugige Strecken bringen; Wind im Takt mit Vorwarnung, windstill
+   ist es hinter Pfeilern. Angezündete Laternen geben neues Feuer.
+2. **Das Krankenlager:** sechs Kranke, vier Tische. Zwölfmal das Richtige bringen, höchstens zwei versäumen.
+3. **Die Nacht ohne Morgen:** drei Laternen 70 Sekunden gegen Nebel und Nebelstöße am Brennen halten.
+
+Fertigkeiten nach dem Vorbild klassischer Unterstützerklassen: Heilen, Schutzsegen, Wehrhaft, Segen,
+Beschwingen, Bleierne Beine, Gemeinsames Gebet, Läutern, Lichtstrahl (Geschenk zum Jobwechsel),
+Laternenschein, Heimweg, Lichttor, Stille Luft. Bewusst noch offen: alles gegen Untote, denn die gibt es
+noch nicht.
 
 ## Schwertkämpferprüfung: der Brandungslauf
 

@@ -110,6 +110,54 @@ const RECIPES = {
     tone(c, { f0: 990, f1: 1980, at: 0.22, vol: 0.03, attack: 0.25, decay: 0.4 });
   },
 
+  // ---- Heiler: weiches, warmes Licht (Hauch und tiefe Klänge, kein Geklingel)
+  /** Zauber beginnt: Luft sammelt sich */
+  zauberStart: (c: Ctx) => {
+    hiss(c, { type: 'lowpass', f0: 350, f1: 1300, vol: 0.1, attack: 0.35, decay: 0.3 });
+    tone(c, { f0: 174, f1: 220, vol: 0.05, attack: 0.3, decay: 0.35 });
+  },
+  lichtHeilen: (c: Ctx) => {
+    for (const [f, at] of [[262, 0], [330, 0.07], [392, 0.14]]) tone(c, { f0: f, at, vol: 0.09, attack: 0.09, decay: 0.55 });
+    hiss(c, { type: 'lowpass', f0: 700, f1: 2400, vol: 0.09, attack: 0.15, decay: 0.45 });
+  },
+  lichtSegen: (c: Ctx) => {
+    for (const [f, at] of [[196, 0], [294, 0.05], [392, 0.18], [494, 0.28]]) tone(c, { type: 'triangle', f0: f, at, vol: 0.055, attack: 0.12, decay: 0.7 });
+    hiss(c, { type: 'lowpass', f0: 1800, f1: 500, vol: 0.08, attack: 0.1, decay: 0.6 });
+  },
+  lichtSchwung: (c: Ctx) => {
+    for (let i = 0; i < 3; i++) hiss(c, { f0: 700 + i * 350, f1: 1900 + i * 500, q: 1.2, at: i * 0.1, vol: 0.13, attack: 0.05, decay: 0.12 });
+    tone(c, { f0: 294, f1: 440, vol: 0.06, attack: 0.1, decay: 0.35 });
+  },
+  lichtSchwer: (c: Ctx) => {
+    thud(c, 80, 0.35);
+    tone(c, { type: 'triangle', f0: 180, f1: 62, vol: 0.2, attack: 0.02, decay: 0.55 });
+    hiss(c, { type: 'lowpass', f0: 700, f1: 160, vol: 0.15, attack: 0.02, decay: 0.45 });
+  },
+  lichtStrahl: (c: Ctx) => {
+    hiss(c, { type: 'highpass', f0: 3200, f1: 1300, vol: 0.12, attack: 0.01, decay: 0.28 });
+    hiss(c, { type: 'lowpass', f0: 2400, f1: 300, at: 0.02, vol: 0.32, attack: 0.008, decay: 0.38 });
+    tone(c, { type: 'triangle', f0: 520, f1: 130, vol: 0.16, attack: 0.005, decay: 0.32 });
+    thud(c, 95, 0.3, 0.03);
+  },
+  lichtTor: (c: Ctx) => {
+    for (const f of [131, 196, 247]) tone(c, { f0: f, f1: f * 1.12, vol: 0.09, attack: 0.3, decay: 0.9 });
+    hiss(c, { f0: 300, f1: 1500, q: 0.8, vol: 0.18, attack: 0.35, decay: 0.7 });
+  },
+  luftStill: (c: Ctx) => {
+    hiss(c, { type: 'lowpass', f0: 2600, f1: 180, vol: 0.22, attack: 0.04, decay: 0.7 });
+    tone(c, { f0: 220, f1: 165, vol: 0.06, attack: 0.1, decay: 0.6 });
+  },
+  /** Flamme fängt Feuer */
+  flammeAn: (c: Ctx) => {
+    hiss(c, { type: 'lowpass', f0: 500, f1: 1700, vol: 0.24, attack: 0.05, decay: 0.3 });
+    for (let i = 0; i < 5; i++) hiss(c, { type: 'highpass', f0: 2600 + c.r() * 2000, at: 0.08 + c.r() * 0.4, vol: 0.05, decay: 0.015 });
+  },
+  /** Der Wind bläst sie aus */
+  flammeAus: (c: Ctx) => {
+    hiss(c, { f0: 900, f1: 350, q: 0.7, vol: 0.4, attack: 0.05, decay: 0.45 });
+    hiss(c, { type: 'highpass', f0: 4200, f1: 2600, at: 0.12, vol: 0.07, attack: 0.02, decay: 0.4 });
+  },
+
   // ---- Glibber
   glibberHop: (c: Ctx) => {
     tone(c, { type: 'triangle', f0: 380, f1: 760, vol: 0.18, attack: 0.015, decay: 0.07 }); // Absprung
