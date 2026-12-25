@@ -70,6 +70,8 @@ export interface Structure {
     | 'laundry' | 'netrack' | 'baskets' | 'flowerpot' | 'buoy' | 'searock' | 'blowhole'
     // Laternenkirche außen und innen (client/src/church.ts)
     | 'church' | 'nave' | 'partition' | 'carpet' | 'altar' | 'pew' | 'votives' | 'hatch' | 'sickbed' | 'nightstand'
+    // Almas Weg (client/src/vault.ts)
+    | 'draught' | 'pillar' | 'lampstand' | 'crypt' | 'mat' | 'supply' | 'nightlamp' | 'nightfog'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs'
     // Abwasserkanäle (client/src/sewer.ts)
@@ -158,6 +160,8 @@ export interface MapData {
   indoor?: boolean;
   /** Abwasserkanal: gemauerte Tunnel statt Raum; Wände sind alle nicht begehbaren Zellen außer Wasser */
   sewer?: boolean;
+  /** Gewölbe unter der Kirche: wie ein Kanal gemauert, aber heller Stein und warmes Licht */
+  vault?: boolean;
   /** Ameisenbau: runde Erdgänge; Wände sind alle Zellen mit dem Boden `Stone` */
   nest?: boolean;
   /** Gemauerter Bach: Mittellinie (Punkte von West nach Ost) und halbe Wasserbreite */

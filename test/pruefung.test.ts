@@ -179,7 +179,7 @@ describe('Brandungswacht und Brandungslauf', () => {
     const p = jobPerks('Schwertkämpfer', 50);
     expect(p.atk).toBeCloseTo(0.08);
     expect(p.hp).toBeCloseTo(0.1);
-    expect(jobPerks('Novice', 10)).toEqual({ atk: 0, hp: 0, regen: 0, aspd: 0 });
+    expect(jobPerks('Novice', 10)).toMatchObject({ atk: 0, hp: 0, regen: 0, aspd: 0 });
   });
 
   it('der nächste Bonus steht fest, am Ende kommt keiner mehr', () => {

@@ -18,6 +18,7 @@ export * from './perseia.js';
 export * from './interiors.js';
 export * from './maps.js';
 export * from './brandungslauf.js';
+export * from './almasweg.js';
 export * from './links.js';
 
 export * from './lore.js';

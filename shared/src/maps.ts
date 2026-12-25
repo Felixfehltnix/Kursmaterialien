@@ -3,6 +3,7 @@
 import { type MapData, generateForestClearing } from './map.js';
 import { generateAdlerstieg } from './adlerstieg.js';
 import { generateHoelle1, generateHoelle2, generateHoelle3 } from './ameisenhoelle.js';
+import { WEG_MAPS, generateGewoelbe, generateKrankenlager, generateNebelnacht } from './almasweg.js';
 import { generateBrandungslauf } from './brandungslauf.js';
 import { generateBrandungswacht } from './brandungswacht.js';
 import { generateDuenenmeer } from './duenenmeer.js';
@@ -18,7 +19,7 @@ import { generatePilzwelt } from './pilzwelt.js';
 import { generateWindkamm } from './windkamm.js';
 
 /** Alle Karten: draußen und die Innenräume betretbarer Gebäude */
-export const MAP_IDS: readonly string[] = ['lichtung', 'perseia', 'moderbruch', 'kaeferwald', 'pilzwelt', 'knorrhain', 'adlerstieg', 'windkamm', 'moewenkap', 'brandungswacht', 'brandungslauf', 'kanal1', 'kanal2', 'glutsaum', 'duenenmeer', 'hoelle1', 'hoelle2', 'hoelle3', ...Object.keys(INTERIORS)];
+export const MAP_IDS: readonly string[] = ['lichtung', 'perseia', 'moderbruch', 'kaeferwald', 'pilzwelt', 'knorrhain', 'adlerstieg', 'windkamm', 'moewenkap', 'brandungswacht', 'brandungslauf', 'kanal1', 'kanal2', 'glutsaum', 'duenenmeer', 'hoelle1', 'hoelle2', 'hoelle3', ...WEG_MAPS, ...Object.keys(INTERIORS)];
 
 export function generateMap(id: string, seed = 1907): MapData {
   if (INTERIORS[id]) return generateInterior(id);
@@ -38,5 +39,8 @@ export function generateMap(id: string, seed = 1907): MapData {
   if (id === 'hoelle1') return generateHoelle1(seed);
   if (id === 'hoelle2') return generateHoelle2(seed);
   if (id === 'hoelle3') return generateHoelle3(seed);
+  if (id === 'gewoelbe') return generateGewoelbe();
+  if (id === 'krankenlager') return generateKrankenlager();
+  if (id === 'nebelnacht') return generateNebelnacht();
   return id === 'perseia' ? generatePerseia(seed) : generateForestClearing(seed);
 }

@@ -196,6 +196,6 @@ document.getElementById('table')!.innerHTML =
   '<tr><th>Fertigkeit</th><th>Art</th><th>SP</th><th>Stufe 1</th><th>Höchststufe</th></tr>' +
   skillsOf('Schwertkämpfer')
     .filter((s) => s.job === 'Schwertkämpfer')
-    .map((s) => `<tr><td>${s.icon} <b>${s.name}</b></td><td>${{ attack: 'Angriff', self: 'auf sich', area: 'Fläche', provoke: 'Reizen', passive: 'passiv' }[s.kind]}</td><td>${s.kind === 'passive' ? '–' : atLevel(s.sp, 1) === atLevel(s.sp, s.maxLevel) ? atLevel(s.sp, 1) : `${atLevel(s.sp, 1)}–${atLevel(s.sp, s.maxLevel)}`}</td><td>${s.effect?.(1) ?? ''}</td><td>${s.effect?.(s.maxLevel) ?? ''}</td></tr>`)
+    .map((s) => `<tr><td>${s.icon} <b>${s.name}</b></td><td>${{ attack: 'Angriff', self: 'auf sich', area: 'Fläche', provoke: 'Reizen', passive: 'passiv', support: 'für andere', magic: 'Zauber', menu: 'Reise' }[s.kind]}</td><td>${s.kind === 'passive' ? '–' : atLevel(s.sp, 1) === atLevel(s.sp, s.maxLevel) ? atLevel(s.sp, 1) : `${atLevel(s.sp, 1)}–${atLevel(s.sp, s.maxLevel)}`}</td><td>${s.effect?.(1) ?? ''}</td><td>${s.effect?.(s.maxLevel) ?? ''}</td></tr>`)
     .join('');
 void SKILLS;

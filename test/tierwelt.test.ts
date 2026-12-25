@@ -61,6 +61,11 @@ describe('Weltkarte (Atlas)', () => {
         expect(atlasPlace(f.id)?.id).toBe(d.entrance);
       }
       // der Eingang führt wirklich hinein, jede Ebene in die nächste
+      // (Almas Weg beginnt an der Luke in der Kirche und lässt jederzeit dorthin zurück)
+      if (d.id === 'almasweg') {
+        for (const f of d.floors) expect(maps.get(f.id)!.exits.some((e) => e.to === 'laternenkirche'), f.id).toBe(true);
+        continue;
+      }
       const chain = [d.entrance, ...d.floors.map((f) => f.id)];
       for (let i = 1; i < chain.length; i++) expect(maps.get(chain[i])!.exits.some((e) => e.to === chain[i - 1]), chain[i]).toBe(true);
     }

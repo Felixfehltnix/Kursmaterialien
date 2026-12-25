@@ -1,6 +1,7 @@
 // Der Spielserver ist die einzige Instanz, die den Zustand ändert.
 // Clients schicken nur Wünsche (laufen, angreifen, …); der Server prüft und entscheidet.
 
+import { AlmasWeg } from './almasweg.js';
 import { dialogFor } from './dialogs.js';
 import {
   type AttackResult,
@@ -10,7 +11,25 @@ import {
   cleanSay,
   CHECKPOINTS,
   GOAL,
+  QUEST_HEILER,
   QUEST_SCHWERT,
+  PATIENTS,
+  WEG_MAPS,
+  WEG_RETURN,
+  isWegMap,
+  CLUB_MASTERY_ATK,
+  GATE_TARGETS,
+  GATE_USES,
+  GLEAM_RADIUS,
+  HASTE_WALK,
+  LEAD_ATTACK,
+  LEAD_WALK,
+  STILL_AIR_MS,
+  STILL_AIR_RADIUS,
+  castMs,
+  hasteAgi,
+  healAmount,
+  prayerGuard,
   TALKERS,
   TRIAL_RETURN,
   breakerPhase,
@@ -122,6 +141,17 @@ interface Walk extends WalkState {
   nextAt: number;
 }
 
+export interface Blessing {
+  lv: number;
+  until: number;
+}
+
+/** Karten der Prüfungen: kein Springen, kein Tor; gespeichert wird man vor der Prüfung */
+const TRIAL_BACK: Record<string, { map: string; x: number; y: number; dir: number }> = {
+  brandungslauf: { map: 'brandungswacht', ...TRIAL_RETURN },
+  ...Object.fromEntries(WEG_MAPS.map((m) => [m, { map: 'laternenkirche', ...WEG_RETURN }])),
+};
+
 interface PlayerData {
   conn: Connection;
   job: Job;
@@ -151,6 +181,14 @@ interface PlayerData {
   /** Fertigkeit → wann wieder benutzbar */
   cooldowns: Record<string, number>;
   slowFactor?: number;
+  /** Segen, Beschwingen, Gebet, Laternenschein: Fertigkeit → Stufe und bis wann */
+  blessings: Record<string, Blessing>;
+  /** Laternenschein: nächster Blick in die Runde */
+  gleamAt?: number;
+  /** Zaubert gerade */
+  cast: { skill: string; lv: number; target: number; until: number } | null;
+  /** Diesen Gegner nach einer Heilung oder einem Segen weiter angreifen */
+  resume: number | null;
   /** Flügelstaub: so lange schlechter treffen */
   blindUntil?: number;
   hitPenalty?: number;
@@ -287,6 +325,8 @@ interface MonsterData {
   dot?: { until: number; perSec: number; nextAt: number; by: number };
   /** Von einem Kern verlangsamt: bis wann, um welchen Faktor */
   slowed?: { until: number; factor: number };
+  /** Bleierne Beine: schlägt langsamer, weicht schlechter aus */
+  leaden?: { until: number; flee: number };
   /** Vor Geheul erstarrt (Kern) */
   fearUntil?: number;
   /** Leibwache einer Figur: kämpft für sie und verschwindet dann wieder */
@@ -319,6 +359,8 @@ export function rootLine(x0: number, y0: number, x1: number, y1: number, range: 
   for (let i = 1; i <= range; i++) out.push([Math.round(x0 + (dx / n) * i), Math.round(y0 + (dy / n) * i)]);
   return out;
 }
+/** Waffen, mit denen Heiler geübt sind (Wehrhaft) */
+const CLUBS: ReadonlySet<string> = new Set(['club', 'bigclub', 'mace', 'staff', 'knorrstab', 'zepter']);
 const DUMMY_HP = 400;
 const DUMMY_RESET_MS = 6000;
 const DUMMY_REVIVE_MS = 3000;
@@ -380,6 +422,10 @@ export class Game {
   /** Gegner, die nach dem Umfallen wiederkommen */
   private readonly respawns: { defId: string; at: number; cells?: [number, number][] }[] = [];
   /** Verzögerte Wirkungen (z. B. ein rollender Ballen kommt an) */
+  /** Prüfung der Heiler, falls dies eine ihrer Karten ist */
+  weg: AlmasWeg | null = null;
+  /** Orte mit Wirkung: Stille Luft (Geschosse verpuffen) und offene Lichttore */
+  private zones: { kind: 'stilleluft' | 'lichttor'; x: number; y: number; until: number; to?: string; left: number }[] = [];
   private readonly later: { at: number; fn: () => void }[] = [];
 
   constructor(
@@ -429,6 +475,7 @@ export class Game {
       if (shop?.look) this.add({ kind: 'npc', name: shop.npc, x: s.x, y: s.y, dir: s.dir, hp: 1, maxHp: 1, look: { ...shop.look }, npc: { shop: shop.id } });
       else if (talker) this.add({ kind: 'npc', name: talker.name, x: s.x, y: s.y, dir: s.dir, hp: 1, maxHp: 1, look: { ...talker.look }, npc: { shop: s.shop } });
     }
+    if (isWegMap(this.map.id)) this.startWeg(this.map.id);
     if (this.map.monsters) {
       this.findHabitats();
       for (const s of spawns ?? this.map.spawns ?? []) {
@@ -470,11 +517,11 @@ export class Game {
     for (const s of spawns) if (MONSTER_DEFS[s.id]) for (let i = 0; i < s.count; i++) this.spawnMonster(s.id);
   }
 
-  takeOut(id: number): { conn: Connection; name: string; look: Look | null; progress: CharacterProgress; hp: number; sp: number } | null {
+  takeOut(id: number): { conn: Connection; name: string; look: Look | null; progress: CharacterProgress; hp: number; sp: number; blessings: Record<string, Blessing> } | null {
     const e = this.entities.get(id);
     const progress = this.progressOf(id);
     if (!e?.player || !progress) return null;
-    const out = { conn: e.player.conn, name: e.name, look: e.look, progress, hp: e.hp, sp: e.player.sp };
+    const out = { conn: e.player.conn, name: e.name, look: e.look, progress, hp: e.hp, sp: e.player.sp, blessings: e.player.blessings };
     this.leave(id);
     return out;
   }
@@ -512,8 +559,8 @@ export class Game {
     if (!e || !p) return null;
     return {
       // Wer gerade umgefallen ist, beginnt wieder am Start und mit vollen HP
-      // Mitten im Brandungslauf gespeichert: beim nächsten Mal am Prüfungssteg
-      ...(e.dead ? {} : { place: this.map.id === 'brandungslauf' ? { map: 'brandungswacht', ...TRIAL_RETURN } : { map: this.map.id, x: e.x, y: e.y, dir: e.dir }, hp: e.hp, sp: p.sp }),
+      // Mitten in einer Prüfung gespeichert: beim nächsten Mal davor
+      ...(e.dead ? {} : { place: TRIAL_BACK[this.map.id] ?? { map: this.map.id, x: e.x, y: e.y, dir: e.dir }, hp: e.hp, sp: p.sp }),
       job: p.job,
       baseLevel: p.baseLevel,
       jobLevel: p.jobLevel,
@@ -546,12 +593,15 @@ export class Game {
 
   // ------------------------------------------------------------ Verbindungen
 
-  join(conn: Connection, opts: { name?: unknown; look?: unknown; progress?: CharacterProgress; at?: { x: number; y: number; dir: number }; hp?: number; sp?: number } = {}): number {
+  join(conn: Connection, opts: { name?: unknown; look?: unknown; progress?: CharacterProgress; at?: { x: number; y: number; dir: number }; hp?: number; sp?: number; blessings?: Record<string, Blessing> } = {}): number {
     const stats: Stats = { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 };
     const player: PlayerData = {
       conn,
       job: 'Novice',
       cooldowns: {},
+      blessings: { ...opts.blessings },
+      cast: null,
+      resume: null,
       baseLevel: 1,
       jobLevel: 1,
       baseExp: 0,
@@ -600,6 +650,7 @@ export class Game {
       look: sanitizeLook(opts.look),
       player,
     });
+    delete player.blessings.laternenschein; // das Licht bleibt auf der alten Karte
     this.applyGear(e, false);
     // Beim Kartenwechsel bleiben HP und SP, wie sie waren
     e.hp = opts.hp !== undefined ? Math.max(1, Math.min(e.maxHp, Math.round(opts.hp))) : e.maxHp;
@@ -614,12 +665,16 @@ export class Game {
       self: this.selfView(e),
       ground: [...this.ground.values()].map((g) => this.groundView(g)),
     });
+    // was gerade noch in der Luft liegt
+    for (const z of this.zones) conn.send({ t: 'effect', kind: z.kind, x: z.x + 0.5, y: z.y + 0.5, ms: z.until - this.now() });
     this.broadcast({ t: 'spawn', e: this.view(e) }, e.id);
+    this.weg?.enter(e.id);
     return e.id;
   }
 
   leave(id: number): void {
     if (!this.entities.delete(id)) return;
+    this.weg?.leave(id);
     for (const e of this.entities.values()) if (e.player?.target === id) e.player.target = null;
     this.broadcast({ t: 'despawn', id });
   }
@@ -632,6 +687,11 @@ export class Game {
       return;
     }
     if (!e || !p || e.dead) return;
+    // Beim Zaubern steht man still: Loslaufen bricht ab, alles andere muss warten
+    if (p.cast) {
+      if (msg.t === 'move') this.stopCast(e, p);
+      else if (['attack', 'skill', 'sit', 'pickup', 'talk', 'useItem'].includes(msg.t)) return;
+    }
     switch (msg.t) {
       case 'move': {
         if (!Number.isInteger(msg.x) || !Number.isInteger(msg.y)) return;
@@ -639,7 +699,15 @@ export class Game {
         p.target = null;
         p.pickup = null;
         p.pendingSkill = null;
+        p.resume = null;
         if (e.sitting) this.setSitting(e, false);
+        // In der Prüfung sollen Laternen und Tische bequem anklickbar sein: zur nächsten freien Zelle daneben
+        if (this.weg && !isWalkable(this.map, msg.x, msg.y)) {
+          const side = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [msg.x + dx, msg.y + dy]).filter(([x, y]) => isWalkable(this.map, x, y))
+            .sort((a, b) => Math.hypot(a[0] - e.x, a[1] - e.y) - Math.hypot(b[0] - e.x, b[1] - e.y))[0];
+          if (side) this.walkTo(e, side[0], side[1]);
+          return;
+        }
         this.walkTo(e, msg.x, msg.y);
         return;
       }
@@ -651,6 +719,7 @@ export class Game {
         p.pickup = null;
         p.talk = null;
         p.pendingSkill = null;
+        p.resume = null;
         p.protectedUntil = 0;
         return;
       }
@@ -677,6 +746,14 @@ export class Game {
         }
         if (skill.kind === 'passive') {
           p.conn.send({ t: 'info', text: `${skill.name} wirkt von selbst.` });
+          return;
+        }
+        if (skill.kind === 'support') {
+          this.supportSkill(e, p, skill, msg.target);
+          return;
+        }
+        if (skill.kind === 'menu' || (skill.kind === 'self' && skill.job === 'Heiler')) {
+          this.beginCast(e, p, skill, e.id);
           return;
         }
         if (skill.kind === 'self' || skill.kind === 'area') {
@@ -806,7 +883,9 @@ export class Game {
       }
     }
     this.groundTick(now);
+    this.zones = this.zones.filter((z) => z.until > now && z.left > 0);
     if (this.map.id === 'brandungslauf') this.surfTick(now);
+    this.weg?.tick([...this.entities.values()].filter((e) => e.player && !e.dead));
     if (now - this.lastRegen >= REGEN_MS) {
       this.lastRegen = now;
       for (const e of this.entities.values()) if (e.player && !e.dead) this.regen(e, e.player);
@@ -825,6 +904,7 @@ export class Game {
       this.rewalk(e);
       this.sendSelf(e);
     }
+    this.blessingTick(e, p, now);
     // Bluten (Klettenballen): jede Sekunde ein wenig Schaden
     if (!e.dead && (p.bleedUntil ?? 0) > now && now >= (p.bleedNextAt ?? 0)) {
       p.bleedNextAt = now + 1000;
@@ -838,6 +918,10 @@ export class Game {
         this.playerDie(e, p);
         return;
       }
+    }
+    if (p.cast) {
+      if (now >= p.cast.until) this.finishCast(e, p, now);
+      return;
     }
     if (p.pickup !== null) {
       this.tryPickup(e, p);
@@ -880,6 +964,13 @@ export class Game {
   }
 
   private strike(e: Entity, p: PlayerData, t: Entity, now: number): void {
+    const spell = p.pendingSkill ? SKILLS[p.pendingSkill] : null;
+    if (spell && (spell.kind === 'support' || spell.kind === 'magic')) {
+      p.pendingSkill = null;
+      p.target = null;
+      this.beginCast(e, p, spell, t.id);
+      return;
+    }
     if (this.weightOf(p) >= this.carryLimit(p) * 0.9) {
       p.target = null;
       p.pendingSkill = null;
@@ -918,7 +1009,7 @@ export class Game {
   /** Würfelt einen Schlag der Figur gegen ein Ziel (mit Fertigkeit: Faktor und Trefferbonus). */
   private playerAttack(e: Entity, p: PlayerData, t: Entity, skill: SkillDef | null, lv: number, now: number): AttackResult {
     const pv = t.mon?.provoked && t.mon.provoked.until > now ? t.mon.provoked : null;
-    const defense = t.dummy ? { def: t.dummy.def, flee: t.dummy.flee } : t.mon ? { def: t.mon.def.def * (1 - (pv?.def ?? 0)), flee: t.mon.def.flee } : { def: 0, flee: 0 };
+    const defense = t.dummy ? { def: t.dummy.def, flee: t.dummy.flee } : t.mon ? { def: t.mon.def.def * (1 - (pv?.def ?? 0)), flee: t.mon.def.flee - ((t.mon.leaden?.until ?? 0) > now ? t.mon.leaden!.flee : 0) } : { def: 0, flee: 0 };
     // Flügelstaub in den Augen: schlechter treffen
     const blind = (p.blindUntil ?? 0) > now;
     const hit = p.derived.hit - (blind ? (p.hitPenalty ?? 0) : 0) + atLevel(skill?.hitBonus, lv);
@@ -927,6 +1018,12 @@ export class Game {
     const attacker = { ...p.derived, hit }, mult = (skill ? atLevel(skill.multiplier, lv, 1) : 1) * (1 + opener);
     let res = physicalAttack(attacker, defense, this.rand, mult);
     for (let i = 0; opener && res.miss && i < 200; i++) res = physicalAttack(attacker, defense, this.rand, mult);
+    this.temper(p, t, res);
+    return res;
+  }
+
+  /** Was Zustand und Art des Gegners und die eigenen Kerne aus einem Treffer machen (Schlag oder Zauber) */
+  private temper(p: PlayerData, t: Entity, res: AttackResult): void {
     // Während einer Verwandlung geht jeder Schlag ins Leere; der Riesenkokon nimmt kaum Schaden
     // Unter der Erde trifft nichts; eingerollte Käfer nehmen kaum Schaden
     if (t.mon?.transform || t.mon?.form.burrow) Object.assign(res, { damage: 0, miss: true, crit: false });
@@ -936,7 +1033,6 @@ export class Game {
     const fam = t.mon ? FAMILY_OF[t.mon.def.id] : undefined, race = t.mon ? raceOf(t.mon.def.id) : undefined;
     const vs = (fam ? (p.coreFx.vsFamily[fam] ?? 0) : 0) + (race ? (p.coreFx.vsRace[race] ?? 0) : 0);
     if (vs && !res.miss && res.damage > 0) res.damage = Math.max(1, Math.round(res.damage * (1 + vs)));
-    return res;
   }
 
   /** Ein Schlag der Figur kommt an: Schaden, Zurückzucken, Gegenwehr, Treffer-Nachricht, Umfallen. */
@@ -1027,6 +1123,31 @@ export class Game {
     return !!p.endure && p.endure.until > now && p.endure.hits > 0;
   }
 
+  /** Almas Weg: Regeln in server/src/almasweg.ts, hier der Anschluss ans Spiel */
+  private startWeg(map: (typeof WEG_MAPS)[number]): void {
+    const patients: number[] = [];
+    if (map === 'krankenlager') for (const s of PATIENTS) {
+      const t = TALKERS[s.shop];
+      const n = this.add({ kind: 'npc', name: t.name, x: s.x, y: s.y, dir: s.dir, hp: 1, maxHp: 1, look: t.look, npc: { shop: s.shop } });
+      n.sitting = true;
+      patients.push(n.id);
+    }
+    const send = (id: number, m: ServerMessage): void => this.entities.get(id)?.player?.conn.send(m);
+    this.weg = new AlmasWeg(map, {
+      now: this.now,
+      rand: this.rand,
+      send: (id, state, all) => (all ? this.broadcast({ t: 'trial', id, state }) : send(id, { t: 'trial', id, state })),
+      info: (id, text) => send(id, { t: 'info', text }),
+      say: (npc, text, to) => send(to, { t: 'say', id: npc, text }),
+      glow: (x, y) => this.broadcast({ t: 'effect', kind: 'glow', x: x + 0.5, y: y + 0.5, ms: 1200 }),
+      patients: () => patients,
+      passed: (id) => {
+        const p = this.entities.get(id)?.player, part = WEG_MAPS.indexOf(map) + 1;
+        if (p && p.job === 'Novice' && p.quests[QUEST_HEILER] === part) p.quests[QUEST_HEILER] = part + 1;
+      },
+    });
+  }
+
   /** Verlangsamen prallt ab: unter Standhaft oder mit Schlammstiefeln */
   private unslowable(p: PlayerData, now: number): boolean {
     return p.slowImmune || this.enduring(p, now);
@@ -1091,6 +1212,295 @@ export class Game {
       this.landHit(e, p, t, res, skill.id, now);
       if (!res.miss && !t.dead && skill.knockback) this.knockback(t, e.x, e.y, skill.knockback);
     }
+  }
+
+  // ------------------------------------------------------------ Zauber der Heiler
+
+  /** Heilung oder Segen für sich oder eine andere Figur: hinlaufen, bis sie in Reichweite ist. */
+  private supportSkill(e: Entity, p: PlayerData, skill: SkillDef, target: number): void {
+    const t = this.entities.get(target);
+    if (t && t.kind !== 'player') {
+      p.conn.send({ t: 'info', text: `${skill.name} wirkt nur auf dich oder andere Figuren.` });
+      return;
+    }
+    if (!t || t.dead) return;
+    if (p.sp < this.spCost(p, skill)) {
+      p.conn.send({ t: 'info', text: 'Nicht genug SP.' });
+      return;
+    }
+    // wer gerade kämpft, macht danach weiter
+    const foe = p.target !== null ? this.entities.get(p.target) : undefined;
+    if (foe?.mon || foe?.dummy) p.resume = foe.id;
+    p.target = t.id;
+    p.pendingSkill = skill.id;
+    p.pickup = null;
+    p.talk = null;
+  }
+
+  /** Zauber beginnen (ohne Zauberzeit wirkt er sofort) */
+  private beginCast(e: Entity, p: PlayerData, skill: SkillDef, target: number): void {
+    const now = this.now();
+    if (now < p.nextActionAt || p.cast) return;
+    if (p.sp < this.spCost(p, skill)) {
+      p.conn.send({ t: 'info', text: 'Nicht genug SP.' });
+      return;
+    }
+    if (skill.kind === 'menu' && TRIAL_BACK[this.map.id]) {
+      p.conn.send({ t: 'info', text: 'Während der Prüfung musst du auf deinen Füßen bleiben.' });
+      return;
+    }
+    if (e.sitting) this.setSitting(e, false);
+    if (e.walk) this.stopWalk(e);
+    if (skill.kind !== 'support') p.target = null;
+    p.pickup = null;
+    p.talk = null;
+    p.dialog = null;
+    const t = this.entities.get(target);
+    if (t && t.id !== e.id) {
+      e.dir = directionTo(e.x, e.y, t.x, t.y);
+      e.headDir = e.dir;
+      this.broadcast({ t: 'face', id: e.id, dir: e.dir, head: e.headDir });
+    }
+    const ms = castMs(skill.cast ?? 0, p.stats.dex + (this.gearBonus(p).bonus.dex ?? 0), jobPerks(p.job, p.jobLevel).cast);
+    p.cast = { skill: skill.id, lv: p.skills[skill.id] ?? 1, target, until: now + ms };
+    if (ms > 0) this.broadcast({ t: 'cast', id: e.id, skill: skill.id, ms });
+    else this.finishCast(e, p, now);
+  }
+
+  /** Zauber abbrechen (losgelaufen, getroffen, umgefallen) */
+  private stopCast(e: Entity, p: PlayerData, why?: string): void {
+    if (!p.cast) return;
+    p.cast = null;
+    p.resume = null;
+    this.broadcast({ t: 'castEnd', id: e.id });
+    if (why) p.conn.send({ t: 'info', text: why });
+  }
+
+  private finishCast(e: Entity, p: PlayerData, now: number): void {
+    const { skill: id, lv, target } = p.cast!;
+    const skill = SKILLS[id], cost = this.spCost(p, skill), t = this.entities.get(target);
+    p.cast = null;
+    // Gegner, der sich verabschiedet hat oder weit weg ist: der Zauber verpufft ohne Kosten
+    if (!t || t.dead || cheb(e.x, e.y, t.x, t.y) > skill.range + 4) {
+      this.broadcast({ t: 'castEnd', id: e.id });
+      p.resume = null;
+      return;
+    }
+    const again = p.resume !== null ? this.entities.get(p.resume) : undefined;
+    p.resume = null;
+    if (again && !again.dead) p.target = again.id;
+    if (skill.kind === 'menu') {
+      if (skill.cast) this.broadcast({ t: 'castEnd', id: e.id });
+      this.skillMenu(e, p, skill, lv);
+      return;
+    }
+    const heal = id === 'heilen' && t.hp >= t.maxHp;
+    if (heal || (id === 'beschwingen' && e.hp <= 15) || p.sp < cost) {
+      p.conn.send({ t: 'info', text: heal ? (t === e ? 'Du bist unverletzt.' : `${t.name} ist unverletzt.`) : p.sp < cost ? 'Nicht genug SP.' : 'Dafür fehlt dir die Kraft (mehr als 15 HP).' });
+      this.broadcast({ t: 'castEnd', id: e.id });
+      return;
+    }
+    p.sp -= cost;
+    p.nextActionAt = now + skill.afterDelay;
+    this.spell(e, p, t, skill, lv, now);
+    this.broadcast({ t: 'castEnd', id: e.id });
+    this.sendSelf(e);
+  }
+
+  /** Was die Zauber tun, wenn sie gelingen */
+  private spell(e: Entity, p: PlayerData, t: Entity, skill: SkillDef, lv: number, now: number): void {
+    const fx = (kind: 'segen' | 'beschwingen' | 'bleibeine' | 'gebet' | 'laeutern' | 'strahl' | 'schein' | 'stilleluft', o: Entity, ms: number): void => this.broadcast({ t: 'effect', kind, x: o.x + 0.5, y: o.y + 0.5, ms, id: o.id });
+    const bless = (o: Entity): void => this.bless(o, skill, lv, now, e);
+    switch (skill.id) {
+      case 'heilen': {
+        const int = p.stats.int + (this.gearBonus(p).bonus.int ?? 0);
+        const amount = Math.min(t.maxHp - t.hp, healAmount(p.baseLevel, int, lv, jobPerks(p.job, p.jobLevel).heal));
+        t.hp += amount;
+        this.broadcast({ t: 'heal', id: t.id, amount, hp: t.hp, maxHp: t.maxHp, skill: skill.id });
+        if (t.id !== e.id) {
+          t.player?.conn.send({ t: 'info', text: `${e.name} heilt dich um ${amount} HP.` });
+          this.sendSelf(t);
+        }
+        return;
+      }
+      case 'segen':
+        bless(t);
+        fx('segen', t, 1400);
+        return;
+      case 'beschwingen':
+        e.hp -= 15;
+        this.broadcast({ t: 'heal', id: e.id, amount: 0, hp: e.hp, maxHp: e.maxHp });
+        bless(t);
+        fx('beschwingen', t, 1200);
+        return;
+      case 'gebet': {
+        const mates = this.partyMates?.(e.id) ?? [];
+        for (const id of new Set([e.id, ...mates])) {
+          const o = this.entities.get(id);
+          if (!o?.player || o.dead || cheb(o.x, o.y, e.x, e.y) > skill.range) continue;
+          bless(o);
+          fx('gebet', o, 1600);
+        }
+        return;
+      }
+      case 'laternenschein':
+        bless(e);
+        fx('schein', e, atLevel(skill.duration, lv));
+        return;
+      case 'laeutern': {
+        const o = t.player!;
+        o.bleedUntil = o.blindUntil = o.rootUntil = 0;
+        if ((o.slowUntil ?? 0) > now) {
+          o.slowUntil = 0;
+          this.rewalk(t);
+        }
+        fx('laeutern', t, 1200);
+        if (t.id !== e.id) o.conn.send({ t: 'info', text: `${e.name} läutert dich.` });
+        return;
+      }
+      case 'stilleluft':
+        this.zones.push({ kind: 'stilleluft', x: t.x, y: t.y, until: now + STILL_AIR_MS, left: 1 });
+        this.broadcast({ t: 'effect', kind: 'stilleluft', x: t.x + 0.5, y: t.y + 0.5, ms: STILL_AIR_MS });
+        return;
+      case 'lichtstrahl': {
+        p.protectedUntil = 0;
+        this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: skill.id, ms: 500 });
+        fx('strahl', t, 700);
+        this.magicHit(e, p, t, skill, lv, now);
+        return;
+      }
+      case 'bleibeine': {
+        p.protectedUntil = 0;
+        const m = t.mon;
+        if (!m || m.def.boss || m.def.behaviour === 'stationary' || this.rand() * 100 >= atLevel(skill.chance, lv)) {
+          p.conn.send({ t: 'info', text: m?.def.boss ? `${t.name} schüttelt es einfach ab.` : m ? 'Der Zauber greift nicht.' : 'Die Puppe hat keine Beine.' });
+        } else {
+          const until = now + atLevel(skill.duration, lv);
+          m.slowed = { until, factor: LEAD_WALK };
+          m.leaden = { until, flee: hasteAgi(lv) };
+          fx('bleibeine', t, 1200);
+          this.rewalk(t);
+        }
+        // wer verzaubert wird, wehrt sich
+        if (m) this.monsterProvoked(t, m, e);
+      }
+    }
+  }
+
+  /** Zauberschaden: trifft immer, die Rüstung zählt nicht */
+  private magicHit(e: Entity, p: PlayerData, t: Entity, skill: SkillDef, lv: number, now: number): void {
+    const { matkMin, matk } = p.derived;
+    const res: AttackResult = { damage: Math.max(1, Math.round((matkMin + this.rand() * (matk - matkMin)) * atLevel(skill.multiplier, lv, 1))), crit: false, miss: false };
+    this.temper(p, t, res);
+    const goal = p.target;
+    this.landHit(e, p, t, res, skill.id, now);
+    if (goal !== t.id) p.target = goal;
+  }
+
+  /** Eine Wirkung auf Zeit auflegen; die stärkere bleibt */
+  private bless(o: Entity, skill: SkillDef, lv: number, now: number, from: Entity): void {
+    const p = o.player!, old = p.blessings[skill.id];
+    if (old && old.until > now && old.lv > lv) return;
+    p.blessings[skill.id] = { lv, until: now + atLevel(skill.duration, lv) };
+    this.applyGear(o, false);
+    if (skill.id === 'beschwingen') this.rewalk(o);
+    if (from.id !== o.id) p.conn.send({ t: 'info', text: `${from.name}: ${skill.name} auf dich!` });
+    this.sendSelf(o);
+  }
+
+  private blessed(p: PlayerData, id: string): number {
+    const b = p.blessings[id];
+    return b && b.until > this.now() ? b.lv : 0;
+  }
+
+  /** Abgelaufene Wirkungen fallen ab; der Laternenschein sucht die Umgebung ab */
+  private blessingTick(e: Entity, p: PlayerData, now: number): void {
+    const over = Object.keys(p.blessings).filter((id) => p.blessings[id].until <= now);
+    if (over.length) {
+      for (const id of over) delete p.blessings[id];
+      this.applyGear(e, false);
+      if (over.includes('beschwingen')) this.rewalk(e);
+      const named = over.filter((id) => id !== 'laternenschein').map((id) => SKILLS[id].name);
+      if (named.length) p.conn.send({ t: 'info', text: `${named.join(' und ')} lässt nach.` });
+      this.sendSelf(e);
+    }
+    if (e.dead || !p.blessings.laternenschein || now < (p.gleamAt ?? 0)) return;
+    p.gleamAt = now + 400;
+    for (const t of [...this.entities.values()]) {
+      const m = t.mon;
+      if (!m || t.dead || m.ally || cheb(t.x, t.y, e.x, e.y) > GLEAM_RADIUS || !(m.form.hidden || m.form.burrow === 'under')) continue;
+      if (m.form.hidden) this.reveal(t, m, now);
+      else {
+        // der Erdhügel bricht auf
+        t.walk = null;
+        const { burrow: _b, at: _a, ms: _m, ...rest } = m.form;
+        m.burrowFlee = null;
+        this.setForm(t, m, rest);
+        this.broadcast({ t: 'stop', id: t.id, x: t.x, y: t.y, dir: t.dir });
+      }
+      this.broadcast({ t: 'effect', kind: 'strahl', x: t.x + 0.5, y: t.y + 0.5, ms: 500 });
+      this.magicHit(e, p, t, SKILLS.laternenschein, 1, now);
+    }
+  }
+
+  /** Heimweg und Lichttor fragen, wohin */
+  private skillMenu(e: Entity, p: PlayerData, skill: SkillDef, lv: number): void {
+    const options = skill.id === 'lichttor'
+      ? GATE_TARGETS.slice(0, lv).filter((g) => g.map !== this.map.id).map((g) => ({ id: `tor:${g.map}`, label: g.name }))
+      : [{ id: 'sprung', label: 'Irgendwohin auf dieser Karte' }, ...(lv >= 2 ? [{ id: 'heim', label: 'Heim zur Laternenkirche in Perseia' }] : [])];
+    options.push({ id: 'bye', label: 'Doch nicht.' });
+    p.dialog = { npc: e.id, options: options.map((o) => o.id) };
+    p.conn.send({ t: 'dialog', npc: e.id, name: skill.name, role: 'Fertigkeit', text: skill.id === 'lichttor' ? 'Wohin soll das Tor führen?' : 'Schließ die Augen und denk an …', options });
+  }
+
+  private skillChoice(e: Entity, p: PlayerData, option: string): void {
+    p.dialog = null;
+    const skill = option.startsWith('tor:') ? SKILLS.lichttor : SKILLS.heimweg, now = this.now();
+    const lv = p.skills[skill.id] ?? 0, cost = this.spCost(p, skill);
+    if (option === 'bye' || !lv || p.cast) return;
+    if (p.sp < cost) {
+      p.conn.send({ t: 'info', text: 'Nicht genug SP.' });
+      return;
+    }
+    if (skill.id === 'lichttor') {
+      // zwei Felder vor der Figur, sonst irgendwo daneben
+      const [dx, dy] = [[0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1]][e.dir];
+      const spots: [number, number][] = [[e.x + 2 * dx, e.y + 2 * dy]];
+      for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.max(Math.abs(x), Math.abs(y)) === 2) spots.push([e.x + x, e.y + y]);
+      const at = spots.find(([x, y]) => isWalkable(this.map, x, y) && (findPath(this.map, e.x, e.y, x, y)?.length ?? 99) <= 5);
+      if (!at) {
+        p.conn.send({ t: 'info', text: 'Hier ist kein Platz für ein Tor.' });
+        return;
+      }
+      const ms = atLevel(skill.duration, lv);
+      this.zones.push({ kind: 'lichttor', x: at[0], y: at[1], until: now + ms, to: option.slice(4), left: GATE_USES });
+      this.broadcast({ t: 'effect', kind: 'lichttor', x: at[0] + 0.5, y: at[1] + 0.5, ms });
+    } else {
+      this.broadcast({ t: 'effect', kind: 'sprung', x: e.x + 0.5, y: e.y + 0.5, ms: 800 });
+      if (option === 'heim') this.warp(e, 'laternenkirche', -1, -1, 4);
+      else {
+        const s = this.map.playerSpawn;
+        for (let k = 0; k < 40; k++) {
+          const x = Math.floor(this.rand() * this.map.width), y = Math.floor(this.rand() * this.map.height);
+          if (!isWalkable(this.map, x, y) || this.map.exits.some((q) => x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1) || !findPath(this.map, s.x, s.y, x, y, 100_000)) continue;
+          e.walk = null;
+          p.target = null;
+          e.x = x;
+          e.y = y;
+          this.broadcast({ t: 'stop', id: e.id, x, y, dir: e.dir });
+          this.broadcast({ t: 'effect', kind: 'sprung', x: x + 0.5, y: y + 0.5, ms: 800 });
+          break;
+        }
+      }
+    }
+    p.sp -= cost;
+    p.nextActionAt = now + skill.afterDelay;
+    this.sendSelf(e);
+  }
+
+  /** Steht die Figur in stiller Luft? Dann kommt kein Geschoss an. */
+  private sheltered(t: Entity): boolean {
+    return this.zones.some((z) => z.kind === 'stilleluft' && z.until > this.now() && cheb(z.x, z.y, t.x, t.y) <= STILL_AIR_RADIUS);
   }
 
   /** Stößt ein Ziel von (fx, fy) weg, Feld für Feld, solange frei. Bosse und Festsitzende bleiben stehen. */
@@ -1709,7 +2119,7 @@ export class Game {
   private monsterStrike(e: Entity, m: MonsterData, t: Entity, now: number, factor = 1, skill?: string): void {
     const p = t.player;
     if (!p || e.dead) return;
-    m.nextAttackAt = now + m.def.attackDelay;
+    m.nextAttackAt = now + m.def.attackDelay * ((m.leaden?.until ?? 0) > now ? LEAD_ATTACK : 1);
     e.dir = directionTo(e.x, e.y, t.x, t.y);
     e.headDir = e.dir;
     // Gegner würfeln ihre ATK-Spanne; die Figur verteidigt mit Rüstung (Prozent), VIT und Glück
@@ -1722,6 +2132,9 @@ export class Game {
     const fam = FAMILY_OF[m.def.id];
     const guard = fam ? p.coreFx.guardFamily[fam] : undefined;
     if (guard && !res.miss) res.damage = Math.max(1, Math.round(res.damage * (1 - guard)));
+    // Schutzsegen nimmt jedem Treffer etwas weg, das Gemeinsame Gebet einen Anteil
+    const prayer = this.blessed(p, 'gebet'), ward = p.skills.schutzsegen ?? 0;
+    if (!res.miss && res.damage > 0 && (prayer || ward)) res.damage = Math.max(1, Math.round(res.damage * (1 - prayerGuard(prayer))) - ward);
     // Eichling: die Eichel fliegt erst noch, getroffen wird beim Aufprall
     const dist = cheb(e.x, e.y, t.x, t.y);
     if (m.def.missile && !skill && dist > 1) {
@@ -1745,6 +2158,8 @@ export class Game {
 
   /** Treffer eines Gegners kommt an: Schaden, Zusammenzucken, Gift. */
   private landStrike(e: Entity, m: MonsterData, t: Entity, p: NonNullable<Entity['player']>, res: ReturnType<typeof physicalAttack>, now: number, skill?: string): void {
+    // Stille Luft: Geschosse verpuffen
+    if ((skill === 'eichelwurf' || skill === 'saeurewurf' || skill === 'ballenstoss') && this.sheltered(t)) res = { damage: 0, crit: false, miss: true };
     if (!res.miss) {
       // Blutsauger: heilt sich um einen Teil des Schadens
       if (m.def.drain && !e.dead && e.hp < e.maxHp) {
@@ -1756,7 +2171,10 @@ export class Game {
       }
       t.hp = Math.max(0, t.hp - res.damage);
       if (t.sitting) this.setSitting(t, false);
-      if (res.damage > 0) this.flinch(t, now);
+      if (res.damage > 0) {
+        if (p.cast && !this.enduring(p, now)) this.stopCast(t, p, 'Der Treffer reißt dich aus dem Zauber.');
+        this.flinch(t, now);
+      }
     }
     this.broadcast({ t: 'hit', src: e.id, dst: t.id, damage: res.damage, crit: res.crit, miss: res.miss, skill, hp: t.hp, maxHp: t.maxHp });
     // Giftling: Treffer vergiften
@@ -1914,7 +2332,7 @@ export class Game {
     if (spit) {
       if (m.spitAt === 0) m.spitAt = now + spit.everyMs * 0.5;
       const p = t.player;
-      if (p && now >= m.spitAt && cheb(e.x, e.y, t.x, t.y) <= spit.range) {
+      if (p && now >= m.spitAt && cheb(e.x, e.y, t.x, t.y) <= spit.range && !this.sheltered(t)) {
         m.spitAt = now + spit.everyMs;
         if (!this.unslowable(p, now)) {
           p.slowUntil = now + spit.slowMs;
@@ -2332,6 +2750,8 @@ export class Game {
     p.target = null;
     p.pickup = null;
     p.pendingSkill = null;
+    this.stopCast(e, p);
+    p.blessings = {};
     for (const o of this.entities.values()) if (o.mon?.target === e.id) o.mon.target = null;
     // Umfallen kostet 1 % der Erfahrung, die zum nächsten Level fehlt; ein Level geht dabei nie verloren
     const lose = (need: number, have: number): number => (need > 0 ? Math.min(have, Math.ceil(need * DEATH_EXP_SHARE)) : 0);
@@ -2392,6 +2812,10 @@ export class Game {
     let maxHp = p.coreFx.maxHp, maxSp = p.coreFx.maxSp;
     // Job-Boni kommen erst mit der echten Klasse
     for (const [k, v] of Object.entries(jobBonus(p.job, p.jobLevel)) as [StatKey, number][]) bonus[k] = (bonus[k] ?? 0) + v;
+    // Segen und Beschwingen
+    const segen = this.blessed(p, 'segen'), quick = this.blessed(p, 'beschwingen');
+    if (segen) for (const k of ['str', 'int', 'dex'] as const) bonus[k] = (bonus[k] ?? 0) + segen;
+    if (quick) bonus.agi = (bonus.agi ?? 0) + hasteAgi(quick);
     for (const i of Object.values(p.equipment)) {
       const d = i ? ITEMS[i.itemId] : undefined;
       if (!d) continue;
@@ -2406,10 +2830,11 @@ export class Game {
     const g = this.gearBonus(p);
     // Schwert- und Zweihandkunde: fester Angriff mit der passenden Waffe
     const w = e.look?.weapon;
-    const mastery = MASTERY_ATK * (w === 'dagger' || w === 'zahndolch' || w === 'sword' || w === 'fahlzahn' ? (p.skills.schwertkunde ?? 0) : w === 'greatsword' ? (p.skills.zweihandkunde ?? 0) : 0);
+    const mastery = MASTERY_ATK * (w === 'dagger' || w === 'zahndolch' || w === 'sword' || w === 'fahlzahn' ? (p.skills.schwertkunde ?? 0) : w === 'greatsword' ? (p.skills.zweihandkunde ?? 0) : 0)
+      + (w && CLUBS.has(w) ? CLUB_MASTERY_ATK * (p.skills.keulenkunde ?? 0) : 0);
     const fx = p.coreFx, grow = JOB_GROWTH[p.job], perks = jobPerks(p.job, p.jobLevel);
     return derive({
-      hpFactor: grow.hp * (1 + perks.hp), spFactor: grow.sp, atkPct: perks.atk, regenPct: perks.regen,
+      hpFactor: grow.hp * (1 + perks.hp), spFactor: grow.sp * (1 + perks.sp), atkPct: perks.atk, regenPct: perks.regen, spRegenPct: perks.spRegen,
       baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: w, bonus: g.bonus, maxHpBonus: g.maxHp, maxSpBonus: g.maxSp, masteryAtk: mastery,
       atkBonus: fx.atk, hitBonus: fx.hit, fleeBonus: fx.flee, critBonus: fx.crit, speedBonus: fx.aspd + perks.aspd + ((p.frenzyUntil ?? 0) > this.now() ? (fx.frenzy?.pct ?? 0) : 0),
     });
@@ -2623,6 +3048,10 @@ export class Game {
   private answer(e: Entity, p: PlayerData, npc: unknown, option: unknown): void {
     const d = p.dialog;
     if (!d || d.npc !== npc || typeof option !== 'string' || !d.options.includes(option)) return;
+    if (npc === e.id) {
+      if (!e.dead) this.skillChoice(e, p, option);
+      return;
+    }
     const n = this.entities.get(d.npc);
     // Wer weggelaufen ist, führt das Gespräch nicht weiter
     if (!n?.npc || e.dead || cheb(e.x, e.y, n.x, n.y) > SHOP_RANGE + 1) {
@@ -2638,6 +3067,8 @@ export class Game {
     p.job = job;
     p.jobLevel = 1;
     p.jobExp = 0;
+    // Isoldes Geschenk zum Einstand: der Lichtstrahl
+    if (job === 'Heiler') p.skills.lichtstrahl = 1;
     for (const slot of EQUIP_SLOTS) {
       const it = p.equipment[slot];
       if (it && !canWear(ITEMS[it.itemId], p.job)) this.toBag(p, slot);
@@ -2657,7 +3088,16 @@ export class Game {
   /** Darf die Figur durch diesen Ausgang? Der Brandungslauf ist nur für Prüflinge und Schwertkämpfer. */
   private mayPass(e: Entity, to: string): boolean {
     const p = e.player;
-    if (!p || to !== 'brandungslauf') return true;
+    if (!p) return true;
+    // Almas Weg: weiter geht es erst, wenn der Teil davor geschafft ist; zurück immer
+    if (isWegMap(this.map.id)) {
+      const part = WEG_MAPS.indexOf(this.map.id) + 1;
+      const onward = isWegMap(to) || (part === 3 && e.y < this.map.height / 2);
+      if (!onward || p.job !== 'Novice' || (p.quests[QUEST_HEILER] ?? 0) > part) return true;
+      p.conn.send({ t: 'info', text: ['Die Tür ist noch verschlossen. Bring deine Flamme zur letzten Laterne.', 'Erst müssen alle Kranken versorgt sein.', 'Dahinter ist nur Nebel. Der Morgen kommt erst noch.'][part - 1] });
+      return false;
+    }
+    if (to !== 'brandungslauf') return true;
     const q = p.quests[QUEST_SCHWERT] ?? 0;
     if (p.job === 'Schwertkämpfer' || (p.job === 'Novice' && (q === 1 || q === 2))) return true;
     p.conn.send({ t: 'info', text: 'Hauke: „Halt! Hinaus in den Brandungslauf geht es nur mit Erlaubnis der Gilde.“' });
@@ -2720,6 +3160,7 @@ export class Game {
       e.dir = directionTo(e.x, e.y, n.x, n.y);
       e.headDir = e.dir;
       this.broadcast({ t: 'face', id: e.id, dir: e.dir, head: e.headDir });
+      if (this.weg?.give(e.id, n.id)) return;
       if (TALKERS[n.npc.shop]) {
         this.converse(e, p, n, null);
         return;
@@ -2948,7 +3389,7 @@ export class Game {
     if (p) {
       const slow = (p.slowUntil ?? 0) > this.now() ? (p.slowFactor ?? 1) : 1;
       const haste = (p.hasteUntil ?? 0) > this.now() ? 1 + (p.coreFx.gust?.haste ?? 0) : 1;
-      return Math.round((WALK_MS_PER_CELL * slow) / haste);
+      return Math.round((WALK_MS_PER_CELL * slow) / haste / (this.blessed(p, 'beschwingen') ? HASTE_WALK : 1));
     }
     if (e.mon) {
       const base = e.mon.speed ?? e.mon.def.msPerCell;
@@ -3006,6 +3447,14 @@ export class Game {
         e.walk = null;
         this.broadcast({ t: 'stop', id: e.id, x: e.x, y: e.y, dir: e.dir });
         break;
+      }
+      // offenes Lichttor
+      const gate = e.player && !e.dead && !exit ? this.zones.find((z) => z.kind === 'lichttor' && z.left > 0 && z.until > now && Math.abs(z.x - nx) + Math.abs(z.y - ny) <= 1) : undefined;
+      if (gate) {
+        gate.left--;
+        this.broadcast({ t: 'effect', kind: 'sprung', x: nx + 0.5, y: ny + 0.5, ms: 800 });
+        this.warp(e, gate.to!, -1, -1, 0);
+        return;
       }
       if (exit) {
         if (!this.transfers.some((t) => t.id === e.id)) this.transfers.push({ id: e.id, exit });
@@ -3123,6 +3572,7 @@ export class Game {
       buffs: [
         ...(this.enduring(p, this.now()) ? [{ id: 'standhaft', until: p.endure!.until, hits: p.endure!.hits }] : []),
         ...((p.frenzyUntil ?? 0) > this.now() && p.coreFx.frenzy ? [{ id: 'wolfskern', until: p.frenzyUntil! }] : []),
+        ...Object.entries(p.blessings).filter(([, b]) => b.until > this.now()).map(([id, b]) => ({ id, until: b.until })),
         ...((p.hasteUntil ?? 0) > this.now() && p.coreFx.gust ? [{ id: 'sturmherz', until: p.hasteUntil! }] : []),
       ],
       skills: { ...p.skills },

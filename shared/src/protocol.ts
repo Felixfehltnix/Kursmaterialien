@@ -1,5 +1,6 @@
 // Nachrichten zwischen Client und Server (JSON über WebSocket).
 
+import type { TrialState } from './almasweg.js';
 import type { CharacterSummary } from './accounts.js';
 import type { EquipSlot, GroundItem, InvItem } from './items.js';
 import type { Look } from './look.js';
@@ -150,6 +151,11 @@ export type ServerMessage =
   | { t: 'party'; members: PartyMember[] | null }
   /** Ladenfenster öffnen: die Figur steht jetzt bei der Händlerin */
   | { t: 'shop'; shop: string; npc: number }
+  /** Prüfung „Almas Weg“: Stand einer Figur */
+  | { t: 'trial'; id: number; state: TrialState }
+  /** Jemand beginnt zu zaubern (ms Zauberzeit, danach geschieht es) oder hört damit auf */
+  | { t: 'cast'; id: number; skill: string; ms: number }
+  | { t: 'castEnd'; id: number }
   /** Gespräch mit einer Figur der Welt: Text und Antworten (leere Liste: nur Schließen) */
   | { t: 'dialog'; npc: number; name: string; role: string; text: string; options: { id: string; label: string }[] }
   /** Erste Nachricht nach dem Verbinden: Ist eine Anmeldung nötig? */
@@ -164,7 +170,7 @@ export type ServerMessage =
   /** Ballenstoß: der Ballen rollt von einem Gegner bis zu einer Zelle und zurück (ms je Weg) */
   | { t: 'ballshot'; id: number; to: [number, number]; ms: number }
   /** Sichtbare Wirkung am Boden: Seidenfleck oder Flügelstaub */
-  | { t: 'effect'; kind: 'silk' | 'dust' | 'leaves' | 'rootline' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure' | 'splash' | 'scream' | 'gust' | 'howl' | 'scent' | 'burn'; x: number; y: number; ms: number }
+  | { t: 'effect'; kind: 'silk' | 'dust' | 'leaves' | 'rootline' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure' | 'splash' | 'scream' | 'gust' | 'howl' | 'scent' | 'burn' | 'segen' | 'beschwingen' | 'bleibeine' | 'gebet' | 'laeutern' | 'strahl' | 'schein' | 'stilleluft' | 'lichttor' | 'sprung'; x: number; y: number; ms: number; /** folgt dieser Figur */ id?: number }
   /** Angemeldet: Konto, Schlüssel zum Wiederverbinden und die Figuren */
   | { t: 'auth'; account: string; token: string; characters: CharacterSummary[] }
   | { t: 'authError'; text: string }

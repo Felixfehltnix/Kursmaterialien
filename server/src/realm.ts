@@ -233,7 +233,7 @@ export class Realm {
         const out = g.takeOut(id);
         if (!out) continue;
         ticket.game = dest;
-        ticket.id = dest.join(out.conn, { name: out.name, look: out.look, progress: out.progress, at: { x: exit.tx, y: exit.ty, dir: exit.dir }, hp: out.hp, sp: out.sp });
+        ticket.id = dest.join(out.conn, { name: out.name, look: out.look, progress: out.progress, at: { x: exit.tx, y: exit.ty, dir: exit.dir }, hp: out.hp, sp: out.sp, blessings: out.blessings });
         // neue Karte: Die Gruppenanzeige kommt frisch (der Client hat beim Kartenwechsel alles neu aufgebaut)
         this.partySent.delete(ticket);
       }

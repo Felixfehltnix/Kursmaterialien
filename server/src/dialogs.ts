@@ -3,7 +3,7 @@
 // Was dabei geschieht (Aufgabe weiterschalten, Jobwechsel, Rasten, Reisen), erledigt der Spielserver
 // über die Hilfen in DialogCtx; hier steht nur, wer was wann sagt.
 
-import { BRANDUNGSLAUF_START, BRANDUNGSWACHT_CABLE, GUILD_JOB_LEVEL, QUEST_SCHWERT, TRIAL_RETURN } from '../../shared/src/index.js';
+import { BRANDUNGSLAUF_START, BRANDUNGSWACHT_CABLE, GUILD_JOB_LEVEL, QUEST_HEILER, QUEST_SCHWERT, TRIAL_RETURN, WEG_MAPS, WEG_START } from '../../shared/src/index.js';
 
 export interface DialogStep {
   text: string;
@@ -157,24 +157,75 @@ const DIALOGS: Record<string, Talk> = {
     if (c.job === 'Schwertkämpfer') return say('Na, willst du noch einmal üben? Der Lauf hält dich wach.', { id: 'los', label: 'Ja, noch einmal.' }, BYE);
     return say('Das ist der Prüfungssteg der Gilde. Hinaus geht es nur mit Erlaubnis von Meisterin Varga in der Gildenhalle.');
   },
-  // ---- Laternenkirche in Perseia (die Prüfung „Almas Weg“ kommt noch)
+  // ---- Laternenkirche in Perseia, Prüfung „Almas Weg“
   isolde: (o, c) => {
+    const q = c.quest(QUEST_HEILER), ask = { id: 'orden', label: 'Was ist der Laternenorden?' };
     if (o === 'orden') return say('Vor langer Zeit lag drei Tage lang Nebel über Perseia, und das Fieber ging um. Alma, eine Hebamme, ging mit ihrer Laterne von Tür zu Tür und ließ in jedem Haus eine Flamme zurück. Am vierten Morgen riss der Nebel auf. Wir tragen ihr Licht weiter.', { id: 'laterne', label: 'Brennt ihre Laterne noch?' }, BYE);
     if (o === 'laterne') return say('Sie steht hinter mir. Sie ist seither nie erloschen, und jeder Heiler zündet seine eigene an ihr an. Kein Licht wird kleiner, wenn man es teilt.');
+    if (c.job === 'Heiler') {
+      if (o === 'rat') return say('Bleib hinter denen, die du schützt, und behalte alle im Blick, nicht nur den, der am lautesten ruft. Und heile auch dich selbst. Das vergessen die Besten zuerst.');
+      if (o) return null;
+      return say('Dein Licht brennt ruhig. Das sehe ich gern.', { id: 'rat', label: 'Hast du einen Rat für mich?' }, ask, BYE);
+    }
+    if (c.job !== 'Novice') {
+      if (o) return null;
+      return say('Sei willkommen in der Laternenkirche. Wer einen anderen Weg gewählt hat, darf hier trotzdem ausruhen.', ask, BYE);
+    }
+    if (q >= 4) {
+      if (o === 'wechsel') {
+        if (!c.changeJob('Heiler')) return say('Etwas stimmt nicht. Komm gleich noch einmal zu mir.');
+        c.setQuest(QUEST_HEILER, 5);
+        return say('So. Eine Flamme mehr, und Almas Licht ist nicht kleiner geworden. Von heute an gehörst du zum Laternenorden. Den Lichtstrahl schenke ich dir dazu, denn auch wer heilt, muss sich wehren können. Das Heilen lernst du aus deinem Skillbuch.');
+      }
+      if (o) return null;
+      return say('Du hast die Nacht ohne Morgen durchgestanden. Ich sehe es dir an. Willst du deine Laterne an Almas Flamme entzünden und Heiler werden?', { id: 'wechsel', label: 'Ja. Ich will Heiler sein.' }, { id: 'bye', label: 'Noch einen Moment.' });
+    }
+    if (q >= 1) {
+      if (o) return null;
+      return say(q === 1 ? 'Bruder Anselm wartet an der Luke auf dich. Hab keine Eile, eine Flamme mag keine Hast.' : 'Du bist schon ein Stück gegangen. Anselm bringt dich dorthin zurück, wo du aufgehört hast.', ask, BYE);
+    }
     if (o === 'werden') {
       if (c.jobLevel < GUILD_JOB_LEVEL) return say(`Dein Wunsch ehrt dich. Aber wer andere tragen will, muss erst selbst sicher stehen. Komm wieder, wenn du Job-Level ${GUILD_JOB_LEVEL} erreicht hast.`);
-      return say('Dann wirst du Almas Weg gehen, wie wir alle. Bruder Anselm richtet das Gewölbe gerade erst her. Hab noch ein wenig Geduld.');
+      c.setQuest(QUEST_HEILER, 1);
+      return say('Dann geh Almas Weg, wie wir alle ihn gegangen sind: Trag die Flamme durch das Gewölbe, steh den Kranken bei, und halte das Licht am Leben, bis der Morgen kommt. Bruder Anselm öffnet dir die Luke.');
     }
     if (o) return null;
-    const ask = { id: 'orden', label: 'Was ist der Laternenorden?' };
-    if (c.job !== 'Novice') return say('Sei willkommen in der Laternenkirche. Wer einen anderen Weg gewählt hat, darf hier trotzdem ausruhen.', ask, BYE);
     return say('Sei willkommen in der Laternenkirche. Ich bin Isolde und hüte die Flamme. Was führt dich zu uns?', { id: 'werden', label: 'Ich will Heiler werden.' }, ask, BYE);
   },
-  anselm: (o) => {
+  anselm: (o, c) => {
+    const q = c.quest(QUEST_HEILER), nose = { id: 'nase', label: 'Sie sitzt auf deiner Nase.' };
+    const go = (part: number): null => {
+      const map = WEG_MAPS[part], s = WEG_START[map];
+      c.warp(map, s.x, s.y, s.dir);
+      return null;
+    };
     if (o === 'nase') return say('Auf meiner … oh. Ja. Nun. Das bleibt unter uns, verstanden?');
-    if (o === 'luke') return say('Das alte Gewölbe. Dort unten beginnt die Prüfung unseres Ordens. Es zieht wie Hechtsuppe, und die Hälfte der Lampen fehlt. Bis ich fertig bin, geht mir da niemand hinunter!');
+    if (c.job === 'Heiler') {
+      const parts = [{ id: 'teil0', label: 'Die Flamme tragen' }, { id: 'teil1', label: 'Das Krankenlager' }, { id: 'teil2', label: 'Die Nacht ohne Morgen' }];
+      const k = parts.findIndex((p) => p.id === o);
+      if (k >= 0) return go(k);
+      if (o) return null;
+      return say('Willst du noch einmal hinunter? Zur Übung, versteht sich. Alma hätte das gefallen.', ...parts, BYE);
+    }
+    if (c.job === 'Novice' && q >= 1 && q <= 3) {
+      if (o === 'los') return go(q - 1);
+      if (o === 'regeln') {
+        return say([
+          'Nimm dir Feuer aus der ersten Laterne und bring es bis zur letzten. Unterwegs zieht es: Erst rieselt Staub, dann kommt der Wind. Hinter den Pfeilern ist es still, auf der Seite, die vom Wind weg zeigt. Jede Laterne, die du anzündest, gibt dir später neues Feuer.',
+          'Sechs Kranke, vier Tische. Hör zu, was jemandem fehlt, hol das Richtige vom Tisch und bring es hin. Wessen Balken am kürzesten ist, der kommt zuerst. Zwölfmal helfen, höchstens zwei dürfen vergeblich warten.',
+          'Zünde die drei Laternen an, dann kommt der Nebel. Stell dich neben eine Laterne, und sie wird wieder heller. Ballt sich der Nebel an einer, lauf hin. Keine darf ausgehen, bis der Morgen graut.',
+        ][q - 1], { id: 'los', label: 'Ich bin bereit.' }, BYE);
+      }
+      if (o) return null;
+      return say(['Mutter Isolde schickt dich? Dann hinunter mit dir! Und nicht rennen, das bekommt der Flamme nicht.', 'Die Flamme hast du heil durchgebracht. Als Nächstes wartet das Krankenlager.', 'Nur noch die Nacht. Die ist die schwerste, aber das weißt du sicher.'][q - 1], { id: 'los', label: 'Ich bin bereit.' }, { id: 'regeln', label: 'Was erwartet mich?' }, BYE);
+    }
+    if (c.job === 'Novice' && q >= 4) {
+      if (o) return null;
+      return say('Du hast es geschafft! Ich habe die ganze Zeit an der Luke gelauscht. Also … gebetet. Geh zu Mutter Isolde, sie erwartet dich.');
+    }
+    if (o === 'luke') return say('Das alte Gewölbe. Dort unten geht man Almas Weg, die Prüfung unseres Ordens. Es zieht wie Hechtsuppe. Hinunter darf nur, wen Mutter Isolde schickt.');
     if (o) return null;
-    return say('Halt, nicht so nah an die Luke! Und falls du irgendwo eine Brille siehst: Das ist meine. Ich suche sie seit heute Morgen.', { id: 'nase', label: 'Sie sitzt auf deiner Nase.' }, { id: 'luke', label: 'Was ist da unten?' }, BYE);
+    return say('Halt, nicht so nah an die Luke! Und falls du irgendwo eine Brille siehst: Das ist meine. Ich suche sie seit heute Morgen.', nose, { id: 'luke', label: 'Was ist da unten?' }, BYE);
   },
   fenja: (o, c) => {
     if (o === 'rasten') {
@@ -183,8 +234,12 @@ const DIALOGS: Record<string, Talk> = {
     }
     if (o === 'pruefung') return say('Zweimal durchgefallen. Beim ersten Mal hat mir ein Luftzug das Licht ausgeblasen, beim zweiten bin ich vor Schreck selbst draufgetreten. Mein Rat: nicht rennen, und hinter den Pfeilern warten, bis es still ist.');
     if (o) return null;
-    return say('Psst, da vorn schläft jemand! Ich bin Fenja und kümmere mich um die Kranken. Du siehst auch ein bisschen blass aus.', { id: 'rasten', label: 'Darf ich mich ausruhen?' }, { id: 'pruefung', label: 'Hast du die Prüfung schon gemacht?' }, BYE);
+    const rest = { id: 'rasten', label: 'Darf ich mich ausruhen?' };
+    if (c.job === 'Heiler') return say('Du hast es geschafft! Beim ersten Versuch? Sag nichts, ich will es gar nicht wissen. … Doch, sag es mir.', rest, BYE);
+    return say('Psst, da vorn schläft jemand! Ich bin Fenja und kümmere mich um die Kranken. Du siehst auch ein bisschen blass aus.', rest, { id: 'pruefung', label: 'Hast du die Prüfung schon gemacht?' }, BYE);
   },
+  // Im Krankenlager, wenn niemand mehr Hilfe braucht
+  ...Object.fromEntries(['kranke1', 'kranke2', 'kranke3', 'kranke4', 'kranke5', 'kranke6'].map((id): [string, Talk] => [id, (o) => (o ? null : say('Mir geht es schon viel besser. Danke, dass du da warst.'))])),
 };
 
 export function dialogFor(npc: string, option: string | null, c: DialogCtx): DialogStep | null {

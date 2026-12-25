@@ -55,3 +55,9 @@ export const HOELLE1_HOLE: Arrival = { x: 48, y: 44, dir: 2 };
 export const HOELLE2_TOP: Arrival = { x: 9, y: 47, dir: 4 };
 export const HOELLE2_HOLE: Arrival = { x: 52, y: 10, dir: 2 };
 export const HOELLE3_TOP: Arrival = { x: 28, y: 52, dir: 4 };
+
+/** Almas Weg: neben der Luke in der Laternenkirche (zurück) und am Anfang jedes Teils */
+export const WEG_RETURN: Arrival = { x: 3, y: 6, dir: 4 };
+export const GEWOELBE_START: Arrival = { x: 4, y: 8, dir: 6 };
+export const KRANKENLAGER_START: Arrival = { x: 12, y: 14, dir: 4 };
+export const NEBELNACHT_START: Arrival = { x: 13, y: 17, dir: 4 };

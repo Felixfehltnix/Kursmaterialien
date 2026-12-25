@@ -22,7 +22,7 @@ export const ATLAS: readonly AtlasPlace[] = [
   { id: 'kaeferwald', kind: 'wald', x: -1, y: -2, text: 'Uralter Wald voller Käferbauten. In den Sandgruben im Norden haust der Kugelkönig, im Osten rollt der Alte Wälzer seinen Ballen.' },
   { id: 'pilzwelt', kind: 'pilz', x: -2, y: -1, text: 'Riesenpilze statt Bäumen, dazwischen leuchtet es blau. Tief im Westen thront der Myzelkönig.' },
   { id: 'moderbruch', kind: 'wald', x: -1, y: -1, text: 'Feuchter Wald mit Totholz und Pilzkreisen. Hier geht es hinunter in die Abwasserkanäle. Am Moderweiher treibt sich der Urglibber herum.' },
-  { id: 'perseia', kind: 'stadt', x: 0, y: -1, text: 'Die Hauptstadt mit Waffenladen und Kräuterstube. Drei Tore führen hinaus.' },
+  { id: 'perseia', kind: 'stadt', x: 0, y: -1, text: 'Die Hauptstadt mit Waffenladen, Kräuterstube und der Laternenkirche, dem Haus der Heiler. Drei Tore führen hinaus.' },
   { id: 'knorrhain', kind: 'wald', x: 1, y: -1, text: 'Alter Eichenwald der Holzwesen. An der Uralten Knorreiche wartet der Altknorr.' },
   { id: 'adlerstieg', kind: 'berg', x: 2, y: -1, text: 'Der Weg hinauf ins Gebirge, die ersten Adler kreisen. Die Borstenmutter zieht hier umher. Ein Lastenaufzug führt zum Windkamm.' },
   { id: 'windkamm', kind: 'berg', x: 3, y: -1, text: 'Windiger Grat hoch über dem Land, Jagdrevier der Adler.' },
@@ -63,6 +63,14 @@ export const DUNGEONS: readonly Dungeon[] = [
   {
     id: 'pruefung', name: 'Brandungslauf', entrance: 'brandungswacht', way: 'Eingang: Prüfungssteg in Brandungswacht.',
     floors: [{ id: 'brandungslauf', label: 'Prüfung', text: 'Prüfung der Schwertkämpfer: Stege und Felsen in der Brandung.' }],
+  },
+  {
+    id: 'almasweg', name: 'Almas Weg', entrance: 'perseia', way: 'Eingang: die Luke in der Laternenkirche in Perseia.',
+    floors: [
+      { id: 'gewoelbe', label: 'Die Flamme', text: 'Prüfung der Heiler, erster Teil: ein Licht durch zugige Gänge tragen.' },
+      { id: 'krankenlager', label: 'Krankenlager', text: 'Zweiter Teil: Wer ruft am dringendsten, und was fehlt ihm?' },
+      { id: 'nebelnacht', label: 'Nebelnacht', text: 'Letzter Teil: drei Laternen bis zum Morgen am Leben halten.' },
+    ],
   },
 ];
 

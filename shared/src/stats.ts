@@ -59,6 +59,9 @@ export interface Derived {
   /** HP- und SP-Regeneration alle 4 s */
   hpRegen: number;
   spRegen: number;
+  /** Zauberkraft: Zauber würfeln dazwischen */
+  matkMin: number;
+  matk: number;
 }
 
 export interface Combatant {
@@ -83,6 +86,8 @@ export interface Combatant {
   /** Anteile auf Angriff und HP-Erholung (Job-Meilensteine), 0,03 = 3 % */
   atkPct?: number;
   regenPct?: number;
+  /** Anteil auf die SP-Erholung */
+  spRegenPct?: number;
   /** Feste Zuschläge aus Kernen */
   atkBonus?: number;
   hitBonus?: number;
@@ -121,6 +126,9 @@ export function derive(c: Combatant): Derived {
     aspd: Math.round((200 - units) * 10) / 10,
     attackDelay,
     hpRegen: Math.max(1, Math.floor((maxHp / 200 + vit / 5) * (1 + (c.regenPct ?? 0)))),
-    spRegen: Math.max(1, Math.floor(maxSp / 100 + int / 6)),
+    spRegen: Math.max(1, Math.floor((maxSp / 100 + int / 6) * (1 + (c.spRegenPct ?? 0)))),
+    // Zauberkraft nach dem Vorbild: INT, je 7 bzw. 5 INT ein wachsender Zuschlag
+    matkMin: int + Math.floor(int / 7) ** 2,
+    matk: int + Math.floor(int / 5) ** 2,
   };
 }
