@@ -246,6 +246,37 @@ const RECIPES = {
     tone(c, { type: 'triangle', f0: 2560, f1: 1540, vol: 0.09, attack: 0.03, decay: 0.36 });
     hiss(c, { f0: 2600, f1: 1700, q: 5, vol: 0.14, attack: 0.03, decay: 0.28 });
   },
+  /** Wölfe: Knurren mit Zuschnappen, Aufjaulen, langes Geheul */
+  wolfBite: (c: Ctx) => {
+    tone(c, { type: 'sawtooth', f0: 92, f1: 70, vol: 0.12, attack: 0.04, decay: 0.2 });
+    hiss(c, { type: 'lowpass', f0: 520, f1: 300, vol: 0.2, attack: 0.03, decay: 0.18 });
+    hiss(c, { f0: 2400, q: 2, at: 0.2, vol: 0.16, attack: 0.002, decay: 0.03 });
+  },
+  wolfHurt: (c: Ctx) => {
+    tone(c, { type: 'triangle', f0: 900, f1: 480, vol: 0.13, attack: 0.01, decay: 0.13 });
+    hiss(c, { f0: 1100, f1: 600, q: 3, vol: 0.08, attack: 0.01, decay: 0.1 });
+  },
+  wolfDie: (c: Ctx) => {
+    tone(c, { type: 'triangle', f0: 760, f1: 220, vol: 0.12, attack: 0.03, decay: 0.5 });
+    hiss(c, { type: 'lowpass', f0: 380, at: 0.4, vol: 0.22, attack: 0.01, decay: 0.09 });
+  },
+  wolfHowl: (c: Ctx) => {
+    for (const [k, v] of [[1, 0.11], [1.012, 0.07], [2.01, 0.025]] as const) {
+      tone(c, { type: 'triangle', f0: 270 * k, f1: 520 * k, vol: v, attack: 0.3, decay: 0.25 });
+      tone(c, { type: 'triangle', f0: 520 * k, f1: 330 * k, at: 0.42, vol: v, attack: 0.12, decay: 1.1 });
+    }
+  },
+  /** Ameisen: trockenes Zangenklicken und Zirpen */
+  antClick: (c: Ctx) => {
+    for (const at of [0, 0.055, 0.13]) hiss(c, { f0: 3400, q: 6, at, vol: 0.2, attack: 0.001, decay: 0.018 });
+  },
+  antHurt: (c: Ctx) => {
+    for (let i = 0; i < 5; i++) hiss(c, { f0: 2500 + i * 160, q: 8, at: i * 0.022, vol: 0.17, attack: 0.002, decay: 0.016 });
+  },
+  antDie: (c: Ctx) => {
+    for (let i = 0; i < 9; i++) hiss(c, { f0: 2800 - i * 190, q: 7, at: i * 0.035, vol: 0.17, attack: 0.002, decay: 0.02 });
+    hiss(c, { type: 'lowpass', f0: 700, at: 0.33, vol: 0.2, attack: 0.004, decay: 0.07 });
+  },
   eagleHurt: (c: Ctx) => {
     for (const at of [0, 0.1]) tone(c, { type: 'triangle', f0: 2300, f1: 1700, at, vol: 0.11, attack: 0.008, decay: 0.08 });
   },

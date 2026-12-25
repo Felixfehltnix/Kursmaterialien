@@ -12,7 +12,7 @@ const DEFAULT_VOLUME = 0.7;
 /** Ab dieser Entfernung (Felder) hört man einen Gegner nicht mehr */
 const HEAR_RANGE = 14;
 
-type Family = 'glibber' | 'raupe' | 'kokon' | 'falter' | 'kaefer' | 'pilz' | 'holz' | 'ratte' | 'fledermaus' | 'adler';
+type Family = 'glibber' | 'raupe' | 'kokon' | 'falter' | 'kaefer' | 'pilz' | 'holz' | 'ratte' | 'fledermaus' | 'adler' | 'wolf' | 'ameise';
 const FAMILY: Record<string, Family> = {
   glibber: 'glibber', moosglibber: 'glibber', bachglibber: 'glibber', urglibber: 'glibber', glutglibber: 'glibber', frostglibber: 'glibber', nebelglibber: 'glibber',
   stachelraupe: 'raupe', distelraupe: 'raupe', rostraupe: 'raupe', borstenmutter: 'raupe',
@@ -26,13 +26,15 @@ const FAMILY: Record<string, Family> = {
   flederling: 'fledermaus', kreischer: 'fledermaus', saugflatterer: 'fledermaus', nachtschwinge: 'fledermaus',
   schlammwaelzer: 'kaefer', rohrkugler: 'kaefer',
   jungadler: 'adler', felsadler: 'adler', seeadler: 'adler', sturmkoenig: 'adler',
+  duenenschakal: 'wolf', wuestenwolf: 'wolf', glutwolf: 'wolf', fahlmaehne: 'wolf',
+  sandameise: 'ameise', feuerameise: 'ameise', saeureameise: 'ameise', brutpflegerin: 'ameise', soldatenameise: 'ameise', schwarmameise: 'ameise', ameisenkoenigin: 'ameise',
 };
-const HURT: Record<Family, SfxName> = { glibber: 'glibberHurt', raupe: 'raupeHurt', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferHurt', pilz: 'glibberHurt', holz: 'hitClub', ratte: 'ratSqueak', fledermaus: 'batScreech', adler: 'eagleHurt' };
-const DIE: Record<Family, SfxName> = { glibber: 'glibberDie', raupe: 'raupeDie', kokon: 'raupeDie', falter: 'raupeDie', kaefer: 'kaeferDie', pilz: 'glibberDie', holz: 'kaeferDie', ratte: 'ratDie', fledermaus: 'batDie', adler: 'eagleDie' };
+const HURT: Record<Family, SfxName> = { glibber: 'glibberHurt', raupe: 'raupeHurt', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferHurt', pilz: 'glibberHurt', holz: 'hitClub', ratte: 'ratSqueak', fledermaus: 'batScreech', adler: 'eagleHurt', wolf: 'wolfHurt', ameise: 'antHurt' };
+const DIE: Record<Family, SfxName> = { glibber: 'glibberDie', raupe: 'raupeDie', kokon: 'raupeDie', falter: 'raupeDie', kaefer: 'kaeferDie', pilz: 'glibberDie', holz: 'kaeferDie', ratte: 'ratDie', fledermaus: 'batDie', adler: 'eagleDie', wolf: 'wolfDie', ameise: 'antDie' };
 /** Geräusch beim Fortbewegen und wie oft (ms) */
 const MOVE: Partial<Record<Family, [SfxName, number]>> = { glibber: ['glibberHop', 620], raupe: ['raupeCrawl', 760], falter: ['falterFlutter', 520], kaefer: ['kaeferWalk', 380], pilz: ['glibberHop', 660], fledermaus: ['batFlutter', 560], adler: ['eagleWing', 720] };
 /** Angriff eines Gegners: kurzes Ausholgeräusch seiner Familie */
-const ATTACK: Record<Family, SfxName> = { glibber: 'glibberHop', raupe: 'raupeCrawl', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferWalk', pilz: 'glibberHop', holz: 'swingClub', ratte: 'ratBite', fledermaus: 'batFlutter', adler: 'eagleCry' };
+const ATTACK: Record<Family, SfxName> = { glibber: 'glibberHop', raupe: 'raupeCrawl', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferWalk', pilz: 'glibberHop', holz: 'swingClub', ratte: 'ratBite', fledermaus: 'batFlutter', adler: 'eagleCry', wolf: 'wolfBite', ameise: 'antClick' };
 
 const WEAPON: Record<string, [SfxName, SfxName]> = {
   dagger: ['swingDagger', 'hitDagger'],
@@ -175,8 +177,8 @@ export class GameSound {
   }
 
   /** Fertigkeit mit eigenem Geräusch an einer Stelle (Flammenstoß, Herausfordern, Standhaft). */
-  skill(name: 'flammenstoss' | 'herausfordern' | 'standhaft', p: { x: number; y: number }): void {
-    this.at(name, p);
+  skill(name: 'flammenstoss' | 'herausfordern' | 'standhaft' | 'geheul', p: { x: number; y: number }): void {
+    this.at(name === 'geheul' ? 'wolfHowl' : name, p);
   }
 
   died(e: Hearable): void {
@@ -188,7 +190,7 @@ export class GameSound {
   emerged(e: Hearable): void {
     const f = e.monster ? FAMILY[e.monster] : undefined;
     if (f === 'glibber') this.at('glibberEmerge', e.pos, 0.8);
-    else if (f === 'kaefer' || f === 'pilz' || f === 'holz') this.at('kaeferDig', e.pos, 0.8);
+    else if (f === 'kaefer' || f === 'ameise' || f === 'pilz' || f === 'holz') this.at('kaeferDig', e.pos, 0.8);
   }
 
   /** Käfer ändert seinen Zustand: graben, einrollen, rollen. */
@@ -240,8 +242,9 @@ export class GameSound {
       return;
     }
     const city = m.walled === true;
-    this.amb.set('birds', city ? 0.25 : 1);
-    this.amb.set('wind', city ? 0.35 : 0.6);
+    const desert = m.mood === 'wueste';
+    this.amb.set('birds', city ? 0.25 : desert ? 0.1 : 1);
+    this.amb.set('wind', city ? 0.35 : desert ? 1 : 0.6);
     // Bach: je näher Wasser, desto lauter (bis 7 Felder)
     let best = 99;
     const cx = Math.floor(this.ear.x), cy = Math.floor(this.ear.y);

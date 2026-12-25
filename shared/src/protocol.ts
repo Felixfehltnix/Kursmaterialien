@@ -162,7 +162,7 @@ export type ServerMessage =
   /** Ballenstoß: der Ballen rollt von einem Gegner bis zu einer Zelle und zurück (ms je Weg) */
   | { t: 'ballshot'; id: number; to: [number, number]; ms: number }
   /** Sichtbare Wirkung am Boden: Seidenfleck oder Flügelstaub */
-  | { t: 'effect'; kind: 'silk' | 'dust' | 'leaves' | 'rootline' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure' | 'splash' | 'scream' | 'gust'; x: number; y: number; ms: number }
+  | { t: 'effect'; kind: 'silk' | 'dust' | 'leaves' | 'rootline' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure' | 'splash' | 'scream' | 'gust' | 'howl' | 'scent' | 'burn'; x: number; y: number; ms: number }
   /** Angemeldet: Konto, Schlüssel zum Wiederverbinden und die Figuren */
   | { t: 'auth'; account: string; token: string; characters: CharacterSummary[] }
   | { t: 'authError'; text: string }

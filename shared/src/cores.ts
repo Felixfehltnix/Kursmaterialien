@@ -12,10 +12,10 @@ export const CORE_FITS_LABEL: Record<CoreFits, string> = {
 };
 
 /** Gegnerfamilien, gegen die manche Kerne wirken */
-export type Family = 'glibber' | 'raupen' | 'kaefer' | 'pilze' | 'holz' | 'ratten' | 'fledermaeuse' | 'adler';
-export const FAMILY_LABEL: Record<Family, string> = { glibber: 'Glibber', raupen: 'Raupen und Falter', kaefer: 'Käfer', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäuse', adler: 'Adler' };
+export type Family = 'glibber' | 'raupen' | 'kaefer' | 'pilze' | 'holz' | 'ratten' | 'fledermaeuse' | 'adler' | 'woelfe' | 'ameisen';
+export const FAMILY_LABEL: Record<Family, string> = { glibber: 'Glibber', raupen: 'Raupen und Falter', kaefer: 'Käfer', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäuse', adler: 'Adler', woelfe: 'Wüstenwölfe', ameisen: 'Ameisen' };
 /** Für „Schaden von …“ */
-export const FAMILY_DATIVE: Record<Family, string> = { glibber: 'Glibbern', raupen: 'Raupen und Faltern', kaefer: 'Käfern', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäusen', adler: 'Adlern' };
+export const FAMILY_DATIVE: Record<Family, string> = { glibber: 'Glibbern', raupen: 'Raupen und Faltern', kaefer: 'Käfern', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäusen', adler: 'Adlern', woelfe: 'Wüstenwölfen', ameisen: 'Ameisen' };
 export const FAMILY_OF: Record<string, Family> = {
   glibber: 'glibber', moosglibber: 'glibber', bachglibber: 'glibber', urglibber: 'glibber',
   stachelraupe: 'raupen', distelraupe: 'raupen', rostraupe: 'raupen', seidenkokon: 'raupen', daemmerfalter: 'raupen',
@@ -28,6 +28,8 @@ export const FAMILY_OF: Record<string, Family> = {
   flederling: 'fledermaeuse', kreischer: 'fledermaeuse', saugflatterer: 'fledermaeuse', nachtschwinge: 'fledermaeuse',
   schlammwaelzer: 'kaefer', rohrkugler: 'kaefer',
   jungadler: 'adler', felsadler: 'adler', seeadler: 'adler', sturmkoenig: 'adler',
+  duenenschakal: 'woelfe', wuestenwolf: 'woelfe', glutwolf: 'woelfe', fahlmaehne: 'woelfe',
+  sandameise: 'ameisen', feuerameise: 'ameisen', saeureameise: 'ameisen', brutpflegerin: 'ameisen', soldatenameise: 'ameisen', schwarmameise: 'ameisen', ameisenkoenigin: 'ameisen',
 };
 
 /** Steinfarben der Kern-Symbole (das Zeichnen steckt im Client) */

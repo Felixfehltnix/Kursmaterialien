@@ -15,6 +15,7 @@ const KINDS: Record<Terrain, { label: string; color: string }> = {
   kueste: { label: 'Küste', color: '#9cc4d4' },
   berg: { label: 'Berge', color: '#bdb3a3' },
   pilz: { label: 'Pilzwelt', color: '#bfa3c4' },
+  wueste: { label: 'Wüste', color: '#ecd59a' },
 };
 /** Raster mit einem Rand unerforschter Felder rundum */
 const xs = ATLAS.map((p) => p.x), ys = ATLAS.map((p) => p.y);
@@ -125,7 +126,8 @@ export class WorldMap {
   private worldSheet(): HTMLElement[] {
     const grid = el('div', 'atlas');
     grid.style.gridTemplateColumns = `20px repeat(${X1 - X0 + 1}, minmax(0, 1fr))`;
-    grid.style.gridTemplateRows = `16px repeat(${Y1 - Y0 + 1}, 82px)`;
+    // der leere Rand oben und unten ist flacher, damit alles ohne Scrollen passt
+    grid.style.gridTemplateRows = `16px 40px repeat(${Y1 - Y0 - 1}, 82px) 40px`;
     grid.append(el('div'));
     for (let x = X0; x <= X1; x++) grid.append(el('div', 'atlas-axis', String(x)));
     const here = atlasPlace(this.mapId)?.id;

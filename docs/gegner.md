@@ -344,6 +344,26 @@ vorhandene Gegenstände fallen.
 | Seeadler | 17 | 760 | Möwenkap, Windkamm | angriffslustig, Sturzflug alle 6,5 s |
 | Der Sturmkönig | 27 | 17 000 | Möwenkap (Boss, beim Horst) | Sturzflug, Sturmböe, ruft Seeadler |
 
+## Wüste und Ameisenhölle (im Spiel, ab Level 20)
+
+Weg: Südausgang der Lichtung → Glutsaum → Dünenmeer → Loch im großen Ameisenhügel → Ameisenhölle
+(3 Ebenen). Wölfe und Ameisen rufen ihresgleichen zu Hilfe. Eigene Beute und eigene Kerne gibt es
+noch nicht, sie lassen vorerst nur vorhandene Gegenstände fallen.
+
+| Gegner | Lvl | HP | Wo | Verhalten |
+|---|---|---|---|---|
+| Dünenschakal | 20 | 860 | Glutsaum, Dünenmeer | friedlich, flink |
+| Wüstenwolf | 22 | 1 120 | Glutsaum (Süden), Dünenmeer | angriffslustig, springt an (alle 7 s) |
+| Glutwolf | 25 | 1 520 | Dünenmeer, Wolfsfelsen | angriffslustig, springt an, verbrennt (14 HP/s, 4 s) |
+| Fahlmähne | 30 | 21 000 | Wolfsfelsen (Boss) | Geheul senkt Treffsicherheit, Hieb im Umkreis, ruft Wüstenwölfe |
+| Sandameise | 20 | 940 | Glutsaum, Dünenmeer, Ebene 1 | friedlich, sammelt liegende Beute |
+| Feuerameise | 22 | 1 080 | Glutsaum, Dünenmeer, Ebene 1–2 | angriffslustig, verbrennt (11 HP/s, 4 s) |
+| Brutpflegerin | 23 | 1 450 | Ebene 2 | friedlich, heilt Ameisen ringsum |
+| Säureameise | 24 | 1 180 | Ebene 1–3 | angriffslustig, spritzt Säure (6 Felder) |
+| Soldatenameise | 26 | 2 100 | Ebene 2–3 | angriffslustig, schwer gepanzert |
+| Schwarmameise | 27 | 1 620 | Ebene 3 | angriffslustig, Sturzflug, schwer zu treffen |
+| Die Ameisenkönigin | 34 | 32 000 | Ebene 3 (Boss) | halb Frau, halb Ameise: Lockduft senkt Treffsicherheit, Hieb im Umkreis, ruft Soldatenameisen |
+
 ## Abwasserkanäle (im Spiel)
 
 Eingang: der Kanaleingang im Moderbruch (das Gitter steht offen). Ebene 1 führt über eine Treppe

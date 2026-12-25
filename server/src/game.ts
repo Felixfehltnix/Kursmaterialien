@@ -150,7 +150,7 @@ interface PlayerData {
   bleedPerSec?: number;
   bleedNextAt?: number;
   /** Art des Schadens über Zeit: Bluten oder Gift */
-  bleedKind?: 'bluten' | 'gift';
+  bleedKind?: 'bluten' | 'gift' | 'brand';
   /** Wurzeln halten fest: bis dahin kein Laufen */
   rootUntil?: number;
   weaponAtk: number;
@@ -806,9 +806,9 @@ export class Game {
       p.bleedNextAt = now + 1000;
       const dmg = p.bleedPerSec ?? 0;
       e.hp = Math.max(0, e.hp - dmg);
-      const gift = p.bleedKind === 'gift';
-      this.broadcast({ t: 'hit', src: e.id, dst: e.id, damage: dmg, crit: false, miss: false, skill: gift ? 'gift' : 'bluten', hp: e.hp, maxHp: e.maxHp });
-      this.broadcast({ t: 'effect', kind: gift ? 'poison' : 'bleed', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+      const kind = p.bleedKind ?? 'bluten';
+      this.broadcast({ t: 'hit', src: e.id, dst: e.id, damage: dmg, crit: false, miss: false, skill: kind, hp: e.hp, maxHp: e.maxHp });
+      this.broadcast({ t: 'effect', kind: kind === 'gift' ? 'poison' : kind === 'brand' ? 'burn' : 'bleed', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
       this.sendSelf(e);
       if (e.hp <= 0) {
         this.playerDie(e, p);
@@ -1262,7 +1262,7 @@ export class Game {
         }
         if (nearWater(x, y)) water.push([x, y]);
         else if (g === Ground.Forest || g === Ground.Moss || g === Ground.Leaves || g === Ground.Mycel) forest.push([x, y]);
-        else if (g === Ground.Grass || g === Ground.Meadow || g === Ground.Heath || g === Ground.Rock || g === Ground.Sand) {
+        else if (g === Ground.Grass || g === Ground.Meadow || g === Ground.Heath || g === Ground.Rock || g === Ground.Sand || g === Ground.Dune || g === Ground.Steppe || g === Ground.Cracked || g === Ground.Nest) {
           meadow.push([x, y]);
           const d = cheb(s.x, s.y, x, y);
           if (d >= 12 && d <= 24) clearing.push([x, y]);
@@ -1679,11 +1679,12 @@ export class Game {
     // Eichling: die Eichel fliegt erst noch, getroffen wird beim Aufprall
     const dist = cheb(e.x, e.y, t.x, t.y);
     if (m.def.missile && !skill && dist > 1) {
-      this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'eichelwurf', ms: m.def.attackDelay });
+      const wurf = m.def.missile.kind === 'saeure' ? 'saeurewurf' : 'eichelwurf';
+      this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: wurf, ms: m.def.attackDelay });
       const tid = t.id;
       this.later.push({ at: now + dist * MISSILE_MS_PER_CELL, fn: () => {
         const tt = this.entities.get(tid);
-        if (tt && !tt.dead && tt.player) this.landStrike(e, m, tt, tt.player, res, this.now(), 'eichelwurf');
+        if (tt && !tt.dead && tt.player) this.landStrike(e, m, tt, tt.player, res, this.now(), wurf);
       } });
       return;
     }
@@ -1714,8 +1715,8 @@ export class Game {
     this.broadcast({ t: 'hit', src: e.id, dst: t.id, damage: res.damage, crit: res.crit, miss: res.miss, skill, hp: t.hp, maxHp: t.maxHp });
     // Giftling: Treffer vergiften
     if (!res.miss && m.def.poison && t.hp > 0) {
-      if ((p.bleedUntil ?? 0) <= now) p.conn.send({ t: 'info', text: 'Gift! Du verlierst ein paar Sekunden lang HP.' });
-      p.bleedKind = 'gift';
+      if ((p.bleedUntil ?? 0) <= now) p.conn.send({ t: 'info', text: m.def.poison.burn ? 'Verbrannt! Du verlierst ein paar Sekunden lang HP.' : 'Gift! Du verlierst ein paar Sekunden lang HP.' });
+      p.bleedKind = m.def.poison.burn ? 'brand' : 'gift';
       p.bleedUntil = now + m.def.poison.ms;
       p.bleedPerSec = this.resisted(p, m.def.poison.perSec);
       p.bleedNextAt = now + 1000;
@@ -1771,16 +1772,17 @@ export class Game {
       if (m.dustAt === 0) m.dustAt = now + dust.everyMs * 0.5;
       if (now >= m.dustAt) {
         m.dustAt = now + dust.everyMs;
-        const leaves = m.def.dustKind === 'leaves', scream = m.def.dustKind === 'scream', gust = m.def.dustKind === 'gust';
+        const leaves = m.def.dustKind === 'leaves', scream = m.def.dustKind === 'scream', gust = m.def.dustKind === 'gust', howl = m.def.dustKind === 'howl', scent = m.def.dustKind === 'scent';
         if (leaves) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'laubsturm' });
         if (scream) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'kreischen' });
+        if (howl || scent) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: howl ? 'geheul' : 'lockduft' });
         if (gust) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'sturmboe' });
-        this.broadcast({ t: 'effect', kind: leaves ? 'leaves' : scream ? 'scream' : gust ? 'gust' : 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: scream ? 1400 : dust.ms });
+        this.broadcast({ t: 'effect', kind: leaves ? 'leaves' : scream ? 'scream' : gust ? 'gust' : howl ? 'howl' : scent ? 'scent' : 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: scream || howl ? 1400 : dust.ms });
         for (const o of this.entities.values()) {
           if (!o.player || o.dead || cheb(e.x, e.y, o.x, o.y) > dust.radius) continue;
           o.player.blindUntil = now + dust.ms;
           o.player.hitPenalty = dust.hitPenalty;
-          o.player.conn.send({ t: 'info', text: leaves ? 'Laubsturm! Blätter wirbeln dir ins Gesicht – du triffst schlechter.' : scream ? 'Ein schrilles Kreischen! Dir dröhnt der Kopf – du triffst schlechter.' : gust ? 'Eine Sturmbö! Der Wind treibt dir Tränen in die Augen – du triffst schlechter.' : 'Flügelstaub in den Augen – du triffst schlechter.' });
+          o.player.conn.send({ t: 'info', text: leaves ? 'Laubsturm! Blätter wirbeln dir ins Gesicht – du triffst schlechter.' : scream ? 'Ein schrilles Kreischen! Dir dröhnt der Kopf – du triffst schlechter.' : gust ? 'Eine Sturmbö! Der Wind treibt dir Tränen in die Augen – du triffst schlechter.' : howl ? 'Fahlmähnes Geheul fährt dir in die Glieder – du triffst schlechter.' : scent ? 'Der Lockduft der Königin benebelt dich – du triffst schlechter.' : 'Flügelstaub in den Augen – du triffst schlechter.' });
         }
       }
     }

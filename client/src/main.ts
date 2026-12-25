@@ -1,5 +1,6 @@
 // Einstiegspunkt des Clients: Szene, Kamera, Eingabe, Server-Nachrichten und Bildschleife.
 
+import { skillIconHtml } from './figure/skill-icons.js';
 import { setServerClock } from './harbor.js';
 import * as THREE from 'three';
 import { type EntityState, type GroundItem, MISSILE_MS_PER_CELL, MONSTER_DEFS, SAY_MAX, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, cleanSay, directionToward, generateMap, sayDurationMs } from '../../shared/src/index.js';
@@ -127,7 +128,7 @@ function renderBuffs(): void {
     .map((b) => {
       const k = SKILLS[b.id];
       const left = Math.ceil((b.until - net.serverNow()) / 1000);
-      return `<div class="buff" title="${k?.name ?? b.id}"><b>${k?.icon ?? '✨'}</b>${left} s${b.hits !== undefined ? ` · ${b.hits}×` : ''}</div>`;
+      return `<div class="buff" title="${k?.name ?? b.id}">${skillIconHtml(b.id)}${left} s${b.hits !== undefined ? ` · ${b.hits}×` : ''}</div>`;
     })
     .join('');
   if (buffBox.innerHTML !== html) buffBox.innerHTML = html;
@@ -157,6 +158,11 @@ const GREETINGS: Record<string, string> = {
   lichtung: 'Willkommen auf der Lichtung am Moosbach.',
   moderbruch: 'Du betrittst den Moderbruch. Im Totholz rascheln Käfer.',
   kaeferwald: 'Du betrittst den Käferwald. Überall knistert es unter der Rinde.',
+  glutsaum: 'Du betrittst den Glutsaum. Vorsicht: Hier ist alles Level 20 und höher.',
+  duenenmeer: 'Du betrittst das Dünenmeer. Irgendwo heult ein Wolf.',
+  hoelle1: 'Du steigst hinab in die Ameisenhölle. Überall kratzt und klickt es.',
+  hoelle2: 'Du betrittst die Brutkammern. Die Wände pulsieren vor Eiern.',
+  hoelle3: 'Du betrittst die Thronkammer. Es duftet süß und gefährlich.',
   pilzwelt: 'Du betrittst die Pilzwelt. Hoch über dir leuchten Hüte statt Kronen.',
 };
 // Einzelspieler-Bau (npm run build:offline) oder ?offline: Server läuft im Browser
@@ -204,6 +210,11 @@ function handle(msg: ServerMessage): void {
       else if (msg.kind === 'dust') effects?.dust(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'scream') effects?.scream(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'gust') effects?.gust(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'howl') {
+        effects?.howl(msg.x, msg.y, msg.ms, now);
+        sound.skill('geheul', msg);
+      } else if (msg.kind === 'scent') effects?.scent(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'burn') effects?.burn(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'splash') effects?.splash(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'flame') {
         effects?.flame(msg.x, msg.y, msg.ms, now);
@@ -272,7 +283,7 @@ function handle(msg: ServerMessage): void {
       for (const g of msg.ground) addGround(g);
       const me = entities.get(myId);
       if (me) cam.target.copy(clampView(new THREE.Vector3(me.pos.x, 0, me.pos.y)));
-      if (changed) hud.info(world.map.indoor ? `Du betrittst ${world.map.name}.` : (GREETINGS[msg.mapId] ?? `Willkommen: ${world.map.name}.`));
+      if (changed) hud.info(GREETINGS[msg.mapId] ?? (world.map.indoor ? `Du betrittst ${world.map.name}.` : `Willkommen: ${world.map.name}.`));
       return;
     }
     case 'spawn':
@@ -302,16 +313,16 @@ function handle(msg: ServerMessage): void {
       a?.attack(msg.dir, now, entities.get(msg.target)?.pos, msg.ms);
       // Eichling: die Eichel fliegt so lange, wie der Server bis zum Treffer wartet
       const tgt = entities.get(msg.target);
-      if (msg.skill === 'eichelwurf' && a && tgt) effects?.missile(a.pos, tgt.pos, Math.max(1, Math.max(Math.abs(Math.round(tgt.pos.x - a.pos.x)), Math.abs(Math.round(tgt.pos.y - a.pos.y)))) * MISSILE_MS_PER_CELL, now);
+      if ((msg.skill === 'eichelwurf' || msg.skill === 'saeurewurf') && a && tgt) effects?.missile(a.pos, tgt.pos, Math.max(1, Math.max(Math.abs(Math.round(tgt.pos.x - a.pos.x)), Math.abs(Math.round(tgt.pos.y - a.pos.y)))) * MISSILE_MS_PER_CELL, now, 0.6, msg.skill === 'saeurewurf');
       if (a && msg.skill !== 'ballenstoss') sound.attack(a, msg.skill);
-      if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].icon} ${SKILLS[msg.skill].name}!`);
+      if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].name}!`);
       return;
     }
     case 'hit': {
       const t = entities.get(msg.dst);
       if (!t) return;
       // Treffer erst, wenn der Schlag im Trefferbild ankommt
-      const delay = msg.skill === 'eichelwurf' ? 0 : (entities.get(msg.src)?.impactDelay() ?? 140);
+      const delay = msg.skill === 'eichelwurf' || msg.skill === 'saeurewurf' ? 0 : (entities.get(msg.src)?.impactDelay() ?? 140);
       setTimeout(() => {
         t.updateHp(msg.hp, msg.maxHp);
         if (!msg.miss) t.hurt(performance.now());
@@ -362,7 +373,7 @@ function handle(msg: ServerMessage): void {
         const p = project(t.headPosition(camUp));
         hud.damageNumber(p.x, p.y, `+${msg.amount}`, 'heal');
       }
-      if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].icon} ${SKILLS[msg.skill].name}: +${msg.amount} HP`);
+      if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].name}: +${msg.amount} HP`);
       return;
     }
     case 'levelup': {

@@ -87,7 +87,7 @@ export interface MonsterDef {
   /** Hutling: getarnt wie ein gewöhnlicher Pilz, springt erst auf, wenn eine Figur so nah ist */
   disguise?: { range: number };
   /** Giftling: Treffer vergiften (Schaden je Sekunde) */
-  poison?: { ms: number; perSec: number };
+  poison?: { ms: number; perSec: number; burn?: boolean };
   /** Leuchtling: heilt Pilze in der Nähe um einen Anteil ihrer HP */
   healAura?: { everyMs: number; radius: number; share: number };
   /** Morchling, Myzelkönig: Wurzeln halten Figuren fest (alle in Reichweite, wenn `aoe`) */
@@ -95,11 +95,11 @@ export interface MonsterDef {
   /** Bemerkt Figuren erst ab dieser Nähe statt AGGRO_RANGE (Rindenwicht: wer ihm zu nahe kommt) */
   aggroRange?: number;
   /** Fernkämpfer: wirft (die Bezeichnung sagt der Client, was fliegt) und weicht zurück, wer näher als `keepAway` kommt */
-  missile?: { kind: 'eichel'; keepAway: number };
+  missile?: { kind: 'eichel' | 'saeure'; keepAway: number };
   /** Moosknorz: heilt sich selbst, wenn ihn eine Weile niemand trifft (Anteil der HP je Sekunde) */
   regen?: { afterMs: number; sharePerSec: number };
   /** Laubsturm oder Kreischen statt Flügelstaub: dieselbe Wirkung, anderes Bild */
-  dustKind?: 'leaves' | 'scream' | 'gust';
+  dustKind?: 'leaves' | 'scream' | 'gust' | 'howl' | 'scent';
   /** Blutsauger: heilt sich um diesen Anteil des Schadens, den er macht */
   drain?: number;
 }
@@ -603,6 +603,121 @@ Object.assign(MONSTER_DEFS, {
     boss: { summon: 'seeadler', summonCount: [2, 3], slam: { everyMs: 9000, radius: 3, factor: 1.4 } },
     swoop: { everyMs: 8000, range: 9, factor: 1.6 },
     dust: { everyMs: 11_000, radius: 5, hitPenalty: 30, ms: 5000 }, dustKind: 'gust',
+  },
+} satisfies Record<string, MonsterDef>);
+
+// Die Wüste, alles ab Level 20. Wölfe jagen im Rudel und springen aus der Entfernung; Ameisen rufen
+// einander zu Hilfe. Beide lassen vorerst nur bekannte Dinge fallen.
+const WOLF_HELP = { group: 'woelfe', range: 7 };
+const ANT_HELP = { group: 'ameisen', range: 5 };
+
+Object.assign(MONSTER_DEFS, {
+  duenenschakal: {
+    id: 'duenenschakal', name: 'Dünenschakal', level: 20, hp: 860, atk: [52, 67], def: 9, flee: 44, hit: 58,
+    attackDelay: 1400, range: 1, msPerCell: 260, behaviour: 'passive', leash: 14,
+    assistGroup: WOLF_HELP,
+    exp: { base: 420, job: 290 },
+    drops: [{ itemId: 'klette', chance: p(35) }, { itemId: 'trockenzweig', chance: p(25) }, { itemId: 'kupferdraht', chance: p(10) }, { itemId: 'oranger_trank', chance: p(8) }, { itemId: 'dolch', chance: p(0.4), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 45_000,
+  },
+  wuestenwolf: {
+    id: 'wuestenwolf', name: 'Wüstenwolf', level: 22, hp: 1120, atk: [62, 79], def: 11, flee: 46, hit: 64,
+    attackDelay: 1500, range: 1, msPerCell: 250, behaviour: 'aggressive', leash: 14,
+    assistGroup: WOLF_HELP,
+    exp: { base: 530, job: 370 },
+    drops: [{ itemId: 'klette', chance: p(40) }, { itemId: 'kupferdraht', chance: p(15) }, { itemId: 'oranger_trank', chance: p(10) }, { itemId: 'kurzschwert', chance: p(0.4), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 50_000,
+    swoop: { everyMs: 7000, range: 6, factor: 1.35 },
+  },
+  glutwolf: {
+    id: 'glutwolf', name: 'Glutwolf', level: 25, hp: 1520, atk: [73, 94], def: 13, flee: 48, hit: 72,
+    attackDelay: 1500, range: 1, msPerCell: 250, behaviour: 'aggressive', leash: 14,
+    assistGroup: WOLF_HELP,
+    exp: { base: 700, job: 490 },
+    drops: [{ itemId: 'klette', chance: p(30) }, { itemId: 'harzklumpen', chance: p(25) }, { itemId: 'gelber_trank', chance: p(6) }, { itemId: 'beil', chance: p(0.4), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 55_000,
+    swoop: { everyMs: 7000, range: 6, factor: 1.35 },
+    poison: { ms: 4000, perSec: 14, burn: true },
+  },
+  fahlmaehne: {
+    id: 'fahlmaehne', name: 'Fahlmähne', level: 30, hp: 21_000, atk: [106, 138], def: 20, flee: 60, hit: 102,
+    attackDelay: 1700, range: 2, msPerCell: 270, behaviour: 'aggressive', leash: 12,
+    assistGroup: WOLF_HELP,
+    exp: { base: 6100, job: 4250 },
+    drops: [
+      { itemId: 'klette', chance: p(100), min: 5, max: 9 }, { itemId: 'kupferdraht', chance: p(100), min: 3, max: 6 }, { itemId: 'gelber_trank', chance: p(80), min: 2, max: 4 },
+      { itemId: 'kurzschwert', chance: p(7), sockets: 3 }, { itemId: 'dolch', chance: p(7), sockets: 3 }, { itemId: 'beil', chance: p(6), sockets: 3 },
+    ],
+    habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'wuestenwolf', summonCount: [2, 3], slam: { everyMs: 9500, radius: 2, factor: 1.35 } },
+    swoop: { everyMs: 7500, range: 8, factor: 1.6 },
+    dust: { everyMs: 12_000, radius: 6, hitPenalty: 30, ms: 5000 }, dustKind: 'howl',
+  },
+  sandameise: {
+    id: 'sandameise', name: 'Sandameise', level: 20, hp: 940, atk: [50, 64], def: 14, flee: 30, hit: 56,
+    attackDelay: 1600, range: 1, msPerCell: 380, behaviour: 'passive', leash: 12,
+    assistGroup: ANT_HELP,
+    exp: { base: 415, job: 290 },
+    drops: [{ itemId: 'chitinsplitter', chance: p(45) }, { itemId: 'trockenzweig', chance: p(20) }, { itemId: 'waldhonig', chance: p(5) }, { itemId: 'oranger_trank', chance: p(6) }, { itemId: 'holzschild', chance: p(0.4), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 40_000,
+    looter: { digestMs: 20 * 60_000, capacity: 40 },
+  },
+  feuerameise: {
+    id: 'feuerameise', name: 'Feuerameise', level: 22, hp: 1080, atk: [60, 77], def: 14, flee: 36, hit: 64,
+    attackDelay: 1500, range: 1, msPerCell: 330, behaviour: 'aggressive', leash: 12,
+    assistGroup: ANT_HELP,
+    exp: { base: 525, job: 365 },
+    drops: [{ itemId: 'chitinsplitter', chance: p(45) }, { itemId: 'harzklumpen', chance: p(15) }, { itemId: 'oranger_trank', chance: p(10) }, { itemId: 'dolch', chance: p(0.4), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 45_000,
+    poison: { ms: 4000, perSec: 11, burn: true },
+  },
+  brutpflegerin: {
+    id: 'brutpflegerin', name: 'Brutpflegerin', level: 23, hp: 1450, atk: [46, 59], def: 12, flee: 34, hit: 62,
+    attackDelay: 1800, range: 1, msPerCell: 400, behaviour: 'passive', leash: 10,
+    assistGroup: ANT_HELP,
+    exp: { base: 560, job: 390 },
+    drops: [{ itemId: 'chitinsplitter', chance: p(30) }, { itemId: 'waldhonig', chance: p(20) }, { itemId: 'gelber_trank', chance: p(5) }, { itemId: 'streitkolben', chance: p(0.3), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 50_000,
+    healAura: { everyMs: 9000, radius: 4, share: 0.08 },
+  },
+  saeureameise: {
+    id: 'saeureameise', name: 'Säureameise', level: 24, hp: 1180, atk: [64, 82], def: 12, flee: 38, hit: 70,
+    attackDelay: 1900, range: 6, msPerCell: 360, behaviour: 'aggressive', leash: 12,
+    assistGroup: ANT_HELP,
+    exp: { base: 630, job: 440 },
+    drops: [{ itemId: 'chitinsplitter', chance: p(40) }, { itemId: 'giftsporen', chance: p(20) }, { itemId: 'gelber_trank', chance: p(5) }, { itemId: 'streitkolben', chance: p(0.4), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 50_000,
+    missile: { kind: 'saeure', keepAway: 2 },
+  },
+  soldatenameise: {
+    id: 'soldatenameise', name: 'Soldatenameise', level: 26, hp: 2100, atk: [82, 105], def: 24, flee: 32, hit: 76,
+    attackDelay: 1800, range: 1, msPerCell: 420, behaviour: 'aggressive', leash: 12,
+    assistGroup: ANT_HELP,
+    exp: { base: 830, job: 580 },
+    drops: [{ itemId: 'panzerplatte', chance: p(35) }, { itemId: 'chitinsplitter', chance: p(40) }, { itemId: 'gelber_trank', chance: p(8) }, { itemId: 'beil', chance: p(0.5), sockets: 2 }, { itemId: 'holzschild', chance: p(0.4), sockets: 3 }],
+    habitat: 'meadow', count: 0, respawnMs: 55_000,
+  },
+  schwarmameise: {
+    id: 'schwarmameise', name: 'Schwarmameise', level: 27, hp: 1620, atk: [78, 100], def: 14, flee: 58, hit: 82,
+    attackDelay: 1500, range: 1, msPerCell: 290, behaviour: 'aggressive', leash: 14,
+    assistGroup: ANT_HELP,
+    exp: { base: 820, job: 575 },
+    drops: [{ itemId: 'fluegelschuppe', chance: p(30) }, { itemId: 'chitinsplitter', chance: p(40) }, { itemId: 'gelber_trank', chance: p(8) }, { itemId: 'kurzschwert', chance: p(0.5), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 55_000,
+    swoop: { everyMs: 6500, range: 7, factor: 1.35 },
+  },
+  ameisenkoenigin: {
+    id: 'ameisenkoenigin', name: 'Die Ameisenkönigin', level: 34, hp: 32_000, atk: [124, 160], def: 26, flee: 52, hit: 116,
+    attackDelay: 1900, range: 2, msPerCell: 420, behaviour: 'aggressive', leash: 12,
+    assistGroup: ANT_HELP,
+    exp: { base: 9000, job: 6300 },
+    drops: [
+      { itemId: 'panzerplatte', chance: p(100), min: 4, max: 7 }, { itemId: 'waldhonig', chance: p(100), min: 3, max: 6 }, { itemId: 'gelber_trank', chance: p(100), min: 2, max: 5 },
+      { itemId: 'streitkolben', chance: p(8), sockets: 3 }, { itemId: 'kurzschwert', chance: p(8), sockets: 3 }, { itemId: 'holzschild', chance: p(8), sockets: 3 },
+    ],
+    habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'soldatenameise', summonCount: [2, 3], slam: { everyMs: 9000, radius: 3, factor: 1.35 } },
+    dust: { everyMs: 12_000, radius: 5, hitPenalty: 30, ms: 5000 }, dustKind: 'scent',
   },
 } satisfies Record<string, MonsterDef>);
 

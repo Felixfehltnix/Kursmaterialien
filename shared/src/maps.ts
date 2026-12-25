@@ -2,8 +2,11 @@
 
 import { type MapData, generateForestClearing } from './map.js';
 import { generateAdlerstieg } from './adlerstieg.js';
+import { generateHoelle1, generateHoelle2, generateHoelle3 } from './ameisenhoelle.js';
 import { generateBrandungslauf } from './brandungslauf.js';
 import { generateBrandungswacht } from './brandungswacht.js';
+import { generateDuenenmeer } from './duenenmeer.js';
+import { generateGlutsaum } from './glutsaum.js';
 import { INTERIORS, generateInterior } from './interiors.js';
 import { generateKaeferwald } from './kaeferwald.js';
 import { generateKanal1, generateKanal2 } from './kanal.js';
@@ -15,7 +18,7 @@ import { generatePilzwelt } from './pilzwelt.js';
 import { generateWindkamm } from './windkamm.js';
 
 /** Alle Karten: draußen und die Innenräume betretbarer Gebäude */
-export const MAP_IDS: readonly string[] = ['lichtung', 'perseia', 'moderbruch', 'kaeferwald', 'pilzwelt', 'knorrhain', 'adlerstieg', 'windkamm', 'moewenkap', 'brandungswacht', 'brandungslauf', 'kanal1', 'kanal2', ...Object.keys(INTERIORS)];
+export const MAP_IDS: readonly string[] = ['lichtung', 'perseia', 'moderbruch', 'kaeferwald', 'pilzwelt', 'knorrhain', 'adlerstieg', 'windkamm', 'moewenkap', 'brandungswacht', 'brandungslauf', 'kanal1', 'kanal2', 'glutsaum', 'duenenmeer', 'hoelle1', 'hoelle2', 'hoelle3', ...Object.keys(INTERIORS)];
 
 export function generateMap(id: string, seed = 1907): MapData {
   if (INTERIORS[id]) return generateInterior(id);
@@ -30,5 +33,10 @@ export function generateMap(id: string, seed = 1907): MapData {
   if (id === 'brandungslauf') return generateBrandungslauf();
   if (id === 'kanal1') return generateKanal1(seed);
   if (id === 'kanal2') return generateKanal2(seed);
+  if (id === 'glutsaum') return generateGlutsaum(seed);
+  if (id === 'duenenmeer') return generateDuenenmeer(seed);
+  if (id === 'hoelle1') return generateHoelle1(seed);
+  if (id === 'hoelle2') return generateHoelle2(seed);
+  if (id === 'hoelle3') return generateHoelle3(seed);
   return id === 'perseia' ? generatePerseia(seed) : generateForestClearing(seed);
 }

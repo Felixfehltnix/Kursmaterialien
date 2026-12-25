@@ -1,6 +1,7 @@
 // Karten: ein Raster aus Zellen (1 Zelle = 1 Welteinheit) mit Gelände, Höhe und Objekten.
 // Karten werden aus einem Seed erzeugt und von Server und Client identisch berechnet.
 
+import { GLUTSAUM_NORTH } from './links.js';
 import { Rng, fbm, hash2 } from './rng.js';
 
 export const Ground = {
@@ -19,6 +20,10 @@ export const Ground = {
   Sand: 12, // Sand am Strand
   Heath: 13, // Bergwiese mit Heidekraut
   Mycel: 14, // von Pilzfäden durchzogene Erde (Pilzwelt)
+  Dune: 15, // loser Dünensand mit Windrippeln
+  Steppe: 16, // trockenes, gelbes Gras am Rand der Wüste
+  Cracked: 17, // rissiger Lehm im ausgetrockneten Flussbett
+  Nest: 18, // festgetretene Erde in der Ameisenhölle
 } as const;
 export type Ground = (typeof Ground)[keyof typeof Ground];
 
@@ -27,7 +32,7 @@ export interface TreeObject {
   y: number;
   /** Größe 0.8–1.4 */
   scale: number;
-  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke, 3 = Apfelbaum, 4 = Knorreiche, 5–7 = Riesenpilz (rot, blau leuchtend, braun) */
+  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke, 3 = Apfelbaum, 4 = Knorreiche, 5–7 = Riesenpilz (rot, blau leuchtend, braun), 8 = Palme, 9 = Säulenkaktus, 10 = Schirmakazie, 11 = toter Baum */
   variant: number;
   rot: number;
 }
@@ -58,6 +63,10 @@ export interface Structure {
     | 'quay' | 'hangbridge' | 'pier' | 'trialgate' | 'steps' | 'guild' | 'weaponrack' | 'crates' | 'ship' | 'boat' | 'windmill' | 'planter' | 'lantern'
     | 'dais' | 'brazier' | 'banner' | 'rocks' | 'cairn' | 'breaker'
     | 'burrow' | 'mossball' | 'pilzthron' | 'eyrie'
+    // Wüste (client/src/desert.ts)
+    | 'anthill' | 'ribs' | 'rockarch' | 'mesa'
+    // Ameisenhölle (client/src/nest.ts)
+    | 'nestglow' | 'eggs' | 'larvae' | 'seedstore' | 'honeypot' | 'nesthole' | 'nestshaft' | 'antthrone'
     | 'laundry' | 'netrack' | 'baskets' | 'flowerpot' | 'buoy' | 'searock' | 'blowhole'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs'
@@ -141,12 +150,14 @@ export interface MapData {
   outsideHeight?: number;
   /** Meer: eine große Wasserfläche auf dieser Höhe reicht weit über die Karte hinaus (Küste, Hafen) */
   sea?: { level: number };
-  /** Besondere Lichtstimmung draußen (pilz: violettes Dämmerlicht unter Riesenhüten) */
-  mood?: 'pilz';
+  /** Besondere Lichtstimmung draußen (pilz: violettes Dämmerlicht unter Riesenhüten, wueste: gleißende Sonne) */
+  mood?: 'pilz' | 'wueste';
   /** Innenraum: dunkler Hintergrund statt Himmel und Umland */
   indoor?: boolean;
   /** Abwasserkanal: gemauerte Tunnel statt Raum; Wände sind alle nicht begehbaren Zellen außer Wasser */
   sewer?: boolean;
+  /** Ameisenbau: runde Erdgänge; Wände sind alle Zellen mit dem Boden `Stone` */
+  nest?: boolean;
   /** Gemauerter Bach: Mittellinie (Punkte von West nach Ost) und halbe Wasserbreite */
   stream?: { pts: [number, number][]; half: number };
   /** Apfelbäume: lassen von Zeit zu Zeit Äpfel fallen (höchstens 5 liegen darunter) */
@@ -389,6 +400,16 @@ function addCityView(map: MapData): void {
   const x0 = Math.min(...xs), x1 = Math.max(...xs);
   // Ankunft in Perseia: im Torbogen (siehe PERSEIA_GATE), Blick in die Stadt
   map.exits.push({ x0, y0: 0, x1, y1: 0, to: 'perseia', tx: 27, ty: 59, dir: 4 });
+  // Im Süden geht der Wald in den Glutsaum über; dort lebt nichts unter Level 20
+  const south = [...Array(map.width).keys()].filter((x) => map.ground[(map.height - 1) * map.width + x] === Ground.Path && map.walkable[(map.height - 1) * map.width + x]);
+  const s0 = Math.min(...south), s1 = Math.max(...south);
+  map.exits.push({ x0: s0, y0: map.height - 1, x1: s1, y1: map.height - 1, to: 'glutsaum', tx: GLUTSAUM_NORTH.x, ty: GLUTSAUM_NORTH.y, dir: GLUTSAUM_NORTH.dir });
+  map.outside.zones.push({ x0: s0, y0: map.height, x1: s1 + 1, y1: map.height + 4, ground: Ground.Path });
+  const sign = { x: s1 + 2, y: map.height - 5 };
+  map.decorations = map.decorations.filter((d) => Math.hypot(d.x - sign.x - 0.5, d.y - sign.y - 0.5) > 2.5);
+  map.trees = map.trees.filter((t) => !(t.x >= sign.x - 1 && t.x <= sign.x + 5 && t.y >= sign.y - 1 && t.y <= sign.y + 5));
+  map.structures.push({ kind: 'signpost', x: sign.x, y: sign.y, w: 1, h: 1, face: 0, label: 'Glutsaum · ab Lv 20' });
+  map.walkable[idx(map, sign.x, sign.y)] = 0;
   // Wiese vor der Stadt, Weg zum Tor
   map.outside.zones.push({ x0: -60, y0: -80, x1: map.width + 60, y1: 0, ground: Ground.Grass });
   for (const s of cityWallsSouth()) map.structures.push({ ...s, y: s.y - CITY_GAP });
@@ -397,6 +418,7 @@ function addCityView(map: MapData): void {
   // Kulisse: Wald rund um die Lichtung (im Norden steht die Stadtmauer)
   for (let y = 0; y < map.height + 24; y++) for (let x = -24; x < map.width + 24; x++) {
     if (x >= 0 && x < map.width && y >= 0 && y < map.height) continue;
+    if (y >= map.height && x >= s0 - 1 && x <= s1 + 1) continue;
     if (hash2(x + 300, y + 300, 77) >= 0.4) continue;
     map.trees.push({ x: x + 0.5, y: y + 0.5, scale: 0.8 + hash2(x, y, 78) * 0.5, variant: fbm(x * 0.05, y * 0.05, 1937, 2) > 0.56 ? 1 : 0, rot: hash2(x, y, 79) * 6.28 });
   }

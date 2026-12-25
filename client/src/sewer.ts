@@ -138,7 +138,7 @@ function sewerBridge(P: Parts, s: Structure): void {
 }
 
 /** Glimmender Lichtfleck am Boden unter einer Fackel (statt teurer Schatten) */
-function glowDisc(r: number, color: number, opacity: number): THREE.Mesh {
+export function glowDisc(r: number, color: number, opacity: number): THREE.Mesh {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;

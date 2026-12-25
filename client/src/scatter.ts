@@ -55,7 +55,7 @@ export function buildScatter(map: MapData, groundY: GroundY): THREE.Group {
   }
   for (const s of map.structures) {
     if (s.w <= 0 || s.h <= 0 || s.kind === 'cable' || s.kind === 'breaker' || s.kind === 'road') continue;
-    const centered = s.kind === 'tower' || s.kind === 'fountain' || s.kind === 'windmill' || s.kind === 'burrow' || s.kind === 'mossball' || s.kind === 'pilzthron' || s.kind === 'eyrie';
+    const centered = s.kind === 'tower' || s.kind === 'fountain' || s.kind === 'windmill' || s.kind === 'burrow' || s.kind === 'mossball' || s.kind === 'pilzthron' || s.kind === 'eyrie' || s.kind === 'anthill' || s.kind === 'mesa' || s.kind === 'ribs' || s.kind === 'rockarch';
     const x0 = Math.floor(centered ? s.x - s.w / 2 : s.x), y0 = Math.floor(centered ? s.y - s.h / 2 : s.y);
     for (let y = Math.max(0, y0); y < Math.min(H, y0 + Math.ceil(s.h) + 1); y++) for (let x = Math.max(0, x0); x < Math.min(W, x0 + Math.ceil(s.w) + 1); x++) covered[y * W + x] = 1;
   }
@@ -86,7 +86,10 @@ export function buildScatter(map: MapData, groundY: GroundY): THREE.Group {
           const col = FLOWER_COLORS[Math.floor(hash2(x * 5, y * 3 + k, 906) * (g === Ground.Heath ? 3 : FLOWER_COLORS.length))];
           flowers.push({ x: px, y: py, s: 0.8 + shade * 0.5, r: rot, c: new THREE.Color(col) });
         }
-      } else if (g === Ground.Rock || g === Ground.Sand || (g === Ground.Path && k === 0) || g === Ground.Leaves) {
+      } else if (g === Ground.Steppe || g === Ground.Dune) {
+        // vertrocknete Büschel
+        if (r < (g === Ground.Steppe ? 0.34 : 0.012)) tufts.push({ x: px, y: py, s: 0.8 + shade * 0.7, r: rot, c: new THREE.Color().setHSL(0.125 + shade * 0.02, 0.45, 0.46 + shade * 0.12) });
+      } else if (g === Ground.Rock || g === Ground.Cracked || g === Ground.Sand || (g === Ground.Path && k === 0) || g === Ground.Leaves) {
         const p = g === Ground.Rock ? 0.2 : g === Ground.Leaves ? 0.12 : 0.06;
         if (r < p) {
           const c = g === Ground.Leaves ? new THREE.Color().setHSL(0.27, 0.4, 0.3 + shade * 0.06) : new THREE.Color().setHSL(0.09, 0.06, 0.5 + shade * 0.14);

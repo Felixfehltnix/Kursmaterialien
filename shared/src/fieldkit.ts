@@ -103,7 +103,7 @@ export function scatterTrees(m: MapData, seed: number, chance: (x: number, y: nu
  * Dichter Saum am Kartenrand (zwei Zellen): Bäume oder Felsen; `open` lässt Durchgänge frei
  * (z. B. die Wege zu den Nachbarkarten).
  */
-export function rim(m: MapData, seed: number, open: (x: number, y: number) => boolean, kind: (x: number, y: number) => 'tree' | 'rock' | number = () => 'tree'): void {
+export function rim(m: MapData, seed: number, open: (x: number, y: number) => boolean, kind: (x: number, y: number) => 'tree' | 'rock' | 'sandrock' | number = () => 'tree'): void {
   const W = m.width, H = m.height;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const edge = Math.min(x, y, H - 1 - y, W - 1 - x);
@@ -112,6 +112,7 @@ export function rim(m: MapData, seed: number, open: (x: number, y: number) => bo
     const k = kind(x, y);
     if (m.walkable[i] && !isWay(m.ground[i]) && m.ground[i] !== Ground.Water && (x + y) % 2 === 0) {
       if (k === 'rock') m.decorations.push({ x: x + 0.5, y: y + 0.5, kind: 'boulder', scale: 0.9 + hash2(x, y, seed + 410) * 0.6, rot: hash2(x, y, seed + 411) * 6.28 });
+      else if (k === 'sandrock') m.decorations.push({ x: x + 0.5, y: y + 0.5, kind: 'sandrock', scale: 1.2 + hash2(x, y, seed + 410) * 0.9, rot: hash2(x, y, seed + 411) * 6.28 });
       else m.trees.push({ x: x + 0.5, y: y + 0.5, scale: 0.9 + hash2(x, y, seed + 407) * 0.4, variant: typeof k === 'number' ? k : hash2(x, y, seed + 408) > 0.6 ? 1 : 0, rot: hash2(x, y, seed + 409) * 6.28 });
     }
     m.walkable[i] = 0;

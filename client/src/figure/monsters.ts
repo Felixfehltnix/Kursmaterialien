@@ -6,8 +6,10 @@ import { KAEFER_MONSTERS } from './beetles.js';
 import { PILZ_MONSTERS } from './mushrooms.js';
 import { HOLZ_MONSTERS } from './wood.js';
 import { BAT_MONSTERS } from './bats.js';
+import { ANT_MONSTERS } from './ants.js';
 import { EAGLE_MONSTERS } from './eagles.js';
 import { RAT_MONSTERS } from './rats.js';
+import { WOLF_MONSTERS } from './wolves.js';
 import { INSECT_MONSTERS } from './insects.js';
 import { type Figure, type MatSpec, type Material, type Prim, type Vec3, add, lerp, norm, ramp } from './render.js';
 
@@ -299,4 +301,6 @@ export const MONSTERS: Record<string, MonsterDef> = {
   ...RAT_MONSTERS,
   ...BAT_MONSTERS,
   ...EAGLE_MONSTERS,
+  ...WOLF_MONSTERS,
+  ...ANT_MONSTERS,
 };

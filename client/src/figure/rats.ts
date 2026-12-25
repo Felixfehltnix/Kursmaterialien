@@ -42,10 +42,10 @@ const POSES: Record<MonsterAnim, Pose[]> = {
 };
 
 /** Baukasten: sammelt Kugeln und Ellipsoide; kippt beim Umfallen alles um den Fußpunkt zur Seite */
-class Kit {
+export class Kit {
   prims: Prim[] = [];
   private gid = 0;
-  constructor(private readonly fallA: number, private readonly ox = 0, private readonly oz = 0, private readonly yaw = 0) {}
+  constructor(private readonly fallA: number, private readonly ox = 0, private readonly oz = 0, private readonly yaw = 0, private readonly raise = 0) {}
   G(): number {
     return ++this.gid;
   }
@@ -59,7 +59,8 @@ class Kit {
       const a = this.fallA;
       [x, y] = [x * Math.cos(a) + y * Math.sin(a), -x * Math.sin(a) + y * Math.cos(a)];
     }
-    return [x, y, z];
+    // liegt die Figur, wird sie so weit gehoben, dass sie auf dem Boden ruht
+    return [x, y + this.raise, z];
   }
   S(c: Vec3, r: number, m: MatSpec, g: number): void {
     this.prims.push({ t: 's', c: this.T(c), r, m, g });

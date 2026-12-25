@@ -40,3 +40,18 @@ export const PILZWELT_EAST: Arrival = { x: 70, y: 34, dir: 2 };
 
 /** Kanäle, Ebene 1: unten an der Leiter (aus dem Kanaleingang im Moderbruch) */
 export const KANAL1_ARRIVAL: Arrival = { x: 5, y: 4, dir: 0 };
+
+/** Lichtung: am Südrand (vom Glutsaum) */
+export const LICHTUNG_SOUTH: Arrival = { x: 38, y: 70, dir: 4 };
+/** Glutsaum: am Nordrand (von der Lichtung) und am Südrand (vom Dünenmeer) */
+export const GLUTSAUM_NORTH: Arrival = { x: 38, y: 1, dir: 0 };
+export const GLUTSAUM_SOUTH: Arrival = { x: 33, y: 70, dir: 4 };
+/** Dünenmeer: am Nordrand (vom Glutsaum) und vor dem großen Ameisenhügel (aus der Ameisenhölle) */
+export const DUENENMEER_NORTH: Arrival = { x: 33, y: 1, dir: 0 };
+export const DUENENMEER_HILL: Arrival = { x: 35, y: 58, dir: 0 };
+/** Ameisenhölle: Ankunft von oben und (Ebene 1 und 2) am Loch zur nächsten Ebene */
+export const HOELLE1_TOP: Arrival = { x: 9, y: 9, dir: 0 };
+export const HOELLE1_HOLE: Arrival = { x: 48, y: 44, dir: 2 };
+export const HOELLE2_TOP: Arrival = { x: 9, y: 47, dir: 4 };
+export const HOELLE2_HOLE: Arrival = { x: 52, y: 10, dir: 2 };
+export const HOELLE3_TOP: Arrival = { x: 28, y: 52, dir: 4 };

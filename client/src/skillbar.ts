@@ -3,6 +3,7 @@
 
 import { ITEMS, SKILLS, type SelfState, atLevel, learnCheck, skillsOf } from '../../shared/src/index.js';
 import { iconCanvas } from './figure/icons.js';
+import { skillIconHtml } from './figure/skill-icons.js';
 
 export type SlotContent = { type: 'skill'; id: string } | { type: 'item'; itemId: string } | null;
 
@@ -110,21 +111,21 @@ export class Skillbar {
     this.slots.forEach((c, i) => bar.append(this.slotEl(c, i)));
     const menu = document.createElement('div');
     menu.className = 'menu';
-    const btn = (which: Parameters<BarActions['openWindow']>[0], key: string, icon: string, title: string): void => {
+    const btn = (which: Parameters<BarActions['openWindow']>[0], key: string, title: string): void => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'menu-btn';
       b.title = `${title} (${key})`;
-      b.innerHTML = `<span class="icon">${icon}</span><span class="key">${key}</span>`;
+      b.innerHTML = `${skillIconHtml(which)}<span class="key">${key}</span>`;
       b.addEventListener('click', () => this.actions.openWindow(which));
       menu.append(b);
     };
-    btn('sit', 'X', '🪵', 'Hinsetzen');
-    btn('stats', 'A', '📜', 'Werte');
-    btn('inventory', 'I', '🎒', 'Inventar');
-    btn('skills', 'S', '📖', 'Skillbuch');
-    btn('world', 'M', '🗺️', 'Weltkarte');
-    btn('options', 'O', '⚙️', 'Optionen');
+    btn('sit', 'X', 'Hinsetzen');
+    btn('stats', 'A', 'Werte');
+    btn('inventory', 'I', 'Inventar');
+    btn('skills', 'S', 'Skillbuch');
+    btn('world', 'M', 'Weltkarte');
+    btn('options', 'O', 'Optionen');
     r.append(bar, menu);
   }
 
@@ -133,11 +134,13 @@ export class Skillbar {
     this.root.querySelectorAll<HTMLElement>('.slot[data-skill]').forEach((el) => {
       const learned = this.actions.levelOf(el.dataset.skill!) > 0;
       el.classList.toggle('unlearned', !learned);
+      // die Kosten wachsen bei manchen Fertigkeiten mit der Stufe
+      el.querySelector('.cost')!.textContent = `${atLevel(SKILLS[el.dataset.skill!].sp, this.actions.levelOf(el.dataset.skill!))} SP`;
       if (!learned) el.title = `${SKILLS[el.dataset.skill!].name}: noch nicht gelernt (Skillbuch, S)`;
     });
     this.root.querySelectorAll<HTMLElement>('.slot[data-item]').forEach((el) => {
       const n = this.actions.countOf(el.dataset.item!);
-      el.querySelector('.cost')!.textContent = String(n);
+      el.querySelector('.cost')!.textContent = `×${n}`;
       el.classList.toggle('empty-stock', n === 0);
     });
   }
@@ -151,20 +154,21 @@ export class Skillbar {
     if (c?.type === 'skill') {
       const s = SKILLS[c.id];
       b.dataset.skill = s.id;
-      b.title = `${s.name}: ${s.description} (${s.sp} SP)`;
-      b.innerHTML = `${key}<span class="icon">${s.icon}</span><span class="cost">${s.sp}</span>`;
+      const sp = atLevel(s.sp, this.actions.levelOf(s.id));
+      b.title = `${s.name} (Taste ${keyLabel(this.keys[i])}, kostet ${sp} SP): ${s.description}`;
+      b.innerHTML = `${skillIconHtml(s.id)}${key}<span class="cost">${sp} SP</span>`;
       if (this.armed === s.id) b.classList.add('armed');
       if (this.actions.levelOf(s.id) === 0) b.classList.add('unlearned');
     } else if (c?.type === 'item') {
       const d = ITEMS[c.itemId];
       b.dataset.item = d.id;
-      b.title = `${d.name}: ${d.description}`;
+      b.title = `${d.name} (Taste ${keyLabel(this.keys[i])}): ${d.description}`;
       b.innerHTML = key;
       b.append(iconCanvas(d.id, 'item-icon'));
       const n = this.actions.countOf(d.id);
       const cnt = document.createElement('span');
       cnt.className = 'cost';
-      cnt.textContent = String(n);
+      cnt.textContent = `×${n}`;
       b.append(cnt);
       b.classList.toggle('empty-stock', n === 0);
     } else {
@@ -276,7 +280,7 @@ export class SkillBook {
       const sp = passive ? 'passiv' : `${atLevel(k.sp, Math.max(lv, 1))} SP`;
       const now = k.effect && lv ? `Jetzt: ${k.effect(lv)}` : '';
       const next = k.effect && lv < k.maxLevel ? `Stufe ${lv + 1}: ${k.effect(lv + 1)}` : '';
-      row.innerHTML = `<span class="skill-icon">${k.icon}</span><div class="skill-text"><b>${k.name}</b> <span class="muted">Stufe ${lv}/${k.maxLevel} · ${sp}${req ? ` · braucht ${req}` : ''}${k.job === 'Novice' ? ` · ab Job-Level ${k.jobLevel}` : ''}</span><br><span class="muted">${k.description}</span>${now ? `<br><span class="skill-now">${now}</span>` : ''}${next ? `<br><span class="muted">${next}</span>` : ''}</div>`;
+      row.innerHTML = `<span class="skill-icon">${skillIconHtml(k.id)}</span><div class="skill-text"><b>${k.name}</b> <span class="muted">Stufe ${lv}/${k.maxLevel} · ${sp}${req ? ` · braucht ${req}` : ''}${k.job === 'Novice' ? ` · ab Job-Level ${k.jobLevel}` : ''}</span><br><span class="muted">${k.description}</span>${now ? `<br><span class="skill-now">${now}</span>` : ''}${next ? `<br><span class="muted">${next}</span>` : ''}</div>`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'skill-learn';

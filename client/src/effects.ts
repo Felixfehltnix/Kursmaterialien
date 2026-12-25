@@ -398,6 +398,23 @@ export class Effects {
     this.particles(x, y, Math.min(ms, 2200), now, { n: 30, color: 0xe8f2fa, size: 0.14, rise: 1.6, spread: 4.5, base: 0.4, additive: false });
   }
 
+  /** Wolfsgeheul: fahle Ringe, die weit hinausrollen */
+  howl(x: number, y: number, ms: number, now: number): void {
+    for (let i = 0; i < 4; i++) this.ring(x, y, 1000, now + i * 150, 0xf2e2b8, 7);
+    this.particles(x, y, ms, now, { n: 22, color: 0xe8d4a0, size: 0.12, rise: 0.9, spread: 5, base: 0.1, additive: false });
+  }
+
+  /** Lockduft der Ameisenkönigin: goldrosa Schwaden */
+  scent(x: number, y: number, ms: number, now: number): void {
+    this.ring(x, y, 1200, now, 0xffb0d0, 5);
+    this.particles(x, y, Math.min(ms, 3200), now, { n: 46, color: 0xff9ac0, size: 0.17, rise: 1.4, spread: 5, base: 0.3, additive: true });
+  }
+
+  /** Verbrennung: Glutfunken steigen von der Figur auf */
+  burn(x: number, y: number, ms: number, now: number): void {
+    this.particles(x, y, ms, now, { n: 16, color: 0xff9030, size: 0.13, rise: 1.5, spread: 0.7, base: 0.3, additive: true });
+  }
+
   glow(x: number, y: number, ms: number, now: number): void {
     this.ring(x, y, ms, now, 0x9fdcff, 4);
     this.particles(x, y, ms, now, { n: 24, color: 0xc8ecff, size: 0.1, rise: 1.2, spread: 3, base: 0.2, additive: true });
@@ -490,14 +507,17 @@ export class Effects {
     });
   }
 
-  /** Geworfene Eichel: fliegt im Bogen von `from` nach `to` (Weltkoordinaten in Zellen). */
-  missile(from: { x: number; y: number }, to: { x: number; y: number }, ms: number, now: number, height = 0.6): void {
-    const geo = new THREE.SphereGeometry(0.09, 8, 6).scale(1, 1.25, 1);
-    const mat = new THREE.MeshLambertMaterial({ color: 0x9a5a22 });
+  /** Geworfene Eichel oder ein Schwall Säure: fliegt im Bogen von `from` nach `to` (Weltkoordinaten in Zellen). */
+  missile(from: { x: number; y: number }, to: { x: number; y: number }, ms: number, now: number, height = 0.6, acid = false): void {
+    const geo = new THREE.SphereGeometry(acid ? 0.13 : 0.09, 8, 6).scale(1, 1.25, 1);
+    const mat = acid ? new THREE.MeshLambertMaterial({ color: 0xb8e63a, emissive: 0x5f8a10 }) : new THREE.MeshLambertMaterial({ color: 0x9a5a22 });
     const m = new THREE.Mesh(geo, mat);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x5a4026 }));
     cap.position.y = 0.04;
-    m.add(cap);
+    if (acid) {
+      // ein paar Tropfen hinterher
+      for (const [dx, r] of [[-0.2, 0.07], [-0.34, 0.045]]) m.add(new THREE.Mesh(new THREE.SphereGeometry(r, 6, 5).translate(dx, 0.04, 0), mat));
+    } else m.add(cap);
     this.scene.add(m);
     const h0 = this.world.heightAt(from.x, from.y) + height, h1 = this.world.heightAt(to.x, to.y) + 0.7;
     const d = Math.hypot(to.x - from.x, to.y - from.y);

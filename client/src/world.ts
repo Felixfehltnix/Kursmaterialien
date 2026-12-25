@@ -2,6 +2,8 @@
 // Koordinaten: Zelle (x, y) liegt in Three.js bei (x, Höhe, y); Süden zeigt zur Kamera.
 
 import * as THREE from 'three';
+import { desertDecor, desertTree, sunTint } from './desert.js';
+import { NEST_DARK, buildNestShell } from './nest.js';
 import { chunkedInstances } from './instancing.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
@@ -32,11 +34,17 @@ export const GROUND_COLORS: Record<number, RGB> = {
   [Ground.Sand]: [214, 196, 150],
   [Ground.Heath]: [118, 140, 86],
   [Ground.Mycel]: [104, 88, 104],
+  [Ground.Dune]: [230, 200, 140],
+  [Ground.Steppe]: [184, 168, 94],
+  [Ground.Cracked]: [190, 146, 100],
+  [Ground.Nest]: [134, 96, 62],
 };
 
 /** Sonne von vorn links oben (relativ zum Blickpunkt) */
 const SUN_OFFSET = new THREE.Vector3(-14, 26, 6);
 const UP = new THREE.Vector3(0, 1, 0);
+/** Dunst über der Wüste und das Dunkel zwischen den Gängen des Ameisenbaus */
+const DESERT_HAZE = 0xe9d3a4;
 
 /** Umland: so viele Zellen rund um die Karte werden als Kulisse gezeichnet */
 const OUT = 40;
@@ -103,17 +111,20 @@ export class World {
     }
     this.map = map;
     // Innenräume: dunkler Hintergrund, kein Nebel, kein Umland
-    this.scene.background = map.sewer ? new THREE.Color(0x0a0b09) : map.indoor ? new THREE.Color(0x1c1712) : this.sky.bg;
+    this.scene.background = map.sewer ? new THREE.Color(0x0a0b09) : map.nest ? new THREE.Color(NEST_DARK) : map.mood === 'wueste' ? new THREE.Color(DESERT_HAZE) : map.indoor ? new THREE.Color(0x1c1712) : this.sky.bg;
     // Pilzwelt: violettes Dämmerlicht, damit das Leuchten der Pilze zur Geltung kommt
     const dusk = map.mood === 'pilz';
     // Kanäle: kaum Tageslicht, grünlich-dunkle Grundhelligkeit, dafür Fackeln
-    this.hemi.color.set(map.sewer ? 0x9fb0a0 : dusk ? 0xb4b8f0 : 0xdcebff);
-    this.hemi.groundColor.set(map.sewer ? 0x2a2a20 : dusk ? 0x54406a : 0x5a6a44);
+    // Wüste: gleißend und warm; Ameisenbau: warmes Halbdunkel wie unter Bernstein
+    const desert = map.mood === 'wueste';
+    this.hemi.color.set(map.sewer ? 0x9fb0a0 : map.nest ? 0xd8b088 : desert ? 0xfff0d8 : dusk ? 0xb4b8f0 : 0xdcebff);
+    this.hemi.groundColor.set(map.sewer ? 0x2a2a20 : map.nest ? 0x3a2416 : desert ? 0x9a7448 : dusk ? 0x54406a : 0x5a6a44);
     this.hemi.intensity = map.sewer ? 0.95 : 1.0;
-    this.sun.intensity = map.sewer ? 0.8 : dusk ? 0.95 : 1.7;
-    this.sun.color.set(map.sewer ? 0xb8c8d8 : dusk ? 0xd8c4f4 : 0xfff0d2);
-    (this.motes?.material as THREE.PointsMaterial | undefined)?.color.set(dusk ? 0x7fd8ff : 0xffffff);
+    this.sun.intensity = map.sewer || map.nest ? 0.8 : dusk ? 0.95 : desert ? 1.85 : 1.7;
+    this.sun.color.set(map.sewer ? 0xb8c8d8 : map.nest ? 0xffcf9a : desert ? 0xffe6b8 : dusk ? 0xd8c4f4 : 0xfff0d2);
+    (this.motes?.material as THREE.PointsMaterial | undefined)?.color.set(dusk ? 0x7fd8ff : map.nest ? 0xffb850 : desert ? 0xffe0a0 : 0xffffff);
     this.scene.fog = map.indoor ? null : this.sky.fog;
+    this.sky.fog?.color.copy(desert ? new THREE.Color(DESERT_HAZE) : (this.sky.bg ?? new THREE.Color(0xb9cfc4)));
     this.terrain = this.buildTerrain();
     // Kanäle: feuchter, dunklerer Stein
     if (map.sewer) (this.terrain.material as THREE.MeshLambertMaterial).color.set(0x9a958a);
@@ -152,6 +163,7 @@ export class World {
     }
     // Gras, Blumen, Kiesel; über dem Meer Möwen
     if (map.sewer) this.group.add(buildSewerShell(map));
+    if (map.nest) this.group.add(buildNestShell(map));
     const torches: THREE.Vector3[] = [];
     this.group.traverse((o) => {
       if (o.userData.torch) torches.push(o.position.clone());
@@ -386,6 +398,8 @@ export class World {
           const d = Math.abs(wy - streamCenter(stream.pts, wx));
           if (g === Ground.Water && d > stream.half + 0.25) g = Ground.Grass;
         }
+        // Im Ameisenbau liegt auch unter Wänden und Teichen Erde
+        if (this.map.nest) g = Ground.Nest;
         const base = GROUND_COLORS[g];
         const n = hash2(px, py, 3);
         const broad = valueNoise(wx * 0.35, wy * 0.35, 11);
@@ -456,6 +470,32 @@ export class World {
         } else if (g === Ground.Sand) {
           f = 0.94 + broad * 0.1 + (n > 0.93 ? 0.05 : 0);
           if (n < 0.03) [r, gg, b] = [176, 164, 140];
+        } else if (g === Ground.Dune) {
+          // Windrippeln: gewundene, dicht liegende Linien, Licht auf der einen Flanke, Schatten auf der anderen
+          const bend = valueNoise(wx * 0.35, wy * 0.35, 91) * 5 + valueNoise(wx * 0.9, wy * 0.9, 92) * 1.1;
+          const w = Math.sin((wx * 0.45 + wy * 1.5 + bend) * 6.6), soft = valueNoise(wx * 0.5, wy * 0.5, 93);
+          f = 0.95 + broad * 0.09 + w * (0.03 + soft * 0.045) + (n > 0.95 ? 0.04 : 0);
+        } else if (g === Ground.Steppe) {
+          // trockenes Gras: gelbe und braune Halme, dazwischen nackter Boden
+          const bare = valueNoise(wx * 0.9, wy * 0.9, 94);
+          if (bare > 0.64) [r, gg, b] = [200, 170, 112];
+          else if (hash2(Math.floor(px / 2), Math.floor(py / 3), 95) > 0.74) f *= py % 3 ? 1.14 : 0.86;
+          if (n < 0.05) f *= 0.84;
+        } else if (g === Ground.Cracked) {
+          // rissiger Lehm: Schollen mit dunklen Fugen
+          const cx = wx * 1.9, cy = wy * 1.9, ix = Math.floor(cx), iy = Math.floor(cy);
+          let d1 = 9, d2 = 9, id = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const dd = Math.hypot(cx - ix - dx - hash2(ix + dx, iy + dy, 96), cy - iy - dy - hash2(ix + dx, iy + dy, 97));
+            if (dd < d1) { d2 = d1; d1 = dd; id = hash2(ix + dx, iy + dy, 98); } else if (dd < d2) d2 = dd;
+          }
+          f = d2 - d1 < 0.07 ? 0.66 : 0.92 + id * 0.14 + (d2 - d1 < 0.14 ? 0.05 : 0);
+        } else if (g === Ground.Nest) {
+          // festgetretene Erde mit Körnern und dunklen Adern
+          f = 0.86 + broad * 0.1 + valueNoise(wx * 1.5, wy * 1.5, 99) * 0.18;
+          if (Math.abs(valueNoise(wx * 1.2, wy * 1.2, 100) - 0.5) < 0.014) f *= 0.8;
+          if (n > 0.975) [r, gg, b] = [206, 168, 112];
+          else if (n < 0.04) f *= 0.82;
         } else if (g === Ground.Heath) {
           const h = hash2(Math.floor(px / 2), Math.floor(py / 2), 37);
           if (h > 0.88) [r, gg, b] = [150, 96, 140];
@@ -623,6 +663,11 @@ export class World {
         if (geo.userData.noShadow) flat.add(geo);
       }
     }
+    // Wüste: Palmen, Kakteen, Schirmakazien, tote Bäume
+    for (const v of [8, 9, 10, 11]) {
+      const list = trees.filter((t) => t.variant === v);
+      if (list.length) for (const [geo, mat] of desertTree(v)) parts.push([geo, mat, list, (i) => sunTint(list[i])]);
+    }
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const [geo, mat, list, color] of parts) {
@@ -762,6 +807,7 @@ export class World {
       ],
     };
     if (this.map.decorations.some((d) => d.kind === 'glowshroom')) kinds.glowshroom = glowshroomParts();
+    if (this.map.mood === 'wueste') Object.assign(kinds, desertDecor());
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const [kind, parts] of Object.entries(kinds)) {
@@ -799,7 +845,7 @@ export class World {
     const pad = 2;
     const geo = new THREE.PlaneGeometry(maxX - minX + 1 + pad * 2, maxY - minY + 1 + pad * 2);
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({ color: this.map.sewer ? 0x4f6648 : this.map.mood === 'pilz' ? 0x4f8fd8 : 0x5a9bb8, transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1 });
+    const mat = new THREE.MeshStandardMaterial({ color: this.map.sewer ? 0x4f6648 : this.map.nest ? 0xe09a28 : this.map.mood === 'wueste' ? 0x3fa8b4 : this.map.mood === 'pilz' ? 0x4f8fd8 : 0x5a9bb8, transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1 });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set((minX + maxX + 1) / 2, this.map.waterLevel, (minY + maxY + 1) / 2);
     mesh.receiveShadow = true;
@@ -814,7 +860,7 @@ export class World {
     const m = new THREE.Matrix4();
     let n = 0;
     // Seerosen nur im Weiher, nicht im Bach
-    for (let y = minY; y <= maxY && n < 14 && this.map.id !== 'perseia' && !this.map.sewer; y++) {
+    for (let y = minY; y <= maxY && n < 14 && this.map.id !== 'perseia' && !this.map.sewer && !this.map.nest && this.map.mood !== 'wueste'; y++) {
       for (let x = minX; x <= maxX && n < 14; x++) {
         if (ground[y * w + x] !== Ground.Water || hash2(x, y, 77) < 0.75) continue;
         m.makeRotationY(hash2(x, y, 78) * 6.28);

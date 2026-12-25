@@ -7,7 +7,7 @@ import type { MapData } from './map.js';
 import { MONSTER_DEFS } from './monsters.js';
 
 /** Gelände eines Felds, bestimmt seine Farbe auf der Weltkarte */
-export type Terrain = 'wald' | 'wiese' | 'stadt' | 'kueste' | 'berg' | 'pilz';
+export type Terrain = 'wald' | 'wiese' | 'stadt' | 'kueste' | 'berg' | 'pilz' | 'wueste';
 
 export interface AtlasPlace {
   id: string;
@@ -28,6 +28,8 @@ export const ATLAS: readonly AtlasPlace[] = [
   { id: 'windkamm', kind: 'berg', x: 3, y: -1, text: 'Windiger Grat hoch über dem Land, Jagdrevier der Adler.' },
   { id: 'moewenkap', kind: 'kueste', x: 4, y: -1, text: 'Klippen über dem Meer, Horst des Sturmkönigs. Die Seilbahn fährt hinunter nach Brandungswacht.' },
   { id: 'lichtung', kind: 'wiese', x: 0, y: 0, text: 'Hier beginnt jede Reise: Wiesen, Glibber und Marlas Obststand.' },
+  { id: 'glutsaum', kind: 'wueste', x: 0, y: 1, text: 'Der Wald verdorrt, das Gras wird gelb, dann beginnt der Sand. Dünenschakale streifen umher, die ersten Ameisen schleppen Körner. Nichts für Anfänger.' },
+  { id: 'duenenmeer', kind: 'wueste', x: 0, y: 2, text: 'Endlose Dünen, eine Oase und das Gerippe eines Riesen. In den Wolfsfelsen herrscht Fahlmähne, im Süden ragt der Hügel der Ameisenhölle auf.' },
   { id: 'brandungswacht', kind: 'stadt', x: 4, y: 0, text: 'Hafenstadt auf dem Meer und Sitz der Schwertkämpfergilde.' },
 ];
 
@@ -48,6 +50,14 @@ export const DUNGEONS: readonly Dungeon[] = [
     floors: [
       { id: 'kanal1', label: 'Ebene 1', text: 'Obere Ebene der Kanäle: Ratten, Fledermäuse und Kanalkäfer. Eine Treppe führt tiefer.' },
       { id: 'kanal2', label: 'Ebene 2', text: 'Untere Ebene der Kanäle: Hier hausen der Rattenkönig und die Alte Nachtschwinge.' },
+    ],
+  },
+  {
+    id: 'ameisenhoelle', name: 'Ameisenhölle', entrance: 'duenenmeer', way: 'Eingang: das Loch im großen Ameisenhügel im Süden des Dünenmeers.',
+    floors: [
+      { id: 'hoelle1', label: 'Ebene 1', text: 'Obere Gänge mit Kornkammer und Honigteich. Arbeiterinnen, Feuer- und Säureameisen.' },
+      { id: 'hoelle2', label: 'Ebene 2', text: 'Brutkammern voller Eier und Larven. Pflegerinnen heilen, Soldatinnen wachen.' },
+      { id: 'hoelle3', label: 'Ebene 3', text: 'Thronkammer der Ameisenkönigin, umschwärmt von ihrer Garde.' },
     ],
   },
   {
