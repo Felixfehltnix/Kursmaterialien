@@ -19,8 +19,10 @@ import { DialogWindow } from './dialog.js';
 import { PartyUi } from './party.js';
 import { ExitMarkers } from './exits.js';
 import { DevWindow } from './devtools.js';
-import { DRAG, OptionsWindow, SkillBook, Skillbar, initHelp } from './skillbar.js';
+import { DRAG, OptionsWindow, SkillBook, Skillbar, barsShown, initHelp } from './skillbar.js';
 import { World } from './world.js';
+import { Minimap } from './minimap.js';
+import { WorldMap } from './worldmap.js';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const overlay = document.getElementById('overlay') as HTMLDivElement;
@@ -82,9 +84,12 @@ const skillbar = new Skillbar({
     else if (w === 'stats') hud.toggleStats();
     else if (w === 'inventory') inventory.toggle();
     else if (w === 'skills') skillbook.toggle();
+    else if (w === 'world') worldMap.toggle();
     else options.toggle();
   },
 });
+const worldMap = new WorldMap();
+const minimap = new Minimap(() => worldMap.toggle());
 const shop = new ShopWindow({
   sell: (items) => net.send({ t: 'sell', items }),
   buy: (items) => net.send({ t: 'buy', items }),
@@ -137,6 +142,7 @@ function setSelf(s: SelfState): void {
   shop.setSelf(s);
   skillbook.setSelf(s);
   dev.setSelf(s);
+  entities.get(s.id)?.updateSp(s.sp, s.maxSp);
   skillbar.refreshCounts();
 }
 
@@ -150,6 +156,8 @@ const GREETINGS: Record<string, string> = {
   perseia: 'Willkommen in Perseia.',
   lichtung: 'Willkommen auf der Lichtung am Moosbach.',
   moderbruch: 'Du betrittst den Moderbruch. Im Totholz rascheln Käfer.',
+  kaeferwald: 'Du betrittst den Käferwald. Überall knistert es unter der Rinde.',
+  pilzwelt: 'Du betrittst die Pilzwelt. Hoch über dir leuchten Hüte statt Kronen.',
 };
 // Einzelspieler-Bau (npm run build:offline) oder ?offline: Server läuft im Browser
 const OFFLINE = import.meta.env.MODE === 'offline' || new URLSearchParams(location.search).has('offline');
@@ -195,6 +203,7 @@ function handle(msg: ServerMessage): void {
       else if (msg.kind === 'leaves') effects?.leaves(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'dust') effects?.dust(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'scream') effects?.scream(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'gust') effects?.gust(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'splash') effects?.splash(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'flame') {
         effects?.flame(msg.x, msg.y, msg.ms, now);
@@ -251,6 +260,8 @@ function handle(msg: ServerMessage): void {
       else if (changed) world.setMap(generateMap(msg.mapId, msg.seed));
       if (changed) exitMarkers.setMap(world.map);
       if (changed) sound.setMap(world.map);
+      if (changed) minimap.setMap(world.map);
+      worldMap.setMap(msg.mapId, msg.seed);
       target = null;
       myId = msg.you;
       for (const e of msg.entities) addEntity(e);
@@ -403,6 +414,7 @@ function handle(msg: ServerMessage): void {
       return;
     case 'party':
       party.set(msg.members, world?.map.id ?? null);
+      minimap.party = msg.members ?? [];
       return;
   }
 }
@@ -697,6 +709,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'i' || e.key === 'I' || e.key === 'e' || e.key === 'E') inventory.toggle();
   else if (e.key === 's' || e.key === 'S') skillbook.toggle();
   else if (e.key === 'o' || e.key === 'O') options.toggle();
+  else if (e.key === 'm' || e.key === 'M') worldMap.toggle();
   else if (e.key === 'F2') {
     e.preventDefault();
     dev.toggle();
@@ -706,6 +719,7 @@ window.addEventListener('keydown', (e) => {
     inventory.toggle(false);
     skillbook.toggle(false);
     options.toggle(false);
+    worldMap.toggle(false);
     dev.toggle(false);
     shop.close();
     dialog.close();
@@ -906,11 +920,12 @@ function frame(now: number): void {
       const left = e.bubbleUntil - now, age = now - e.bubbleAt;
       e.bubble.style.opacity = String(Math.min(1, left / 400, age / 120));
     }
-    const showHp = (e.state.kind !== 'player' && e.state.hp < e.state.maxHp) || e.id === myId || e.id === target;
+    const showHp = barsShown() && ((e.state.kind !== 'player' && e.state.hp < e.state.maxHp) || e.id === myId || e.id === target);
     e.hpBar.hidden = !showHp || e.state.dead || !foot.visible;
     e.hpBar.style.left = `${foot.x}px`;
     e.hpBar.style.top = `${foot.y + 6}px`;
   }
+  minimap.update(now, me, entities.values());
   const mt = (now - markerAt) / 700;
   (marker.material as THREE.MeshBasicMaterial).opacity = mt < 1 ? 0.9 * (1 - mt) : 0;
   marker.scale.setScalar(1 + mt * 0.4);

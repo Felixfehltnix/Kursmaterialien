@@ -268,6 +268,25 @@ Enter öffnet eine Eingabezeile über der Skillleiste; Enter schickt ab, Esc sch
 Chatfenster: Was gesagt wird, steht als Sprechblase über der Figur, 3–12 Sekunden lang je nach
 Textlänge. Höchstens 120 Zeichen, höchstens eine Nachricht je 0,7 s.
 
+## Minimap, Weltkarte und kleine Balken
+
+- **Minimap** oben rechts: die aktuelle Karte, halb durchsichtig und ohne Rahmen. Rote Punkte sind
+  Ausgänge, weiße Punkte Händler und andere Bewohner, blaue Punkte Gruppenmitglieder, der helle Pfeil
+  ist die eigene Figur. Ein Klick öffnet die Weltkarte.
+- **Weltkarte** (Knopf in der Leiste oder Taste M): alle Gebiete mit Verbindungen und Levelbereich.
+  Ein Klick auf ein Gebiet zeigt Beschreibung, Gegner, Bosse und Wege. Anordnung und Texte stehen in
+  `shared/src/atlas.ts`.
+- **Kleine Balken:** Unter der eigenen Figur liegt unter dem Lebensbalken ein Manabalken. Die kleinen
+  Balken lassen sich in den Optionen ausschalten.
+
+## Neue Gebiete am Moderbruch
+
+- **Käferwald** (Norden): Mooswälzer, Dornwälzer, Panzerkugler, Steinkugler und Kugelkäfer, dazu die
+  Bosse Der Alte Wälzer und Der Kugelkönig.
+- **Pilzwelt** (Westen): dämmriger Wald aus Riesenpilzen mit Giftling, Leuchtling, Morchling, Hutling
+  und Sporling, Boss ist Der Myzelkönig.
+- Der Weg nach Süden ist noch versperrt.
+
 ## Leistung
 
 Bäume, Büsche, Pilze, Gras und Steinchen werden als Instanzen gezeichnet, aufgeteilt in Kacheln von

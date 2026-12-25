@@ -9,7 +9,7 @@ describe('Moderbruch', () => {
     expect(a.trees.length).toBe(b.trees.length);
   });
 
-  it('vom Tor erreicht man Totholzlichtung, Pilzgrund, Weiher, Pilzkreis (über den Steg) – die drei Wege sind versperrt', () => {
+  it('vom Tor erreicht man Totholzlichtung, Pilzgrund, Weiher, Pilzkreis (über den Steg) – nur der Weg nach Süden ist versperrt', () => {
     const m = generateModerbruch(1907);
     const { x, y } = MODERBRUCH_ENTRY;
     expect(isWalkable(m, x, y)).toBe(true);
@@ -19,11 +19,9 @@ describe('Moderbruch', () => {
       for (let d = 0; d <= 2 && !ok; d++) for (const [dx, dy] of [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]]) if (!ok && isWalkable(m, tx + dx, ty + dy) && findPath(m, x, y, tx + dx, ty + dy)) ok = true;
       expect(ok, `${tx},${ty}`).toBe(true);
     }
-    // an den Kartenrändern im Westen, Norden und Süden kommt man nicht hinaus
-    for (let i = 0; i < m.width; i++) {
-      for (const [cx, cy] of [[i, 0], [0, i], [i, m.height - 1]]) if (isWalkable(m, cx, cy)) expect(findPath(m, x, y, cx, cy), `${cx},${cy}`).toBeNull();
-    }
-    expect(m.exits.map((e) => e.to)).toEqual(['kanal1', 'perseia']);
+    // nach Süden kommt man nicht hinaus; nach Norden und Westen führen die Wege weiter
+    for (let i = 0; i < m.width; i++) if (isWalkable(m, i, m.height - 1)) expect(findPath(m, x, y, i, m.height - 1), `${i}`).toBeNull();
+    expect(m.exits.map((e) => e.to).sort()).toEqual(['kaeferwald', 'kanal1', 'perseia', 'pilzwelt']);
   });
 
   it('Gegner sind über die ganze Karte verteilt, halten sich aber am liebsten in ihrem Gelände auf', () => {

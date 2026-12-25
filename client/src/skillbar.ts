@@ -13,7 +13,7 @@ const SLOT_COUNT = 9;
 const STORE = 'swift-tuttle:leiste';
 const DEFAULT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 /** Diese Tasten sind fest vergeben und können nicht auf Slots gelegt werden. */
-export const RESERVED_KEYS = new Set(['x', 'a', 'i', 's', 'o', 'e', 'escape', 'shift', 'control', 'alt', 'meta', 'tab', 'enter', ' ']);
+export const RESERVED_KEYS = new Set(['x', 'a', 'i', 's', 'o', 'e', 'm', 'escape', 'shift', 'control', 'alt', 'meta', 'tab', 'enter', ' ']);
 
 export const keyLabel = (k: string): string => (k.length === 1 ? k.toUpperCase() : k);
 export const normKey = (k: string): string => (k.length === 1 ? k.toLowerCase() : k);
@@ -47,7 +47,7 @@ export interface BarActions {
   countOf(itemId: string): number;
   /** Gelernte Stufe einer Fertigkeit (0 = nicht gelernt) */
   levelOf(skillId: string): number;
-  openWindow(which: 'sit' | 'stats' | 'inventory' | 'skills' | 'options'): void;
+  openWindow(which: 'sit' | 'stats' | 'inventory' | 'skills' | 'world' | 'options'): void;
 }
 
 export class Skillbar {
@@ -123,6 +123,7 @@ export class Skillbar {
     btn('stats', 'A', '📜', 'Werte');
     btn('inventory', 'I', '🎒', 'Inventar');
     btn('skills', 'S', '📖', 'Skillbuch');
+    btn('world', 'M', '🗺️', 'Weltkarte');
     btn('options', 'O', '⚙️', 'Optionen');
     r.append(bar, menu);
   }
@@ -317,7 +318,7 @@ export class OptionsWindow {
         const i = this.capturing;
         this.capturing = null;
         if (k !== 'escape') {
-          if (RESERVED_KEYS.has(k)) this.note(`„${keyLabel(e.key)}“ ist fest vergeben (X, A, I, S, O, E, Esc …).`);
+          if (RESERVED_KEYS.has(k)) this.note(`„${keyLabel(e.key)}“ ist fest vergeben (X, A, I, S, M, O, E, Esc …).`);
           else {
             this.bar.setKey(i, k);
             this.note('');
@@ -415,8 +416,26 @@ export class OptionsWindow {
     const cb = row.querySelector<HTMLInputElement>('input')!;
     cb.checked = helpShown();
     cb.addEventListener('change', () => setHelpShown(cb.checked));
-    body.append(h, row);
+    // kleine Lebens- und Manabalken unter den Figuren
+    const bars = document.createElement('div');
+    bars.className = 'opt-row';
+    bars.innerHTML = '<label class="opt-mute"><input type="checkbox"> Kleine Lebens- und Manabalken</label>';
+    const barsBox = bars.querySelector<HTMLInputElement>('input')!;
+    barsBox.checked = barsShown();
+    barsBox.addEventListener('change', () => setBarsShown(barsBox.checked));
+    body.append(h, row, bars);
   }
+}
+
+const BARS_KEY = 'swift-tuttle:balken';
+let barsOn: boolean | null = null;
+/** Werden die kleinen Balken unter den Figuren gezeigt? (gemerkt im Browser) */
+export function barsShown(): boolean {
+  return (barsOn ??= localStorage.getItem(BARS_KEY) !== 'aus');
+}
+export function setBarsShown(on: boolean): void {
+  barsOn = on;
+  localStorage.setItem(BARS_KEY, on ? 'an' : 'aus');
 }
 
 const HELP_KEY = 'swift-tuttle:hilfe';

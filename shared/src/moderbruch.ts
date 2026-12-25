@@ -1,11 +1,12 @@
 // Der Moderbruch: feuchter Wald westlich von Perseia. Vom Westtor der Stadt führt ein Weg hinein,
 // der Moosbach kommt unter der Stadtmauer hervor und fließt nach Westen. In der Mitte liegt die
 // Totholzlichtung mit den Kuller- und Kugelkäfern, im Westen der Pilzgrund, im Süden der Weiher.
-// Wege nach Norden (Käferwald), Westen (Pilzwelten) und Süden sind vorerst versperrt.
+// Im Norden geht es in den Käferwald, im Westen in die Pilzwelt; der Weg nach Süden ist versperrt.
 // Wie alle Karten aus dem Seed erzeugt, auf Server und Client gleich.
 
 import { Ground, type MapData, type Structure, idx, inBounds, placeAppleTrees } from './map.js';
-import { KANAL1_ARRIVAL } from './links.js';
+import { edgeExit } from './fieldkit.js';
+import { KAEFERWALD_SOUTH, KANAL1_ARRIVAL, PILZWELT_EAST } from './links.js';
 import { PERSEIA_WEST_ARRIVAL, generatePerseia } from './perseia.js';
 import { Rng, fbm, hash2 } from './rng.js';
 
@@ -39,8 +40,8 @@ const RING = { x: 52, y: 58, r: 3 };
 export const CULVERT = { x: 60, y: 46, w: 3, h: 2 };
 /** Uralter Stamm quer über die Totholzlichtung */
 const OLD_LOG: [P, P] = [[26, 30], [39, 36]];
-/** Umgestürzte Bäume, die die Wege nach Westen, Süden und Norden sperren */
-const BLOCKS: P[] = [[2.5, 20], [35.5, 69], [26.5, 3]];
+/** Umgestürzter Baum, der den Weg nach Süden sperrt */
+const BLOCKS: P[] = [[35.5, 69]];
 
 /** Gebiete der Gegner (Zellen, x0, y0, x1, y1) */
 export const MODERBRUCH_AREAS = {
@@ -186,6 +187,12 @@ export function generateModerbruch(seed = 1907): MapData {
     }
   }
 
+  // Wegweiser zu den Nachbarkarten
+  for (const [x, y, label] of [[28, 6, 'Käferwald'], [6, 23, 'Pilzwelt']] as const) {
+    map.structures.push({ kind: 'signpost', x, y, w: 1, h: 1, face: 0, label });
+    block(x, y);
+  }
+
   // ---- Pilze: der Pilzkreis und viele Pilze im Pilzgrund (blockieren nicht)
   for (let k = 0; k < 11; k++) {
     const a = (k / 11) * Math.PI * 2;
@@ -220,11 +227,11 @@ export function generateModerbruch(seed = 1907): MapData {
     });
     walkable[i] = 0;
   }
-  // Dichter Waldsaum rundum: nur der Weg zum Westtor führt hinaus
+  // Dichter Waldsaum rundum: nur die Wege zu den Nachbarkarten führen hinaus
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const edge = Math.min(x, y, H - 1 - y, W - 1 - x);
     // im Osten bleibt der Weg zum Tor frei, dort steht die Stadtmauer
-    if (edge > 1 || (x >= W - 2 && y >= 24 && y <= 31)) continue;
+    if (edge > 1 || (x >= W - 2 && y >= 24 && y <= 31) || (x <= 1 && y >= 17 && y <= 23) || (y <= 1 && x >= 23 && x <= 29)) continue;
     const i = y * W + x;
     if (walkable[i] && ground[i] !== Ground.Path && ground[i] !== Ground.Water && (x + y) % 2 === 0) {
       map.trees.push({ x: x + 0.5, y: y + 0.5, scale: 0.9 + hash2(x, y, seed + 407) * 0.4, variant: hash2(x, y, seed + 408) > 0.6 ? 1 : 0, rot: hash2(x, y, seed + 409) * 6.28 });
@@ -248,6 +255,10 @@ export function generateModerbruch(seed = 1907): MapData {
   for (const s of generatePerseia(seed).structures) if (s.x < 3 && (s.kind === 'wall' || s.kind === 'gate' || s.kind === 'grate' || s.kind === 'tower')) map.structures.push({ ...s, x: s.x + W });
   map.outside.zones.push({ x0: W, y0: -60, x1: W + 80, y1: H + 60, ground: Ground.Grass });
   map.outside.zones.push({ x0: W, y0: Math.min(...pathRows), x1: W + 2, y1: Math.max(...pathRows) + 1, ground: Ground.Path });
+  // Übergänge nach Norden in den Käferwald und nach Westen in die Pilzwelt
+  const [n0, n1] = edgeExit(map, 'n', 'kaeferwald', KAEFERWALD_SOUTH);
+  const [w0, w1] = edgeExit(map, 'w', 'pilzwelt', PILZWELT_EAST);
+  map.outside.zones.push({ x0: n0, y0: -3, x1: n1 + 1, y1: 0, ground: Ground.Path }, { x0: -3, y0: w0, x1: 0, y1: w1 + 1, ground: Ground.Path });
   // Der Bach fließt unter der Mauer hindurch weiter (Osten) und verlässt die Karte im Westen
   const rowsAt = (x: number): number[] => [...Array(H).keys()].filter((y) => ground[y * W + x] === Ground.Water);
   const re = rowsAt(W - 1), rw = rowsAt(0);
@@ -258,8 +269,8 @@ export function generateModerbruch(seed = 1907): MapData {
   // Kulisse: Wald rund um die Karte (im Osten steht die Stadt)
   for (let y = -24; y < H + 24; y++) for (let x = -24; x < W; x++) {
     if (x >= 0 && y >= 0 && y < H) continue;
-    if (hash2(x + 500, y + 500, 77) >= 0.4) continue;
-    map.trees.push({ x: x + 0.5, y: y + 0.5, scale: 0.8 + hash2(x, y, 78) * 0.5, variant: fbm(x * 0.05, y * 0.05, 1937, 2) > 0.56 ? 1 : 0, rot: hash2(x, y, 79) * 6.28 });
+    if (hash2(x + 500, y + 500, 77) >= 0.4 || (y < 0 && x >= n0 - 1 && x <= n1 + 1) || (x < 0 && y >= w0 - 1 && y <= w1 + 1)) continue;
+    map.trees.push({ x: x + 0.5, y: y + 0.5, scale: 0.8 + hash2(x, y, 78) * 0.5, variant: x < -2 && hash2(x, y, 80) < 0.35 ? 5 + Math.floor(hash2(x, y, 81) * 3) : fbm(x * 0.05, y * 0.05, 1937, 2) > 0.56 ? 1 : 0, rot: hash2(x, y, 79) * 6.28 });
   }
 
   // Apfelbäume auf der Wiese am Tor
@@ -276,6 +287,7 @@ export function generateModerbruch(seed = 1907): MapData {
     { id: 'moosglibber', count: 4 },
     { id: 'sporling', count: 7 },
     { id: 'hutling', count: 5 },
+    { id: 'urglibber', count: 1, area: MODERBRUCH_AREAS.pond },
   ];
   return map;
 }

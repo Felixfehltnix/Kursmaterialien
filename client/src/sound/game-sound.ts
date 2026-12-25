@@ -12,7 +12,7 @@ const DEFAULT_VOLUME = 0.7;
 /** Ab dieser Entfernung (Felder) hört man einen Gegner nicht mehr */
 const HEAR_RANGE = 14;
 
-type Family = 'glibber' | 'raupe' | 'kokon' | 'falter' | 'kaefer' | 'pilz' | 'holz' | 'ratte' | 'fledermaus';
+type Family = 'glibber' | 'raupe' | 'kokon' | 'falter' | 'kaefer' | 'pilz' | 'holz' | 'ratte' | 'fledermaus' | 'adler';
 const FAMILY: Record<string, Family> = {
   glibber: 'glibber', moosglibber: 'glibber', bachglibber: 'glibber', urglibber: 'glibber', glutglibber: 'glibber', frostglibber: 'glibber', nebelglibber: 'glibber',
   stachelraupe: 'raupe', distelraupe: 'raupe', rostraupe: 'raupe', borstenmutter: 'raupe',
@@ -25,13 +25,14 @@ const FAMILY: Record<string, Family> = {
   kanalratte: 'ratte', rattenlaeufer: 'ratte', pestratte: 'ratte', rattenkoenig: 'ratte',
   flederling: 'fledermaus', kreischer: 'fledermaus', saugflatterer: 'fledermaus', nachtschwinge: 'fledermaus',
   schlammwaelzer: 'kaefer', rohrkugler: 'kaefer',
+  jungadler: 'adler', felsadler: 'adler', seeadler: 'adler', sturmkoenig: 'adler',
 };
-const HURT: Record<Family, SfxName> = { glibber: 'glibberHurt', raupe: 'raupeHurt', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferHurt', pilz: 'glibberHurt', holz: 'hitClub', ratte: 'ratSqueak', fledermaus: 'batScreech' };
-const DIE: Record<Family, SfxName> = { glibber: 'glibberDie', raupe: 'raupeDie', kokon: 'raupeDie', falter: 'raupeDie', kaefer: 'kaeferDie', pilz: 'glibberDie', holz: 'kaeferDie', ratte: 'ratDie', fledermaus: 'batDie' };
+const HURT: Record<Family, SfxName> = { glibber: 'glibberHurt', raupe: 'raupeHurt', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferHurt', pilz: 'glibberHurt', holz: 'hitClub', ratte: 'ratSqueak', fledermaus: 'batScreech', adler: 'eagleHurt' };
+const DIE: Record<Family, SfxName> = { glibber: 'glibberDie', raupe: 'raupeDie', kokon: 'raupeDie', falter: 'raupeDie', kaefer: 'kaeferDie', pilz: 'glibberDie', holz: 'kaeferDie', ratte: 'ratDie', fledermaus: 'batDie', adler: 'eagleDie' };
 /** Geräusch beim Fortbewegen und wie oft (ms) */
-const MOVE: Partial<Record<Family, [SfxName, number]>> = { glibber: ['glibberHop', 620], raupe: ['raupeCrawl', 760], falter: ['falterFlutter', 520], kaefer: ['kaeferWalk', 380], pilz: ['glibberHop', 660], fledermaus: ['batFlutter', 560] };
+const MOVE: Partial<Record<Family, [SfxName, number]>> = { glibber: ['glibberHop', 620], raupe: ['raupeCrawl', 760], falter: ['falterFlutter', 520], kaefer: ['kaeferWalk', 380], pilz: ['glibberHop', 660], fledermaus: ['batFlutter', 560], adler: ['eagleWing', 720] };
 /** Angriff eines Gegners: kurzes Ausholgeräusch seiner Familie */
-const ATTACK: Record<Family, SfxName> = { glibber: 'glibberHop', raupe: 'raupeCrawl', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferWalk', pilz: 'glibberHop', holz: 'swingClub', ratte: 'ratBite', fledermaus: 'batFlutter' };
+const ATTACK: Record<Family, SfxName> = { glibber: 'glibberHop', raupe: 'raupeCrawl', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferWalk', pilz: 'glibberHop', holz: 'swingClub', ratte: 'ratBite', fledermaus: 'batFlutter', adler: 'eagleCry' };
 
 const WEAPON: Record<string, [SfxName, SfxName]> = {
   dagger: ['swingDagger', 'hitDagger'],

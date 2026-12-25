@@ -6,6 +6,7 @@ import { chunkedInstances } from './instancing.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Ground, type MapData, hash2, heightAt, valueNoise } from '../../shared/src/index.js';
 import { buildCanal, buildStructures, streamCenter } from './city.js';
+import { giantMushroom, glowshroomParts } from './fungi.js';
 import { buildGulls, buildScatter, lumpyStone } from './scatter.js';
 import { type Sea, buildSea } from './sea.js';
 import { SewerLights, buildSewerShell } from './sewer.js';
@@ -15,7 +16,7 @@ import { STAND_OFFSET_Z, buildFruitStand } from './stand.js';
 const PX = 16; // Texturpixel pro Zelle
 
 type RGB = [number, number, number];
-const GROUND_COLORS: Record<number, RGB> = {
+export const GROUND_COLORS: Record<number, RGB> = {
   [Ground.Grass]: [108, 158, 82],
   [Ground.Meadow]: [122, 168, 88],
   [Ground.Moss]: [92, 138, 76],
@@ -30,6 +31,7 @@ const GROUND_COLORS: Record<number, RGB> = {
   [Ground.Rock]: [138, 132, 124],
   [Ground.Sand]: [214, 196, 150],
   [Ground.Heath]: [118, 140, 86],
+  [Ground.Mycel]: [104, 88, 104],
 };
 
 /** Sonne von vorn links oben (relativ zum Blickpunkt) */
@@ -102,12 +104,15 @@ export class World {
     this.map = map;
     // Innenräume: dunkler Hintergrund, kein Nebel, kein Umland
     this.scene.background = map.sewer ? new THREE.Color(0x0a0b09) : map.indoor ? new THREE.Color(0x1c1712) : this.sky.bg;
+    // Pilzwelt: violettes Dämmerlicht, damit das Leuchten der Pilze zur Geltung kommt
+    const dusk = map.mood === 'pilz';
     // Kanäle: kaum Tageslicht, grünlich-dunkle Grundhelligkeit, dafür Fackeln
-    this.hemi.color.set(map.sewer ? 0x9fb0a0 : 0xdcebff);
-    this.hemi.groundColor.set(map.sewer ? 0x2a2a20 : 0x5a6a44);
+    this.hemi.color.set(map.sewer ? 0x9fb0a0 : dusk ? 0xb4b8f0 : 0xdcebff);
+    this.hemi.groundColor.set(map.sewer ? 0x2a2a20 : dusk ? 0x54406a : 0x5a6a44);
     this.hemi.intensity = map.sewer ? 0.95 : 1.0;
-    this.sun.intensity = map.sewer ? 0.8 : 1.7;
-    this.sun.color.set(map.sewer ? 0xb8c8d8 : 0xfff0d2);
+    this.sun.intensity = map.sewer ? 0.8 : dusk ? 0.95 : 1.7;
+    this.sun.color.set(map.sewer ? 0xb8c8d8 : dusk ? 0xd8c4f4 : 0xfff0d2);
+    (this.motes?.material as THREE.PointsMaterial | undefined)?.color.set(dusk ? 0x7fd8ff : 0xffffff);
     this.scene.fog = map.indoor ? null : this.sky.fog;
     this.terrain = this.buildTerrain();
     // Kanäle: feuchter, dunklerer Stein
@@ -441,6 +446,13 @@ export class World {
           f = 0.86 + slab * 0.22 + broad * 0.06;
           if (Math.abs(valueNoise(wx * 1.6, wy * 1.6, 31) - 0.5) < 0.012) f *= 0.84;
           if (n > 0.96) [r, gg, b] = [118, 126, 96];
+        } else if (g === Ground.Mycel) {
+          // Myzel: dunkle Erde, darüber ein Netz aus hellen Fäden, hier und da ein Leuchtpunkt
+          const v1 = Math.abs(valueNoise(wx * 1.1, wy * 1.1, 81) - 0.5), v2 = Math.abs(valueNoise(wx * 2.3 + 9, wy * 2.3, 82) - 0.5);
+          f = 0.84 + valueNoise(wx * 0.8, wy * 0.8, 83) * 0.24;
+          if (v1 < 0.022 || v2 < 0.014) [r, gg, b] = [168, 152, 172];
+          else if (n > 0.985) [r, gg, b] = [120, 196, 220];
+          else if (n < 0.06) f *= 0.86;
         } else if (g === Ground.Sand) {
           f = 0.94 + broad * 0.1 + (n > 0.93 ? 0.05 : 0);
           if (n < 0.03) [r, gg, b] = [176, 164, 140];
@@ -601,6 +613,16 @@ export class World {
       [geos.oakCrownB, mats.leaf, byVariant[4], (i) => oakColor(byVariant[4][i], 0.04)],
       [geos.oakCrownC, mats.leaf, byVariant[4], (i) => oakColor(byVariant[4][i], -0.03)],
     ];
+    // Pilzwelt: Riesenpilze statt Bäumen
+    const flat = new Set<THREE.BufferGeometry>();
+    for (const v of [5, 6, 7]) {
+      const list = trees.filter((t) => t.variant === v);
+      if (list.length) for (const [geo, mat, color] of giantMushroom(v)) {
+        parts.push([geo, mat, list, (i) => color(list[i])]);
+        // Tupfen und Lamellen werfen keinen eigenen Schatten, der Hut deckt sie ab
+        if (geo.userData.noShadow) flat.add(geo);
+      }
+    }
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const [geo, mat, list, color] of parts) {
@@ -610,7 +632,7 @@ export class World {
         q.setFromAxisAngle(up, t.rot);
         mm.compose(new THREE.Vector3(t.x, this.groundY(t.x, t.y) - 0.05, t.y), q, new THREE.Vector3(s, s * (0.9 + (t.scale - 0.8) * 0.3), s));
         return color(i);
-      }, { castShadow: true });
+      }, { castShadow: !flat.has(geo) });
       this.group.add(...meshes);
     }
   }
@@ -739,6 +761,7 @@ export class World {
         },
       ],
     };
+    if (this.map.decorations.some((d) => d.kind === 'glowshroom')) kinds.glowshroom = glowshroomParts();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const [kind, parts] of Object.entries(kinds)) {
@@ -749,7 +772,7 @@ export class World {
           q.setFromAxisAngle(up, d.rot);
           mm.compose(new THREE.Vector3(d.x, this.groundY(d.x, d.y) - 0.02, d.y), q, new THREE.Vector3(d.scale, d.scale, d.scale));
           return part.color ? part.color(i) : null;
-        }, { castShadow: kind !== 'mushroom' });
+        }, { castShadow: kind !== 'mushroom' && kind !== 'glowshroom' });
         this.group.add(...meshes);
       }
     }
@@ -776,7 +799,7 @@ export class World {
     const pad = 2;
     const geo = new THREE.PlaneGeometry(maxX - minX + 1 + pad * 2, maxY - minY + 1 + pad * 2);
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({ color: this.map.sewer ? 0x4f6648 : 0x5a9bb8, transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1 });
+    const mat = new THREE.MeshStandardMaterial({ color: this.map.sewer ? 0x4f6648 : this.map.mood === 'pilz' ? 0x4f8fd8 : 0x5a9bb8, transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1 });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set((minX + maxX + 1) / 2, this.map.waterLevel, (minY + maxY + 1) / 2);
     mesh.receiveShadow = true;

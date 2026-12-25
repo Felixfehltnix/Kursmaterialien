@@ -124,6 +124,8 @@ export class EntityView {
   bubbleUntil = 0;
   readonly hpBar: HTMLDivElement;
   private hpFill: HTMLDivElement;
+  /** Manabalken direkt darunter (nur an der eigenen Figur) */
+  private spFill: HTMLDivElement | null = null;
 
   constructor(
     state: EntityState,
@@ -326,6 +328,22 @@ export class EntityView {
     this.state.maxHp = maxHp;
     this.hpFill.style.width = `${Math.max(0, Math.min(100, (hp / maxHp) * 100))}%`;
     this.hpFill.className = hp / maxHp < 0.3 ? 'low' : '';
+  }
+
+  /** Manabalken unter dem Lebensbalken (die SP anderer kennt nur der Server). */
+  updateSp(sp: number, maxSp: number): void {
+    if (!this.spFill) {
+      this.spFill = document.createElement('div');
+      this.spFill.className = 'sp';
+      this.hpBar.classList.add('with-sp');
+      this.hpBar.append(this.spFill);
+    }
+    this.spFill.style.width = `${Math.max(0, Math.min(100, (sp / Math.max(1, maxSp)) * 100))}%`;
+  }
+
+  /** Blickrichtung des Körpers 0–7 (0 = Süden, im Uhrzeigersinn) */
+  get facing(): number {
+    return this.dir;
   }
 
   private setPose(pose: Pose, now: number): void {

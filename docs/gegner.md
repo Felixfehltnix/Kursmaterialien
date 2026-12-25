@@ -239,7 +239,7 @@ auch die der anderen Familie (die Bosse ausgenommen). Sie verfolgen bis zu 10 Fe
 | Käfer | Lvl | HP | Verhalten | Gebiet |
 | --- | --- | --- | --- | --- |
 | Kullerkäfer | 4 | 120 | friedlich; schiebt ein Moosbällchen und rollt es im Kampf auf den Angreifer | Moderbruch |
-| Mooswälzer | 10 | 360 | greift an; rollt seinen großen Ballen auf dich zu, verlangsamt | Käferwald (später) |
+| Mooswälzer | 10 | 360 | greift an; rollt seinen großen Ballen auf dich zu, verlangsamt | Käferwald |
 | Dornwälzer | 16 | 700 | Ballen voller Dornen und Kletten; Treffer lassen kurz bluten | später |
 | **Der Alte Wälzer** | 24 | 12 000 | Boss: Riesenballen, bei halber HP zerplatzt er, Kullerkäfer krabbeln heraus | Käferwald |
 
@@ -248,7 +248,7 @@ auch die der anderen Familie (die Bosse ausgenommen). Sie verfolgen bis zu 10 Fe
 | Käfer | Lvl | HP | Verhalten | Gebiet |
 | --- | --- | --- | --- | --- |
 | Kugelkäfer | 5 | 160 | friedlich; rollt sich bei wenig HP ein (kurz sehr hohe DEF), rollt weg, entrollt sich | Moderbruch |
-| Panzerkugler | 11 | 400 | rollt sich schon bei Treffern ein; rollt als Angriff auf dich zu | Käferwald (später) |
+| Panzerkugler | 11 | 400 | rollt sich schon bei Treffern ein; rollt als Angriff auf dich zu | Käferwald |
 | Steinkugler | 17 | 780 | Panzer wie Stein, sehr hohe DEF, langsam | später |
 | **Der Kugelkönig** | 25 | 13 000 | Boss: rollt als riesige Kugel durch die Lichtung, ruft Kugelkäfer, die sich zu Mauern einrollen | Käferwald |
 
@@ -330,6 +330,19 @@ Perseia; der Altknorr wartet an der Uralten Knorreiche.
 | Altknorrstab | Rechte Hand | ATK 48, INT +3, ab der ersten Klasse |
 
 Die Kerne sind im Katalog (siehe „Sockel und Kerne“); der Moosknorz lässt den Knorzkern fallen, nicht den Mooskern des Moosglibbers.
+
+## Adler (im Spiel)
+
+Adler fliegen. Ab dem Felsadler stürzen sie aus der Ferne auf ihr Ziel herab (Sturzflug) und
+treffen dabei härter. Eigene Beute und eigene Kerne gibt es noch nicht, sie lassen vorerst nur
+vorhandene Gegenstände fallen.
+
+| Adler | Lvl | HP | Wo | Verhalten |
+|---|---|---|---|---|
+| Jungadler | 9 | 250 | Adlerstieg, Windkamm | friedlich, kein Sturzflug |
+| Felsadler | 13 | 480 | Adlerstieg, Windkamm, Möwenkap | friedlich, Sturzflug alle 7 s |
+| Seeadler | 17 | 760 | Möwenkap, Windkamm | angriffslustig, Sturzflug alle 6,5 s |
+| Der Sturmkönig | 27 | 17 000 | Möwenkap (Boss, beim Horst) | Sturzflug, Sturmböe, ruft Seeadler |
 
 ## Abwasserkanäle (im Spiel)
 

@@ -31,5 +31,12 @@ export const TRIAL_RETURN: Arrival = { x: 40, y: 50, dir: 4 };
 /** Brandungslauf: am Start auf dem ersten Steg */
 export const BRANDUNGSLAUF_START: Arrival = { x: 3, y: 20, dir: 6 };
 
+/** Moderbruch: am Nordrand (vom Käferwald) und am Westrand (von der Pilzwelt) */
+export const MODERBRUCH_NORTH: Arrival = { x: 26, y: 1, dir: 0 };
+export const MODERBRUCH_WEST: Arrival = { x: 1, y: 20, dir: 6 };
+/** Käferwald: am Südrand; Pilzwelt: am Ostrand (beide vom Moderbruch) */
+export const KAEFERWALD_SOUTH: Arrival = { x: 36, y: 70, dir: 4 };
+export const PILZWELT_EAST: Arrival = { x: 70, y: 34, dir: 2 };
+
 /** Kanäle, Ebene 1: unten an der Leiter (aus dem Kanaleingang im Moderbruch) */
 export const KANAL1_ARRIVAL: Arrival = { x: 5, y: 4, dir: 0 };

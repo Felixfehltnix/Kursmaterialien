@@ -269,6 +269,9 @@ interface MonsterData {
   rollFrom: number | null;
   /** Rollangriff: am Ende des Rollens diese Figur stoßen */
   rollStrike: number | null;
+  /** Sturzflug auf dieses Ziel läuft gerade; nächster frühestens zu dieser Zeit */
+  swoopOn: number | null;
+  swoopAt: number;
   /** Lauftempo, solange gerollt wird */
   speed?: number;
   /** Von einem Kern vergiftet: Schaden je Sekunde, bis wann, von wem */
@@ -290,6 +293,8 @@ interface MonsterData {
   backOffUntil: number;
 }
 
+/** Lauftempo eines Adlers im Sturzflug (ms je Feld) */
+const SWOOP_MS_PER_CELL = 110;
 const REGEN_MS = 4000;
 /** Chat: höchstens eine Nachricht je so viele ms */
 const SAY_GAP_MS = 700;
@@ -1250,13 +1255,13 @@ export class Game {
         if (!isWalkable(m, x, y) || cheb(s.x, s.y, x, y) < 5 || nearDummy(x, y) || nearShop(x, y)) continue;
         const g = m.ground[y * m.width + x];
         {
-          const kind = nearWater(x, y) ? 'water' : g === Ground.Forest || g === Ground.Moss || g === Ground.Leaves ? 'forest' : 'meadow';
+          const kind = nearWater(x, y) ? 'water' : g === Ground.Forest || g === Ground.Moss || g === Ground.Leaves || g === Ground.Mycel ? 'forest' : 'meadow';
           const info = { kind, edge: kind === 'meadow' && nearForest(x, y) } as const;
           this.wildCells.push({ x, y, ...info });
           this.wildKind.set(y * m.width + x, info);
         }
         if (nearWater(x, y)) water.push([x, y]);
-        else if (g === Ground.Forest || g === Ground.Moss || g === Ground.Leaves) forest.push([x, y]);
+        else if (g === Ground.Forest || g === Ground.Moss || g === Ground.Leaves || g === Ground.Mycel) forest.push([x, y]);
         else if (g === Ground.Grass || g === Ground.Meadow || g === Ground.Heath || g === Ground.Rock || g === Ground.Sand) {
           meadow.push([x, y]);
           const d = cheb(s.x, s.y, x, y);
@@ -1347,7 +1352,7 @@ export class Game {
         stomach: [], lootTarget: null, nextLootScanAt: 0, activeAt: quiet ? now : now + EMERGE_MS,
         bornAt: now, hatchAt: 0, transform: null, spitAt: 0, dustAt: 0,
         form: {}, formUntil: 0, burrowFlee: null, fledOnce: false, fleeUntil: 0, curlUntil: 0, curlUsed: false,
-        rollAway: 0, rollFrom: null, rollStrike: null, shotAt: 0, rollAt: 0, wallAt: 0,
+        rollAway: 0, rollFrom: null, rollStrike: null, swoopOn: null, swoopAt: 0, shotAt: 0, rollAt: 0, wallAt: 0,
         area, healAt: 0, rootAt: 0, rehideAt: 0, hurtAt: 0, regenAt: 0, backOffUntil: 0,
       },
     });
@@ -1481,6 +1486,10 @@ export class Game {
       const strayed = this.roams(m.def) && !m.area ? cheb(e.x, e.y, m.home[0], m.home[1]) > CHASE_MAX : cheb(m.home[0], m.home[1], t?.x ?? 0, t?.y ?? 0) > m.def.leash + 4 || cheb(e.x, e.y, m.home[0], m.home[1]) > m.def.leash;
       if (!t || lost || strayed) {
         m.target = null;
+        if (m.swoopOn !== null) {
+          m.swoopOn = null;
+          m.speed = undefined;
+        }
         m.rehideAt = now + 8000;
         if (this.roams(m.def) && !m.area) m.home = [e.x, e.y];
         else this.walkTo(e, m.home[0], m.home[1]);
@@ -1488,6 +1497,7 @@ export class Game {
         return;
       }
       if (m.def.boss) this.bossTick(e, m, t, now);
+      if (m.def.swoop && this.swoopTick(e, m, t, now)) return;
       this.abilityTick(e, m, t, now);
       // Eichling: wer zu nahe kommt, vor dem weicht er ein paar Schritte zurück
       if (m.def.missile) {
@@ -1543,6 +1553,33 @@ export class Game {
       // kein Weg rund ums Zuhause (z. B. ein altes Zuhause hinter Wasser): der eigene Platz wird es
       if (!moved && !m.area && this.roams(m.def)) m.home = [e.x, e.y];
     }
+  }
+
+  /** Sturzflug: schnell und gerade auf das Ziel herab; am Ziel ein kräftiger Schlag. true = beschäftigt. */
+  private swoopTick(e: Entity, m: MonsterData, t: Entity, now: number): boolean {
+    const sw = m.def.swoop!;
+    if (m.swoopOn !== null) {
+      if (e.walk && m.swoopOn === t.id && cheb(e.x, e.y, t.x, t.y) > 1) return true;
+      const hit = m.swoopOn === t.id && cheb(e.x, e.y, t.x, t.y) <= 1;
+      m.swoopOn = null;
+      m.speed = undefined;
+      if (e.walk) this.stopWalk(e);
+      if (!hit) return false;
+      this.monsterStrike(e, m, t, now, sw.factor, 'sturzflug');
+      return true;
+    }
+    if (m.swoopAt === 0) m.swoopAt = now + sw.everyMs * 0.4;
+    const dist = cheb(e.x, e.y, t.x, t.y);
+    if (now < m.swoopAt || dist < 3 || dist > sw.range) return false;
+    const [ox, oy] = this.walkOrigin(e);
+    const path = findPath(this.map, ox, oy, t.x, t.y);
+    if (!path) return false;
+    while (path.length && cheb(path[path.length - 1][0], path[path.length - 1][1], t.x, t.y) < 1) path.pop();
+    m.swoopAt = now + sw.everyMs;
+    m.swoopOn = t.id;
+    m.speed = SWOOP_MS_PER_CELL;
+    this.startWalk(e, path, now);
+    return true;
   }
 
   /** Ein paar Schritte weg vom Ziel; false, wenn kein Platz dafür ist (dann wehrt er sich eben). */
@@ -1734,15 +1771,16 @@ export class Game {
       if (m.dustAt === 0) m.dustAt = now + dust.everyMs * 0.5;
       if (now >= m.dustAt) {
         m.dustAt = now + dust.everyMs;
-        const leaves = m.def.dustKind === 'leaves', scream = m.def.dustKind === 'scream';
+        const leaves = m.def.dustKind === 'leaves', scream = m.def.dustKind === 'scream', gust = m.def.dustKind === 'gust';
         if (leaves) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'laubsturm' });
         if (scream) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'kreischen' });
-        this.broadcast({ t: 'effect', kind: leaves ? 'leaves' : scream ? 'scream' : 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: scream ? 1400 : dust.ms });
+        if (gust) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'sturmboe' });
+        this.broadcast({ t: 'effect', kind: leaves ? 'leaves' : scream ? 'scream' : gust ? 'gust' : 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: scream ? 1400 : dust.ms });
         for (const o of this.entities.values()) {
           if (!o.player || o.dead || cheb(e.x, e.y, o.x, o.y) > dust.radius) continue;
           o.player.blindUntil = now + dust.ms;
           o.player.hitPenalty = dust.hitPenalty;
-          o.player.conn.send({ t: 'info', text: leaves ? 'Laubsturm! Blätter wirbeln dir ins Gesicht – du triffst schlechter.' : scream ? 'Ein schrilles Kreischen! Dir dröhnt der Kopf – du triffst schlechter.' : 'Flügelstaub in den Augen – du triffst schlechter.' });
+          o.player.conn.send({ t: 'info', text: leaves ? 'Laubsturm! Blätter wirbeln dir ins Gesicht – du triffst schlechter.' : scream ? 'Ein schrilles Kreischen! Dir dröhnt der Kopf – du triffst schlechter.' : gust ? 'Eine Sturmbö! Der Wind treibt dir Tränen in die Augen – du triffst schlechter.' : 'Flügelstaub in den Augen – du triffst schlechter.' });
         }
       }
     }

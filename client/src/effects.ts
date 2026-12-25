@@ -392,6 +392,12 @@ export class Effects {
     for (let i = 0; i < 3; i++) this.ring(x, y, ms - i * 250, now + i * 250, 0xd8c8f0, 4.5);
   }
 
+  /** Sturmbö der Adler: schnelle, weite Ringe und helle Federn, die davonwirbeln */
+  gust(x: number, y: number, ms: number, now: number): void {
+    for (let i = 0; i < 3; i++) this.ring(x, y, 900, now + i * 180, 0xdff0ff, 5);
+    this.particles(x, y, Math.min(ms, 2200), now, { n: 30, color: 0xe8f2fa, size: 0.14, rise: 1.6, spread: 4.5, base: 0.4, additive: false });
+  }
+
   glow(x: number, y: number, ms: number, now: number): void {
     this.ring(x, y, ms, now, 0x9fdcff, 4);
     this.particles(x, y, ms, now, { n: 24, color: 0xc8ecff, size: 0.1, rise: 1.2, spread: 3, base: 0.2, additive: true });

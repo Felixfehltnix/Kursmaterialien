@@ -21,6 +21,9 @@ const cliffX = (y: number): number => 58 + 5 * Math.sin(y * 0.09) + (y > 50 ? (y
 /** Kap: die Spitze ragt um den Leuchtturm herum weiter ins Meer */
 const CAPE = { x: 60, y: 22, rx: 7, ry: 5.5 };
 export const SEA_LEVEL = -7;
+/** Horst des Sturmkönigs: Nordende der Hochfläche */
+export const EYRIE = { x: 44, y: 10 };
+export const EYRIE_AREA: [number, number, number, number] = [34, 5, 54, 18];
 /** Seilbahnwärter Ole an der Station */
 export const OLE_SPOT = { x: 41, y: 59 };
 
@@ -74,6 +77,10 @@ export function generateMoewenkap(seed = 1907): MapData {
   S.push({ kind: 'signpost', x: 47, y: 57, w: 1, h: 1, face: 0, label: 'Seilbahn – Brandungswacht' });
   walkable[57 * W + 47] = 0;
 
+  // ---- Horst des Sturmkönigs: Felsnadel mit riesigem Nest, ringsum Knochen und Zweige
+  S.push({ kind: 'eyrie', x: EYRIE.x, y: EYRIE.y, w: 3.4, h: 3.4, label: 'Horst des Sturmkönigs' });
+  for (let y = EYRIE.y - 2; y <= EYRIE.y + 1; y++) for (let x = EYRIE.x - 2; x <= EYRIE.x + 1; x++) if (Math.hypot(x + 0.5 - EYRIE.x, y + 0.5 - EYRIE.y) < 2) walkable[y * W + x] = 0;
+
   // ---- Leuchtturm auf dem Kap, daneben eine Bank mit Blick aufs Meer und eine Fahne
   S.push({ kind: 'lighthouse', x: LIGHTHOUSE.x, y: LIGHTHOUSE.y, w: LIGHTHOUSE.d, h: LIGHTHOUSE.d, label: 'Leuchtturm am Möwenkap' });
   for (let y = LIGHTHOUSE.y - 2; y <= LIGHTHOUSE.y + 1; y++) for (let x = LIGHTHOUSE.x - 2; x <= LIGHTHOUSE.x + 1; x++) if (Math.hypot(x + 0.5 - LIGHTHOUSE.x, y + 0.5 - LIGHTHOUSE.y) < 1.7) walkable[y * W + x] = 0;
@@ -85,7 +92,7 @@ export function generateMoewenkap(seed = 1907): MapData {
   // ---- Kiefern im Windschatten, Felsen, Heide, Möwennester an der Klippe
   for (let k = 0; k < 55; k++) {
     const x = rng.int(3, W - 4), y = rng.int(3, H - 4), i = y * W + x;
-    if (!walkable[i] || distTo(x + 0.5, y + 0.5, PATH) < 2.6 || distTo(x + 0.5, y + 0.5, CAPE_PATH) < 2.2 || land(x, y) < 4) continue;
+    if (!walkable[i] || distTo(x + 0.5, y + 0.5, PATH) < 2.6 || distTo(x + 0.5, y + 0.5, CAPE_PATH) < 2.2 || land(x, y) < 4 || Math.hypot(x - EYRIE.x, y - EYRIE.y) < 6) continue;
     if (x >= STATION.x - 4 && y >= STATION.y - 5) continue;
     if (x < 30 && rng.next() < 0.6) plantTree(map, x, y, seed + 810, 1, 0.7 + rng.next() * 0.35);
     else {
@@ -122,12 +129,13 @@ export function generateMoewenkap(seed = 1907): MapData {
   }
   map.view = { x0: 0, y0: 0, x1: W, y1: H };
 
-  // ---- Gegner
+  // ---- Gegner: Seeadler an den Klippen, der Sturmkönig am Horst im Norden
   map.spawns = [
-    { id: 'daemmerfalter', count: 4 },
+    { id: 'seeadler', count: 7 },
+    { id: 'felsadler', count: 3 },
+    { id: 'daemmerfalter', count: 3 },
     { id: 'panzerkugler', count: 4 },
-    { id: 'rostraupe', count: 4 },
-    { id: 'kugelkaefer', count: 3 },
+    { id: 'sturmkoenig', count: 1, area: EYRIE_AREA },
   ];
   return map;
 }

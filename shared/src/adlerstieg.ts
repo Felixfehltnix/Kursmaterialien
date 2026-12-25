@@ -2,7 +2,7 @@
 // Gelände an; der Wald lichtet sich zu Bergwiesen mit Heidekraut und Felsen. Im Norden ragt eine
 // Felswand auf, darin der vernagelte Eingang zum Adlerhorst (Bergdungeon, später). Im Osten endet
 // der Stieg an einer hohen Klippe; ein Lastenaufzug bringt Reisende hinauf auf den Windkamm.
-// Die Adler-Familie kommt später; bis dahin leben hier Raupen, Falter und Käfer.
+// Hier kreisen die ersten Adler, dazwischen Raupen, Falter und Käfer; im Süden zieht die Borstenmutter umher.
 
 import { type P, backdropTrees, blockRect, blockSteep, distTo, edgeExit, emptyField, plantTree, rim, rolling, scatterTrees, smooth } from './fieldkit.js';
 import { ADLERSTIEG_WEST, KNORRHAIN_EAST, WINDKAMM_LIFT } from './links.js';
@@ -144,13 +144,16 @@ export function generateAdlerstieg(seed = 1907): MapData {
   };
   backdropTrees(map, seed + 620, 0.4, (x, y) => (x < 0 ? (hash2(x, y, seed + 621) > 0.5 ? 4 : 0) : 1), (x, y) => x >= W || (x >= 0 && y >= 0) || (x < 0 && y >= 31 && y <= 37));
 
-  // ---- Gegner (die Adler kommen später)
+  // ---- Gegner: Jungadler und erste Felsadler auf den Bergwiesen, unten die Raupen mit ihrer Mutter
   map.spawns = [
-    { id: 'distelraupe', count: 5 },
-    { id: 'rostraupe', count: 6 },
-    { id: 'daemmerfalter', count: 4 },
-    { id: 'kugelkaefer', count: 4 },
+    { id: 'jungadler', count: 7, area: [28, 12, 60, 62] },
+    { id: 'felsadler', count: 3, area: [38, 12, 60, 62] },
+    { id: 'distelraupe', count: 4 },
+    { id: 'rostraupe', count: 5 },
+    { id: 'daemmerfalter', count: 3 },
+    { id: 'kugelkaefer', count: 3 },
     { id: 'panzerkugler', count: 3, area: [30, 14, 56, 34] },
+    { id: 'borstenmutter', count: 1, area: [10, 48, 40, 66] },
   ];
   return map;
 }

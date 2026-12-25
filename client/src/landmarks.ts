@@ -338,6 +338,95 @@ function ruin(P: Parts, s: Structure, base: number): void {
   for (let k = 0; k < 6; k++) P.add('stoneLight', lumpy(0.22, 0, k, 1.2, 0.7, 1), s.x + Math.cos(k * 1.9) * (r + 0.9), base + 0.08, s.y + Math.sin(k * 1.9) * (r + 0.9));
 }
 
+/** Käferbau: Erdhügel mit dunklem Eingang, ringsum ausgeworfene Klumpen. (x, y) ist die Mitte. */
+function burrow(P: Parts, s: Structure, base: number): void {
+  const r = s.w / 2;
+  P.add('soil', lumpy(r, 2, s.x, 1.15, 0.62, 1.05), s.x, base + 0.02, s.y);
+  P.add('soilDark', lumpy(r * 0.62, 1, s.y, 1.1, 0.6, 1), s.x - r * 0.5, base + 0.05, s.y - r * 0.45);
+  const a = (s.face ?? 0) * 0.45;
+  const dx = Math.sin(a), dz = Math.cos(a);
+  // Loch zur Kamera hin, mit Erdlippe
+  P.add('soilDark', new THREE.TorusGeometry(r * 0.38, r * 0.13, 7, 14), s.x + dx * r * 0.86, base + r * 0.24, s.y + dz * r * 0.86, a, -0.35);
+  P.add('hole', new THREE.CircleGeometry(r * 0.38, 14), s.x + dx * r * 0.92, base + r * 0.25, s.y + dz * r * 0.92, a, -0.35);
+  for (let k = 0; k < 7; k++) {
+    const b = k * 2.4 + s.x, d = r * (1.15 + (k % 3) * 0.14);
+    P.add(k % 2 ? 'soil' : 'soilDark', lumpy(0.13 + (k % 3) * 0.05, 0, k), s.x + Math.cos(b) * d, base + 0.05, s.y + Math.sin(b) * d);
+  }
+  P.add('mossy', lumpy(r * 0.42, 1, 3, 1.2, 0.35, 1), s.x + r * 0.35, base + r * 0.5, s.y - r * 0.3);
+}
+
+/** Riesiger Moosballen des Alten Wälzers. (x, y) ist die Mitte, w der Durchmesser. */
+function mossball(P: Parts, s: Structure, base: number): void {
+  const r = s.w / 2;
+  P.add('mossy', lumpy(r, 3, s.x, 1, 1, 1), s.x, base + r * 0.9, s.y);
+  for (let k = 0; k < 16; k++) {
+    const y = 1 - (2 * (k + 0.5)) / 16, q = Math.sqrt(1 - y * y), a = k * 2.39996;
+    if (y < -0.6) continue;
+    P.add(k % 3 ? 'mossyLight' : 'soil', lumpy(r * 0.24, 1, k), s.x + Math.cos(a) * q * r * 0.88, base + r * 0.9 + y * r * 0.88, s.y + Math.sin(a) * q * r * 0.88);
+  }
+  // eingedrückte Zweige
+  for (let k = 0; k < 4; k++) P.add('twig', new THREE.CylinderGeometry(0.03, 0.05, r * 0.9, 5), s.x + Math.cos(k * 1.7) * r * 0.8, base + r * (0.9 + 0.4 * Math.sin(k * 2.1)), s.y + Math.sin(k * 1.7) * r * 0.8, k * 1.7, 0.6, 0.9);
+}
+
+/** Thron des Myzelkönigs: ein haushoher goldener Pilz mit Wurzelsträngen und kleinen Trabanten. */
+function pilzthron(P: Parts, s: Structure, base: number): void {
+  const x = s.x, z = s.y, r = s.w / 2;
+  P.cyl('stemPale', x, base - 0.2, z, r, r * 0.62, 4.0, 16);
+  P.add('stemPale', new THREE.CylinderGeometry(r * 0.7, r * 1.25, 0.5, 18, 1, true), x, base + 2.9, z);
+  // Myzelstränge am Fuß
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2 + 0.2, len = 1.3 + (k % 3) * 0.45;
+    const g = new THREE.CylinderGeometry(0.05, 0.24, len, 7).translate(0, len / 2, 0).rotateZ(-1.25).rotateY(-a);
+    P.add('stemPale', g, x + Math.cos(a) * r * 0.8, base + 0.22, z + Math.sin(a) * r * 0.8);
+  }
+  // Trabanten am Fuß
+  for (const [dx, dz, h, cr] of [[1.9, 1.2, 1.0, 0.6], [-1.8, 1.5, 0.75, 0.5], [2.3, -0.6, 0.7, 0.45]] as const) {
+    P.cyl('stemPale', x + dx, base, z + dz, 0.16, 0.11, h, 8);
+    P.add('capGoldDark', new THREE.SphereGeometry(cr, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1), x + dx, base + h - 0.05, z + dz);
+  }
+  // Der große Hut wird durchscheinend, wenn die eigene Figur dahinter steht
+  const C = new Parts();
+  C.add('capGold', new THREE.SphereGeometry(3.3, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.52, 1), x, base + 3.7, z);
+  C.add('gill', new THREE.CylinderGeometry(3.28, 0.8, 0.45, 28, 1, true), x, base + 3.5, z);
+  C.add('gill', new THREE.TorusGeometry(3.22, 0.13, 6, 32).rotateX(Math.PI / 2), x, base + 3.7, z);
+  for (let k = 0; k < 15; k++) {
+    const a = k * 2.39996, t = 0.22 + 0.68 * Math.sqrt((k + 0.4) / 15);
+    C.add('capSpot', new THREE.SphereGeometry(0.24 + (k % 4) * 0.06, 9, 6).scale(1, 0.45, 1), x + Math.cos(a) * t * 3.3, base + 3.7 + 1.7 * Math.sqrt(1 - t * t), z + Math.sin(a) * t * 3.3);
+  }
+  // Zackenkrone obenauf
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2;
+    C.add('capSpot', new THREE.ConeGeometry(0.14, 0.6, 6), x + Math.cos(a) * 0.6, base + 5.55, z + Math.sin(a) * 0.6);
+  }
+  const cap = C.finish(true);
+  cap.userData.fade = { x0: x - 3.4, y0: z - 6, x1: x + 3.4, y1: z + 0.8 };
+  cap.userData.fadeTo = 0.2;
+  P.extra.push(cap);
+}
+
+/** Horst des Sturmkönigs: Felsnadel mit einem gewaltigen Nest, zwei Eiern und verlorenen Federn. */
+function eyrie(P: Parts, s: Structure, base: number): void {
+  const x = s.x, z = s.y, r = s.w / 2;
+  P.add('rockDark', lumpy(r * 0.95, 1, 2, 1, 0.8, 1), x, base + 0.5, z);
+  P.add('rock', lumpy(r * 0.78, 1, 5, 1, 1, 1), x + 0.1, base + 1.35, z - 0.05);
+  P.add('rockLight', lumpy(r * 0.4, 1, 7), x - r * 0.75, base + 0.45, z + r * 0.45);
+  P.add('rock', lumpy(r * 0.35, 1, 9), x + r * 0.85, base + 0.35, z + r * 0.35);
+  // Nest: Ringe aus kreuz und quer gesteckten Ästen
+  const top = base + 2.35;
+  P.add('twig', new THREE.CylinderGeometry(r * 0.95, r * 0.6, 0.4, 16), x, top, z);
+  for (let k = 0; k < 44; k++) {
+    const a = k * 2.39996, ring = r * (0.86 + (k % 3) * 0.07), y = top + 0.08 + (k % 4) * 0.12;
+    P.add(k % 3 ? 'twig' : 'twigLight', new THREE.CylinderGeometry(0.035, 0.055, 1.3, 5).rotateZ(Math.PI / 2), x + Math.cos(a) * ring, y, z + Math.sin(a) * ring, -a + Math.PI / 2 + ((k % 5) - 2) * 0.16, 0, ((k % 7) - 3) * 0.09);
+  }
+  for (const [dx, dz] of [[-0.25, 0.1], [0.32, -0.12]]) P.add('bone', new THREE.SphereGeometry(0.27, 10, 8).scale(1, 1.3, 1), x + dx, top + 0.38, z + dz);
+  // Federn und Knochen ringsum
+  for (let k = 0; k < 8; k++) {
+    const a = k * 0.8 + 0.3, d = r + 0.6 + (k % 3) * 0.45;
+    if (k % 2) P.add('featherWhite', new THREE.SphereGeometry(0.2, 7, 4).scale(1.4, 0.12, 0.4), x + Math.cos(a) * d, base + 0.06, z + Math.sin(a) * d, a * 2);
+    else P.add('bone', new THREE.CylinderGeometry(0.035, 0.035, 0.45, 5).rotateZ(Math.PI / 2), x + Math.cos(a) * d, base + 0.06, z + Math.sin(a) * d, a * 3);
+  }
+}
+
 export const LANDMARKS: Partial<Record<Structure['kind'], Builder>> = {
   bigtree: bigTree,
   woodpile: woodPile,
@@ -351,4 +440,8 @@ export const LANDMARKS: Partial<Record<Structure['kind'], Builder>> = {
   bench,
   flag,
   lighthouse,
+  burrow,
+  mossball,
+  pilzthron,
+  eyrie,
 };

@@ -90,7 +90,16 @@ body.targeting.over-attack #game { cursor: url('./cursor/attack.svg') 2 2, cross
 #log div { background: rgb(40 34 26 / 0.55); color: #f6efdd; padding: 2px 8px; border-radius: 4px; width: fit-content; max-width: 100%; transition: opacity 1s; }
 #log div.fade { opacity: 0; }
 
-#help { top: 12px; right: 12px; font-size: 11px; color: var(--muted); max-width: 300px; }
+/* oben rechts: Minimap, darunter die Tastenhilfe */
+#top-right { position: fixed; top: 12px; right: 12px; width: 186px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+#top-right > .window { position: relative; pointer-events: auto; }
+#help { width: 100%; font-size: 11px; color: var(--muted); }
+#minimap { pointer-events: auto; }
+#minimap canvas { display: block; margin-left: auto; cursor: pointer; }
+.mini-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; min-width: 168px; max-width: 168px; }
+.mini-head { color: #fff; text-shadow: 0 0 3px rgb(0 0 0 / 0.8), 0 1px 1px rgb(0 0 0 / 0.7); }
+.mini-head b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-head .muted { color: inherit; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #status { top: 50%; left: 50%; transform: translate(-50%, -50%); font-weight: 600; }
 [hidden] { display: none !important; }
 
@@ -103,6 +112,9 @@ body.targeting.over-attack #game { cursor: url('./cursor/attack.svg') 2 2, cross
 .name-label.boss { color: #ffd88a; }
 .hp-bar { position: absolute; width: 40px; height: 5px; transform: translate(-50%, 0); background: rgb(30 24 18 / 0.6); border-radius: 2px; overflow: hidden; border: 1px solid rgb(0 0 0 / 0.4); }
 .hp-bar div { height: 100%; background: #7cc463; }
+.hp-bar.with-sp { height: 9px; }
+.hp-bar.with-sp div { height: 3px; }
+.hp-bar div.sp { background: #5c9be0; margin-top: 1px; height: 3px; }
 .hp-bar div.low { background: #e0704f; }
 
 .dmg {
@@ -228,18 +240,18 @@ body.targeting.over-attack #game { cursor: url('./cursor/attack.svg') 2 2, cross
 .float-window .close { border: none !important; background: none !important; font-size: 18px; min-height: 0 !important; padding: 0 4px !important; color: var(--muted) !important; }
 .float-window p { margin: 0; }
 .float-window h4 { margin: 2px 0; color: var(--wood); font-size: 12px; }
-#skillbook { top: 120px; right: 12px; width: 320px; }
+#skillbook { top: 60px; right: 210px; width: 320px; }
 .skill-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: #fbf5e6; cursor: grab; }
 .skill-row:active { cursor: grabbing; }
 .skill-icon { font-size: 24px; width: 34px; text-align: center; }
-#options-window { top: 120px; right: 12px; width: 300px; }
+#options-window { top: 60px; right: 210px; width: 300px; }
 .opt-keys { display: flex; flex-direction: column; gap: 3px; }
 .opt-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .key-btn { min-width: 112px; min-height: 26px !important; }
 .opt-note { min-height: 1em; color: var(--hp); }
 
 /* ---------- Inventar ---------- */
-#inv-window { top: 60px; right: 12px; width: 470px; }
+#inv-window { top: 60px; right: 210px; width: 470px; }
 .inv-body { display: flex; gap: 12px; flex-wrap: wrap; }
 .equip-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 8px; width: 150px; }
 .equip-slot { display: flex; flex-direction: column; align-items: center; gap: 1px; }
@@ -443,3 +455,26 @@ canvas.coin { width: 16px; height: 16px; image-rendering: pixelated; }
   font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid #6b5537; border-radius: 8px;
   background: rgb(255 250 240 / 0.95); color: #2a2116; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); outline: none;
 }
+
+/* schmale Fenster: die Fenster dürfen über der Minimap liegen */
+@media (max-width: 900px) { #skillbook, #options-window, #inv-window { right: 12px; } }
+
+/* Weltkarte: Karten im Raster, Wege als Stege dazwischen */
+#world-window { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(820px, calc(100vw - 24px)); z-index: 6; background: var(--paper-solid); }
+.atlas { flex: none; display: grid; gap: 14px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: radial-gradient(circle at 30% 20%, #f3e6c4, #e3cf9f); }
+.float-window .atlas-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 0; padding: 6px 4px;
+  background: #fbf4e0; border: 1px solid #b0925f; border-radius: 6px; line-height: 1.15;
+}
+.float-window .atlas-tile:hover { border-color: var(--wood); }
+.float-window .atlas-tile[aria-pressed='true'] { background: #fff9e8; border-color: var(--wood); box-shadow: 0 0 0 1px var(--wood); }
+.atlas-tile.here { outline: 3px solid #ff5a3c; outline-offset: 1px; }
+.atlas-img { display: grid; place-items: center; width: 100%; max-width: 54px; aspect-ratio: 1; }
+.atlas-img canvas { max-width: 100%; max-height: 100%; border-radius: 3px; }
+.atlas-name { font-size: 10.5px; letter-spacing: -0.01em; font-weight: 700; max-width: 100%; overflow-wrap: break-word; }
+.atlas-lv { font-size: 10px; color: var(--muted); }
+.atlas-tile.to-e::before, .atlas-tile.to-s::after { content: ''; position: absolute; background: #a4794a; border-radius: 2px; }
+.atlas-tile.to-e::before { left: 100%; top: calc(50% - 3px); width: 16px; height: 6px; }
+.atlas-tile.to-s::after { top: 100%; left: calc(50% - 3px); width: 6px; height: 16px; }
+.atlas-detail { min-height: 112px; flex: none; padding: 8px 4px 0; display: flex; flex-direction: column; gap: 3px; }
+.atlas-boss { color: #a3462c; font-size: 12px; }

@@ -18,6 +18,7 @@ export const Ground = {
   Rock: 11, // Fels und Geröll im Gebirge
   Sand: 12, // Sand am Strand
   Heath: 13, // Bergwiese mit Heidekraut
+  Mycel: 14, // von Pilzfäden durchzogene Erde (Pilzwelt)
 } as const;
 export type Ground = (typeof Ground)[keyof typeof Ground];
 
@@ -26,7 +27,7 @@ export interface TreeObject {
   y: number;
   /** Größe 0.8–1.4 */
   scale: number;
-  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke, 3 = Apfelbaum, 4 = Knorreiche */
+  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke, 3 = Apfelbaum, 4 = Knorreiche, 5–7 = Riesenpilz (rot, blau leuchtend, braun) */
   variant: number;
   rot: number;
 }
@@ -56,6 +57,7 @@ export interface Structure {
     | 'bigtree' | 'woodpile' | 'signpost' | 'cave' | 'lift' | 'cablecar' | 'cable' | 'barrier' | 'ruin' | 'lighthouse' | 'bench' | 'flag'
     | 'quay' | 'hangbridge' | 'pier' | 'trialgate' | 'steps' | 'guild' | 'weaponrack' | 'crates' | 'ship' | 'boat' | 'windmill' | 'planter' | 'lantern'
     | 'dais' | 'brazier' | 'banner' | 'rocks' | 'cairn' | 'breaker'
+    | 'burrow' | 'mossball' | 'pilzthron' | 'eyrie'
     | 'laundry' | 'netrack' | 'baskets' | 'flowerpot' | 'buoy' | 'searock' | 'blowhole'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs'
@@ -139,6 +141,8 @@ export interface MapData {
   outsideHeight?: number;
   /** Meer: eine große Wasserfläche auf dieser Höhe reicht weit über die Karte hinaus (Küste, Hafen) */
   sea?: { level: number };
+  /** Besondere Lichtstimmung draußen (pilz: violettes Dämmerlicht unter Riesenhüten) */
+  mood?: 'pilz';
   /** Innenraum: dunkler Hintergrund statt Himmel und Umland */
   indoor?: boolean;
   /** Abwasserkanal: gemauerte Tunnel statt Raum; Wände sind alle nicht begehbaren Zellen außer Wasser */

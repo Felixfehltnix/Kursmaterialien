@@ -78,6 +78,8 @@ export interface MonsterDef {
   ballShot?: { everyMs: number; range: number; factor: number; slowMs?: number; bleed?: { ms: number; perSec: number } };
   /** Rollangriff: rollt eingerollt auf das Ziel zu und stößt es */
   rollCharge?: { everyMs: number; range: number; factor: number };
+  /** Sturzflug (Adler): schießt aus der Entfernung auf das Ziel herab und schlägt die Fänge hinein */
+  swoop?: { everyMs: number; range: number; factor: number };
   /** Kugelmauer: ruft Artgenossen, die sich zwischen ihm und dem Ziel einrollen */
   wall?: { everyMs: number; id: string; count: number };
   /** Pilze: Sporenwolke, wenn man ihn trifft – Figuren in der Nähe treffen kurz schlechter */
@@ -97,7 +99,7 @@ export interface MonsterDef {
   /** Moosknorz: heilt sich selbst, wenn ihn eine Weile niemand trifft (Anteil der HP je Sekunde) */
   regen?: { afterMs: number; sharePerSec: number };
   /** Laubsturm oder Kreischen statt Flügelstaub: dieselbe Wirkung, anderes Bild */
-  dustKind?: 'leaves' | 'scream';
+  dustKind?: 'leaves' | 'scream' | 'gust';
   /** Blutsauger: heilt sich um diesen Anteil des Schadens, den er macht */
   drain?: number;
 }
@@ -551,6 +553,56 @@ Object.assign(MONSTER_DEFS, {
     drops: [{ itemId: 'gruenspanplatte', chance: p(50) }, { itemId: 'kupferdraht', chance: p(20) }, { itemId: 'rohrschild', chance: p(0.4) }, { itemId: 'holzschild', chance: p(1), sockets: 1 }, { itemId: 'rohrkern', chance: 1 }],
     habitat: 'meadow', count: 0, respawnMs: 50_000,
     curl: { atShare: 0.4, ms: 3000, damageTaken: 0.5, rollCells: 4 },
+  },
+} satisfies Record<string, MonsterDef>);
+
+// ---------------------------------------------------------------- Hochland: Adler
+
+// Wer einen Adler angreift, hat die anderen im Umkreis von 6 Feldern am Hals.
+// Eigene Beute und Kerne der Familie stehen noch aus; bis dahin tragen sie, was in ihren Horsten
+// liegt: Zweige, Glänzendes und Reste ihrer Jagd.
+const ADLER_HELP = { group: 'adler', range: 6 };
+
+Object.assign(MONSTER_DEFS, {
+  jungadler: {
+    id: 'jungadler', name: 'Jungadler', level: 9, hp: 250, atk: [22, 29], def: 4, flee: 26, hit: 34,
+    attackDelay: 1600, range: 1, msPerCell: 380, behaviour: 'passive', leash: 12,
+    assistGroup: ADLER_HELP,
+    exp: { base: 105, job: 72 },
+    drops: [{ itemId: 'trockenzweig', chance: p(45) }, { itemId: 'raupenborste', chance: p(25) }, { itemId: 'waldhonig', chance: p(3) }, { itemId: 'dolch', chance: p(0.3), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 40_000,
+  },
+  felsadler: {
+    id: 'felsadler', name: 'Felsadler', level: 13, hp: 480, atk: [34, 44], def: 7, flee: 36, hit: 44,
+    attackDelay: 1600, range: 1, msPerCell: 330, behaviour: 'passive', leash: 14,
+    assistGroup: ADLER_HELP,
+    exp: { base: 195, job: 135 },
+    drops: [{ itemId: 'trockenzweig', chance: p(35) }, { itemId: 'chitinsplitter', chance: p(25) }, { itemId: 'kupferdraht', chance: p(8) }, { itemId: 'oranger_trank', chance: p(4) }, { itemId: 'kurzschwert', chance: p(0.3), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 50_000,
+    swoop: { everyMs: 7000, range: 7, factor: 1.4 },
+  },
+  seeadler: {
+    id: 'seeadler', name: 'Seeadler', level: 17, hp: 760, atk: [46, 59], def: 9, flee: 40, hit: 54,
+    attackDelay: 1600, range: 1, msPerCell: 330, behaviour: 'aggressive', leash: 14,
+    assistGroup: ADLER_HELP,
+    exp: { base: 330, job: 230 },
+    drops: [{ itemId: 'trockenzweig', chance: p(30) }, { itemId: 'panzerschale', chance: p(20) }, { itemId: 'kupferdraht', chance: p(15) }, { itemId: 'oranger_trank', chance: p(8) }, { itemId: 'beil', chance: p(0.3), sockets: 2 }],
+    habitat: 'meadow', count: 0, respawnMs: 55_000,
+    swoop: { everyMs: 6500, range: 7, factor: 1.4 },
+  },
+  sturmkoenig: {
+    id: 'sturmkoenig', name: 'Der Sturmkönig', level: 27, hp: 17_000, atk: [92, 120], def: 18, flee: 55, hit: 94,
+    attackDelay: 1900, range: 2, msPerCell: 360, behaviour: 'aggressive', leash: 11,
+    assistGroup: ADLER_HELP,
+    exp: { base: 4800, job: 3350 },
+    drops: [
+      { itemId: 'trockenzweig', chance: p(100), min: 5, max: 9 }, { itemId: 'kupferdraht', chance: p(100), min: 3, max: 5 }, { itemId: 'gelber_trank', chance: p(60), min: 1, max: 3 },
+      { itemId: 'kurzschwert', chance: p(6), sockets: 3 }, { itemId: 'streitkolben', chance: p(5), sockets: 3 }, { itemId: 'beil', chance: p(5), sockets: 3 },
+    ],
+    habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'seeadler', summonCount: [2, 3], slam: { everyMs: 9000, radius: 3, factor: 1.4 } },
+    swoop: { everyMs: 8000, range: 9, factor: 1.6 },
+    dust: { everyMs: 11_000, radius: 5, hitPenalty: 30, ms: 5000 }, dustKind: 'gust',
   },
 } satisfies Record<string, MonsterDef>);
 

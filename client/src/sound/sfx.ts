@@ -239,6 +239,25 @@ const RECIPES = {
     for (let i = 0; i < 3; i++) hiss(c, { type: 'lowpass', f0: 500, at: 0.1 + i * 0.09, vol: 0.18, decay: 0.04 });
   },
 
+  // ---- Adler
+  /** Schrei: hoch angesetzt, lang abfallend, mit rauem Rand */
+  eagleCry: (c: Ctx) => {
+    tone(c, { type: 'sawtooth', f0: 2500, f1: 1500, vol: 0.06, attack: 0.03, decay: 0.34 });
+    tone(c, { type: 'triangle', f0: 2560, f1: 1540, vol: 0.09, attack: 0.03, decay: 0.36 });
+    hiss(c, { f0: 2600, f1: 1700, q: 5, vol: 0.14, attack: 0.03, decay: 0.28 });
+  },
+  eagleHurt: (c: Ctx) => {
+    for (const at of [0, 0.1]) tone(c, { type: 'triangle', f0: 2300, f1: 1700, at, vol: 0.11, attack: 0.008, decay: 0.08 });
+  },
+  eagleDie: (c: Ctx) => {
+    tone(c, { type: 'triangle', f0: 2300, f1: 700, vol: 0.12, attack: 0.02, decay: 0.55 });
+    for (let i = 0; i < 3; i++) hiss(c, { type: 'lowpass', f0: 420, at: 0.15 + i * 0.12, vol: 0.2, attack: 0.02, decay: 0.06 });
+  },
+  /** ein einzelner, weicher Schlag großer Schwingen */
+  eagleWing: (c: Ctx) => {
+    hiss(c, { type: 'lowpass', f0: 520, f1: 240, vol: 0.26, attack: 0.05, decay: 0.12 });
+  },
+
   // ---- Käfer
   kaeferWalk: (c: Ctx) => {
     for (let i = 0; i < 3; i++) hiss(c, { f0: 3200 + c.r() * 1200, q: 8, at: i * 0.05 + c.r() * 0.01, vol: 0.495, attack: 0.002, decay: 0.015 });

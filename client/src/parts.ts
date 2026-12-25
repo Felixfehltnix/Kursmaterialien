@@ -84,6 +84,18 @@ export const COLORS: Record<string, number> = {
   hullCream: 0xe6d6b0,
   sail: 0xf2e9d2,
   sailStripe: 0xb8463a,
+  // Käferwald, Pilzwelt, Adlerhorst
+  soil: 0x7a5a3c,
+  soilDark: 0x5c432c,
+  bone: 0xe8dfc8,
+  twig: 0x7b5a36,
+  twigLight: 0x9a774a,
+  featherWhite: 0xeef2f6,
+  capGold: 0xd49a34,
+  capGoldDark: 0xa8702a,
+  capSpot: 0xfbf0d2,
+  stemPale: 0xe4d8bc,
+  gill: 0xc9a878,
 };
 
 /** Sammelt Teile je Material und fügt sie am Ende zu wenigen Meshes zusammen. */
