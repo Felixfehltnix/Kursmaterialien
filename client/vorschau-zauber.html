@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Heiler: Zauber und Klänge</title>
+    <meta name="claude:search" content="Klangbrett und Effektschau der Klasse Heiler aus einem Browser-Rollenspiel. In einer lebendigen 3D-Szene löst man per Knopf Heilen, Segen, Lichtstrahl, Lichttor und die übrigen Zauber sowie Keulen- und Stabhiebe aus, jeweils mit Geräusch. Darunter alle Klänge einzeln mit Wellenform. Beerenrot und Gold, Pixelfiguren." />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&family=Pixelify+Sans:wght@600&display=swap" />
+    <style>
+      :root { color-scheme: dark; --bg: #4a1230; --deep: #310a20; --ink: #fff3e2; --soft: #e6bfc9; --gold: #ffc857; --line: #7d3355; }
+      * { box-sizing: border-box; min-width: 0; }
+      [hidden] { display: none !important; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 'Nunito Sans', system-ui, sans-serif; overflow-x: clip; }
+      .in { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
+      header { padding: 18px 0 14px; }
+      header .in { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; justify-content: space-between; }
+      h1, h2, h3 { margin: 0; font-family: 'Pixelify Sans', 'Nunito Sans', sans-serif; font-weight: 600; line-height: 1.05; }
+      h1 { font-size: clamp(32px, 5vw, 44px); } h2 { font-size: 30px; } h3 { font-size: 24px; }
+      p { margin: 0; max-width: 68ch; }
+      .soft { color: var(--soft); }
+      .tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+      .tools label { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+      input[type='range'] { accent-color: var(--gold); width: 130px; }
+      button { font: inherit; font-weight: 700; color: var(--ink); background: var(--deep); border: 2px solid var(--line); border-radius: 8px; min-height: 44px; padding: 6px 12px; cursor: pointer; }
+      button:hover { border-color: var(--soft); }
+      button[aria-pressed='true'] { border-color: var(--gold); color: var(--gold); }
+      button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+      #stage { position: relative; height: clamp(300px, 54vh, 600px); overflow: hidden; background: #b9cfc4; }
+      #game { display: block; width: 100%; height: 100%; }
+      #overlay { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+      #bar { background: var(--deep); padding: 14px 0; }
+      #skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+      #skills button { display: flex; gap: 9px; align-items: center; text-align: left; padding: 6px 8px; line-height: 1.15; font-size: 15px; background: var(--bg); }
+      canvas.icon { image-rendering: pixelated; width: 36px; height: 36px; flex: none; }
+      #info { padding: 22px 0 34px; }
+      #info .in { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px 40px; min-height: 150px; align-content: start; }
+      #info h3 { color: var(--gold); margin-bottom: 6px; }
+      dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-content: start; }
+      dt { color: var(--soft); } dd { margin: 0; font-weight: 700; }
+      #sounds { background: var(--gold); color: #38091f; padding: 30px 0 36px; }
+      #sounds p { margin: 6px 0 16px; }
+      #waves { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+      #waves button { display: grid; gap: 4px; text-align: left; background: #ffe3a3; color: #38091f; border-color: #d89a24; padding: 10px 12px; }
+      #waves button:hover { border-color: #38091f; }
+      #waves small { font-size: 14px; font-weight: 400; }
+      #waves canvas { width: 100%; height: 46px; display: block; }
+      #passive { padding: 30px 0 44px; }
+      #passive .in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 40px; }
+      #passive h2 { grid-column: 1 / -1; }
+      #passive div div { display: flex; gap: 12px; }
+      #passive b { display: block; color: var(--gold); }
+      @media (max-width: 640px) { #info .in, #passive .in { grid-template-columns: minmax(0, 1fr); } #skills, #waves { grid-template-columns: repeat(2, minmax(0, 1fr)); } #skills button { font-size: 14px; } #stage { height: 44vh; } }
+      /* Anzeige in der Szene wie im Spiel */
+      .name-label { position: absolute; transform: translate(-50%, 0); white-space: nowrap; font-size: 13px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 1px 1px #000; }
+      .speech { display: none; }
+      .hp-bar { position: absolute; width: 44px; height: 6px; transform: translate(-50%, 0); background: rgb(30 24 18 / 0.6); border-radius: 2px; overflow: hidden; border: 1px solid rgb(0 0 0 / 0.4); }
+      .hp-bar div { height: 100%; background: #7cc463; } .hp-bar div.low { background: #e0704f; }
+      .cast-bar { position: absolute; transform: translate(-50%, -100%); width: 78px; height: 9px; border-radius: 4px; background: rgb(30 18 22 / 0.75); border: 1px solid rgb(255 214 130 / 0.7); }
+      .cast-bar i { display: block; height: 100%; border-radius: 3px; background: #f7bd55; }
+      .cast-bar span { position: absolute; left: 50%; bottom: 11px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; font-weight: 700; color: #ffe9b0; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+      .dmg { position: absolute; font-weight: 900; font-size: 24px; color: #ffb38a; text-shadow: -1px -1px 0 #3a2418, 1px -1px 0 #3a2418, -1px 1px 0 #3a2418, 1px 1px 0 #3a2418; animation: pop 1.1s ease-out forwards; }
+      .dmg.heal { color: #8fe38a; } .dmg.hit { color: #fff; } .dmg.word { color: #d8f1ff; font-size: 18px; }
+      @keyframes pop { from { transform: translate(-50%, -50%) scale(0.6); } 20% { transform: translate(-50%, calc(-50% - 34px)) scale(1.15); } 70% { opacity: 1; } to { transform: translate(-50%, calc(-50% - 44px)); opacity: 0; } }
+    </style>
+  </head>
+  <body>
+    <header><div class="in">
+      <div><h1>Heiler: Zauber und Klänge</h1><p class="soft">Tipp eine Fertigkeit an, dann siehst und hörst du sie wie im Spiel.</p></div>
+      <div class="tools">
+        <button type="button" id="tour" aria-pressed="false">Alle nacheinander</button>
+        <label>Lautstärke <input id="vol" type="range" min="0" max="100" /></label>
+      </div>
+    </div></header>
+    <div id="stage"><canvas id="game" aria-label="Szene mit Heilerin, verletztem Schwertkämpfer und zwei Gegnern"></canvas><div id="overlay"></div></div>
+    <div id="bar"><div class="in" id="skills"></div></div>
+    <section id="info"><div class="in"><div><h3 id="name"></h3><p id="text"></p></div><dl id="facts"></dl></div></section>
+    <section id="sounds"><div class="in"><h2>Alle Klänge einzeln</h2><p>Die Kurve zeigt, wie laut der Klang über die Zeit ist. Alle Kurven haben denselben Maßstab.</p><div id="waves"></div></div></section>
+    <section id="passive"><div class="in"><h2>Wirkt immer, ohne Effekt und Klang</h2></div></section>
+    <script type="module" src="/src/vorschau-zauber.ts"></script>
+  </body>
+</html>
