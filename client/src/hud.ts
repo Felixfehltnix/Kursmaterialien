@@ -1,6 +1,6 @@
 // Oberfläche: Statusfenster, Werte-Fenster, Meldungen und Schadenszahlen. Die Skillleiste steht in skillbar.ts.
 
-import { STAT_KEYS, STAT_LABELS, STAT_MAX, type SelfState, type StatKey, statCost } from '../../shared/src/index.js';
+import { JOB_MILESTONES, type Job, STAT_KEYS, STAT_LABELS, STAT_MAX, type SelfState, type StatKey, nextJobGain, statCost } from '../../shared/src/index.js';
 
 const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel) as T;
 
@@ -91,7 +91,7 @@ export class Hud {
   }
 
   /** Großer Schriftzug über einer Figur, z. B. beim Stufenaufstieg. */
-  banner(x: number, y: number, text: string, kind: 'level' | 'job'): void {
+  banner(x: number, y: number, text: string, kind: 'level' | 'job' | 'gain'): void {
     const el = document.createElement('div');
     el.className = `banner ${kind}`;
     el.textContent = text;
@@ -114,6 +114,20 @@ export class Hud {
   toggleStats(force?: boolean): void {
     this.statWindow.hidden = force === undefined ? !this.statWindow.hidden : !force;
     if (!this.statWindow.hidden) this.renderStats();
+  }
+
+  /** Klasse der eigenen Figur */
+  get job(): string {
+    return this.self?.job ?? 'Novice';
+  }
+
+  /** Job-Boni im Wertefenster: was als Nächstes kommt und welche Meilensteine erreicht sind */
+  private jobSection(s: SelfState): string {
+    const steps = JOB_MILESTONES[s.job as Job];
+    if (!steps) return '<div class="job-gains"><b>Job-Boni</b><div class="next">Gibt es ab deiner ersten Klasse.</div></div>';
+    const next = nextJobGain(s.job, s.jobLevel);
+    const list = steps.map((m) => `<li class="${s.jobLevel >= m.level ? 'have' : ''}"><span>Job ${m.level}</span>${m.label}${s.jobLevel >= m.level ? ' ✓' : ''}</li>`).join('');
+    return `<div class="job-gains"><b>Job-Boni</b><div class="next">${next ? `Als Nächstes: Job ${next.level}, ${next.gains.join(', ')}` : 'Alle Boni erreicht.'}</div><ul>${list}</ul></div>`;
   }
 
   private renderStats(): void {
@@ -144,7 +158,7 @@ export class Hud {
           <div title="Angriffstempo (höher = schneller)"><span>ASPD</span><b>${d.aspd}</b></div>
           <div><span>Schläge/s</span><b>${aps}</b></div>
         </div>
-      </div>`;
+      </div>${this.jobSection(s)}`;
   }
 
   info(text: string): void {

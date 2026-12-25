@@ -57,7 +57,9 @@ describe('Fertigkeiten des Schwertkämpfers', () => {
     const p = inner.entities.get(id)!.player!;
     p.inventory.push({ uid: p.nextUid++, itemId: 'kurzschwert', count: 1 });
     game.handle(id, { t: 'equip', uid: p.nextUid - 1 });
-    expect(self().derived.atk).toBe(atkClub - 12 + 25 + 40);
+    // auf Job-Level 50 kommen 8 % aus den Meilensteinen dazu, auch auf Waffe und Waffenkunde
+    const raw = Math.floor(atkClub / 1.08) - 12 + 25 + 40;
+    expect(self().derived.atk).toBe(raw + Math.ceil(raw * 0.08));
   });
 
   it('Wuchtschlag trifft mit Faktor und kostet SP', () => {

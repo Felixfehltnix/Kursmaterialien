@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOWHOLES, BLOWHOLE_REACH, BREAKERS, BRANDUNGSLAUF_START, CHECKPOINTS, type CharacterProgress, QUEST_SCHWERT, type ServerMessage, TRIAL_RETURN, breakerPhase, findPath, generateMap, isWalkable, jobBonus } from '../shared/src/index.js';
+import { BLOWHOLES, BLOWHOLE_REACH, BREAKERS, BRANDUNGSLAUF_START, CHECKPOINTS, type CharacterProgress, QUEST_SCHWERT, type ServerMessage, TRIAL_RETURN, breakerPhase, findPath, generateMap, isWalkable, jobBonus, jobGain, jobPerks, nextJobGain } from '../shared/src/index.js';
 import { Game } from '../server/src/game.js';
 import { Realm } from '../server/src/realm.js';
 
@@ -162,6 +162,31 @@ describe('Brandungswacht und Brandungslauf', () => {
     expect(jobBonus('Schwertkämpfer', 1)).toEqual({});
     expect(jobBonus('Schwertkämpfer', 10)).toEqual({ str: 1, vit: 1, dex: 1 });
     expect(Object.values(jobBonus('Schwertkämpfer', 50)).reduce((a, b) => a + b, 0)).toBe(14);
+  });
+
+  it('Schwertkämpfer haben mehr HP als Novizen, Meilensteine wirken ab ihrem Job-Level', () => {
+    const hero = (job: 'Novice' | 'Schwertkämpfer', jobLevel: number) => {
+      const t = setup('brandungswacht', { ...TRIAL_RETURN }, progress({ job, jobLevel, baseLevel: 30 }));
+      const e = t.game.getEntity(t.id) as unknown as { maxHp: number; player: { derived: { atk: number; hpRegen: number; attackDelay: number } } };
+      return { hp: e.maxHp, ...e.player.derived };
+    };
+    const nov = hero('Novice', 9), s1 = hero('Schwertkämpfer', 1), s9 = hero('Schwertkämpfer', 9), s10 = hero('Schwertkämpfer', 10), s19 = hero('Schwertkämpfer', 19), s20 = hero('Schwertkämpfer', 20);
+    expect(s1.hp / nov.hp).toBeCloseTo(1.3, 1);
+    expect(s10.atk).toBeGreaterThan(s9.atk);
+    expect(s20.hp / s19.hp).toBeCloseTo(1.05, 2);
+    expect(hero('Schwertkämpfer', 30).hpRegen).toBeGreaterThan(hero('Schwertkämpfer', 29).hpRegen);
+    expect(hero('Schwertkämpfer', 40).attackDelay).toBeLessThan(hero('Schwertkämpfer', 39).attackDelay);
+    const p = jobPerks('Schwertkämpfer', 50);
+    expect(p.atk).toBeCloseTo(0.08);
+    expect(p.hp).toBeCloseTo(0.1);
+    expect(jobPerks('Novice', 10)).toEqual({ atk: 0, hp: 0, regen: 0, aspd: 0 });
+  });
+
+  it('der nächste Bonus steht fest, am Ende kommt keiner mehr', () => {
+    expect(nextJobGain('Schwertkämpfer', 8)).toEqual({ level: 10, gains: ['+1 DEX', '+3 % Angriff'] });
+    expect(nextJobGain('Schwertkämpfer', 50)).toBeNull();
+    expect(nextJobGain('Novice', 3)).toBeNull();
+    expect(jobGain('Schwertkämpfer', 3)).toEqual([]);
   });
 
   it('Greta am Windkamm lässt rasten: volle HP', () => {

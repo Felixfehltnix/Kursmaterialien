@@ -85,6 +85,11 @@ body.targeting.over-attack #game { cursor: url('./cursor/attack.svg') 2 2, cross
 .stat-bonus { color: #3f7d3a; font-weight: 700; }
 .stat-row button { width: 22px; height: 20px; padding: 0; border-radius: 4px; border: 1px solid var(--line); background: #fff8e8; cursor: pointer; font-weight: 700; color: var(--wood); }
 .stat-row button:disabled { opacity: 0.35; cursor: default; }
+.job-gains { padding: 8px 10px 10px; border-top: 1px solid var(--line); font-size: 12px; }
+.job-gains .next { margin: 2px 0 4px; }
+.job-gains ul { list-style: none; margin: 0; padding: 0; color: var(--muted); }
+.job-gains li span { display: inline-block; width: 44px; }
+.job-gains li.have { color: #3f7d3a; font-weight: 700; }
 .stat-cost { color: var(--muted); font-size: 11px; }
 .points { margin-top: 6px; font-size: 12px; }
 .derived div { display: flex; justify-content: space-between; border-bottom: 1px dotted var(--line); padding: 2px 0; }
@@ -212,6 +217,7 @@ body.targeting.over-attack #game { cursor: url('./cursor/attack.svg') 2 2, cross
   animation: banner 2.2s ease-out forwards;
 }
 .banner.job { color: #c9f29a; text-shadow: 0 2px 0 #4f7a2a, 0 0 10px rgb(200 240 150 / 0.8); }
+.banner.gain { font-size: 17px; color: #fff6dc; text-shadow: 0 1px 0 #5a4326, 0 0 6px rgb(60 40 20 / 0.8); }
 @keyframes banner {
   0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
   12% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }

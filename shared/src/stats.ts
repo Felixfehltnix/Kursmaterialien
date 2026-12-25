@@ -77,6 +77,12 @@ export interface Combatant {
   maxSpBonus?: number;
   /** Fester Angriff aus Waffenkunde (Schwertkunde u. ä.) */
   masteryAtk?: number;
+  /** Klasse: Faktor auf die HP und SP, die Level und Werte geben (Standard 1) */
+  hpFactor?: number;
+  spFactor?: number;
+  /** Anteile auf Angriff und HP-Erholung (Job-Meilensteine), 0,03 = 3 % */
+  atkPct?: number;
+  regenPct?: number;
   /** Feste Zuschläge aus Kernen */
   atkBonus?: number;
   hitBonus?: number;
@@ -90,9 +96,11 @@ export function derive(c: Combatant): Derived {
   const str = c.stats.str + (b.str ?? 0), agi = c.stats.agi + (b.agi ?? 0), vit = c.stats.vit + (b.vit ?? 0);
   const int = c.stats.int + (b.int ?? 0), dex = c.stats.dex + (b.dex ?? 0), luk = c.stats.luk + (b.luk ?? 0);
   const lvl = c.baseLevel;
-  const maxHp = Math.floor((40 + lvl * 9) * (1 + vit / 100)) + (c.maxHpBonus ?? 0);
-  const maxSp = Math.floor((10 + lvl * 2) * (1 + int / 100)) + (c.maxSpBonus ?? 0);
-  const statusAtk = str + Math.floor(str / 10) ** 2 + Math.floor(dex / 5) + Math.floor(luk / 5) + (c.masteryAtk ?? 0) + (c.atkBonus ?? 0);
+  const maxHp = Math.floor((40 + lvl * 9) * (1 + vit / 100) * (c.hpFactor ?? 1)) + (c.maxHpBonus ?? 0);
+  const maxSp = Math.floor((10 + lvl * 2) * (1 + int / 100) * (c.spFactor ?? 1)) + (c.maxSpBonus ?? 0);
+  const flatAtk = str + Math.floor(str / 10) ** 2 + Math.floor(dex / 5) + Math.floor(luk / 5) + (c.masteryAtk ?? 0) + (c.atkBonus ?? 0);
+  // der Prozent-Bonus zählt auch für die Waffe, steckt aber im festen Teil
+  const statusAtk = flatAtk + Math.ceil((flatAtk + c.weaponAtk) * (c.atkPct ?? 0));
   // Pause zwischen Schlägen: Grundtempo der Waffe, AGI kürzt stark, DEX ein wenig
   const base = WEAPON_DELAY[c.weapon ?? 'none'];
   const units = base * (1 - agi / 250 - dex / 1000) * (1 - (c.speedBonus ?? 0));
@@ -112,7 +120,7 @@ export function derive(c: Combatant): Derived {
     crit: Math.round((1 + luk * 0.3 + (c.critBonus ?? 0)) * 10) / 10,
     aspd: Math.round((200 - units) * 10) / 10,
     attackDelay,
-    hpRegen: Math.max(1, Math.floor(maxHp / 200 + vit / 5)),
+    hpRegen: Math.max(1, Math.floor((maxHp / 200 + vit / 5) * (1 + (c.regenPct ?? 0)))),
     spRegen: Math.max(1, Math.floor(maxSp / 100 + int / 6)),
   };
 }

@@ -94,6 +94,10 @@ Wesen und einen eigenen Stil.
 
 - Base-Level bis 99, getrennt vom Job-Level. Zwei schmale Erfahrungsbalken im Figurenfenster,
   genaue Zahlen im Tooltip. Pro Base-Level gibt es `3 + floor(Level / 5)` Statuspunkte.
+- **Boni je Klasse** (`shared/src/jobs.ts`, Novizen bekommen keine): Jede Klasse hat eigene Faktoren für
+  HP und SP je Level (Schwertkämpfer +30 % HP; Magier und Heiler sollen später mehr SP bekommen), auf
+  festen Job-Leveln +1 auf einen Wert und alle zehn Job-Level einen Meilenstein. Der Aufstieg zeigt an
+  der Figur, was dazukommt, das Wertefenster den nächsten Bonus.
 - Bis es Monster gibt, geben Übungspuppen beim Umfallen etwas Erfahrung (14 Base, 10 Job).
 - Ein Skillpunkt pro Job-Level, Skillbäume mit Voraussetzungen.
 - Jobwechsel über Prüfungen (Quests), nicht per Knopfdruck.

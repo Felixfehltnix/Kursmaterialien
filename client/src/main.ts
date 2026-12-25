@@ -4,7 +4,7 @@ import { skillIconHtml } from './figure/skill-icons.js';
 import { itemIcon } from './figure/icons.js';
 import { setServerClock } from './harbor.js';
 import * as THREE from 'three';
-import { type EntityState, type GroundItem, MISSILE_MS_PER_CELL, MONSTER_DEFS, SAY_MAX, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, cleanSay, directionToward, generateMap, sayDurationMs } from '../../shared/src/index.js';
+import { type EntityState, type GroundItem, MISSILE_MS_PER_CELL, MONSTER_DEFS, SAY_MAX, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, cleanSay, directionToward, generateMap, jobGain, sayDurationMs, statPointsForLevel } from '../../shared/src/index.js';
 import { AccountScreens } from './account.js';
 import { Music } from './music.js';
 import { GameSound } from './sound/game-sound.js';
@@ -391,7 +391,16 @@ function handle(msg: ServerMessage): void {
       };
       if (msg.kind === 'base') show();
       else setTimeout(show, 350);
-      if (msg.id === myId) hud.info(msg.kind === 'base' ? `Du bist jetzt Base-Level ${msg.level}. Neue Statuspunkte!` : `Du bist jetzt Job-Level ${msg.level}.`);
+      if (msg.id === myId) {
+        // was das Level bringt: beim eigenen Aufstieg klein über „Level Up!“ bzw. unter „Job Level Up!“
+        const gains = msg.kind === 'base' ? [`+${statPointsForLevel(msg.level)} Statuspunkte`] : jobGain(hud.job, msg.level);
+        const what = gains.join(', ');
+        if (what) setTimeout(() => {
+          const p = project(t.headPosition(camUp));
+          hud.banner(p.x, p.y + (msg.kind === 'base' ? -48 : 36), what, 'gain');
+        }, msg.kind === 'base' ? 500 : 850);
+        hud.info(`Du bist jetzt ${msg.kind === 'base' ? 'Base' : 'Job'}-Level ${msg.level}${what ? `: ${what}` : ''}.`);
+      }
       return;
     }
     case 'exp':

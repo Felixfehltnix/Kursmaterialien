@@ -14,7 +14,9 @@ import {
   TALKERS,
   TRIAL_RETURN,
   breakerPhase,
+  JOB_GROWTH,
   jobBonus,
+  jobPerks,
   ENDURE_HITS,
   MASTERY_ATK,
   type SkillDef,
@@ -2405,10 +2407,11 @@ export class Game {
     // Schwert- und Zweihandkunde: fester Angriff mit der passenden Waffe
     const w = e.look?.weapon;
     const mastery = MASTERY_ATK * (w === 'dagger' || w === 'zahndolch' || w === 'sword' || w === 'fahlzahn' ? (p.skills.schwertkunde ?? 0) : w === 'greatsword' ? (p.skills.zweihandkunde ?? 0) : 0);
-    const fx = p.coreFx;
+    const fx = p.coreFx, grow = JOB_GROWTH[p.job], perks = jobPerks(p.job, p.jobLevel);
     return derive({
+      hpFactor: grow.hp * (1 + perks.hp), spFactor: grow.sp, atkPct: perks.atk, regenPct: perks.regen,
       baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: w, bonus: g.bonus, maxHpBonus: g.maxHp, maxSpBonus: g.maxSp, masteryAtk: mastery,
-      atkBonus: fx.atk, hitBonus: fx.hit, fleeBonus: fx.flee, critBonus: fx.crit, speedBonus: fx.aspd + ((p.frenzyUntil ?? 0) > this.now() ? (fx.frenzy?.pct ?? 0) : 0),
+      atkBonus: fx.atk, hitBonus: fx.hit, fleeBonus: fx.flee, critBonus: fx.crit, speedBonus: fx.aspd + perks.aspd + ((p.frenzyUntil ?? 0) > this.now() ? (fx.frenzy?.pct ?? 0) : 0),
     });
   }
 
