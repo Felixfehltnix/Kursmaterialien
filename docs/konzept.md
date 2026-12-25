@@ -98,6 +98,8 @@ Wesen und einen eigenen Stil.
   HP und SP je Level (Schwertkämpfer +30 % HP; Magier und Heiler sollen später mehr SP bekommen), auf
   festen Job-Leveln +1 auf einen Wert und alle zehn Job-Level einen Meilenstein. Der Aufstieg zeigt an
   der Figur, was dazukommt, das Wertefenster den nächsten Bonus.
+- **Zweite Klassen (geplant):** Der Wechsel geht ab Job-Level 40. Wer bis 50 bleibt, nimmt zehn
+  Fertigkeitspunkte mehr und den 50er-Meilenstein dauerhaft mit; nachholen lässt sich das nicht.
 - Bis es Monster gibt, geben Übungspuppen beim Umfallen etwas Erfahrung (14 Base, 10 Job).
 - Ein Skillpunkt pro Job-Level, Skillbäume mit Voraussetzungen.
 - Jobwechsel über Prüfungen (Quests), nicht per Knopfdruck.
