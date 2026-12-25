@@ -1,12 +1,17 @@
 // Weltkarte: wo jede Karte im Raster der Welt liegt (Norden ist oben, y wächst nach Süden) und zu
-// welcher Karte ein Innenraum gehört. Wege zwischen den Karten ergeben sich aus ihren Übergängen.
+// welcher Karte ein Innenraum gehört. Dungeons stehen nicht im Raster: Sie hängen an der Karte mit
+// ihrem Eingang und haben einen eigenen Plan. Wege zwischen den Karten ergeben sich aus ihren Übergängen.
 
 import { INTERIORS } from './interiors.js';
 import type { MapData } from './map.js';
 import { MONSTER_DEFS } from './monsters.js';
 
+/** Gelände eines Felds, bestimmt seine Farbe auf der Weltkarte */
+export type Terrain = 'wald' | 'wiese' | 'stadt' | 'kueste' | 'berg' | 'pilz';
+
 export interface AtlasPlace {
   id: string;
+  kind: Terrain;
   x: number;
   y: number;
   /** Kurze Beschreibung für das Weltkarten-Fenster */
@@ -14,25 +19,54 @@ export interface AtlasPlace {
 }
 
 export const ATLAS: readonly AtlasPlace[] = [
-  { id: 'kaeferwald', x: -1, y: -2, text: 'Uralter Wald voller Käferbauten. In den Sandgruben im Norden haust der Kugelkönig, im Osten rollt der Alte Wälzer seinen Ballen.' },
-  { id: 'pilzwelt', x: -2, y: -1, text: 'Riesenpilze statt Bäumen, dazwischen leuchtet es blau. Tief im Westen thront der Myzelkönig.' },
-  { id: 'moderbruch', x: -1, y: -1, text: 'Feuchter Wald mit Totholz und Pilzkreisen. Hier geht es hinunter in die Abwasserkanäle. Am Moderweiher treibt sich der Urglibber herum.' },
-  { id: 'perseia', x: 0, y: -1, text: 'Die Hauptstadt mit Waffenladen und Kräuterstube. Drei Tore führen hinaus.' },
-  { id: 'knorrhain', x: 1, y: -1, text: 'Alter Eichenwald der Holzwesen. An der Uralten Knorreiche wartet der Altknorr.' },
-  { id: 'adlerstieg', x: 2, y: -1, text: 'Der Weg hinauf ins Gebirge, die ersten Adler kreisen. Die Borstenmutter zieht hier umher. Ein Lastenaufzug führt zum Windkamm.' },
-  { id: 'windkamm', x: 3, y: -1, text: 'Windiger Grat hoch über dem Land, Jagdrevier der Adler.' },
-  { id: 'moewenkap', x: 4, y: -1, text: 'Klippen über dem Meer, Horst des Sturmkönigs. Die Seilbahn fährt hinunter nach Brandungswacht.' },
-  { id: 'lichtung', x: 0, y: 0, text: 'Hier beginnt jede Reise: Wiesen, Glibber und Marlas Obststand.' },
-  { id: 'brandungswacht', x: 4, y: 0, text: 'Hafenstadt auf dem Meer und Sitz der Schwertkämpfergilde.' },
-  { id: 'kanal1', x: -1, y: 0, text: 'Obere Ebene der Kanäle: Ratten, Fledermäuse und Kanalkäfer.' },
-  { id: 'kanal2', x: -1, y: 1, text: 'Untere Ebene der Kanäle: Rattenkönig und Alte Nachtschwinge.' },
-  { id: 'brandungslauf', x: 4, y: 1, text: 'Prüfung der Schwertkämpfer: Stege und Felsen in der Brandung.' },
+  { id: 'kaeferwald', kind: 'wald', x: -1, y: -2, text: 'Uralter Wald voller Käferbauten. In den Sandgruben im Norden haust der Kugelkönig, im Osten rollt der Alte Wälzer seinen Ballen.' },
+  { id: 'pilzwelt', kind: 'pilz', x: -2, y: -1, text: 'Riesenpilze statt Bäumen, dazwischen leuchtet es blau. Tief im Westen thront der Myzelkönig.' },
+  { id: 'moderbruch', kind: 'wald', x: -1, y: -1, text: 'Feuchter Wald mit Totholz und Pilzkreisen. Hier geht es hinunter in die Abwasserkanäle. Am Moderweiher treibt sich der Urglibber herum.' },
+  { id: 'perseia', kind: 'stadt', x: 0, y: -1, text: 'Die Hauptstadt mit Waffenladen und Kräuterstube. Drei Tore führen hinaus.' },
+  { id: 'knorrhain', kind: 'wald', x: 1, y: -1, text: 'Alter Eichenwald der Holzwesen. An der Uralten Knorreiche wartet der Altknorr.' },
+  { id: 'adlerstieg', kind: 'berg', x: 2, y: -1, text: 'Der Weg hinauf ins Gebirge, die ersten Adler kreisen. Die Borstenmutter zieht hier umher. Ein Lastenaufzug führt zum Windkamm.' },
+  { id: 'windkamm', kind: 'berg', x: 3, y: -1, text: 'Windiger Grat hoch über dem Land, Jagdrevier der Adler.' },
+  { id: 'moewenkap', kind: 'kueste', x: 4, y: -1, text: 'Klippen über dem Meer, Horst des Sturmkönigs. Die Seilbahn fährt hinunter nach Brandungswacht.' },
+  { id: 'lichtung', kind: 'wiese', x: 0, y: 0, text: 'Hier beginnt jede Reise: Wiesen, Glibber und Marlas Obststand.' },
+  { id: 'brandungswacht', kind: 'stadt', x: 4, y: 0, text: 'Hafenstadt auf dem Meer und Sitz der Schwertkämpfergilde.' },
 ];
 
-/** Karte im Raster der Welt; ein Innenraum gehört zu der Stadt, in der er steht. */
+export interface Dungeon {
+  id: string;
+  name: string;
+  /** Karte im Raster, auf der der Eingang liegt */
+  entrance: string;
+  /** Wo man hineinkommt */
+  way: string;
+  /** Ebenen von oben nach unten */
+  floors: readonly { id: string; label: string; text: string }[];
+}
+
+export const DUNGEONS: readonly Dungeon[] = [
+  {
+    id: 'kanaele', name: 'Abwasserkanäle', entrance: 'moderbruch', way: 'Eingang: offenes Gitter am Kanalauslass im Moderbruch.',
+    floors: [
+      { id: 'kanal1', label: 'Ebene 1', text: 'Obere Ebene der Kanäle: Ratten, Fledermäuse und Kanalkäfer. Eine Treppe führt tiefer.' },
+      { id: 'kanal2', label: 'Ebene 2', text: 'Untere Ebene der Kanäle: Hier hausen der Rattenkönig und die Alte Nachtschwinge.' },
+    ],
+  },
+  {
+    id: 'pruefung', name: 'Brandungslauf', entrance: 'brandungswacht', way: 'Eingang: Prüfungssteg in Brandungswacht.',
+    floors: [{ id: 'brandungslauf', label: 'Prüfung', text: 'Prüfung der Schwertkämpfer: Stege und Felsen in der Brandung.' }],
+  },
+];
+
+/** Dungeon, zu dem diese Karte als Ebene gehört */
+export function dungeonOf(mapId: string): Dungeon | undefined {
+  return DUNGEONS.find((d) => d.floors.some((f) => f.id === mapId));
+}
+
+/** Karte im Raster der Welt; ein Innenraum gehört zu seiner Stadt, ein Dungeon zur Karte mit dem Eingang. */
 export function atlasPlace(mapId: string): AtlasPlace | undefined {
   const own = ATLAS.find((p) => p.id === mapId);
   if (own) return own;
+  const dungeon = dungeonOf(mapId);
+  if (dungeon) return ATLAS.find((p) => p.id === dungeon.entrance);
   if (!INTERIORS[mapId]) return undefined;
   return ATLAS.find((p) => p.id === (mapId === 'gildenhalle' ? 'brandungswacht' : 'perseia'));
 }

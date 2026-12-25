@@ -273,9 +273,12 @@ Textlänge. Höchstens 120 Zeichen, höchstens eine Nachricht je 0,7 s.
 - **Minimap** oben rechts: die aktuelle Karte, halb durchsichtig und ohne Rahmen. Rote Punkte sind
   Ausgänge, weiße Punkte Händler und andere Bewohner, blaue Punkte Gruppenmitglieder, der helle Pfeil
   ist die eigene Figur. Ein Klick öffnet die Weltkarte.
-- **Weltkarte** (Knopf in der Leiste oder Taste M): alle Gebiete mit Verbindungen und Levelbereich.
-  Ein Klick auf ein Gebiet zeigt Beschreibung, Gegner, Bosse und Wege. Anordnung und Texte stehen in
-  `shared/src/atlas.ts`.
+- **Weltkarte** (Knopf in der Leiste oder Taste M): Pergamentraster wie im Planungsentwurf, Norden
+  oben. Jedes Feld ist eine Karte in der Farbe ihres Geländes, rote Striche sind Übergänge. Ein Klick
+  zeigt rechts Kartenbild, Beschreibung, Gegner, Bosse und Wege.
+- **Dungeons** stehen nicht im Raster. Die Karte mit dem Eingang trägt ein kleines Torsymbol; ein Klick
+  darauf öffnet den Plan des Dungeons mit allen Ebenen. Ist man selbst darin, öffnet M gleich diesen
+  Plan. Anordnung und Texte stehen in `shared/src/atlas.ts`.
 - **Kleine Balken:** Unter der eigenen Figur liegt unter dem Lebensbalken ein Manabalken. Die kleinen
   Balken lassen sich in den Optionen ausschalten.
 

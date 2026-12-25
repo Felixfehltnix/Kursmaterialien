@@ -1,6 +1,6 @@
 // Jede Gegnerart lebt irgendwo, jede Karte steht auf der Weltkarte, und die Adler stürzen herab.
 import { describe, expect, it } from 'vitest';
-import { ATLAS, FAMILY_OF, ITEMS, MAP_IDS, MONSTER_DEFS, type ServerMessage, atlasPlace, generateMap, isBoss, isWalkable, levelRange } from '../shared/src/index.js';
+import { ATLAS, DUNGEONS, FAMILY_OF, ITEMS, MAP_IDS, MONSTER_DEFS, type ServerMessage, atlasPlace, dungeonOf, generateMap, isBoss, isWalkable, levelRange } from '../shared/src/index.js';
 import { Game } from '../server/src/game.js';
 
 const maps = new Map(MAP_IDS.map((id) => [id, generateMap(id)]));
@@ -50,6 +50,20 @@ describe('Weltkarte (Atlas)', () => {
     for (const id of MAP_IDS) expect(atlasPlace(id), id).toBeDefined();
     for (const p of ATLAS) expect(MAP_IDS).toContain(p.id);
     expect(new Set(ATLAS.map((p) => `${p.x},${p.y}`)).size).toBe(ATLAS.length);
+  });
+
+  it('Dungeons stehen nicht im Raster, sondern hängen an der Karte mit dem Eingang', () => {
+    for (const d of DUNGEONS) {
+      for (const f of d.floors) {
+        expect(MAP_IDS).toContain(f.id);
+        expect(ATLAS.some((p) => p.id === f.id), f.id).toBe(false);
+        expect(dungeonOf(f.id)).toBe(d);
+        expect(atlasPlace(f.id)?.id).toBe(d.entrance);
+      }
+      // der Eingang führt wirklich hinein, jede Ebene in die nächste
+      const chain = [d.entrance, ...d.floors.map((f) => f.id)];
+      for (let i = 1; i < chain.length; i++) expect(maps.get(chain[i])!.exits.some((e) => e.to === chain[i - 1]), chain[i]).toBe(true);
+    }
   });
 
   it('Level-Spanne ohne Bosse', () => {
