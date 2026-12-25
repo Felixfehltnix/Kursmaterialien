@@ -29,7 +29,7 @@ const FAMILY: Record<string, Family> = {
   duenenschakal: 'wolf', wuestenwolf: 'wolf', glutwolf: 'wolf', fahlmaehne: 'wolf',
   sandameise: 'ameise', feuerameise: 'ameise', saeureameise: 'ameise', brutpflegerin: 'ameise', soldatenameise: 'ameise', schwarmameise: 'ameise', ameisenkoenigin: 'ameise',
 };
-const HURT: Record<Family, SfxName> = { glibber: 'glibberHurt', raupe: 'raupeHurt', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferHurt', pilz: 'glibberHurt', holz: 'hitClub', ratte: 'ratSqueak', fledermaus: 'batScreech', adler: 'eagleHurt', wolf: 'wolfHurt', ameise: 'antHurt' };
+const HURT: Record<Family, SfxName> = { glibber: 'glibberHurt', raupe: 'raupeHurt', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferHurt', pilz: 'glibberHurt', holz: 'holzHurt', ratte: 'ratSqueak', fledermaus: 'batScreech', adler: 'eagleHurt', wolf: 'wolfHurt', ameise: 'antHurt' };
 const DIE: Record<Family, SfxName> = { glibber: 'glibberDie', raupe: 'raupeDie', kokon: 'raupeDie', falter: 'raupeDie', kaefer: 'kaeferDie', pilz: 'glibberDie', holz: 'kaeferDie', ratte: 'ratDie', fledermaus: 'batDie', adler: 'eagleDie', wolf: 'wolfDie', ameise: 'antDie' };
 /** Geräusch beim Fortbewegen und wie oft (ms) */
 const MOVE: Partial<Record<Family, [SfxName, number]>> = { glibber: ['glibberHop', 620], raupe: ['raupeCrawl', 760], falter: ['falterFlutter', 520], kaefer: ['kaeferWalk', 380], pilz: ['glibberHop', 660], fledermaus: ['batFlutter', 560], adler: ['eagleWing', 720] };
@@ -180,6 +180,7 @@ export class GameSound {
 
   /** Fertigkeit mit eigenem Geräusch an einer Stelle (Flammenstoß, Herausfordern, Standhaft). */
   skill(name: 'flammenstoss' | 'herausfordern' | 'standhaft' | 'geheul', p: { x: number; y: number }): void {
+    if (name === 'herausfordern') this.at('schildschlag', p);
     this.at(name === 'geheul' ? 'wolfHowl' : name, p);
   }
 

@@ -52,10 +52,10 @@ function place(game: Game, me: Mon, m: Mon, d: number): void {
 describe('Holzwesen', () => {
   it('im Knorrhain: alle Holzwesen samt Altknorr an der Knorreiche', () => {
     const { g } = setup('knorrhain', undefined);
-    expect(all(g, 'zweigling')).toHaveLength(10);
-    expect(all(g, 'eichling')).toHaveLength(7);
-    expect(all(g, 'rindenwicht')).toHaveLength(5);
-    expect(all(g, 'moosknorz')).toHaveLength(3);
+    expect(all(g, 'zweigling')).toHaveLength(7);
+    expect(all(g, 'eichling')).toHaveLength(5);
+    expect(all(g, 'rindenwicht')).toHaveLength(3);
+    expect(all(g, 'moosknorz')).toHaveLength(2);
     const [a] = all(g, 'altknorr');
     expect(a).toBeDefined();
     expect(Math.hypot(a.x - 36.5, a.y - 54.5)).toBeLessThan(13);

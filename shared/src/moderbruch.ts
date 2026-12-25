@@ -280,13 +280,13 @@ export function generateModerbruch(seed = 1907): MapData {
   // auf, wo sie sich wohlfühlt (Käfer und Pilze im Wald, Moosglibber am Wasser, Glibber und Raupen
   // auf der Wiese)
   map.spawns = [
-    { id: 'glibber', count: 6 },
-    { id: 'stachelraupe', count: 6 },
-    { id: 'kullerkaefer', count: 7 },
-    { id: 'kugelkaefer', count: 6 },
-    { id: 'moosglibber', count: 4 },
-    { id: 'sporling', count: 7 },
-    { id: 'hutling', count: 5 },
+    { id: 'glibber', count: 4 },
+    { id: 'stachelraupe', count: 4 },
+    { id: 'kullerkaefer', count: 5 },
+    { id: 'kugelkaefer', count: 4 },
+    { id: 'moosglibber', count: 3 },
+    { id: 'sporling', count: 4 },
+    { id: 'hutling', count: 3 },
     { id: 'urglibber', count: 1, area: MODERBRUCH_AREAS.pond },
   ];
   return map;

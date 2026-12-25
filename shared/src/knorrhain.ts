@@ -155,12 +155,12 @@ export function generateKnorrhain(seed = 1907): MapData {
   // Moosknorze am Laubtümpel, der Altknorr an der Uralten Knorreiche; dazu ein paar Falter
   // am Waldrand und Bachglibber am Tümpel
   map.spawns = [
-    { id: 'zweigling', count: 10 },
-    { id: 'eichling', count: 7 },
-    { id: 'rindenwicht', count: 5 },
-    { id: 'moosknorz', count: 3, area: KNORRHAIN_AREAS.pond },
+    { id: 'zweigling', count: 7 },
+    { id: 'eichling', count: 5 },
+    { id: 'rindenwicht', count: 3 },
+    { id: 'moosknorz', count: 2, area: KNORRHAIN_AREAS.pond },
     { id: 'altknorr', count: 1, area: KNORRHAIN_AREAS.glade },
-    { id: 'daemmerfalter', count: 2 },
+    { id: 'daemmerfalter', count: 1 },
     { id: 'bachglibber', count: 2, area: KNORRHAIN_AREAS.pond },
   ];
   return map;

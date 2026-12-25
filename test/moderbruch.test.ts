@@ -29,7 +29,7 @@ describe('Moderbruch', () => {
     const game = new Game(1907, () => 1000, () => (s = (s * 16807) % 2147483647) / 2147483647, 'moderbruch');
     const mons = [...(game as unknown as { entities: Map<number, { x: number; y: number; mon?: { def: { id: string } } }> }).entities.values()].filter((e) => e.mon);
     const of = (id: string) => mons.filter((e) => e.mon!.def.id === id);
-    const counts: Record<string, number> = { glibber: 6, stachelraupe: 6, kullerkaefer: 7, kugelkaefer: 6, moosglibber: 4, sporling: 7, hutling: 5 };
+    const counts: Record<string, number> = { glibber: 4, stachelraupe: 4, kullerkaefer: 5, kugelkaefer: 4, moosglibber: 3, sporling: 4, hutling: 3 };
     for (const [id, n] of Object.entries(counts)) {
       const list = of(id);
       expect(list, id).toHaveLength(n);

@@ -145,12 +145,12 @@ export function generateDuenenmeer(seed = 1907): MapData {
   map.view = { x0: 0, y0: 0, x1: W, y1: H };
 
   map.spawns = [
-    { id: 'wuestenwolf', count: 6 },
-    { id: 'duenenschakal', count: 4 },
-    { id: 'glutwolf', count: 3 },
-    { id: 'glutwolf', count: 3, area: DUENENMEER_AREAS.rocks },
-    { id: 'sandameise', count: 5, area: DUENENMEER_AREAS.hill },
-    { id: 'feuerameise', count: 5, area: DUENENMEER_AREAS.hill },
+    { id: 'wuestenwolf', count: 4 },
+    { id: 'duenenschakal', count: 3 },
+    { id: 'glutwolf', count: 2 },
+    { id: 'glutwolf', count: 2, area: DUENENMEER_AREAS.rocks },
+    { id: 'sandameise', count: 3, area: DUENENMEER_AREAS.hill },
+    { id: 'feuerameise', count: 3, area: DUENENMEER_AREAS.hill },
     { id: 'fahlmaehne', count: 1, area: DUENENMEER_AREAS.rocks },
   ];
   return map;

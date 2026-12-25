@@ -119,12 +119,12 @@ export function generateGlutsaum(seed = 1907): MapData {
   map.view = { x0: 0, y0: 0, x1: W, y1: H };
 
   map.spawns = [
-    { id: 'duenenschakal', count: 9 },
-    { id: 'sandameise', count: 6, area: [42, 18, 66, 40] },
-    { id: 'sandameise', count: 5, area: [10, 44, 32, 66] },
-    { id: 'feuerameise', count: 3, area: [40, 50, 64, 68] },
+    { id: 'duenenschakal', count: 6 },
+    { id: 'sandameise', count: 4, area: [42, 18, 66, 40] },
+    { id: 'sandameise', count: 3, area: [10, 44, 32, 66] },
+    { id: 'feuerameise', count: 2, area: [40, 50, 64, 68] },
     // Wölfe erst ein gutes Stück hinter dem Übergang
-    { id: 'wuestenwolf', count: 4, area: [6, 42, 66, 68] },
+    { id: 'wuestenwolf', count: 3, area: [6, 42, 66, 68] },
   ];
   return map;
 }

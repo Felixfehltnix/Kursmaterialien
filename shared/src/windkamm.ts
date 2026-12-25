@@ -125,12 +125,12 @@ export function generateWindkamm(seed = 1907): MapData {
 
   // ---- Gegner: Jagdrevier der Felsadler, am Ostende die ersten Seeadler
   map.spawns = [
-    { id: 'felsadler', count: 7 },
-    { id: 'jungadler', count: 4 },
-    { id: 'seeadler', count: 2, area: [48, 22, 68, 40] },
-    { id: 'daemmerfalter', count: 3 },
-    { id: 'rostraupe', count: 3 },
-    { id: 'panzerkugler', count: 4 },
+    { id: 'felsadler', count: 5 },
+    { id: 'jungadler', count: 3 },
+    { id: 'seeadler', count: 1, area: [48, 22, 68, 40] },
+    { id: 'daemmerfalter', count: 2 },
+    { id: 'rostraupe', count: 2 },
+    { id: 'panzerkugler', count: 3 },
   ];
   return map;
 }

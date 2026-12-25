@@ -146,13 +146,13 @@ export function generateAdlerstieg(seed = 1907): MapData {
 
   // ---- Gegner: Jungadler und erste Felsadler auf den Bergwiesen, unten die Raupen mit ihrer Mutter
   map.spawns = [
-    { id: 'jungadler', count: 7, area: [28, 12, 60, 62] },
-    { id: 'felsadler', count: 3, area: [38, 12, 60, 62] },
-    { id: 'distelraupe', count: 4 },
-    { id: 'rostraupe', count: 5 },
-    { id: 'daemmerfalter', count: 3 },
-    { id: 'kugelkaefer', count: 3 },
-    { id: 'panzerkugler', count: 3, area: [30, 14, 56, 34] },
+    { id: 'jungadler', count: 5, area: [28, 12, 60, 62] },
+    { id: 'felsadler', count: 2, area: [38, 12, 60, 62] },
+    { id: 'distelraupe', count: 3 },
+    { id: 'rostraupe', count: 3 },
+    { id: 'daemmerfalter', count: 2 },
+    { id: 'kugelkaefer', count: 2 },
+    { id: 'panzerkugler', count: 2, area: [30, 14, 56, 34] },
     { id: 'borstenmutter', count: 1, area: [10, 48, 40, 66] },
   ];
   return map;

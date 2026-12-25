@@ -381,10 +381,10 @@ export function generateForestClearing(seed = 1907): MapData {
   // Anfängergebiet: Level 1–3, dazu wenige stärkere Moosglibber und ein paar Kokons.
   // Die übrigen Gegner kommen später auf andere Karten.
   map.spawns = [
-    { id: 'glibber', count: 10 },
-    { id: 'stachelraupe', count: 9 },
-    { id: 'moosglibber', count: 3 },
-    { id: 'seidenkokon', count: 3 },
+    { id: 'glibber', count: 8 },
+    { id: 'stachelraupe', count: 7 },
+    { id: 'moosglibber', count: 2 },
+    { id: 'seidenkokon', count: 2 },
   ];
   return map;
 }

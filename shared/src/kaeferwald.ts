@@ -149,11 +149,11 @@ export function generateKaeferwald(seed = 1907): MapData {
   map.view = { x0: 0, y0: 0, x1: W, y1: H };
 
   map.spawns = [
-    { id: 'mooswaelzer', count: 8 },
-    { id: 'panzerkugler', count: 5 },
-    { id: 'dornwaelzer', count: 5 },
-    { id: 'kugelkaefer', count: 4 },
-    { id: 'steinkugler', count: 4, area: KAEFERWALD_AREAS.stones },
+    { id: 'mooswaelzer', count: 6 },
+    { id: 'panzerkugler', count: 3 },
+    { id: 'dornwaelzer', count: 3 },
+    { id: 'kugelkaefer', count: 3 },
+    { id: 'steinkugler', count: 3, area: KAEFERWALD_AREAS.stones },
     { id: 'alterwaelzer', count: 1, area: KAEFERWALD_AREAS.roll },
     { id: 'kugelkoenig', count: 1, area: KAEFERWALD_AREAS.sand },
   ];

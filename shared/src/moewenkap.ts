@@ -131,10 +131,10 @@ export function generateMoewenkap(seed = 1907): MapData {
 
   // ---- Gegner: Seeadler an den Klippen, der Sturmkönig am Horst im Norden
   map.spawns = [
-    { id: 'seeadler', count: 7 },
-    { id: 'felsadler', count: 3 },
-    { id: 'daemmerfalter', count: 3 },
-    { id: 'panzerkugler', count: 4 },
+    { id: 'seeadler', count: 5 },
+    { id: 'felsadler', count: 2 },
+    { id: 'daemmerfalter', count: 2 },
+    { id: 'panzerkugler', count: 3 },
     { id: 'sturmkoenig', count: 1, area: EYRIE_AREA },
   ];
   return map;

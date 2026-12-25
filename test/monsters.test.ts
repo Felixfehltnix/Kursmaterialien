@@ -45,15 +45,15 @@ function placeNext(game: Game, id: number, m: Ent): void {
 const hold = (m: Ent): void => void ((m.mon as unknown as { nextMoveAt: number }).nextMoveAt = Infinity);
 
 describe('Gegner auf der Lichtung', () => {
-  it('am Anfang nur Level 1–3, dazu drei Moosglibber (Level 5) und drei Kokons', () => {
+  it('am Anfang nur Level 1–3, dazu zwei Moosglibber (Level 5) und zwei Kokons', () => {
     const game = new Game(1907, () => 1000, () => 0.5);
     const mons = [...(game as unknown as { entities: Map<number, Ent> }).entities.values()].filter((e) => e.kind === 'monster');
     const count = (id: string): number => mons.filter((m) => m.mon!.def.id === id).length;
-    expect(count('glibber')).toBe(10);
-    expect(count('stachelraupe')).toBe(9);
-    expect(count('moosglibber')).toBe(3);
-    expect(count('seidenkokon')).toBe(3);
-    expect(mons).toHaveLength(25);
+    expect(count('glibber')).toBe(8);
+    expect(count('stachelraupe')).toBe(7);
+    expect(count('moosglibber')).toBe(2);
+    expect(count('seidenkokon')).toBe(2);
+    expect(mons).toHaveLength(19);
     for (const m of mons) expect(MONSTER_DEFS[m.mon!.def.id].level).toBeLessThanOrEqual(5);
   });
 });

@@ -51,9 +51,9 @@ function place(game: Game, me: Mon, m: Mon, d: number): void {
 describe('Pilzfamilie', () => {
   it('im Moderbruch: Sporlinge und getarnte Hutlinge, über die Karte verteilt', () => {
     const { g } = setup('moderbruch', undefined);
-    expect(all(g, 'sporling')).toHaveLength(7);
+    expect(all(g, 'sporling')).toHaveLength(4);
     const hu = all(g, 'hutling');
-    expect(hu).toHaveLength(5);
+    expect(hu).toHaveLength(3);
     for (const h of hu) expect(h.mon!.form.hidden).toBe(true);
   });
 

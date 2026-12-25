@@ -2,7 +2,14 @@
 // Jedes Geräusch ist ein Rezept; bei jedem Abspielen variieren Tonhöhe und Länge ein wenig, damit
 // auch der hundertste Schlag nicht gleich klingt.
 
-export type SfxName = keyof typeof RECIPES;
+import { COMBAT_NAMES, type CombatName, RATE, renderCombat } from './combat.js';
+
+type RecipeName = keyof typeof RECIPES;
+/** Kampfgeräusche kommen als fertige Wellen aus combat.ts, alles andere aus den Rezepten hier. */
+export type SfxName = RecipeName | CombatName;
+const isCombat = (n: SfxName): n is CombatName => (COMBAT_NAMES as string[]).includes(n);
+/** So viele Fassungen gibt es je Kampfgeräusch */
+const VARIANTS = 4;
 
 interface Ctx {
   ac: BaseAudioContext;
@@ -69,10 +76,6 @@ function ring(c: Ctx, base: number, parts: [number, number, number][], at = 0): 
   for (const [ratio, vol, decay] of parts) tone(c, { f0: base * ratio, at, vol, attack: 0.002, decay });
 }
 
-// ---------------------------------------------------------------- Waffen: Schwung und Treffer
-
-/** Luftzug eines Schlags: Rauschen, dessen Filter nach oben oder unten wandert. */
-const swish = (c: Ctx, f0: number, f1: number, dur: number, vol: number): void => hiss(c, { f0, f1, q: 1.6, vol, attack: dur * 0.45, decay: dur * 0.55 });
 /** Dumpfer Aufprall: tiefer Ton, der absackt, plus etwas tiefes Rauschen. */
 const thud = (c: Ctx, f: number, vol: number, at = 0): void => {
   tone(c, { type: 'triangle', f0: f * 1.6, f1: f * 0.6, at, vol: vol * 0.8, decay: 0.14 });
@@ -83,68 +86,7 @@ const thud = (c: Ctx, f: number, vol: number, at = 0): void => {
 const snap = (c: Ctx, vol: number, at = 0): void => hiss(c, { type: 'highpass', f0: 3800, at, vol, attack: 0.001, decay: 0.014 });
 
 const RECIPES = {
-  // ---- Waffen: Schwung (verfehlt nur das)
-  swingDagger: (c: Ctx) => swish(c, 2600, 5200, 0.13, 0.35),
-  swingSword: (c: Ctx) => swish(c, 1200, 4600, 0.24, 0.4),
-  swingClub: (c: Ctx) => swish(c, 500, 1500, 0.26, 0.45),
-  swingMace: (c: Ctx) => swish(c, 380, 1200, 0.32, 0.5),
-  swingAxe: (c: Ctx) => swish(c, 600, 2200, 0.28, 0.45),
-  swingFist: (c: Ctx) => swish(c, 900, 2000, 0.11, 0.25),
-  // ---- Waffen: Treffer
-  hitDagger: (c: Ctx) => {
-    hiss(c, { type: 'highpass', f0: 3000, vol: 0.25, decay: 0.04 });
-    ring(c, 2300, [[1, 0.12, 0.12], [1.52, 0.07, 0.08], [2.4, 0.05, 0.05]], 0.005);
-    thud(c, 180, 0.25);
-  },
-  hitSword: (c: Ctx) => {
-    hiss(c, { type: 'highpass', f0: 2200, vol: 0.3, decay: 0.07 });
-    ring(c, 1150, [[1, 0.14, 0.45], [1.58, 0.09, 0.32], [2.31, 0.06, 0.22], [3.12, 0.04, 0.15]], 0.004);
-    thud(c, 150, 0.3);
-  },
-  hitClub: (c: Ctx) => {
-    thud(c, 110, 0.6);
-    hiss(c, { f0: 1300, q: 2.2, vol: 0.4, decay: 0.05 }); // Holz knockt
-    tone(c, { type: 'square', f0: 420, f1: 300, vol: 0.08, decay: 0.05 });
-  },
-  hitMace: (c: Ctx) => {
-    thud(c, 80, 0.7);
-    ring(c, 520, [[1, 0.16, 0.3], [1.49, 0.12, 0.22], [2.17, 0.09, 0.16], [3.4, 0.06, 0.1]], 0.003);
-    hiss(c, { f0: 2600, q: 1.2, vol: 0.3, decay: 0.05 });
-  },
-  hitAxe: (c: Ctx) => {
-    hiss(c, { f0: 2400, f1: 900, q: 2, vol: 0.5, decay: 0.08 }); // Hacken
-    thud(c, 120, 0.5, 0.01);
-    hiss(c, { f0: 3200, q: 6, at: 0.03, vol: 0.12, decay: 0.05 }); // Splittern
-  },
-  hitFist: (c: Ctx) => {
-    thud(c, 140, 0.45);
-    hiss(c, { f0: 1500, q: 1.5, vol: 0.2, decay: 0.04 });
-  },
-  /** kritischer Treffer: krachender Einschlag obendrauf – tiefer Bums, berstendes Knacken, Nachknirschen */
-  crit: (c: Ctx) => {
-    tone(c, { f0: 95, f1: 38, vol: 0.341, attack: 0.003, decay: 0.28 }); // Bums
-    hiss(c, { f0: 2600, f1: 700, q: 0.6, vol: 0.38, attack: 0.002, decay: 0.15 }); // Krach
-    snap(c, 0.3);
-    hiss(c, { f0: 2400, q: 1.2, vol: 0.217, decay: 0.05 }); // Knacken
-    hiss(c, { f0: 1600, q: 1.5, at: 0.035, vol: 0.174, decay: 0.06 });
-    for (let i = 0; i < 4; i++) hiss(c, { f0: 900 + c.r() * 1500, q: 3, at: 0.07 + i * 0.03 + c.r() * 0.015, vol: 0.074, decay: 0.03 }); // Nachknirschen
-  },
-  miss: (c: Ctx) => swish(c, 1800, 900, 0.18, 0.18),
-
   // ---- Fertigkeiten des Schwertkämpfers
-  /** Wuchtschlag, Ausholen: tiefer, langer Luftzug mit Anlauf */
-  wuchtSwing: (c: Ctx) => {
-    hiss(c, { f0: 500, f1: 3200, q: 1.3, vol: 0.5, attack: 0.2, decay: 0.12 });
-    hiss(c, { type: 'lowpass', f0: 300, vol: 0.25, attack: 0.18, decay: 0.1 });
-  },
-  /** Wuchtschlag, Treffer: schwerer Einschlag, Klinge klirrt tief nach, Erde spritzt */
-  wuchtHit: (c: Ctx) => {
-    tone(c, { f0: 120, f1: 42, vol: 0.5, attack: 0.002, decay: 0.32 }); // Wumms
-    hiss(c, { f0: 2000, f1: 500, q: 0.7, vol: 0.45, attack: 0.002, decay: 0.12 }); // Krach
-    snap(c, 0.35);
-    ring(c, 760, [[1, 0.12, 0.55], [1.51, 0.08, 0.4], [2.27, 0.05, 0.28], [3.05, 0.03, 0.18]], 0.006);
-    for (let i = 0; i < 5; i++) hiss(c, { f0: 700 + c.r() * 900, q: 2.5, at: 0.06 + i * 0.035 + c.r() * 0.02, vol: 0.07, decay: 0.035 }); // Brocken
-  },
   /** Flammenstoß: Ansaugen, dumpfer Knall, Feuer faucht und knistert aus */
   flammenstoss: (c: Ctx) => {
     hiss(c, { type: 'lowpass', f0: 300, f1: 1400, vol: 0.25, attack: 0.08, decay: 0.03 }); // Ansaugen
@@ -154,12 +96,8 @@ const RECIPES = {
     hiss(c, { f0: 900, f1: 260, q: 0.8, at: 0.12, vol: 0.3, attack: 0.05, decay: 1.1 }); // Grollen
     for (let i = 0; i < 12; i++) hiss(c, { type: 'highpass', f0: 2500 + c.r() * 3000, at: 0.18 + c.r() * 0.9, vol: 0.05 + c.r() * 0.06, decay: 0.012 + c.r() * 0.02 }); // Knistern
   },
-  /** Herausfordern: Klinge zweimal gegen den Schild geschlagen, dann ein tiefes Grollen */
+  /** Herausfordern: tiefes Grollen nach den beiden Schlägen auf den Schild (`schildschlag`) */
   herausfordern: (c: Ctx) => {
-    for (const at of [0, 0.17]) {
-      thud(c, 160, 0.2, at);
-      ring(c, 620, [[1, 0.08, 0.35], [1.47, 0.06, 0.25], [2.2, 0.04, 0.18], [2.9, 0.03, 0.12]], at + 0.003);
-    }
     tone(c, { type: 'sawtooth', f0: 95, f1: 70, at: 0.32, vol: 0.06, attack: 0.08, decay: 0.45 });
     hiss(c, { type: 'lowpass', f0: 400, at: 0.32, vol: 0.12, attack: 0.08, decay: 0.4 });
   },
@@ -293,10 +231,6 @@ const RECIPES = {
   kaeferWalk: (c: Ctx) => {
     for (let i = 0; i < 3; i++) hiss(c, { f0: 3200 + c.r() * 1200, q: 8, at: i * 0.05 + c.r() * 0.01, vol: 0.495, attack: 0.002, decay: 0.015 });
   },
-  kaeferHurt: (c: Ctx) => {
-    hiss(c, { f0: 1500, q: 5, vol: 0.9, decay: 0.04 }); // Panzer klackt
-    tone(c, { type: 'square', f0: 620, f1: 480, vol: 0.15, decay: 0.05 });
-  },
   kaeferDie: (c: Ctx) => {
     for (let i = 0; i < 2; i++) hiss(c, { f0: 1300 - i * 300, q: 5, at: i * 0.12, vol: 0.875, decay: 0.05 }); // kippt auf den Rücken
     for (let i = 0; i < 5; i++) hiss(c, { f0: 3400, q: 8, at: 0.3 + i * 0.07, vol: 0.21, decay: 0.015 }); // strampelt
@@ -368,9 +302,25 @@ function brighten(ac: BaseAudioContext, dest: AudioNode): AudioNode {
   return hp;
 }
 
+/** Ausgang der Kampfgeräusche: nichts anheben, nur Spitzen fangen, wenn viele Treffer zusammenfallen. */
+function limiter(ac: BaseAudioContext, dest: AudioNode): AudioNode {
+  const g = ac.createGain();
+  g.gain.value = 0.7;
+  const comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -6;
+  comp.ratio.value = 12;
+  comp.attack.value = 0.002;
+  comp.release.value = 0.08;
+  g.connect(comp).connect(dest);
+  return g;
+}
+
 export class Sfx {
   private ac: AudioContext | null = null;
   private master: GainNode | null = null;
+  private combat: GainNode | null = null;
+  private readonly waves = new Map<string, AudioBuffer>();
+  private lastVariant = 0;
   volume = 0.8;
 
   /** Gemeinsamen Audio-Ausgang nutzen (Spiel: ein Regler für Geräusche und Umgebung). */
@@ -378,22 +328,38 @@ export class Sfx {
     this.ac = ac;
     this.master = ac.createGain();
     this.master.connect(brighten(ac, dest));
+    this.combat = ac.createGain();
+    this.combat.connect(limiter(ac, dest));
   }
 
-  private ensure(): { ac: AudioContext; master: GainNode } {
-    if (!this.ac) {
-      this.ac = new AudioContext();
-      this.master = this.ac.createGain();
-      this.master.connect(brighten(this.ac, this.ac.destination));
+  /** Welle eines Kampfgeräuschs: beim ersten Mal berechnet, dann gemerkt; nie zweimal dieselbe Fassung. */
+  private wave(ac: AudioContext, name: CombatName): AudioBuffer {
+    this.lastVariant = (this.lastVariant + 1 + Math.floor(Math.random() * (VARIANTS - 1))) % VARIANTS;
+    const key = `${name}|${this.lastVariant}`;
+    let b = this.waves.get(key);
+    if (!b) {
+      const d = renderCombat(name, this.lastVariant);
+      b = ac.createBuffer(1, d.length, RATE);
+      b.getChannelData(0).set(d);
+      this.waves.set(key, b);
     }
-    if (this.ac.state === 'suspended') void this.ac.resume();
-    this.master!.gain.value = this.volume;
-    return { ac: this.ac, master: this.master! };
+    return b;
+  }
+
+  private ensure(): { ac: AudioContext; master: GainNode; combat: GainNode } {
+    if (!this.ac) {
+      const ac = new AudioContext();
+      this.useContext(ac, ac.destination);
+    }
+    const ac = this.ac!;
+    if (ac.state === 'suspended') void ac.resume();
+    this.master!.gain.value = this.combat!.gain.value = this.volume;
+    return { ac, master: this.master!, combat: this.combat! };
   }
 
   /** Spielt ein Geräusch. `vol` 0–1 (z. B. nach Entfernung), `pan` −1 (links) bis 1 (rechts). */
   play(name: SfxName, o: { vol?: number; pan?: number; delay?: number } = {}): void {
-    const { ac, master } = this.ensure();
+    const { ac, master, combat } = this.ensure();
     const g = ac.createGain();
     g.gain.value = o.vol ?? 1;
     let out: AudioNode = g;
@@ -403,16 +369,26 @@ export class Sfx {
       g.connect(p);
       out = p;
     }
+    if (isCombat(name)) {
+      out.connect(combat);
+      const s = ac.createBufferSource();
+      s.buffer = this.wave(ac, name);
+      s.playbackRate.value = 0.95 + Math.random() * 0.1;
+      s.connect(g);
+      s.start(ac.currentTime + 0.01 + (o.delay ?? 0));
+      return;
+    }
     out.connect(master);
     const j = JITTER[name] ?? 0.06;
     RECIPES[name]({ ac, out: g, t: ac.currentTime + 0.01 + (o.delay ?? 0), r: Math.random, p: 1 + (Math.random() * 2 - 1) * j });
   }
 }
 
-export const SFX_NAMES = Object.keys(RECIPES) as SfxName[];
+export const SFX_NAMES = [...COMBAT_NAMES, ...(Object.keys(RECIPES) as RecipeName[])];
 
 /** Rendert ein Geräusch ohne Ausgabe (zum Prüfen: Lautstärke, Länge). */
 export async function renderSfx(name: SfxName, seconds = 2): Promise<Float32Array> {
+  if (isCombat(name)) return renderCombat(name);
   const ac = new OfflineAudioContext(1, Math.round(44100 * seconds), 44100);
   RECIPES[name]({ ac, out: brighten(ac, ac.destination), t: 0.01, r: Math.random, p: 1 });
   const buf = await ac.startRendering();

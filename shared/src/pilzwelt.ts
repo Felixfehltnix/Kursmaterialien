@@ -132,13 +132,13 @@ export function generatePilzwelt(seed = 1907): MapData {
   map.view = { x0: 0, y0: 0, x1: W, y1: H };
 
   map.spawns = [
-    { id: 'giftling', count: 8 },
-    { id: 'leuchtling', count: 3, area: PILZWELT_AREAS.pond },
-    { id: 'leuchtling', count: 3 },
-    { id: 'morchling', count: 4, area: PILZWELT_AREAS.morels },
-    { id: 'morchling', count: 2 },
-    { id: 'hutling', count: 5, area: PILZWELT_AREAS.entry },
-    { id: 'sporling', count: 4, area: PILZWELT_AREAS.entry },
+    { id: 'giftling', count: 6 },
+    { id: 'leuchtling', count: 2, area: PILZWELT_AREAS.pond },
+    { id: 'leuchtling', count: 2 },
+    { id: 'morchling', count: 3, area: PILZWELT_AREAS.morels },
+    { id: 'morchling', count: 1 },
+    { id: 'hutling', count: 3, area: PILZWELT_AREAS.entry },
+    { id: 'sporling', count: 3, area: PILZWELT_AREAS.entry },
     { id: 'myzelkoenig', count: 1, area: PILZWELT_AREAS.king },
   ];
   return map;
