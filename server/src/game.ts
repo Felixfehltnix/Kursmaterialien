@@ -321,6 +321,10 @@ const APPLES_PER_TREE = 5;
 const CHASE_SIGHT = 12;
 /** …oder der Gegner sich so weit von dort entfernt hat, wo die Jagd begann */
 const CHASE_MAX = 30;
+/** Höchstens so viele Kokons wie das Doppelte der festen Kokons der Karte (sonst häufen sie sich an) */
+const MAX_SPUN_FACTOR = 2;
+/** Ein eingesponnener Kokon, der so lange nicht schlüpfen konnte, zerfällt */
+const COCOON_MAX_MS = 20 * 60_000;
 /** Bosse erscheinen mindestens so weit vom Startpunkt der Karte */
 const BOSS_SPAWN_DIST = 15;
 /** So lange liegt ein umgefallener Gegner, bevor er verschwindet (Zerfließen) */
@@ -1286,6 +1290,12 @@ export class Game {
     }
   }
 
+  private countAlive(defId: string): number {
+    let n = 0;
+    for (const o of this.entities.values()) if (o.mon?.def.id === defId && !o.dead) n++;
+    return n;
+  }
+
   /** Alle ziehen umher, auch Bosse – nur Festsitzende (Kokons) bleiben, wo sie erschienen sind */
   private roams(def: MonsterDef): boolean {
     return def.behaviour !== 'stationary';
@@ -1407,14 +1417,19 @@ export class Game {
       return true;
     }
     if (d.hatch && m.hatchAt && now >= m.hatchAt) {
-      const alive = [...this.entities.values()].filter((o) => o.mon?.def.id === d.hatch!.into && !o.dead).length;
-      if (alive < d.hatch.maxAlive) {
+      if (this.countAlive(d.hatch.into) < d.hatch.maxAlive) {
         this.startTransform(e, m, d.hatch.into, 'hatch', d.hatch.ms, now);
+        return true;
+      }
+      // ein eingesponnener Kokon (nicht die festen der Karte), der lange nicht schlüpfen kann, zerfällt
+      if (m.minion && now - m.bornAt > COCOON_MAX_MS) {
+        this.entities.delete(e.id);
+        this.broadcast({ t: 'despawn', id: e.id });
         return true;
       }
       m.hatchAt = now + 60_000; // später noch einmal versuchen
     }
-    if (d.metamorph && m.target === null && !e.walk && this.rand() < (d.metamorph.chancePerMin * TICK_MS) / 60_000) {
+    if (d.metamorph && m.target === null && !e.walk && this.rand() < (d.metamorph.chancePerMin * TICK_MS) / 60_000 && this.countAlive(d.metamorph.into) < MAX_SPUN_FACTOR * (MONSTER_DEFS[d.metamorph.into]?.count ?? 1)) {
       this.startTransform(e, m, d.metamorph.into, 'spin', d.metamorph.ms, now);
       return true;
     }
@@ -1512,19 +1527,21 @@ export class Game {
       if (!m.area && this.roams(m.def) && this.rand() < 0.3) {
         for (let tries = 0; tries < 10; tries++) {
           const x = m.home[0] + Math.round((this.rand() - 0.5) * 20), y = m.home[1] + Math.round((this.rand() - 0.5) * 20);
-          if (this.rand() * 6 <= this.comfort(m.def.habitat, x, y)) {
+          // nur dorthin, wo man auch stehen kann – sonst landet das Zuhause mitten im dichten Wald
+          // oder im Wasser, und der Gegner findet rundherum kein Feld mehr und bleibt stehen
+          if (isWalkable(this.map, x, y) && this.rand() * 6 <= this.comfort(m.def.habitat, x, y)) {
             m.home = [x, y];
             break;
           }
         }
       }
-      for (let tries = 0; tries < 6; tries++) {
+      let moved = false;
+      for (let tries = 0; tries < 6 && !moved; tries++) {
         const x = m.home[0] + Math.round((this.rand() - 0.5) * 8), y = m.home[1] + Math.round((this.rand() - 0.5) * 8);
-        if (isWalkable(this.map, x, y) && (x !== e.x || y !== e.y)) {
-          this.walkTo(e, x, y);
-          break;
-        }
+        if (isWalkable(this.map, x, y) && (x !== e.x || y !== e.y)) moved = this.walkTo(e, x, y);
       }
+      // kein Weg rund ums Zuhause (z. B. ein altes Zuhause hinter Wasser): der eigene Platz wird es
+      if (!moved && !m.area && this.roams(m.def)) m.home = [e.x, e.y];
     }
   }
 
@@ -2714,11 +2731,13 @@ export class Game {
 
   // ------------------------------------------------------------ Laufen
 
-  private walkTo(e: Entity, x: number, y: number): void {
+  /** Losgehen; false, wenn es keinen Weg gibt (oder man schon da ist) */
+  private walkTo(e: Entity, x: number, y: number): boolean {
     const [ox, oy] = this.walkOrigin(e);
     const path = findPath(this.map, ox, oy, x, y);
-    if (!path) return;
+    if (!path?.length) return false;
     this.startWalk(e, path, this.now());
+    return true;
   }
 
   /**
