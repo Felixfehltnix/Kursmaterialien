@@ -187,7 +187,7 @@ function glow(P: Parts, x: number, y: number, z: number, size: number, strength:
     t.magFilter = t.minFilter = THREE.LinearFilter;
     return t;
   })();
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: strength }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: strength, fog: false }));
   s.position.set(x, y, z);
   s.scale.set(size, size, 1);
   s.userData.tick = (t: number): void => {

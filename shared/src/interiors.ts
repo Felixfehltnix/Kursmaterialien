@@ -14,7 +14,7 @@ export const ROOM_DOOR = { x: 5, y: ROOM_H - 1 };
 export const ROOM_ARRIVAL = { x: 5, y: ROOM_H - 2, dir: 4 };
 
 interface Furniture { kind: Structure['kind']; x: number; y: number; w?: number; h?: number; variant?: number; face?: number; block?: boolean }
-export interface InteriorDef {
+interface InteriorDef {
   /** Name der Karte (wie das Gebäude) */
   name: string;
   /** Laden der Händlerfigur hinter der Theke (oder eine andere Figur) */
@@ -116,17 +116,15 @@ INTERIORS.gildenhalle = {
 
 /**
  * Die Laternenkirche: links das Kirchenschiff mit Bankreihen, Almas Fenstern und der ewigen Laterne,
- * rechts hinter der Trennwand die Krankenstube, links vorn die Luke ins Gewölbe. Noch Vorschau, steht
- * deshalb nicht in INTERIORS.
+ * rechts hinter der Trennwand die Krankenstube, links vorn die Luke ins Gewölbe.
  */
-export const LATERNENKIRCHE: InteriorDef = {
+INTERIORS.laternenkirche = {
   name: 'Laternenkirche',
   shop: 'isolde',
   npcAt: { x: 6, y: 4 },
   others: [{ x: 3, y: 5, dir: 7, shop: 'anselm' }, { x: 16, y: 7, dir: 6, shop: 'fenja' }],
   size: { w: 21, h: 16 },
   doorX: 7,
-  back: { to: 'perseia', x: 50, y: 13, dir: 0 },
   style: 0,
   shell: { kind: 'nave', variant: 14 },
   floor: Ground.Stone,
@@ -150,7 +148,8 @@ export const LATERNENKIRCHE: InteriorDef = {
 export const INTERIOR_IDS = Object.keys(INTERIORS);
 void GILDENHALLE_ARRIVAL;
 
-export function generateInterior(id: string, def: InteriorDef = INTERIORS[id]): MapData {
+export function generateInterior(id: string): MapData {
+  const def = INTERIORS[id];
   const W = def.size?.w ?? ROOM_W, H = def.size?.h ?? ROOM_H;
   const door = { x: def.doorX ?? Math.floor(W / 2), y: H - 1 };
   const ground = new Uint8Array(W * H).fill(def.floor);

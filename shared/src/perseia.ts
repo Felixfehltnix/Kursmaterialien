@@ -44,6 +44,8 @@ const STREETS: Rect[] = [
   [6, 42, 53, 43], // Mittelgasse
   [14, 33, 15, 61],
   [51, 33, 52, 61],
+  [8, 16, 19, 18], // Vorplatz der Laternenkirche, hinüber zum Markt
+  [16, 19, 17, 28], // vom Vorplatz am Lagerhaus vorbei zur Gasse am Westtor
 ];
 const PLAZA: Rect = [18, 18, 45, 35];
 const PARK: Rect = [54, 34, 64, 59];
@@ -53,7 +55,7 @@ const TERRACE_H = 1.0;
 const STAIRS: Rect = [29, 17, 34, 17];
 
 /** Gebäude im Entwurfsraster; `interior` macht es betretbar (Kennung des Innenraums) */
-export interface Bld { x: number; y: number; w: number; h: number; kind: 'house' | 'shop' | 'site'; face: number; sign?: string; variant?: number; interior?: string }
+export interface Bld { x: number; y: number; w: number; h: number; kind: 'house' | 'shop' | 'site' | 'church'; face: number; sign?: string; variant?: number; interior?: string; /** Ankunft im Innenraum, wenn er nicht die übliche Ladengröße hat */ arrival?: { x: number; y: number } }
 
 /**
  * Tür eines Gebäudes in Kartenkoordinaten (nach dem Zuschnitt): die Türzelle am Rand des Gebäudes
@@ -76,8 +78,8 @@ export const PERSEIA_BUILDINGS: Bld[] = [
   { x: 7, y: 20, w: 9, h: 8, kind: 'site', face: 6, variant: 1 }, // Lagerhaus
   { x: 23, y: 54, w: 6, h: 5, kind: 'site', face: 6, variant: 0 }, // Rüstungen
   { x: 35, y: 54, w: 6, h: 5, kind: 'site', face: 2, variant: 0 }, // Friseur
-  { x: 48, y: 6, w: 13, h: 10, kind: 'site', face: 0, variant: 2 }, // Tempel
-  { x: 7, y: 6, w: 12, h: 10, kind: 'site', face: 0, variant: 1 }, // Übungshof
+  { x: 48, y: 6, w: 13, h: 10, kind: 'site', face: 0, variant: 1 }, // Übungshof
+  { x: 7, y: 6, w: 13, h: 10, kind: 'church', face: 0, interior: 'laternenkirche', arrival: { x: 7, y: 14 } },
   { x: 7, y: 36, w: 5, h: 5, kind: 'house', face: 0, variant: 0 },
   { x: 17, y: 36, w: 4, h: 4, kind: 'house', face: 0, variant: 1 },
   { x: 7, y: 55, w: 5, h: 4, kind: 'house', face: 4, variant: 2 },
@@ -90,7 +92,7 @@ export const PERSEIA_BUILDINGS: Bld[] = [
   { x: 43, y: 45, w: 5, h: 3, kind: 'house', face: 4, variant: 0 },
 ];
 /** Namen der Baustellen und Läden für Schilder und Vorschau (gleiche Reihenfolge wie oben) */
-export const PERSEIA_NAMES = ['Waffenladen', 'Kräuterstube', 'Ratshof', 'Gasthaus', 'Lagerhaus', 'Rüstungen', 'Friseur', 'Tempel', 'Übungshof'];
+export const PERSEIA_NAMES = ['Waffenladen', 'Kräuterstube', 'Ratshof', 'Gasthaus', 'Lagerhaus', 'Rüstungen', 'Friseur', 'Übungshof', 'Laternenkirche'];
 
 const STALLS: [number, number, number][] = [[20, 20, 0], [24, 20, 1], [38, 20, 2], [42, 20, 0], [20, 33, 3], [42, 33, 1]];
 export const FOUNTAIN = { x: 32, y: 27, r: 2.6 };
@@ -225,6 +227,19 @@ export function generatePerseia(seed = 1907): MapData {
     S.push({ kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, face: b.face, sign: b.sign, variant: b.variant, label: PERSEIA_NAMES[k] });
     blockRect(b.x, b.y, b.x + b.w - 1, b.y + b.h - 1);
   }
+  // Kirchplatz: Laternen am Weg, Bäumchen und eine Bank. Hinter der Kirche ist kein Durchgang.
+  for (const [x, y] of [[8, 18], [11, 19], [15, 19], [18, 21], [18, 26]]) {
+    S.push({ kind: 'lantern', x, y, w: 1, h: 1 });
+    block(x, y);
+  }
+  for (const [x, y] of [[8, 16], [18, 16]]) {
+    S.push({ kind: 'planter', x, y, w: 1, h: 1 });
+    block(x, y);
+  }
+  S.push({ kind: 'bench', x: 12, y: 19.1, w: 2, h: 0.5 });
+  blockRect(12, 19, 13, 19);
+  blockRect(6, 5, 19, 5);
+  blockRect(6, 5, 6, 15);
   for (const [x, y, v] of STALLS) {
     S.push({ kind: 'stall', x, y, w: 2, h: 1, face: y < 27 ? 0 : 4, variant: v });
     blockRect(x, y, x + 1, y);
@@ -313,7 +328,7 @@ function crop(m: MapData): MapData {
       // Ladentüren: hinein in den Innenraum, Ankunft gleich hinter der Tür
       ...PERSEIA_BUILDINGS.filter((b) => b.interior).map((b) => {
         const d = doorOf(b, PERSEIA_CROP);
-        return { x0: d.door.x, y0: d.door.y, x1: d.door.x, y1: d.door.y, to: b.interior!, tx: ROOM_ARRIVAL_X, ty: ROOM_ARRIVAL_Y, dir: 4 };
+        return { x0: d.door.x, y0: d.door.y, x1: d.door.x, y1: d.door.y, to: b.interior!, tx: b.arrival?.x ?? ROOM_ARRIVAL_X, ty: b.arrival?.y ?? ROOM_ARRIVAL_Y, dir: 4 };
       }),
     ],
     walled: true,

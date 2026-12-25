@@ -1,8 +1,8 @@
-// Vorschau: die Laternenkirche in Perseia, außen auf dem Tempel-Bauplatz und innen als eigener Raum.
+// Vorschau: die Laternenkirche in Perseia, außen in der Stadt und innen als eigener Raum.
 // Gebaut mit: npm run build:vorschau:kirche
 
 import * as THREE from 'three';
-import { LATERNENKIRCHE, type Look, defaultLook, generateInterior, generatePerseia } from '../../shared/src/index.js';
+import { type Look, defaultLook, generateInterior, generatePerseia } from '../../shared/src/index.js';
 import { storyTexture } from './church.js';
 import { EntityView } from './entities.js';
 import { World } from './world.js';
@@ -23,9 +23,8 @@ const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 300);
 // ---------------------------------------------------------------- Karten und Figuren
 
 const city = generatePerseia();
-const plot = city.structures.find((s) => s.kind === 'site' && s.label === 'Tempel')!;
-Object.assign(plot, { kind: 'church', label: 'Laternenkirche' });
-const inside = generateInterior('laternenkirche', LATERNENKIRCHE);
+const plot = city.structures.find((s) => s.kind === 'church')!;
+const inside = generateInterior('laternenkirche');
 const world = new World(city, scene);
 
 const look = (l: Partial<Look> & Pick<Look, 'sex' | 'hair' | 'hue'>): Look => ({ ...defaultLook(l.sex), weapon: 'none', outfit: 'heiler', ...l });

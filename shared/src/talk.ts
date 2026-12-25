@@ -29,4 +29,7 @@ export const TALKERS: Record<string, Talker> = {
   hinnerk: { name: 'Hinnerk', role: 'alter Seebär', look: L({ sex: 'm', hair: 'short', hue: 0, top: 'cap', low: 'pipe', mid: 'glasses' }) },
   pia: { name: 'Pia', role: 'Blumenmädchen', look: L({ sex: 'f', hair: 'twin', hue: 330, top: 'ribbon' }) },
   jonte: { name: 'Jonte', role: 'Junge vom Hafen', look: L({ sex: 'm', hair: 'spiky', hue: 28, weapon: 'club' }) },
+  isolde: { name: 'Mutter Isolde', role: 'Hüterin der Flamme', look: L({ sex: 'f', hair: 'bun', hue: 42, outfit: 'heiler' }) },
+  anselm: { name: 'Bruder Anselm', role: 'Prüfer des Laternenordens', look: L({ sex: 'm', hair: 'parted', hue: 22, mid: 'glasses', outfit: 'heiler' }) },
+  fenja: { name: 'Fenja', role: 'Schülerin des Laternenordens', look: L({ sex: 'f', hair: 'twin', hue: 14, outfit: 'heiler' }) },
 };

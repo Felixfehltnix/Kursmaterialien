@@ -17,7 +17,7 @@ describe('Perseia', () => {
     expect(isWalkable(m, 27, 59)).toBe(true); // im Torbogen
     // beide Ladentüren sind vom Tor aus erreichbar
     const doors = m.exits.filter((x) => x.to !== 'lichtung' && x.to !== 'moderbruch' && x.to !== 'knorrhain');
-    expect(doors.map((d) => d.to).sort()).toEqual(['kraeuterstube', 'waffenladen']);
+    expect(doors.map((d) => d.to).sort()).toEqual(['kraeuterstube', 'laternenkirche', 'waffenladen']);
     for (const d of doors) expect(findPath(m, 27, 59, d.x0, d.y0)).not.toBeNull();
     expect(findPath(m, 27, 59, 28, 19)).not.toBeNull(); // Markt nördlich des Brunnens
     // der Bach ist nicht begehbar, die Brücke schon
@@ -134,13 +134,38 @@ describe('Läden in Perseia', () => {
     expect(setup('waffenladen').npcs.map((n) => n.name)).toEqual(['Brom']);
     expect(setup('kraeuterstube').npcs.map((n) => n.name)).toEqual(['Selma']);
     expect(setup('perseia').npcs).toEqual([]);
-    // (nur die Läden; die Gildenhalle in Brandungswacht hat keine Theke)
-    for (const id of INTERIOR_IDS.filter((i) => i !== 'gildenhalle')) {
+    // (nur die Läden; Gildenhalle und Kirche haben keine Theke)
+    for (const id of INTERIOR_IDS.filter((i) => i !== 'gildenhalle' && i !== 'laternenkirche')) {
       const m = generateMap(id);
       const n = m.npcs[0];
       // die Theke steht zwischen Händler und Kundschaft
       expect(isWalkable(m, n.x, n.y + 1)).toBe(false);
       expect(isWalkable(m, ROOM_ARRIVAL.x, ROOM_ARRIVAL.y)).toBe(true);
+    }
+  });
+
+  it('Laternenkirche: Portal, Altar, Luke und Krankenstube sind erreichbar, alle drei Figuren reden', () => {
+    const city = generateMap('perseia'), m = generateMap('laternenkirche');
+    const enter = city.exits.find((x) => x.to === 'laternenkirche')!, leave = m.exits[0];
+    expect(isWalkable(m, enter.tx, enter.ty)).toBe(true);
+    expect([leave.to, leave.tx, leave.ty]).toEqual(['perseia', enter.x0, enter.y0 + 1]);
+    expect(isWalkable(city, leave.tx, leave.ty)).toBe(true);
+    // vom Portal führt Pflaster bis zum Markt und zur Gasse am Westtor
+    const paved = [Ground.Cobble, Ground.Plaza];
+    for (const [x, y] of [[20, 17], [12, 26]]) {
+      const path = findPath(city, leave.tx, leave.ty, x, y)!;
+      expect(path).not.toBeNull();
+      for (const [px, py] of path) expect(paved).toContain(city.ground[py * city.width + px]);
+    }
+    const s = setup('laternenkirche');
+    expect(s.npcs.map((n) => n.name)).toEqual(['Mutter Isolde', 'Bruder Anselm', 'Fenja']);
+    for (const n of s.npcs) {
+      const near = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [n.x + dx, n.y + dy])).filter(([x, y]) => isWalkable(m, x, y));
+      expect(near.some(([x, y]) => findPath(m, enter.tx, enter.ty, x, y))).toBe(true);
+      s.inbox.length = 0;
+      s.game.handle(s.id, { t: 'talk', id: n.id });
+      s.tick(160);
+      expect(s.inbox.find((x) => x.t === 'dialog')).toMatchObject({ name: n.name });
     }
   });
 

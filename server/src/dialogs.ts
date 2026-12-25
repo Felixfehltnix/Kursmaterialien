@@ -157,6 +157,34 @@ const DIALOGS: Record<string, Talk> = {
     if (c.job === 'Schwertkämpfer') return say('Na, willst du noch einmal üben? Der Lauf hält dich wach.', { id: 'los', label: 'Ja, noch einmal.' }, BYE);
     return say('Das ist der Prüfungssteg der Gilde. Hinaus geht es nur mit Erlaubnis von Meisterin Varga in der Gildenhalle.');
   },
+  // ---- Laternenkirche in Perseia (die Prüfung „Almas Weg“ kommt noch)
+  isolde: (o, c) => {
+    if (o === 'orden') return say('Vor langer Zeit lag drei Tage lang Nebel über Perseia, und das Fieber ging um. Alma, eine Hebamme, ging mit ihrer Laterne von Tür zu Tür und ließ in jedem Haus eine Flamme zurück. Am vierten Morgen riss der Nebel auf. Wir tragen ihr Licht weiter.', { id: 'laterne', label: 'Brennt ihre Laterne noch?' }, BYE);
+    if (o === 'laterne') return say('Sie steht hinter mir. Sie ist seither nie erloschen, und jeder Heiler zündet seine eigene an ihr an. Kein Licht wird kleiner, wenn man es teilt.');
+    if (o === 'werden') {
+      if (c.jobLevel < GUILD_JOB_LEVEL) return say(`Dein Wunsch ehrt dich. Aber wer andere tragen will, muss erst selbst sicher stehen. Komm wieder, wenn du Job-Level ${GUILD_JOB_LEVEL} erreicht hast.`);
+      return say('Dann wirst du Almas Weg gehen, wie wir alle. Bruder Anselm richtet das Gewölbe gerade erst her. Hab noch ein wenig Geduld.');
+    }
+    if (o) return null;
+    const ask = { id: 'orden', label: 'Was ist der Laternenorden?' };
+    if (c.job !== 'Novice') return say('Sei willkommen in der Laternenkirche. Wer einen anderen Weg gewählt hat, darf hier trotzdem ausruhen.', ask, BYE);
+    return say('Sei willkommen in der Laternenkirche. Ich bin Isolde und hüte die Flamme. Was führt dich zu uns?', { id: 'werden', label: 'Ich will Heiler werden.' }, ask, BYE);
+  },
+  anselm: (o) => {
+    if (o === 'nase') return say('Auf meiner … oh. Ja. Nun. Das bleibt unter uns, verstanden?');
+    if (o === 'luke') return say('Das alte Gewölbe. Dort unten beginnt die Prüfung unseres Ordens. Es zieht wie Hechtsuppe, und die Hälfte der Lampen fehlt. Bis ich fertig bin, geht mir da niemand hinunter!');
+    if (o) return null;
+    return say('Halt, nicht so nah an die Luke! Und falls du irgendwo eine Brille siehst: Das ist meine. Ich suche sie seit heute Morgen.', { id: 'nase', label: 'Sie sitzt auf deiner Nase.' }, { id: 'luke', label: 'Was ist da unten?' }, BYE);
+  },
+  fenja: (o, c) => {
+    if (o === 'rasten') {
+      c.rest();
+      return say('Leg dich hin, das Bett ist frisch bezogen. … So, schon besser! Siehst du, das kann ich nämlich.');
+    }
+    if (o === 'pruefung') return say('Zweimal durchgefallen. Beim ersten Mal hat mir ein Luftzug das Licht ausgeblasen, beim zweiten bin ich vor Schreck selbst draufgetreten. Mein Rat: nicht rennen, und hinter den Pfeilern warten, bis es still ist.');
+    if (o) return null;
+    return say('Psst, da vorn schläft jemand! Ich bin Fenja und kümmere mich um die Kranken. Du siehst auch ein bisschen blass aus.', { id: 'rasten', label: 'Darf ich mich ausruhen?' }, { id: 'pruefung', label: 'Hast du die Prüfung schon gemacht?' }, BYE);
+  },
 };
 
 export function dialogFor(npc: string, option: string | null, c: DialogCtx): DialogStep | null {
