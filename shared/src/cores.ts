@@ -2,6 +2,7 @@
 // sie dauerhaft in einen freien Sockel einer Ausrüstung; jeder Kern passt nur in eine Art.
 // Der Name des Gegenstands ändert sich mit seinen Kernen (siehe itemDisplayName in items.ts).
 
+import { FAMILY_DATIVE, FAMILY_LABEL, type Family, RACE_LABEL, type Race } from './families.js';
 import type { Stats } from './stats.js';
 
 /** Wohin ein Kern passt */
@@ -9,27 +10,6 @@ export type CoreFits = 'weapon' | 'shield' | 'head' | 'armor' | 'garment' | 'sho
 
 export const CORE_FITS_LABEL: Record<CoreFits, string> = {
   weapon: 'Waffe', shield: 'Schild', head: 'Kopfschmuck', armor: 'Rüstung', garment: 'Umhang', shoes: 'Schuhe', accessory: 'Accessoire',
-};
-
-/** Gegnerfamilien, gegen die manche Kerne wirken */
-export type Family = 'glibber' | 'raupen' | 'kaefer' | 'pilze' | 'holz' | 'ratten' | 'fledermaeuse' | 'adler' | 'woelfe' | 'ameisen';
-export const FAMILY_LABEL: Record<Family, string> = { glibber: 'Glibber', raupen: 'Raupen und Falter', kaefer: 'Käfer', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäuse', adler: 'Adler', woelfe: 'Wüstenwölfe', ameisen: 'Ameisen' };
-/** Für „Schaden von …“ */
-export const FAMILY_DATIVE: Record<Family, string> = { glibber: 'Glibbern', raupen: 'Raupen und Faltern', kaefer: 'Käfern', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäusen', adler: 'Adlern', woelfe: 'Wüstenwölfen', ameisen: 'Ameisen' };
-export const FAMILY_OF: Record<string, Family> = {
-  glibber: 'glibber', moosglibber: 'glibber', bachglibber: 'glibber', urglibber: 'glibber',
-  stachelraupe: 'raupen', distelraupe: 'raupen', rostraupe: 'raupen', seidenkokon: 'raupen', daemmerfalter: 'raupen',
-  borstenmutter: 'raupen', riesenkokon: 'raupen', daemmerkoenigin: 'raupen',
-  kullerkaefer: 'kaefer', mooswaelzer: 'kaefer', dornwaelzer: 'kaefer', alterwaelzer: 'kaefer', alterwaelzer_wild: 'kaefer',
-  kugelkaefer: 'kaefer', panzerkugler: 'kaefer', steinkugler: 'kaefer', kugelkoenig: 'kaefer',
-  sporling: 'pilze', hutling: 'pilze', giftling: 'pilze', leuchtling: 'pilze', morchling: 'pilze', myzelkoenig: 'pilze',
-  zweigling: 'holz', eichling: 'holz', rindenwicht: 'holz', moosknorz: 'holz', altknorr: 'holz',
-  kanalratte: 'ratten', rattenlaeufer: 'ratten', pestratte: 'ratten', rattenkoenig: 'ratten',
-  flederling: 'fledermaeuse', kreischer: 'fledermaeuse', saugflatterer: 'fledermaeuse', nachtschwinge: 'fledermaeuse',
-  schlammwaelzer: 'kaefer', rohrkugler: 'kaefer',
-  jungadler: 'adler', felsadler: 'adler', seeadler: 'adler', sturmkoenig: 'adler',
-  duenenschakal: 'woelfe', wuestenwolf: 'woelfe', glutwolf: 'woelfe', fahlmaehne: 'woelfe',
-  sandameise: 'ameisen', feuerameise: 'ameisen', saeureameise: 'ameisen', brutpflegerin: 'ameisen', soldatenameise: 'ameisen', schwarmameise: 'ameisen', ameisenkoenigin: 'ameisen',
 };
 
 /** Steinfarben der Kern-Symbole (das Zeichnen steckt im Client) */
@@ -72,6 +52,8 @@ export interface CoreDef {
   lifesteal?: number;
   /** Mehr Schaden gegen eine Familie (Anteil) */
   vsFamily?: { family: Family; pct: number };
+  /** Mehr Schaden gegen eine ganze Rasse (Anteil) */
+  vsRace?: { race: Race; pct: number };
   /** Weniger Schaden von einer Familie (Anteil) */
   guardFamily?: { family: Family; pct: number };
   /** Gift und Bluten schaden um diesen Anteil weniger */
@@ -80,7 +62,22 @@ export interface CoreDef {
   poisonHit?: { chance: number; ms: number; perSec: number };
   /** Treffer verlangsamen den Gegner mit dieser Chance (Lauftempo × factor langsamer) */
   slowHit?: { chance: number; ms: number; factor: number };
+  /** Sturzangriff: Der erste Schlag auf einen unverletzten Gegner trifft immer und macht so viel mehr Schaden */
+  opener?: number;
+  /** Blutrausch: nach einem Sieg so viel schneller zuschlagen; jeder weitere Sieg verlängert um `ms` */
+  frenzy?: { pct: number; ms: number };
+  /** Säurepanzer: Anteil des Schadens, der im Nahkampf an den Angreifer zurückgeht */
+  thorns?: number;
+  /** Windstoß bei einem Treffer: Gegner ringsum wegstoßen und eine Weile schneller laufen */
+  gust?: { chance: number; radius: number; cells: number; haste: number; ms: number; cooldownMs: number };
+  /** Geheul beim Zuschlagen: Gegner ringsum erstarren (Bosse nicht) */
+  fear?: { chance: number; radius: number; ms: number };
+  /** Leibwache bei einem Treffer: Ein Helfer kämpft eine Weile mit (höchstens einer zugleich) */
+  guard?: { chance: number; ms: number; monster: string };
 }
+
+/** Blutrausch: länger als das lässt er sich nicht aufbauen */
+export const FRENZY_MAX_MS = 18_000;
 
 const C = (c: CoreDef): CoreDef => c;
 
@@ -101,7 +98,7 @@ export const CORES: Record<string, CoreDef> = Object.fromEntries(
     // Käfer
     C({ id: 'kullerkern', name: 'Kullerkern', gem: 'Kuller', fits: 'shoes', suffix: 'des Kullerers', adj: 'kullernd', from: 'Kullerkäfer', sell: 400, bonus: { agi: 1 }, maxHp: 40 }),
     C({ id: 'waelzerkern', name: 'Wälzerkern', gem: 'Waelzer', fits: 'shield', suffix: 'des Wälzers', adj: 'rollend', from: 'Mooswälzer', sell: 600, def: 1, bonus: { vit: 1 } }),
-    C({ id: 'dornkern', name: 'Dornkern', gem: 'Thorn', fits: 'weapon', suffix: 'des Dorns', adj: 'dornig', from: 'Dornwälzer', sell: 700, vsFamily: { family: 'kaefer', pct: 0.15 } }),
+    C({ id: 'dornkern', name: 'Dornkern', gem: 'Thorn', fits: 'weapon', suffix: 'des Dorns', adj: 'dornig', from: 'Dornwälzer', sell: 700, vsRace: { race: 'insekten', pct: 0.1 } }),
     C({ id: 'uralter_kern', name: 'Uralter Kern', gem: 'Ancient', fits: 'armor', suffix: 'des Alten Wälzers', adj: 'uralt', from: 'Der Alte Wälzer', sell: 3500, def: 3, bonus: { vit: 2 }, maxHp: 200 }),
     C({ id: 'kugelkern', name: 'Kugelkern', gem: 'Ball', fits: 'shield', suffix: 'der Kugel', adj: 'gewölbt', from: 'Kugelkäfer', sell: 500, guardFamily: { family: 'kaefer', pct: 0.1 } }),
     C({ id: 'panzerkern', name: 'Panzerkern', gem: 'Armor', fits: 'armor', suffix: 'des Panzers', adj: 'gepanzert', from: 'Panzerkugler', sell: 700, def: 1, bonus: { vit: 2 } }),
@@ -131,6 +128,13 @@ export const CORES: Record<string, CoreDef> = Object.fromEntries(
     C({ id: 'schlammkern', name: 'Schlammkern', gem: 'Mud', fits: 'weapon', suffix: 'des Schlamms', adj: 'zäh', from: 'Schlammwälzer', sell: 800, slowHit: { chance: 0.08, ms: 3000, factor: 1.8 } }),
     C({ id: 'rohrkern', name: 'Rohrkern', gem: 'Pipe', fits: 'shield', suffix: 'des Rohrs', adj: 'beschlagen', from: 'Rohrkugler', sell: 800, def: 2, maxHp: 80 }),
     C({ id: 'herzholz', name: 'Herzholz', gem: null, fits: 'weapon', suffix: 'des Altknorrs', adj: 'glühend', from: 'Der Altknorr', sell: 3500, bonus: { str: 2 }, atk: 10, vsFamily: { family: 'holz', pct: 0.15 } }),
+    // Adler, Wüstenwölfe, Ameisen: Fähigkeiten statt Werten
+    C({ id: 'adlerkern', name: 'Adlerkern', gem: 'Eagle', fits: 'head', suffix: 'des Adlers', adj: 'scharfäugig', from: 'Felsadler', sell: 900, opener: 0.5 }),
+    C({ id: 'sturmherz', name: 'Sturmherz', gem: 'Storm', fits: 'shoes', suffix: 'des Sturms', adj: 'stürmisch', from: 'Der Sturmkönig', sell: 4500, gust: { chance: 0.1, radius: 2, cells: 2, haste: 0.3, ms: 4000, cooldownMs: 8000 } }),
+    C({ id: 'wolfskern', name: 'Wolfskern', gem: 'Wolf', fits: 'weapon', suffix: 'des Wolfs', adj: 'blutrünstig', from: 'Wüstenwolf', sell: 1200, frenzy: { pct: 0.2, ms: 6000 } }),
+    C({ id: 'maehnenherz', name: 'Mähnenherz', gem: 'Mane', fits: 'weapon', suffix: 'der Fahlmähne', adj: 'heulend', from: 'Fahlmähne', sell: 5000, fear: { chance: 0.06, radius: 3, ms: 2000 } }),
+    C({ id: 'ameisenkern', name: 'Ameisenkern', gem: 'Ant', fits: 'armor', suffix: 'der Ameise', adj: 'ätzend', from: 'Soldatenameise', sell: 1200, thorns: 0.15 }),
+    C({ id: 'koeniginnenherz', name: 'Königinnenherz', gem: 'Queen', fits: 'accessory', suffix: 'der Ameisenkönigin', adj: 'bewacht', from: 'Die Ameisenkönigin', sell: 6000, guard: { chance: 0.05, ms: 15_000, monster: 'soldatenameise' } }),
   ].map((c) => [c.id, c]),
 );
 
@@ -152,10 +156,18 @@ export function coreEffects(c: CoreDef): string[] {
   if (c.aspd) out.push(`Angriffstempo +${pct(c.aspd)}`);
   if (c.lifesteal) out.push(`${pct(c.lifesteal)} des Schadens als HP zurück`);
   if (c.vsFamily) out.push(`+${pct(c.vsFamily.pct)} Schaden gegen ${FAMILY_LABEL[c.vsFamily.family]}`);
+  if (c.vsRace) out.push(`+${pct(c.vsRace.pct)} Schaden gegen ${RACE_LABEL[c.vsRace.race]}`);
   if (c.guardFamily) out.push(`−${pct(c.guardFamily.pct)} Schaden von ${FAMILY_DATIVE[c.guardFamily.family]}`);
   if (c.poisonResist) out.push(`Gift und Bluten −${pct(c.poisonResist)}`);
   if (c.poisonHit) out.push(`vergiftet mit ${pct(c.poisonHit.chance)} Chance (${c.poisonHit.ms / 1000}\u00a0s)`);
   if (c.slowHit) out.push(`verlangsamt mit ${pct(c.slowHit.chance)} Chance (${c.slowHit.ms / 1000}\u00a0s)`);
+  const s = (ms: number): string => `${ms / 1000}\u00a0s`;
+  if (c.opener) out.push(`Sturzangriff: der erste Schlag auf einen unverletzten Gegner trifft immer und macht ${pct(c.opener)} mehr Schaden`);
+  if (c.frenzy) out.push(`Blutrausch: nach jedem Sieg ${s(c.frenzy.ms)} lang ${pct(c.frenzy.pct)} schneller zuschlagen, weitere Siege verlängern ihn`);
+  if (c.thorns) out.push(`Säurepanzer: ${pct(c.thorns)} des Schadens gehen im Nahkampf an den Angreifer zurück`);
+  if (c.gust) out.push(`Windstoß: wirst du getroffen, fegt mit ${pct(c.gust.chance)} Chance eine Böe alle Gegner ringsum weg, und du läufst ${s(c.gust.ms)} lang ${pct(c.gust.haste)} schneller`);
+  if (c.fear) out.push(`Geheul: beim Zuschlagen erstarren mit ${pct(c.fear.chance)} Chance alle Gegner ringsum für ${s(c.fear.ms)}, nur Bosse nicht`);
+  if (c.guard) out.push(`Leibwache: wirst du getroffen, kommt dir mit ${pct(c.guard.chance)} Chance eine Soldatenameise für ${s(c.guard.ms)} zu Hilfe`);
   return out;
 }
 
@@ -172,14 +184,21 @@ export interface CoreTotals {
   aspd: number;
   lifesteal: number;
   vsFamily: Partial<Record<Family, number>>;
+  vsRace: Partial<Record<Race, number>>;
   guardFamily: Partial<Record<Family, number>>;
   poisonResist: number;
   poisonHit: { chance: number; ms: number; perSec: number } | null;
   slowHit: { chance: number; ms: number; factor: number } | null;
+  opener: number;
+  thorns: number;
+  frenzy: CoreDef['frenzy'] | null;
+  gust: CoreDef['gust'] | null;
+  fear: CoreDef['fear'] | null;
+  guard: CoreDef['guard'] | null;
 }
 
 export function emptyCoreTotals(): CoreTotals {
-  return { bonus: {}, atk: 0, def: 0, maxHp: 0, maxSp: 0, hit: 0, flee: 0, crit: 0, aspd: 0, lifesteal: 0, vsFamily: {}, guardFamily: {}, poisonResist: 0, poisonHit: null, slowHit: null };
+  return { bonus: {}, atk: 0, def: 0, maxHp: 0, maxSp: 0, hit: 0, flee: 0, crit: 0, aspd: 0, lifesteal: 0, vsFamily: {}, vsRace: {}, guardFamily: {}, poisonResist: 0, poisonHit: null, slowHit: null, opener: 0, thorns: 0, frenzy: null, gust: null, fear: null, guard: null };
 }
 
 export function addCore(t: CoreTotals, c: CoreDef): void {
@@ -194,10 +213,18 @@ export function addCore(t: CoreTotals, c: CoreDef): void {
   t.aspd += c.aspd ?? 0;
   t.lifesteal += c.lifesteal ?? 0;
   if (c.vsFamily) t.vsFamily[c.vsFamily.family] = (t.vsFamily[c.vsFamily.family] ?? 0) + c.vsFamily.pct;
+  if (c.vsRace) t.vsRace[c.vsRace.race] = (t.vsRace[c.vsRace.race] ?? 0) + c.vsRace.pct;
   if (c.guardFamily) t.guardFamily[c.guardFamily.family] = Math.min(0.5, (t.guardFamily[c.guardFamily.family] ?? 0) + c.guardFamily.pct);
   // Widerstand: zwei Kerne zu je 50 % ergeben 75 %, nie ganz immun
   if (c.poisonResist) t.poisonResist = 1 - (1 - t.poisonResist) * (1 - c.poisonResist);
   // mehrere gleiche Kerne: die Chance zählt zusammen, Dauer und Stärke bleiben
   if (c.poisonHit) t.poisonHit = { ...c.poisonHit, chance: (t.poisonHit?.chance ?? 0) + c.poisonHit.chance };
   if (c.slowHit) t.slowHit = { ...c.slowHit, chance: (t.slowHit?.chance ?? 0) + c.slowHit.chance };
+  t.opener += c.opener ?? 0;
+  t.thorns += c.thorns ?? 0;
+  // Blutrausch: mehrere Kerne machen schneller, aber höchstens 40 %
+  if (c.frenzy) t.frenzy = { ...c.frenzy, pct: Math.min(0.4, (t.frenzy?.pct ?? 0) + c.frenzy.pct) };
+  if (c.gust) t.gust = { ...c.gust, chance: (t.gust?.chance ?? 0) + c.gust.chance };
+  if (c.fear) t.fear = { ...c.fear, chance: (t.fear?.chance ?? 0) + c.fear.chance };
+  if (c.guard) t.guard = { ...c.guard, chance: (t.guard?.chance ?? 0) + c.guard.chance };
 }

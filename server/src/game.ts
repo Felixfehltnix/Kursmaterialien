@@ -40,6 +40,8 @@ import {
   CORE_FITS_LABEL,
   type CoreTotals,
   FAMILY_OF,
+  FRENZY_MAX_MS,
+  raceOf,
   type ItemExtra,
   addCore,
   coreFits,
@@ -137,6 +139,11 @@ interface PlayerData {
   slowUntil?: number;
   /** Schlammstiefel: nichts verlangsamt */
   slowImmune?: boolean;
+  /** Kerne: Blutrausch und Windstoß, so lange schneller schlagen oder laufen */
+  frenzyUntil?: number;
+  hasteUntil?: number;
+  /** Windstoß: erst dann wieder möglich */
+  gustReadyAt?: number;
   /** Standhaft: bis wann, und wie viele Gegnertreffer noch */
   endure?: { until: number; hits: number };
   /** Fertigkeit → wann wieder benutzbar */
@@ -278,6 +285,10 @@ interface MonsterData {
   dot?: { until: number; perSec: number; nextAt: number; by: number };
   /** Von einem Kern verlangsamt: bis wann, um welchen Faktor */
   slowed?: { until: number; factor: number };
+  /** Vor Geheul erstarrt (Kern) */
+  fearUntil?: number;
+  /** Leibwache einer Figur: kämpft für sie und verschwindet dann wieder */
+  ally?: { owner: number; until: number };
   shotAt: number;
   rollAt: number;
   wallAt: number;
@@ -632,7 +643,7 @@ export class Game {
       }
       case 'attack': {
         const t = this.entities.get(msg.target);
-        if (!t || t.id === e.id || (t.kind !== 'dummy' && t.kind !== 'monster') || t.dead) return;
+        if (!t || t.id === e.id || (t.kind !== 'dummy' && t.kind !== 'monster') || t.dead || t.mon?.ally) return;
         if (e.sitting) this.setSitting(e, false);
         p.target = t.id;
         p.pickup = null;
@@ -671,7 +682,7 @@ export class Game {
           return;
         }
         const t = this.entities.get(msg.target);
-        if (!t || (t.kind !== 'dummy' && t.kind !== 'monster') || t.dead) return;
+        if (!t || (t.kind !== 'dummy' && t.kind !== 'monster') || t.dead || t.mon?.ally) return;
         if (skill.kind === 'provoke' && t.mon?.def.boss) {
           p.conn.send({ t: 'info', text: 'Bosse lassen sich nicht herausfordern.' });
           return;
@@ -801,6 +812,17 @@ export class Game {
   }
 
   private playerTick(e: Entity, p: PlayerData, now: number): void {
+    // Wirkungen von Kernen laufen ab: Schlagtempo zurück, ein laufender Weg geht normal schnell weiter
+    if (p.frenzyUntil && p.frenzyUntil <= now) {
+      p.frenzyUntil = 0;
+      p.derived = this.deriveFor(e, p);
+      this.sendSelf(e);
+    }
+    if (p.hasteUntil && p.hasteUntil <= now) {
+      p.hasteUntil = 0;
+      this.rewalk(e);
+      this.sendSelf(e);
+    }
     // Bluten (Klettenballen): jede Sekunde ein wenig Schaden
     if (!e.dead && (p.bleedUntil ?? 0) > now && now >= (p.bleedNextAt ?? 0)) {
       p.bleedNextAt = now + 1000;
@@ -898,15 +920,19 @@ export class Game {
     // Flügelstaub in den Augen: schlechter treffen
     const blind = (p.blindUntil ?? 0) > now;
     const hit = p.derived.hit - (blind ? (p.hitPenalty ?? 0) : 0) + atLevel(skill?.hitBonus, lv);
-    const res = physicalAttack({ ...p.derived, hit }, defense, this.rand, skill ? atLevel(skill.multiplier, lv, 1) : 1);
+    // Sturzangriff (Kern): der erste Schlag auf einen unverletzten Gegner sitzt immer und trifft härter
+    const opener = t.mon && t.hp >= t.maxHp ? p.coreFx.opener : 0;
+    const attacker = { ...p.derived, hit }, mult = (skill ? atLevel(skill.multiplier, lv, 1) : 1) * (1 + opener);
+    let res = physicalAttack(attacker, defense, this.rand, mult);
+    for (let i = 0; opener && res.miss && i < 200; i++) res = physicalAttack(attacker, defense, this.rand, mult);
     // Während einer Verwandlung geht jeder Schlag ins Leere; der Riesenkokon nimmt kaum Schaden
     // Unter der Erde trifft nichts; eingerollte Käfer nehmen kaum Schaden
     if (t.mon?.transform || t.mon?.form.burrow) Object.assign(res, { damage: 0, miss: true, crit: false });
     else if (!res.miss && t.mon?.form.curl && t.mon.def.curl) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.curl.damageTaken));
     else if (!res.miss && t.mon?.def.damageTaken !== undefined) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.damageTaken));
-    // Kerne: mehr Schaden gegen eine Familie
-    const fam = t.mon ? FAMILY_OF[t.mon.def.id] : undefined;
-    const vs = fam ? p.coreFx.vsFamily[fam] : undefined;
+    // Kerne: mehr Schaden gegen eine Familie oder eine ganze Rasse
+    const fam = t.mon ? FAMILY_OF[t.mon.def.id] : undefined, race = t.mon ? raceOf(t.mon.def.id) : undefined;
+    const vs = (fam ? (p.coreFx.vsFamily[fam] ?? 0) : 0) + (race ? (p.coreFx.vsRace[race] ?? 0) : 0);
     if (vs && !res.miss && res.damage > 0) res.damage = Math.max(1, Math.round(res.damage * (1 + vs)));
     return res;
   }
@@ -931,6 +957,8 @@ export class Game {
         this.broadcast({ t: 'effect', kind: 'silk', x: t.x + 0.5, y: t.y + 0.5, ms: 800 });
       }
     }
+    const fear = p.coreFx.fear;
+    if (!res.miss && t.mon && fear && this.rand() < fear.chance) this.coreFear(e, fear, now);
     // Gestaltwechsel bei einem HP-Anteil (die erste Gestalt eines Bosses fällt nicht um)
     const ph = t.mon?.def.phase;
     if (t.mon && ph?.atShare !== undefined && !t.mon.transform && t.hp <= t.maxHp * ph.atShare) {
@@ -969,7 +997,16 @@ export class Game {
       this.broadcast({ t: 'dead', id: t.id });
       p.target = null;
       // Übungspuppen geben fürs Erste etwas Erfahrung, bis es Monster gibt
-      if (t.mon) this.monsterDie(t, t.mon, now);
+      if (t.mon) {
+        this.monsterDie(t, t.mon, now);
+        // Blutrausch: ab dem Sieg schneller zuschlagen, jeder weitere verlängert
+        const fr = p.coreFx.frenzy;
+        if (fr) {
+          p.frenzyUntil = Math.min(now + FRENZY_MAX_MS, Math.max(now, p.frenzyUntil ?? 0) + fr.ms);
+          p.derived = this.deriveFor(e, p);
+          this.sendSelf(e);
+        }
+      }
       if (t.dummy) {
         this.gainExp(e, DUMMY_EXP.base, DUMMY_EXP.job);
         // Beute nach der Droptabelle der Puppe, jeder Fund fliegt in eine eigene Richtung
@@ -1044,7 +1081,7 @@ export class Game {
     p.target = null;
     p.pendingSkill = null;
     if (e.walk) this.stopWalk(e);
-    const targets = [...this.entities.values()].filter((t) => (t.mon || t.dummy) && !t.dead && t.id !== e.id && cheb(t.x, t.y, e.x, e.y) <= skill.range);
+    const targets = [...this.entities.values()].filter((t) => (t.mon || t.dummy) && !t.mon?.ally && !t.dead && t.id !== e.id && cheb(t.x, t.y, e.x, e.y) <= skill.range);
     this.broadcast({ t: 'attack', id: e.id, target: targets[0]?.id ?? e.id, dir: e.dir, skill: skill.id, ms: skill.afterDelay });
     this.broadcast({ t: 'effect', kind: 'flame', x: e.x + 0.5, y: e.y + 0.5, ms: 700 });
     for (const t of targets) {
@@ -1457,7 +1494,13 @@ export class Game {
     if (now < m.activeAt) return;
     // Gift aus einem Kern: jede Sekunde ein wenig Schaden
     if (m.dot && now >= m.dot.nextAt && this.monsterDot(e, m, now)) return;
+    if (m.ally) {
+      this.allyTick(e, m, m.ally, now);
+      return;
+    }
     if (this.transformTick(e, m, now)) return;
+    // vor Geheul erstarrt
+    if ((m.fearUntil ?? 0) > now) return;
     if (this.beetleTick(e, m, now)) return;
     this.pilzTick(e, m, now);
     // Kokons bewegen sich nicht und wehren sich nicht
@@ -1497,6 +1540,7 @@ export class Game {
         return;
       }
       if (m.def.boss) this.bossTick(e, m, t, now);
+      if (e.dead) return; // an der eigenen Säure (Kern) umgefallen
       if (m.def.swoop && this.swoopTick(e, m, t, now)) return;
       this.abilityTick(e, m, t, now);
       // Eichling: wer zu nahe kommt, vor dem weicht er ein paar Schritte zurück
@@ -1662,7 +1706,7 @@ export class Game {
   /** Angriff eines Gegners auf eine Figur. */
   private monsterStrike(e: Entity, m: MonsterData, t: Entity, now: number, factor = 1, skill?: string): void {
     const p = t.player;
-    if (!p) return;
+    if (!p || e.dead) return;
     m.nextAttackAt = now + m.def.attackDelay;
     e.dir = directionTo(e.x, e.y, t.x, t.y);
     e.headDir = e.dir;
@@ -1723,6 +1767,123 @@ export class Game {
     }
     this.sendSelf(t);
     if (t.hp <= 0) this.playerDie(t, p);
+    else if (!res.miss) this.coreStruck(e, m, t, p, res.damage, now, skill);
+  }
+
+  // ------------------------------------------------------------ Fähigkeiten der Kerne
+
+  /** Die Figur wurde getroffen: Säurepanzer, Windstoß, Leibwache. */
+  private coreStruck(e: Entity, m: MonsterData, t: Entity, p: PlayerData, damage: number, now: number, skill?: string): void {
+    const fx = p.coreFx;
+    const far = skill === 'eichelwurf' || skill === 'saeurewurf' || skill === 'ballenstoss';
+    if (fx.guard && this.rand() < fx.guard.chance) this.callGuard(t, fx.guard, now);
+    if (fx.thorns && !far && damage > 0) this.coreHurt(e, m, t.id, Math.max(1, Math.round(damage * fx.thorns)), 'saeurepanzer', now);
+    const g = fx.gust;
+    if (g && now >= (p.gustReadyAt ?? 0) && this.rand() < g.chance) {
+      p.gustReadyAt = now + g.cooldownMs;
+      p.hasteUntil = now + g.ms;
+      this.broadcast({ t: 'effect', kind: 'gust', x: t.x + 0.5, y: t.y + 0.5, ms: 1200 });
+      for (const o of this.entities.values()) {
+        if (o.mon && !o.mon.ally && !o.dead && !o.mon.transform && !o.mon.form.burrow && cheb(o.x, o.y, t.x, t.y) <= g.radius) this.knockback(o, t.x, t.y, g.cells);
+      }
+      this.rewalk(t);
+      this.sendSelf(t);
+    }
+  }
+
+  /** Geheul: Alle Gegner ringsum erstarren kurz; Bosse, Festsitzende und Eingerollte nicht. */
+  private coreFear(e: Entity, f: NonNullable<CoreTotals['fear']>, now: number): void {
+    this.broadcast({ t: 'effect', kind: 'howl', x: e.x + 0.5, y: e.y + 0.5, ms: 1000 });
+    for (const o of this.entities.values()) {
+      const m = o.mon;
+      if (!m || o.dead || m.ally || m.def.boss || m.def.behaviour === 'stationary' || m.transform || m.form.burrow || m.form.curl || cheb(o.x, o.y, e.x, e.y) > f.radius) continue;
+      m.fearUntil = now + f.ms;
+      m.swoopOn = null;
+      m.speed = undefined;
+      if (o.walk) this.stopWalk(o);
+    }
+  }
+
+  /** Leibwache: ein Helfer neben der Figur, höchstens einer zugleich. */
+  private callGuard(t: Entity, g: NonNullable<CoreTotals['guard']>, now: number): void {
+    for (const o of this.entities.values()) if (o.mon?.ally?.owner === t.id) return;
+    const spots: [number, number][] = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && isWalkable(this.map, t.x + dx, t.y + dy)) spots.push([t.x + dx, t.y + dy]);
+    const at = spots[Math.floor(this.rand() * spots.length)] ?? [t.x, t.y];
+    this.spawnMonster(g.monster, at, true, false, (ne) => {
+      ne.name = 'Leibwache';
+      ne.mon!.ally = { owner: t.id, until: now + g.ms };
+    });
+    t.player!.conn.send({ t: 'info', text: 'Eine Soldatenameise gräbt sich aus dem Boden und kämpft für dich.' });
+  }
+
+  /** Leibwache: greift an, wen die Figur angreift oder wer sie angreift, und bleibt sonst bei ihr. */
+  private allyTick(e: Entity, m: MonsterData, ally: { owner: number; until: number }, now: number): void {
+    const owner = this.entities.get(ally.owner);
+    if (now >= ally.until || !owner?.player || owner.dead) {
+      this.entities.delete(e.id);
+      this.broadcast({ t: 'effect', kind: 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: 800 });
+      this.broadcast({ t: 'despawn', id: e.id });
+      return;
+    }
+    const foe = (o: Entity | undefined): o is Entity => !!o?.mon && !o.dead && !o.mon.ally && !o.mon.transform && !o.mon.form.burrow && cheb(o.x, o.y, owner.x, owner.y) <= 8;
+    let t = owner.player.target !== null ? this.entities.get(owner.player.target) : undefined;
+    if (!foe(t)) {
+      t = undefined;
+      for (const o of this.entities.values()) if (foe(o) && o.mon!.target === owner.id && (!t || cheb(o.x, o.y, e.x, e.y) < cheb(t.x, t.y, e.x, e.y))) t = o;
+    }
+    const goal = t ?? owner, near = t ? m.def.range : 2, dist = cheb(e.x, e.y, goal.x, goal.y);
+    if (dist > near) {
+      const end = e.walk ? e.walk.path[e.walk.path.length - 1] : null;
+      if ((!end || cheb(end[0], end[1], goal.x, goal.y) > near) && now - m.lastRepathAt > 400) {
+        m.lastRepathAt = now;
+        const [ox, oy] = this.walkOrigin(e), path = findPath(this.map, ox, oy, goal.x, goal.y);
+        if (path) {
+          while (path.length && cheb(path[path.length - 1][0], path[path.length - 1][1], goal.x, goal.y) < 1) path.pop();
+          this.startWalk(e, path, now);
+        }
+      }
+      return;
+    }
+    if (!t) return;
+    if (e.walk) this.stopWalk(e);
+    if (now < m.nextAttackAt) return;
+    m.nextAttackAt = now + m.def.attackDelay;
+    e.dir = e.headDir = directionTo(e.x, e.y, t.x, t.y);
+    const [lo, hi] = m.def.atk, d = t.mon!.def;
+    const res = physicalAttack({ statusAtk: 0, weaponAtk: hi, minWeaponAtk: lo, hit: m.def.hit, crit: 1 }, { def: d.def, flee: d.flee }, this.rand);
+    this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, ms: m.def.attackDelay });
+    this.monsterProvoked(t, t.mon!, owner);
+    if (res.miss) this.broadcast({ t: 'hit', src: e.id, dst: t.id, damage: 0, crit: false, miss: true, hp: t.hp, maxHp: t.maxHp });
+    else this.coreHurt(t, t.mon!, owner.id, Math.max(1, Math.round(res.damage * (t.mon!.form.curl && d.curl ? d.curl.damageTaken : (d.damageTaken ?? 1)))), undefined, now, e.id);
+  }
+
+  /**
+   * Schaden, der nicht aus einem Schlag der Figur kommt (Gift, Säure, Leibwache), ihr aber zählt.
+   * Bosse mit Gestaltwechsel fallen daran nicht unter die Schwelle. true: der Gegner ist umgefallen.
+   */
+  private coreHurt(e: Entity, m: MonsterData, by: number, amount: number, skill: string | undefined, now: number, src = by): boolean {
+    if (e.dead || m.transform || m.form.burrow) return false;
+    const floor = m.def.phase?.atShare !== undefined ? Math.ceil(e.maxHp * m.def.phase.atShare) : 0;
+    const dmg = Math.max(0, Math.min(amount, e.hp - floor));
+    if (dmg <= 0) return false;
+    e.hp -= dmg;
+    if (skill !== 'gift') m.hurtAt = now;
+    m.damage.set(by, (m.damage.get(by) ?? 0) + dmg);
+    this.broadcast({ t: 'hit', src, dst: e.id, damage: dmg, crit: false, miss: false, skill, hp: e.hp, maxHp: e.maxHp });
+    if (skill) this.broadcast({ t: 'effect', kind: 'poison', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+    if (e.hp > 0) return false;
+    e.dead = true;
+    this.broadcast({ t: 'dead', id: e.id });
+    for (const o of this.entities.values()) if (o.player?.target === e.id) o.player.target = null;
+    this.monsterDie(e, m, now);
+    return true;
+  }
+
+  /** Einen laufenden Weg mit dem jetzt gültigen Tempo fortsetzen. */
+  private rewalk(e: Entity): void {
+    const end = e.walk?.path[e.walk.path.length - 1];
+    if (end) this.walkTo(e, end[0], end[1]);
   }
 
   /** Zwischengegner: Bauchklatscher gegen alle in der Nähe, Helfer rufen bei wenig HP. */
@@ -1790,7 +1951,7 @@ export class Game {
 
   /**
    * Gift aus einem Kern wirkt: Schaden, der dem Vergifter zählt. Gibt true zurück, wenn der Gegner
-   * daran umgefallen ist. Bosse mit Gestaltwechsel fallen nicht am Gift unter die Schwelle.
+   * daran umgefallen ist.
    */
   private monsterDot(e: Entity, m: MonsterData, now: number): boolean {
     const d = m.dot!;
@@ -1799,19 +1960,7 @@ export class Game {
       return false;
     }
     d.nextAt = now + 1000;
-    const floor = m.def.phase?.atShare !== undefined ? Math.ceil(e.maxHp * m.def.phase.atShare) : 0;
-    const dmg = Math.max(0, Math.min(d.perSec, e.hp - floor));
-    if (dmg <= 0) return false;
-    e.hp -= dmg;
-    m.damage.set(d.by, (m.damage.get(d.by) ?? 0) + dmg);
-    this.broadcast({ t: 'hit', src: d.by, dst: e.id, damage: dmg, crit: false, miss: false, skill: 'gift', hp: e.hp, maxHp: e.maxHp });
-    this.broadcast({ t: 'effect', kind: 'poison', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
-    if (e.hp > 0) return false;
-    e.dead = true;
-    this.broadcast({ t: 'dead', id: e.id });
-    for (const o of this.entities.values()) if (o.player?.target === e.id) o.player.target = null;
-    this.monsterDie(e, m, now);
-    return true;
+    return this.coreHurt(e, m, d.by, d.perSec, 'gift', now);
   }
 
   /** Gegner wurde getroffen: Schaden merken, zurückschlagen, Artgenossen helfen. */
@@ -1892,6 +2041,7 @@ export class Game {
         if (m.rollStrike !== null) {
           const t = this.entities.get(m.rollStrike);
           if (t?.player && !t.dead && cheb(e.x, e.y, t.x, t.y) <= 1) this.monsterStrike(e, m, t, now, d.rollCharge?.factor ?? 1, 'rollangriff');
+          if (e.dead) return true;
           m.rollStrike = null;
           m.curlUntil = now + 600;
         }
@@ -2000,7 +2150,7 @@ export class Game {
     m.healAt = now + h.everyMs;
     let any = false;
     for (const o of this.entities.values()) {
-      if (!o.mon || o.dead || o.hp >= o.maxHp || o.mon.def.assistGroup?.group !== m.def.assistGroup?.group || cheb(o.x, o.y, e.x, e.y) > h.radius) continue;
+      if (!o.mon || o.mon.ally || o.dead || o.hp >= o.maxHp || o.mon.def.assistGroup?.group !== m.def.assistGroup?.group || cheb(o.x, o.y, e.x, e.y) > h.radius) continue;
       const amount = Math.max(1, Math.round(o.maxHp * h.share));
       o.hp = Math.min(o.maxHp, o.hp + amount);
       this.broadcast({ t: 'heal', id: o.id, amount, hp: o.hp, maxHp: o.maxHp });
@@ -2258,7 +2408,7 @@ export class Game {
     const fx = p.coreFx;
     return derive({
       baseLevel: p.baseLevel, stats: p.stats, weaponAtk: p.weaponAtk, armorDef: p.armorDef, weapon: w, bonus: g.bonus, maxHpBonus: g.maxHp, maxSpBonus: g.maxSp, masteryAtk: mastery,
-      atkBonus: fx.atk, hitBonus: fx.hit, fleeBonus: fx.flee, critBonus: fx.crit, speedBonus: fx.aspd,
+      atkBonus: fx.atk, hitBonus: fx.hit, fleeBonus: fx.flee, critBonus: fx.crit, speedBonus: fx.aspd + ((p.frenzyUntil ?? 0) > this.now() ? (fx.frenzy?.pct ?? 0) : 0),
     });
   }
 
@@ -2792,7 +2942,11 @@ export class Game {
   /** Lauftempo: Figuren einheitlich, Gegner je nach Art. */
   private walkSpeed(e: Entity): number {
     const p = e.player;
-    if (p && (p.slowUntil ?? 0) > this.now()) return Math.round(WALK_MS_PER_CELL * (p.slowFactor ?? 1));
+    if (p) {
+      const slow = (p.slowUntil ?? 0) > this.now() ? (p.slowFactor ?? 1) : 1;
+      const haste = (p.hasteUntil ?? 0) > this.now() ? 1 + (p.coreFx.gust?.haste ?? 0) : 1;
+      return Math.round((WALK_MS_PER_CELL * slow) / haste);
+    }
     if (e.mon) {
       const base = e.mon.speed ?? e.mon.def.msPerCell;
       const sl = e.mon.slowed;
@@ -2931,6 +3085,7 @@ export class Game {
       dead: e.dead,
       look: e.look ? { ...e.look } : null,
       ...(e.mon ? { monster: e.mon.def.id } : {}),
+      ...(e.mon?.ally ? { ally: true } : {}),
       ...(e.npc ? { shop: e.npc.shop } : {}),
       ...(e.mon && Object.keys(e.mon.form).length ? { form: { ...e.mon.form } } : {}),
       walk: e.walk
@@ -2962,7 +3117,11 @@ export class Game {
       jobExpNext: jobExpToNext(p.job, p.jobLevel),
       skillPoints: p.skillPoints,
       ...(this.devTools ? { dev: true } : {}),
-      buffs: this.enduring(p, this.now()) ? [{ id: 'standhaft', until: p.endure!.until, hits: p.endure!.hits }] : [],
+      buffs: [
+        ...(this.enduring(p, this.now()) ? [{ id: 'standhaft', until: p.endure!.until, hits: p.endure!.hits }] : []),
+        ...((p.frenzyUntil ?? 0) > this.now() && p.coreFx.frenzy ? [{ id: 'wolfskern', until: p.frenzyUntil! }] : []),
+        ...((p.hasteUntil ?? 0) > this.now() && p.coreFx.gust ? [{ id: 'sturmherz', until: p.hasteUntil! }] : []),
+      ],
       skills: { ...p.skills },
       inventory: p.inventory.map((i) => ({ ...i })),
       equipment: Object.fromEntries(Object.entries(p.equipment).map(([k, v]) => [k, { ...v }])),

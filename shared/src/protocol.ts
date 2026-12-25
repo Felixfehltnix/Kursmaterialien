@@ -44,6 +44,8 @@ export interface EntityState {
   look: Look | null;
   /** Art eines Gegners (siehe MONSTER_DEFS) */
   monster?: string;
+  /** Helfer einer Figur (Leibwache): für niemanden angreifbar */
+  ally?: boolean;
   /** Händlerin: welcher Laden (siehe SHOPS) */
   shop?: string;
   /** Käfer: sichtbarer Zustand (eingegraben, Bällchen liegen gelassen, eingerollt) */
@@ -101,7 +103,7 @@ export interface SelfState {
   jobExp: number;
   jobExpNext: number;
   skillPoints: number;
-  /** Wirkungen auf der Figur mit Ablaufzeit (Serverzeit), z. B. Standhaft mit restlichen Treffern */
+  /** Wirkungen auf der Figur mit Ablaufzeit (Serverzeit), z. B. Standhaft mit restlichen Treffern; `id`: Fertigkeit oder Kern */
   buffs?: { id: string; until: number; hits?: number }[];
   /** Entwickler-Optionen sind erlaubt (Einzelspieler oder Server mit SWIFT_DEV=1) */
   dev?: boolean;

@@ -1,6 +1,7 @@
 // Einstiegspunkt des Clients: Szene, Kamera, Eingabe, Server-Nachrichten und Bildschleife.
 
 import { skillIconHtml } from './figure/skill-icons.js';
+import { itemIcon } from './figure/icons.js';
 import { setServerClock } from './harbor.js';
 import * as THREE from 'three';
 import { type EntityState, type GroundItem, MISSILE_MS_PER_CELL, MONSTER_DEFS, SAY_MAX, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, cleanSay, directionToward, generateMap, sayDurationMs } from '../../shared/src/index.js';
@@ -122,13 +123,16 @@ const buffBox = document.createElement('div');
 buffBox.id = 'buffs';
 buffBox.setAttribute('aria-label', 'Wirkungen');
 document.body.append(buffBox);
+const CORE_BUFFS: Record<string, string> = { wolfskern: 'Blutrausch: schneller zuschlagen', sturmherz: 'Windstoß: schneller laufen' };
 function renderBuffs(): void {
   const list = (selfState?.buffs ?? []).filter((b) => b.until > net.serverNow());
   const html = list
     .map((b) => {
       const k = SKILLS[b.id];
       const left = Math.ceil((b.until - net.serverNow()) / 1000);
-      return `<div class="buff" title="${k?.name ?? b.id}">${skillIconHtml(b.id)}${left} s${b.hits !== undefined ? ` · ${b.hits}×` : ''}</div>`;
+      // Wirkung eines Kerns: sein Symbol statt eines Fertigkeitsbilds
+      const icon = k ? skillIconHtml(b.id) : `<img class="skill-img" src="${itemIcon(b.id).toDataURL()}" alt="">`;
+      return `<div class="buff" title="${k?.name ?? CORE_BUFFS[b.id] ?? b.id}">${icon}${left} s${b.hits !== undefined ? ` · ${b.hits}×` : ''}</div>`;
     })
     .join('');
   if (buffBox.innerHTML !== html) buffBox.innerHTML = html;
@@ -436,7 +440,7 @@ function addEntity(e: EntityState): void {
   if (e.id === myId) view.label.classList.add('self');
   const def = e.monster ? MONSTER_DEFS[e.monster] : undefined;
   if (def) {
-    view.label.textContent = `${def.name} · Lv ${def.level}`;
+    view.label.textContent = view.state.ally ? view.state.name : `${def.name} · Lv ${def.level}`;
     view.label.classList.add(def.boss || def.phase || def.respawnAs ? 'boss' : 'monster');
   }
   if (e.id === myId) respawnBox.hidden = !e.dead;
@@ -490,7 +494,7 @@ function pick(clientX: number, clientY: number): { entity: EntityView | null; ce
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const sprites = [...entities.values()].filter((e) => e.id !== myId && !e.state.dead).map((e) => e.sprite);
+  const sprites = [...entities.values()].filter((e) => e.id !== myId && !e.state.dead && !e.state.ally).map((e) => e.sprite);
   // Nur sichtbare Pixel zählen: Der Strahl trifft das ganze Bildrechteck, geprüft wird das Pixel darunter
   let entity: EntityView | null = null;
   for (const hit of raycaster.intersectObjects(sprites, false)) {
@@ -511,7 +515,7 @@ function pick(clientX: number, clientY: number): { entity: EntityView | null; ce
       return [((v.x + 1) / 2) * r.width, ((1 - v.y) / 2) * r.height, v.z];
     };
     for (const ev of entities.values()) {
-      if (ev.id === myId || ev.state.dead || ev.state.kind === 'player') continue;
+      if (ev.id === myId || ev.state.dead || ev.state.ally || ev.state.kind === 'player') continue;
       const [fx, fy, fz] = toScreen(ev.footPosition());
       const [hx, hy] = toScreen(ev.headPosition(camUp));
       if (fz > 1) continue;
@@ -916,7 +920,7 @@ function frame(now: number): void {
   for (const e of entities.values()) {
     e.update(now, serverNow, cam.yaw);
     // Namen bei Ziel, Maus und eigener Figur; HP-Balken bei verletzten Puppen und Gegnern, dem Ziel und der eigenen Figur
-    const showName = (e.id === myId || e.id === hovered || e.id === target) && !(e.monster && e.state.dead);
+    const showName = (e.id === myId || e.id === hovered || e.id === target || !!e.state.ally) && !(e.monster && e.state.dead);
     const head = project(e.headPosition(camUp));
     const foot = project(e.footPosition());
     e.label.hidden = !showName || !head.visible;

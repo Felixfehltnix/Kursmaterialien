@@ -334,8 +334,8 @@ Die Kerne sind im Katalog (siehe „Sockel und Kerne“); der Moosknorz lässt d
 ## Adler (im Spiel)
 
 Adler fliegen. Ab dem Felsadler stürzen sie aus der Ferne auf ihr Ziel herab (Sturzflug) und
-treffen dabei härter. Eigene Beute und eigene Kerne gibt es noch nicht, sie lassen vorerst nur
-vorhandene Gegenstände fallen.
+treffen dabei härter. Eigene Beute: Adlerei (140 HP) bei allen, Sturmfeder (Accessoire, 4 %) beim
+Sturmkönig; Kerne beim Felsadler und beim Sturmkönig.
 
 | Adler | Lvl | HP | Wo | Verhalten |
 |---|---|---|---|---|
@@ -347,8 +347,12 @@ vorhandene Gegenstände fallen.
 ## Wüste und Ameisenhölle (im Spiel, ab Level 20)
 
 Weg: Südausgang der Lichtung → Glutsaum → Dünenmeer → Loch im großen Ameisenhügel → Ameisenhölle
-(3 Ebenen). Wölfe und Ameisen rufen ihresgleichen zu Hilfe. Eigene Beute und eigene Kerne gibt es
-noch nicht, sie lassen vorerst nur vorhandene Gegenstände fallen.
+(3 Ebenen). Wölfe und Ameisen rufen ihresgleichen zu Hilfe. Eigene Beute:
+
+- Wölfe: Kaktusfeige (90 HP und 8 SP); Fahlmähne zusätzlich Fahlzahn (Schwert, ATK 62, 3 %).
+- Ameisen: Honigtau (25 SP), Königinnengelee (300 HP und 60 SP; Königin sicher, sonst sehr selten);
+  die Königin zusätzlich Bernsteinzepter (Stab, INT +5, Max. SP +80, 3 %).
+- Kerne mit Fähigkeiten bei Wüstenwolf, Soldatenameise und beiden Bossen (siehe Kerne).
 
 | Gegner | Lvl | HP | Wo | Verhalten |
 |---|---|---|---|---|
@@ -436,6 +440,11 @@ Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltens
 - **Händler:** jeder Sockel über den üblichen verdoppelt den Preis, Kerne zahlen sie dazu.
 - **Wirkungen:** Werte, ATK, DEF, Max-HP/SP, FLEE, Krit; dazu mehr Schaden gegen eine Familie,
   weniger Schaden von einer Familie, Lebensraub und Schutz vor Gift und Bluten.
+- **Rassen:** Jede Familie gehört zu einer Rasse (`shared/src/families.ts`): Insekten (Käfer, Raupen
+  und Falter, Ameisen), Tiere (Ratten, Fledermäuse, Adler, Wölfe), Pflanzen und Pilze (Holzwesen,
+  Pilzwesen), Formlose (Glibber). Kerne wirken gegen eine Familie (`vsFamily`) oder Rasse (`vsRace`).
+- **Zwei Sorten:** Die meisten Kerne geben Werte, manche stattdessen eine Fähigkeit (Adler, Wölfe,
+  Ameisen). Der Server wertet sie in `coreStruck`, `coreFear`, `allyTick` und `playerAttack` aus.
 
 | Familie | Kern | Passt in | Wirkung |
 |---|---|---|---|
@@ -451,7 +460,7 @@ Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltens
 | | Mutterkern (Boss) | Waffe | STR +2, ATK +10, +10 % gegen Raupen |
 | Käfer | Kullerkern | Schuhe | AGI +1, Max. HP +40 |
 | | Wälzerkern | Schild | DEF +1, VIT +1 |
-| | Dornkern | Waffe | +15 % gegen Käfer |
+| | Dornkern | Waffe | +10 % gegen alle Insekten |
 | | Uralter Kern (Boss) | Rüstung | DEF +3, VIT +2, Max. HP +200 |
 | | Kugelkern | Schild | −10 % von Käfern |
 | | Panzerkern | Rüstung | DEF +1, VIT +2 |
@@ -468,3 +477,9 @@ Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltens
 | | Rindenkern | Schild | DEF +2, −10 % von Holzwesen |
 | | Knorzkern | Umhang | VIT +1, FLEE +3 |
 | | Herzholz (Boss) | Waffe | STR +2, ATK +10, +15 % gegen Holzwesen |
+| Adler | Adlerkern (Felsadler) | Kopf | erster Schlag auf Unverletzte trifft immer, +50 % Schaden |
+| | Sturmherz (Boss) | Schuhe | getroffen, 10 %: Böe stößt Gegner 2 Felder weg, 4 s lang 30 % schneller laufen, 8 s Pause |
+| Wölfe | Wolfskern (Wüstenwolf) | Waffe | nach einem Sieg 6 s lang 20 % schneller zuschlagen, verlängerbar bis 18 s |
+| | Mähnenherz (Boss) | Waffe | beim Treffen, 6 %: Gegner im Umkreis von 3 Feldern erstarren 2 s (Bosse nicht) |
+| Ameisen | Ameisenkern (Soldatenameise) | Rüstung | 15 % des Nahkampfschadens gehen zurück |
+| | Königinnenherz (Boss) | Accessoire | getroffen, 5 %: eine Soldatenameise kämpft 15 s mit |

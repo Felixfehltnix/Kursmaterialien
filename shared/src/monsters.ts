@@ -569,7 +569,7 @@ Object.assign(MONSTER_DEFS, {
     attackDelay: 1600, range: 1, msPerCell: 380, behaviour: 'passive', leash: 12,
     assistGroup: ADLER_HELP,
     exp: { base: 105, job: 72 },
-    drops: [{ itemId: 'trockenzweig', chance: p(45) }, { itemId: 'raupenborste', chance: p(25) }, { itemId: 'waldhonig', chance: p(3) }, { itemId: 'dolch', chance: p(0.3), sockets: 2 }],
+    drops: [{ itemId: 'trockenzweig', chance: p(45) }, { itemId: 'raupenborste', chance: p(25) }, { itemId: 'waldhonig', chance: p(3) }, { itemId: 'dolch', chance: p(0.3), sockets: 2 }, { itemId: 'adlerei', chance: p(5) }],
     habitat: 'meadow', count: 0, respawnMs: 40_000,
   },
   felsadler: {
@@ -577,7 +577,7 @@ Object.assign(MONSTER_DEFS, {
     attackDelay: 1600, range: 1, msPerCell: 330, behaviour: 'passive', leash: 14,
     assistGroup: ADLER_HELP,
     exp: { base: 195, job: 135 },
-    drops: [{ itemId: 'trockenzweig', chance: p(35) }, { itemId: 'chitinsplitter', chance: p(25) }, { itemId: 'kupferdraht', chance: p(8) }, { itemId: 'oranger_trank', chance: p(4) }, { itemId: 'kurzschwert', chance: p(0.3), sockets: 2 }],
+    drops: [{ itemId: 'trockenzweig', chance: p(35) }, { itemId: 'chitinsplitter', chance: p(25) }, { itemId: 'kupferdraht', chance: p(8) }, { itemId: 'oranger_trank', chance: p(4) }, { itemId: 'kurzschwert', chance: p(0.3), sockets: 2 }, { itemId: 'adlerei', chance: p(9) }, { itemId: 'adlerkern', chance: 1 }],
     habitat: 'meadow', count: 0, respawnMs: 50_000,
     swoop: { everyMs: 7000, range: 7, factor: 1.4 },
   },
@@ -586,7 +586,7 @@ Object.assign(MONSTER_DEFS, {
     attackDelay: 1600, range: 1, msPerCell: 330, behaviour: 'aggressive', leash: 14,
     assistGroup: ADLER_HELP,
     exp: { base: 330, job: 230 },
-    drops: [{ itemId: 'trockenzweig', chance: p(30) }, { itemId: 'panzerschale', chance: p(20) }, { itemId: 'kupferdraht', chance: p(15) }, { itemId: 'oranger_trank', chance: p(8) }, { itemId: 'beil', chance: p(0.3), sockets: 2 }],
+    drops: [{ itemId: 'trockenzweig', chance: p(30) }, { itemId: 'panzerschale', chance: p(20) }, { itemId: 'kupferdraht', chance: p(15) }, { itemId: 'oranger_trank', chance: p(8) }, { itemId: 'beil', chance: p(0.3), sockets: 2 }, { itemId: 'adlerei', chance: p(12) }],
     habitat: 'meadow', count: 0, respawnMs: 55_000,
     swoop: { everyMs: 6500, range: 7, factor: 1.4 },
   },
@@ -598,6 +598,7 @@ Object.assign(MONSTER_DEFS, {
     drops: [
       { itemId: 'trockenzweig', chance: p(100), min: 5, max: 9 }, { itemId: 'kupferdraht', chance: p(100), min: 3, max: 5 }, { itemId: 'gelber_trank', chance: p(60), min: 1, max: 3 },
       { itemId: 'kurzschwert', chance: p(6), sockets: 3 }, { itemId: 'streitkolben', chance: p(5), sockets: 3 }, { itemId: 'beil', chance: p(5), sockets: 3 },
+      { itemId: 'adlerei', chance: p(100), min: 2, max: 4 }, { itemId: 'sturmfeder', chance: p(4) }, { itemId: 'sturmherz', chance: p(0.5) },
     ],
     habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
     boss: { summon: 'seeadler', summonCount: [2, 3], slam: { everyMs: 9000, radius: 3, factor: 1.4 } },
@@ -607,7 +608,7 @@ Object.assign(MONSTER_DEFS, {
 } satisfies Record<string, MonsterDef>);
 
 // Die Wüste, alles ab Level 20. Wölfe jagen im Rudel und springen aus der Entfernung; Ameisen rufen
-// einander zu Hilfe. Beide lassen vorerst nur bekannte Dinge fallen.
+// einander zu Hilfe.
 const WOLF_HELP = { group: 'woelfe', range: 7 };
 const ANT_HELP = { group: 'ameisen', range: 5 };
 
@@ -617,7 +618,7 @@ Object.assign(MONSTER_DEFS, {
     attackDelay: 1400, range: 1, msPerCell: 260, behaviour: 'passive', leash: 14,
     assistGroup: WOLF_HELP,
     exp: { base: 420, job: 290 },
-    drops: [{ itemId: 'klette', chance: p(35) }, { itemId: 'trockenzweig', chance: p(25) }, { itemId: 'kupferdraht', chance: p(10) }, { itemId: 'oranger_trank', chance: p(8) }, { itemId: 'dolch', chance: p(0.4), sockets: 2 }],
+    drops: [{ itemId: 'klette', chance: p(35) }, { itemId: 'trockenzweig', chance: p(25) }, { itemId: 'kupferdraht', chance: p(10) }, { itemId: 'oranger_trank', chance: p(8) }, { itemId: 'dolch', chance: p(0.4), sockets: 2 }, { itemId: 'kaktusfeige', chance: p(15) }],
     habitat: 'meadow', count: 0, respawnMs: 45_000,
   },
   wuestenwolf: {
@@ -625,7 +626,7 @@ Object.assign(MONSTER_DEFS, {
     attackDelay: 1500, range: 1, msPerCell: 250, behaviour: 'aggressive', leash: 14,
     assistGroup: WOLF_HELP,
     exp: { base: 530, job: 370 },
-    drops: [{ itemId: 'klette', chance: p(40) }, { itemId: 'kupferdraht', chance: p(15) }, { itemId: 'oranger_trank', chance: p(10) }, { itemId: 'kurzschwert', chance: p(0.4), sockets: 2 }],
+    drops: [{ itemId: 'klette', chance: p(40) }, { itemId: 'kupferdraht', chance: p(15) }, { itemId: 'oranger_trank', chance: p(10) }, { itemId: 'kurzschwert', chance: p(0.4), sockets: 2 }, { itemId: 'kaktusfeige', chance: p(12) }, { itemId: 'wolfskern', chance: 1 }],
     habitat: 'meadow', count: 0, respawnMs: 50_000,
     swoop: { everyMs: 7000, range: 6, factor: 1.35 },
   },
@@ -634,7 +635,7 @@ Object.assign(MONSTER_DEFS, {
     attackDelay: 1500, range: 1, msPerCell: 250, behaviour: 'aggressive', leash: 14,
     assistGroup: WOLF_HELP,
     exp: { base: 700, job: 490 },
-    drops: [{ itemId: 'klette', chance: p(30) }, { itemId: 'harzklumpen', chance: p(25) }, { itemId: 'gelber_trank', chance: p(6) }, { itemId: 'beil', chance: p(0.4), sockets: 2 }],
+    drops: [{ itemId: 'klette', chance: p(30) }, { itemId: 'harzklumpen', chance: p(25) }, { itemId: 'gelber_trank', chance: p(6) }, { itemId: 'beil', chance: p(0.4), sockets: 2 }, { itemId: 'kaktusfeige', chance: p(12) }],
     habitat: 'meadow', count: 0, respawnMs: 55_000,
     swoop: { everyMs: 7000, range: 6, factor: 1.35 },
     poison: { ms: 4000, perSec: 14, burn: true },
@@ -647,6 +648,7 @@ Object.assign(MONSTER_DEFS, {
     drops: [
       { itemId: 'klette', chance: p(100), min: 5, max: 9 }, { itemId: 'kupferdraht', chance: p(100), min: 3, max: 6 }, { itemId: 'gelber_trank', chance: p(80), min: 2, max: 4 },
       { itemId: 'kurzschwert', chance: p(7), sockets: 3 }, { itemId: 'dolch', chance: p(7), sockets: 3 }, { itemId: 'beil', chance: p(6), sockets: 3 },
+      { itemId: 'kaktusfeige', chance: p(100), min: 3, max: 6 }, { itemId: 'fahlzahn', chance: p(3) }, { itemId: 'maehnenherz', chance: p(0.5) },
     ],
     habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
     boss: { summon: 'wuestenwolf', summonCount: [2, 3], slam: { everyMs: 9500, radius: 2, factor: 1.35 } },
@@ -658,7 +660,7 @@ Object.assign(MONSTER_DEFS, {
     attackDelay: 1600, range: 1, msPerCell: 380, behaviour: 'passive', leash: 12,
     assistGroup: ANT_HELP,
     exp: { base: 415, job: 290 },
-    drops: [{ itemId: 'chitinsplitter', chance: p(45) }, { itemId: 'trockenzweig', chance: p(20) }, { itemId: 'waldhonig', chance: p(5) }, { itemId: 'oranger_trank', chance: p(6) }, { itemId: 'holzschild', chance: p(0.4), sockets: 2 }],
+    drops: [{ itemId: 'chitinsplitter', chance: p(45) }, { itemId: 'trockenzweig', chance: p(20) }, { itemId: 'waldhonig', chance: p(5) }, { itemId: 'oranger_trank', chance: p(6) }, { itemId: 'holzschild', chance: p(0.4), sockets: 2 }, { itemId: 'honigtau', chance: p(6) }],
     habitat: 'meadow', count: 0, respawnMs: 40_000,
     looter: { digestMs: 20 * 60_000, capacity: 40 },
   },
@@ -676,7 +678,7 @@ Object.assign(MONSTER_DEFS, {
     attackDelay: 1800, range: 1, msPerCell: 400, behaviour: 'passive', leash: 10,
     assistGroup: ANT_HELP,
     exp: { base: 560, job: 390 },
-    drops: [{ itemId: 'chitinsplitter', chance: p(30) }, { itemId: 'waldhonig', chance: p(20) }, { itemId: 'gelber_trank', chance: p(5) }, { itemId: 'streitkolben', chance: p(0.3), sockets: 2 }],
+    drops: [{ itemId: 'chitinsplitter', chance: p(30) }, { itemId: 'waldhonig', chance: p(20) }, { itemId: 'gelber_trank', chance: p(5) }, { itemId: 'streitkolben', chance: p(0.3), sockets: 2 }, { itemId: 'honigtau', chance: p(15) }, { itemId: 'koeniginnengelee', chance: p(1) }],
     habitat: 'meadow', count: 0, respawnMs: 50_000,
     healAura: { everyMs: 9000, radius: 4, share: 0.08 },
   },
@@ -685,7 +687,7 @@ Object.assign(MONSTER_DEFS, {
     attackDelay: 1900, range: 6, msPerCell: 360, behaviour: 'aggressive', leash: 12,
     assistGroup: ANT_HELP,
     exp: { base: 630, job: 440 },
-    drops: [{ itemId: 'chitinsplitter', chance: p(40) }, { itemId: 'giftsporen', chance: p(20) }, { itemId: 'gelber_trank', chance: p(5) }, { itemId: 'streitkolben', chance: p(0.4), sockets: 2 }],
+    drops: [{ itemId: 'chitinsplitter', chance: p(40) }, { itemId: 'giftsporen', chance: p(20) }, { itemId: 'gelber_trank', chance: p(5) }, { itemId: 'streitkolben', chance: p(0.4), sockets: 2 }, { itemId: 'honigtau', chance: p(8) }],
     habitat: 'meadow', count: 0, respawnMs: 50_000,
     missile: { kind: 'saeure', keepAway: 2 },
   },
@@ -694,7 +696,7 @@ Object.assign(MONSTER_DEFS, {
     attackDelay: 1800, range: 1, msPerCell: 420, behaviour: 'aggressive', leash: 12,
     assistGroup: ANT_HELP,
     exp: { base: 830, job: 580 },
-    drops: [{ itemId: 'panzerplatte', chance: p(35) }, { itemId: 'chitinsplitter', chance: p(40) }, { itemId: 'gelber_trank', chance: p(8) }, { itemId: 'beil', chance: p(0.5), sockets: 2 }, { itemId: 'holzschild', chance: p(0.4), sockets: 3 }],
+    drops: [{ itemId: 'panzerplatte', chance: p(35) }, { itemId: 'chitinsplitter', chance: p(40) }, { itemId: 'gelber_trank', chance: p(8) }, { itemId: 'beil', chance: p(0.5), sockets: 2 }, { itemId: 'holzschild', chance: p(0.4), sockets: 3 }, { itemId: 'koeniginnengelee', chance: p(0.5) }, { itemId: 'ameisenkern', chance: 1 }],
     habitat: 'meadow', count: 0, respawnMs: 55_000,
   },
   schwarmameise: {
@@ -714,6 +716,7 @@ Object.assign(MONSTER_DEFS, {
     drops: [
       { itemId: 'panzerplatte', chance: p(100), min: 4, max: 7 }, { itemId: 'waldhonig', chance: p(100), min: 3, max: 6 }, { itemId: 'gelber_trank', chance: p(100), min: 2, max: 5 },
       { itemId: 'streitkolben', chance: p(8), sockets: 3 }, { itemId: 'kurzschwert', chance: p(8), sockets: 3 }, { itemId: 'holzschild', chance: p(8), sockets: 3 },
+      { itemId: 'koeniginnengelee', chance: p(100), min: 2, max: 3 }, { itemId: 'bernsteinzepter', chance: p(3) }, { itemId: 'koeniginnenherz', chance: p(0.5) },
     ],
     habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
     boss: { summon: 'soldatenameise', summonCount: [2, 3], slam: { everyMs: 9000, radius: 3, factor: 1.35 } },
