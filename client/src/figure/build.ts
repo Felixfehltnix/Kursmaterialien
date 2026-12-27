@@ -70,7 +70,7 @@ function materials(look: Look): Record<string, Material> {
   if (L) {
     const mk = (c: number[], x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
     const robe = mk(L.robe), hem = mk(L.hem);
-    Object.assign(m, { robe, robeFold: mk(L.fold), vest: robe, shirt: robe, cloth: mk(L.cloth), hem, trim: hem, glow: mk(L.glow, { shine: true }), pants: mk(L.pants), boots: mk(L.boots, { shine: true, edge: true }), belt: mk([26, 40, 32], { edge: true }), page: mk([42, 36, 84]) });
+    Object.assign(m, { robe, robeFold: mk(L.fold), vest: robe, shirt: robe, cloth: mk(L.cloth), hood: mk([L.cloth[0], L.cloth[1], L.cloth[2] + 5]), hem, trim: hem, glow: mk(L.glow, { shine: true }), pants: mk(L.pants), boots: mk(L.boots, { shine: true, edge: true }), belt: mk([26, 40, 32], { edge: true }), page: mk([42, 36, 84]) });
   }
   const M = erzOf(look);
   if (M) {
@@ -779,10 +779,13 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     const base = 54.2 + lift + br;
     const low = (p: Vec3): number => base - 5.8 + Math.abs(rotY(p, -tw)[0]) * 0.42;
     E(U(0, 54.2, -0.3), [B.cape[0] * 0.99, B.cape[1] * 1.7, B.cape[2] * 1.04], (p) => (p[1] < low(p) + 1.15 ? 'hem' : 'cloth'), gC, (p) => p[1] < low(p), tw);
-    E(U(0, 57.2, -4.6), [5.8, 3.2, 4], 'cloth', gC, null, tw);
-    const gh = G();
-    poly([U(0, 56.6, -7.4), U(0, 53, -9.6), U(0, 48.6, -10.2), U(0, 45.2, -9.4)], 3.3, 0.7, 'cloth', gh);
-    S(U(0, 44.4, -9.3), 1.15, 'hem', gh);
+    // zurückgeschlagen: breiter Wulst um den Nacken, darunter der Beutel, der spitz am Rücken ausläuft
+    const gh = G(), hw = B.sh * 0.42 + 3, bk = -B.cape[2] * 0.62;
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10, w = hw * (1 - t ** 1.5) + 0.7;
+      E(U(0, lerp(55.8, 46.4, t), bk - 1.6 + t * 0.5), [w, 2.2 - t * 0.9, lerp(3.4, 1.5, t)], 'hood', i < 3 ? gC : gh, null, tw);
+    }
+    E(U(0, 57.4, -3), [hw + 0.3, 2.3, 4.6], 'hood', gC, null, tw);
     S(U(0, 55.4, B.cape[2] * 0.96 + 0.7), 1.25, 'glow', G());
     chain(U(0, 55.5, -0.6), U(0, 61.5, -0.3), 2.5, 2.4, 'skin', G());
     return { prims, eyes: [], mats, anchor: lift + br, weaponG, fx };
