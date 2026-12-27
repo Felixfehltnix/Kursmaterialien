@@ -30,6 +30,16 @@ const SCHWERT = { shirt: [216, 40, 42], vest: [216, 40, 42], cape: [358, 54, 42]
 const HEILER = { robe: [40, 32, 87], fold: [34, 24, 72], cloth: [340, 44, 38], pants: [30, 14, 40], boots: [24, 36, 32] };
 const isHeiler = (look: Look): boolean => look.outfit === 'heiler';
 
+/** Magier: offener Mantel mit hohem Kragen, Halbumhang über einer Schulter, Zauberbuch an der Hüfte, glimmende Zeichen im Saum. */
+const MAGIER = { coat: [264, 38, 34], fold: [260, 40, 23], lining: [254, 30, 19], cloth: [222, 46, 46], under: [226, 20, 80], hem: [226, 16, 74], glow: [188, 84, 74], pants: [250, 14, 25], boots: [262, 16, 20], book: [30, 48, 36] };
+/** Farbvarianten zur Auswahl in der Vorschau; ins Spiel kommt nur eine */
+const MAGIER_VARIANTS: Record<string, typeof MAGIER> = {
+  magier: MAGIER,
+  magierB: { coat: [172, 46, 27], fold: [176, 48, 18], lining: [180, 34, 14], cloth: [40, 56, 52], under: [44, 30, 82], hem: [28, 58, 54], glow: [92, 72, 68], pants: [30, 14, 26], boots: [22, 34, 24], book: [352, 40, 34] },
+  magierC: { coat: [252, 9, 26], fold: [252, 10, 17], lining: [8, 62, 32], cloth: [8, 62, 38], under: [38, 24, 82], hem: [40, 58, 54], glow: [30, 96, 64], pants: [250, 8, 22], boots: [20, 24, 18], book: [214, 34, 36] },
+};
+const magierOf = (look: Look): typeof MAGIER | undefined => MAGIER_VARIANTS[look.outfit ?? ''];
+
 function materials(look: Look): Record<string, Material> {
   const m = baseMaterials(look);
   if (isHeiler(look)) {
@@ -37,6 +47,15 @@ function materials(look: Look): Record<string, Material> {
     const mk = (c: number[], x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
     const robe = mk(H.robe, { edge: true }), cloth = mk(H.cloth, { edge: true }), hem = mk([42, 66, 56], { shine: true });
     Object.assign(m, { vest: robe, shirt: robe, robe, robeFold: mk(H.fold), cloth, hem, trim: hem, pants: mk(H.pants), boots: mk(H.boots, { shine: true, edge: true }), belt: mk([30, 46, 38], { edge: true }), buckle: hem });
+  }
+  const M = magierOf(look);
+  if (M) {
+    const mk = (c: number[], x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
+    const coat = mk(M.coat), hem = mk(M.hem, { shine: true });
+    Object.assign(m, {
+      coat, coatFold: mk(M.fold), lining: mk(M.lining), cloth: mk(M.cloth), hem, glow: mk(M.glow, { shine: true }), under: mk(M.under), vest: coat, shirt: coat, trim: hem,
+      pants: mk(M.pants), boots: mk(M.boots, { shine: true, edge: true }), belt: mk([24, 34, 26], { edge: true }), buckle: hem, book: mk(M.book, { edge: true }), page: mk([42, 34, 86]),
+    });
   }
   if (look.outfit === 'schwert') Object.assign(m, { bracer: m.steel, belt: m.strap, buckle: m.steelHi });
   return m;
@@ -371,7 +390,7 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
   const B = BODY[`${look.sex}-${look.build}`];
   const P = pose(anim, f, look);
   const bow = look.weapon === 'bow';
-  const sw = look.outfit === 'schwert', he = isHeiler(look);
+  const sw = look.outfit === 'schwert', he = isHeiler(look), ma = magierOf(look) !== undefined;
   const legs = [-1, 1].map((sx) => {
     const lp = P.leg(sx);
     const d1 = dirFrom(sx, lp[0], lp[1]), d2 = dirFrom(sx, lp[2], lp[3]);
@@ -407,6 +426,14 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
       if (y > 41.4 && y < 43.4) return 'belt';
       const ax = p[2] > 0 ? Math.abs(p[0]) : 9;
       return ax < 2.1 ? 'cloth' : ax < 2.9 ? 'hem' : 'robe';
+    }
+    if (ma) {
+      // offener Mantel: helles Hemd im Ausschnitt, dunkle Weste, silberne Kanten
+      if (y > 41.4 && y < 43.6) return Math.abs(p[0]) < 1.5 && p[2] > 2 ? 'buckle' : 'belt';
+      if (y <= 41.4) return p[2] > 1 && Math.abs(p[0]) < 3 ? 'cloth' : 'coat';
+      const w = 1.9 + (y - 43) * 0.17, ax = p[2] > 1 ? Math.abs(p[0]) : 9;
+      if (ax < w) return y > 50 && ax < (y - 50) * 0.42 ? 'under' : ax < 0.45 && Math.round(y * 0.62) % 2 === 0 ? 'hem' : 'cloth';
+      return ax < w + 0.85 ? 'hem' : 'coat';
     }
     if (y > 41.3 && y < 43.7) return Math.abs(p[0]) < 1.5 && p[2] > 2 ? 'buckle' : 'belt';
     if (y <= 41.3) return y > 35.2 ? 'vest' : 'pants';
@@ -465,6 +492,45 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     S(add(lt, [0, -1, 0], 2.6), 1.15, 'hem', gl);
     E(add(lt, [0, -1, 0], 4.5), [1.6, 1.75, 1.6], 'amberHi', gl);
     E(add(lt, [0, -1, 0], 6.2), [1.6, 0.7, 1.6], 'hem', gl);
+  } else if (ma) {
+    // Mantelschöße: eine vorn offene Glocke bis unters Knie, hinten länger und geschlitzt. Nur nach hinten
+    // und zur Seite muss sie die Beine fassen, nach vorn treten sie durch die Öffnung.
+    const f0 = look.sex === 'f', hemY = P.sit ? 3.6 : f0 ? 10.5 : 11.5, top = 42 + lift, hgt = (top - hemY) * 1.2;
+    const at = (y: number): number => Math.sqrt(Math.max(0.12, 1 - ((y - hemY) / hgt) ** 2));
+    let rx = B.pel[0] * (f0 ? 1.75 : 1.5), z0 = -B.pel[2] * (f0 ? 1.95 : 1.7);
+    for (const l of legs) for (let i = 4; i <= 16; i++) {
+      const t = i / 8, a: Vec3 = t <= 1 ? [0, 0, 0] : l.k, b = t <= 1 ? l.k : l.a, u = t <= 1 ? t : t - 1;
+      const q = Lw(l.sx * B.hipX + lerp(a[0], b[0], u), 37 + lerp(a[1], b[1], u), lerp(a[2], b[2], u));
+      if (q[1] < hemY - 1) continue;
+      rx = Math.max(rx, (Math.abs(q[0]) + B.boot + 0.6) / at(q[1]));
+      z0 = Math.min(z0, (q[2] - B.boot - 0.8) / at(q[1]));
+    }
+    rx = Math.min(rx, B.pel[0] * 2.6);
+    const z1 = B.pel[2] * 1.5, cz = (z0 + z1) / 2, rz = (z1 - z0) / 2;
+    // Öffnung vorn: am Gürtel schmal, nach unten weit
+    const open = (p: Vec3): number => (p[2] > cz + rz * 0.1 ? Math.abs(p[0]) - (1.2 + (top - p[1]) * 0.2) : 9);
+    const low = (p: Vec3): number => hemY + 3.4 * clamp((p[2] - cz) / rz + 0.35, 0, 1);
+    const slit = (p: Vec3): number => (p[2] < cz && p[1] < hemY + 11 ? Math.abs(p[0]) - (hemY + 11 - p[1]) * 0.1 : 9);
+    E([0, hemY, cz], [rx, hgt, rz], (p) => {
+      const h = p[1] - low(p), an = Math.atan2(p[0] / rx, (p[2] - cz) / rz) / Math.PI;
+      if (h < 1.2 || open(p) < 0.95 || slit(p) < 0.8) return 'hem';
+      // Zeichen über dem Saum: kurze glimmende Striche in wechselnder Höhe
+      const n = Math.floor(an * 13), at0 = an * 13 - n;
+      if (h > 2.5 && h < (n % 2 ? 4.4 : 5.6) && at0 > 0.3 && at0 < 0.66) return 'glow';
+      const ang = an * 5 + 0.5, k = Math.round(ang);
+      return h > 6.4 && p[1] < top - (k % 2 ? 9 : 15) && Math.abs(ang - k) < 0.085 ? 'coatFold' : 'coat';
+    }, G(), (p) => p[1] < low(p) || p[1] > top || open(p) < 0 || slit(p) < 0);
+    // Futter: die Innenseite der hinteren Bahn, von vorn zwischen den Beinen zu sehen
+    if (!P.sit) E([0, hemY + 1.5, cz - rz * 0.45], [rx * 0.86, hgt * 0.94, 1.2], 'lining', G(), (p) => p[1] < hemY + 1.8 || p[1] > top - 4 || p[2] < cz - rz * 0.45 || Math.abs(p[0]) < 0.5);
+    // Zauberbuch an der rechten Hüfte, am Riemen, mit leuchtender Schließe
+    const bx = -Math.max(B.pel[0] * 1.12, rx * at(33 + lift) + 0.5), gb = G(), by = 34.6 + lift;
+    chain(Lw(-B.pel[0] * 0.95, 41.6, 1), [bx, by + 3, 0.6], 0.55, 0.55, 'belt', G());
+    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 4; j++) {
+      const p: Vec3 = [bx, by - 3 + i, 0.6 - 2.2 + j * 1.1];
+      S(add(p, [0.9, 0, 0], 1), 0.95, j === 4 ? 'page' : 'book', gb);
+      S(add(p, [-0.5, 0, 0], 1), 0.95, (i === 0 || i === 6) && (j === 0 || j === 3) ? 'gold' : 'book', gb);
+    }
+    S([bx - 0.9, by, 2.2], 0.95, 'glow', gb);
   } else if (look.sex === 'f') {
     // Rock des weiblichen Gewands, unten mit Borte
     E(Lw(0, 35.2, 0.2), [B.pel[0] * 1.24, 6.6, B.pel[2] * 1.34], (p) => (p[1] - lift < 31 ? 'trim' : 'vest'), G(), (p) => p[1] - lift < 29.2 || p[1] - lift > 41.4);
@@ -523,6 +589,12 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
         const q = sub(p, A.wr), d = q[0] * A.d2[0] + q[1] * A.d2[1] + q[2] * A.d2[2];
         return d < -0.3 || d > 0.95;
       });
+    } else if (ma) {
+      // Mantelärmel mit breitem Umschlag
+      chain(A.el, A.wr, B.armR * 0.9, B.armR * 0.95, 'coat', g);
+      const gu = G(), c0 = add(A.el, A.d2, PR.fore * 0.5), c1 = add(A.wr, A.d2, -1.4), cr = B.armR * 0.55 + 1.15;
+      chain(c0, c1, cr, cr * 1.14, 'cloth', gu);
+      S(add(c0, A.d2, -0.4), cr, 'hem', gu);
     } else chain(A.el, A.wr, B.armR * 0.82, B.armR * 0.7, 'bracer', g);
     S(he ? add(A.hand, A.d2, 1.5) : A.hand, B.armR * 0.85, 'skin', g);
   }
@@ -641,6 +713,30 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     const gs = G();
     S(U(0, 55.6, B.cape[2] * 0.98 + 0.4), 1.7, 'hem', gs);
     S(U(0, 55.6, B.cape[2] * 0.98 + 1.4), 1.05, 'amberHi', gs);
+    chain(U(0, 55.5, -0.6), U(0, 61.5, -0.3), 2.5, 2.4, 'skin', G());
+    return { prims, eyes: [], mats, anchor: lift + br, weaponG, fx };
+  }
+  if (ma) {
+    const base = 54.2 + lift + br;
+    // Schulterpasse, darüber der Halbumhang: links bis zum Ellbogen, schräg über Brust und Rücken geschnitten
+    E(U(0, 54.4, -0.3), [B.cape[0] * 0.94, B.cape[1] * 0.95, B.cape[2] * 0.92], (p) => (p[1] < base - 1.5 ? 'hem' : 'coat'), gC, (p) => p[1] < base - 2.4, tw);
+    const cut = (q: Vec3, y: number): number => y - (base - 10.5 + Math.max(0, 7 - q[0]) * 0.95);
+    E(U(1.4, 53, -0.4), [B.cape[0] * 1.06, B.cape[1] * 2.9, B.cape[2] * 1.16], (p) => {
+      const q = rotY(p, -tw), c = cut(q, p[1]);
+      if (c < 1.5) return 'hem';
+      // Sternbild hinten auf dem Umhang
+      if (q[2] < 0) for (const [sx, sy, sr] of [[4.6, -3.4, 1.5], [1, -0.6, 0.6], [7.4, -0.4, 0.6], [3.4, 1.6, 0.6], [7, -5.8, 0.6]]) if (Math.abs(q[0] - sx) + Math.abs(p[1] - base - sy) < sr) return 'glow';
+      return 'cloth';
+    }, G(), (p) => cut(rotY(p, -tw), p[1]) < 0 || p[1] > base + 3.4, tw);
+    // hoher Kragen, vorn offen, die Spitzen stehen ab
+    E(U(0, 57.6, -0.5), [5.6, 4.4, 5.2], (p) => (p[1] > base + 5.6 ? 'hem' : 'coat'), G(), (p) => {
+      const q = rotY(p, -tw);
+      return p[1] > base + 6.6 || (q[2] > 0 && Math.abs(q[0]) < 1.4 + (p[1] - base) * 0.5);
+    }, tw);
+    // Schließe: ein gefasster Kristall
+    const gs = G(), kx = -B.sh * 0.2;
+    S(U(kx, 54.2, B.cape[2] * 0.98 + 0.5), 1.75, 'hem', gs);
+    S(U(kx, 54.2, B.cape[2] * 0.98 + 1.5), 1.1, 'glow', gs);
     chain(U(0, 55.5, -0.6), U(0, 61.5, -0.3), 2.5, 2.4, 'skin', G());
     return { prims, eyes: [], mats, anchor: lift + br, weaponG, fx };
   }
