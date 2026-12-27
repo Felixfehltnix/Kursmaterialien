@@ -30,21 +30,33 @@ const SCHWERT = { shirt: [216, 40, 42], vest: [216, 40, 42], cape: [358, 54, 42]
 const HEILER = { robe: [40, 32, 87], fold: [34, 24, 72], cloth: [340, 44, 38], pants: [30, 14, 40], boots: [24, 36, 32] };
 const isHeiler = (look: Look): boolean => look.outfit === 'heiler';
 
-/** Magier: offener Mantel mit hohem Kragen, Halbumhang über einer Schulter, Zauberbuch an der Hüfte, glimmende Zeichen im Saum. */
-const MAGIER = { coat: [264, 38, 34], fold: [260, 40, 23], lining: [254, 30, 19], cloth: [222, 46, 46], under: [226, 20, 80], hem: [226, 16, 74], glow: [188, 84, 74], pants: [250, 14, 25], boots: [262, 16, 20], book: [30, 48, 36] };
+/** Entwurf für die zweite Klasse des Magiers: offener Mantel mit hohem Kragen, Halbumhang über einer Schulter, Zauberbuch an der Hüfte, glimmende Zeichen im Saum. */
+const ERZMAGIER = { coat: [264, 38, 34], fold: [260, 40, 23], lining: [254, 30, 19], cloth: [222, 46, 46], under: [226, 20, 80], hem: [226, 16, 74], glow: [188, 84, 74], pants: [250, 14, 25], boots: [262, 16, 20], book: [30, 48, 36] };
+/** Farbvarianten zur Auswahl in der Vorschau; ins Spiel kommt nur eine */
+const ERZ_VARIANTS: Record<string, typeof ERZMAGIER> = {
+  erzmagier: ERZMAGIER,
+  erzmagierB: { coat: [172, 46, 27], fold: [176, 48, 18], lining: [180, 34, 14], cloth: [40, 56, 52], under: [44, 30, 82], hem: [28, 58, 54], glow: [92, 72, 68], pants: [30, 14, 26], boots: [22, 34, 24], book: [352, 40, 34] },
+  erzmagierC: { coat: [252, 9, 26], fold: [252, 10, 17], lining: [8, 62, 32], cloth: [8, 62, 38], under: [38, 24, 82], hem: [40, 58, 54], glow: [30, 96, 64], pants: [250, 8, 22], boots: [20, 24, 18], book: [214, 34, 36] },
+  erzmagierD: { coat: [228, 44, 23], fold: [230, 46, 15], lining: [42, 50, 36], cloth: [43, 62, 54], under: [40, 26, 86], hem: [44, 70, 62], glow: [48, 96, 74], pants: [226, 16, 22], boots: [24, 32, 22], book: [356, 46, 34] },
+  erzmagierE: { coat: [202, 34, 74], fold: [208, 32, 60], lining: [220, 36, 28], cloth: [222, 44, 30], under: [210, 20, 92], hem: [212, 16, 90], glow: [188, 90, 58], pants: [222, 20, 28], boots: [222, 22, 24], book: [222, 44, 36] },
+  erzmagierF: { coat: [350, 54, 28], fold: [348, 56, 19], lining: [20, 20, 14], cloth: [20, 10, 22], under: [38, 28, 84], hem: [42, 62, 56], glow: [44, 96, 72], pants: [20, 10, 22], boots: [18, 18, 17], book: [30, 48, 36] },
+  erzmagierG: { coat: [190, 58, 28], fold: [194, 60, 19], lining: [12, 50, 34], cloth: [12, 68, 60], under: [36, 34, 86], hem: [36, 40, 82], glow: [174, 84, 72], pants: [200, 18, 24], boots: [20, 34, 24], book: [44, 48, 40] },
+  erzmagierH: { coat: [270, 10, 17], fold: [270, 12, 10], lining: [288, 52, 26], cloth: [284, 48, 42], under: [280, 14, 78], hem: [276, 14, 66], glow: [300, 90, 76], pants: [270, 8, 20], boots: [270, 10, 15], book: [284, 40, 30] },
+  erzmagierI: { coat: [36, 38, 60], fold: [32, 36, 47], lining: [182, 44, 22], cloth: [180, 52, 36], under: [40, 26, 90], hem: [18, 52, 42], glow: [176, 86, 66], pants: [24, 24, 28], boots: [20, 38, 26], book: [12, 50, 36] },
+};
+/** Magier: schlichtes, kurzes Schülergewand mit Spitzkapuze, eine Ledertasche am Gürtel, wenig Zierrat. */
+const MAGIER = { robe: [262, 32, 42], fold: [260, 34, 31], cloth: [262, 36, 25], hem: [42, 26, 80], glow: [188, 80, 70], pants: [250, 12, 27], boots: [24, 34, 30] };
 /** Farbvarianten zur Auswahl in der Vorschau; ins Spiel kommt nur eine */
 const MAGIER_VARIANTS: Record<string, typeof MAGIER> = {
   magier: MAGIER,
-  magierB: { coat: [172, 46, 27], fold: [176, 48, 18], lining: [180, 34, 14], cloth: [40, 56, 52], under: [44, 30, 82], hem: [28, 58, 54], glow: [92, 72, 68], pants: [30, 14, 26], boots: [22, 34, 24], book: [352, 40, 34] },
-  magierC: { coat: [252, 9, 26], fold: [252, 10, 17], lining: [8, 62, 32], cloth: [8, 62, 38], under: [38, 24, 82], hem: [40, 58, 54], glow: [30, 96, 64], pants: [250, 8, 22], boots: [20, 24, 18], book: [214, 34, 36] },
-  magierD: { coat: [228, 44, 23], fold: [230, 46, 15], lining: [42, 50, 36], cloth: [43, 62, 54], under: [40, 26, 86], hem: [44, 70, 62], glow: [48, 96, 74], pants: [226, 16, 22], boots: [24, 32, 22], book: [356, 46, 34] },
-  magierE: { coat: [202, 34, 74], fold: [208, 32, 60], lining: [220, 36, 28], cloth: [222, 44, 30], under: [210, 20, 92], hem: [212, 16, 90], glow: [188, 90, 58], pants: [222, 20, 28], boots: [222, 22, 24], book: [222, 44, 36] },
-  magierF: { coat: [350, 54, 28], fold: [348, 56, 19], lining: [20, 20, 14], cloth: [20, 10, 22], under: [38, 28, 84], hem: [42, 62, 56], glow: [44, 96, 72], pants: [20, 10, 22], boots: [18, 18, 17], book: [30, 48, 36] },
-  magierG: { coat: [190, 58, 28], fold: [194, 60, 19], lining: [12, 50, 34], cloth: [12, 68, 60], under: [36, 34, 86], hem: [36, 40, 82], glow: [174, 84, 72], pants: [200, 18, 24], boots: [20, 34, 24], book: [44, 48, 40] },
-  magierH: { coat: [270, 10, 17], fold: [270, 12, 10], lining: [288, 52, 26], cloth: [284, 48, 42], under: [280, 14, 78], hem: [276, 14, 66], glow: [300, 90, 76], pants: [270, 8, 20], boots: [270, 10, 15], book: [284, 40, 30] },
-  magierI: { coat: [36, 38, 60], fold: [32, 36, 47], lining: [182, 44, 22], cloth: [180, 52, 36], under: [40, 26, 90], hem: [18, 52, 42], glow: [176, 86, 66], pants: [24, 24, 28], boots: [20, 38, 26], book: [12, 50, 36] },
+  magierB: { ...MAGIER, robe: [38, 26, 74], fold: [34, 22, 60], cloth: [266, 36, 36], hem: [266, 34, 44] },
+  magierC: { ...MAGIER, robe: [262, 8, 32], fold: [262, 9, 22], cloth: [284, 42, 40], hem: [280, 22, 72], glow: [300, 80, 76], pants: [262, 6, 22] },
+  magierD: { ...MAGIER, robe: [188, 42, 34], fold: [191, 44, 25], cloth: [194, 44, 20], hem: [40, 30, 80], glow: [46, 90, 70], pants: [200, 14, 26] },
+  magierE: { ...MAGIER, robe: [20, 50, 44], fold: [17, 50, 33], cloth: [16, 32, 22], hem: [40, 34, 78], glow: [40, 96, 70], pants: [24, 14, 28] },
+  magierF: { ...MAGIER, robe: [204, 28, 68], fold: [208, 28, 55], cloth: [222, 38, 34], hem: [210, 20, 90], pants: [222, 16, 30] },
 };
 const magierOf = (look: Look): typeof MAGIER | undefined => MAGIER_VARIANTS[look.outfit ?? ''];
+const erzOf = (look: Look): typeof ERZMAGIER | undefined => ERZ_VARIANTS[look.outfit ?? ''];
 
 function materials(look: Look): Record<string, Material> {
   const m = baseMaterials(look);
@@ -54,7 +66,13 @@ function materials(look: Look): Record<string, Material> {
     const robe = mk(H.robe, { edge: true }), cloth = mk(H.cloth, { edge: true }), hem = mk([42, 66, 56], { shine: true });
     Object.assign(m, { vest: robe, shirt: robe, robe, robeFold: mk(H.fold), cloth, hem, trim: hem, pants: mk(H.pants), boots: mk(H.boots, { shine: true, edge: true }), belt: mk([30, 46, 38], { edge: true }), buckle: hem });
   }
-  const M = magierOf(look);
+  const L = magierOf(look);
+  if (L) {
+    const mk = (c: number[], x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
+    const robe = mk(L.robe), hem = mk(L.hem);
+    Object.assign(m, { robe, robeFold: mk(L.fold), vest: robe, shirt: robe, cloth: mk(L.cloth), hem, trim: hem, glow: mk(L.glow, { shine: true }), pants: mk(L.pants), boots: mk(L.boots, { shine: true, edge: true }), belt: mk([26, 40, 32], { edge: true }), page: mk([42, 36, 84]) });
+  }
+  const M = erzOf(look);
   if (M) {
     const mk = (c: number[], x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
     const coat = mk(M.coat), hem = mk(M.hem, { shine: true });
@@ -396,7 +414,7 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
   const B = BODY[`${look.sex}-${look.build}`];
   const P = pose(anim, f, look);
   const bow = look.weapon === 'bow';
-  const sw = look.outfit === 'schwert', he = isHeiler(look), ma = magierOf(look) !== undefined;
+  const sw = look.outfit === 'schwert', he = isHeiler(look), ma = erzOf(look) !== undefined, ml = magierOf(look) !== undefined;
   const legs = [-1, 1].map((sx) => {
     const lp = P.leg(sx);
     const d1 = dirFrom(sx, lp[0], lp[1]), d2 = dirFrom(sx, lp[2], lp[3]);
@@ -433,6 +451,7 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
       const ax = p[2] > 0 ? Math.abs(p[0]) : 9;
       return ax < 2.1 ? 'cloth' : ax < 2.9 ? 'hem' : 'robe';
     }
+    if (ml) return y > 41.2 && y < 43.2 ? (Math.abs(p[0]) < 1.3 && p[2] > 2 ? 'buckle' : 'belt') : 'robe';
     if (ma) {
       // offener Mantel: helles Hemd im Ausschnitt, dunkle Weste, silberne Kanten
       if (y > 41.4 && y < 43.6) return Math.abs(p[0]) < 1.5 && p[2] > 2 ? 'buckle' : 'belt';
@@ -498,6 +517,35 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     S(add(lt, [0, -1, 0], 2.6), 1.15, 'hem', gl);
     E(add(lt, [0, -1, 0], 4.5), [1.6, 1.75, 1.6], 'amberHi', gl);
     E(add(lt, [0, -1, 0], 6.2), [1.6, 0.7, 1.6], 'hem', gl);
+  } else if (ml) {
+    // Kurzes Gewand: endet beim Mann am Knie, bei der Frau darüber und weiter ausgestellt
+    const f0 = look.sex === 'f', hemY = P.sit ? 5.4 : (f0 ? 24.5 : 21.5) + lift, top = 41.8 + lift, hgt = (top - hemY) * 1.3;
+    const at = (y: number): number => Math.sqrt(Math.max(0.2, 1 - ((y - hemY) / hgt) ** 2));
+    let rx = B.pel[0] * (f0 ? 1.62 : 1.36), z0 = -B.pel[2] * (f0 ? 1.7 : 1.45), z1 = -z0;
+    for (const l of legs) for (let i = 2; i <= 16; i++) {
+      const t = i / 8, a: Vec3 = t <= 1 ? [0, 0, 0] : l.k, b = t <= 1 ? l.k : l.a, u = t <= 1 ? t : t - 1;
+      const q = Lw(l.sx * B.hipX + lerp(a[0], b[0], u), 37 + lerp(a[1], b[1], u), lerp(a[2], b[2], u));
+      if (q[1] < hemY - 1 || P.sit) continue;
+      const w = at(q[1]), rr = B.legR + 0.9;
+      rx = Math.max(rx, (Math.abs(q[0]) + rr) / w);
+      z0 = Math.min(z0, (q[2] - rr) / w);
+      z1 = Math.max(z1, (q[2] + rr) / w);
+    }
+    const cz = (z0 + z1) / 2, rz = (z1 - z0) / 2;
+    E([0, hemY, cz], [rx, hgt, rz], (p) => {
+      const h = p[1] - hemY;
+      if (h < 1.5) return 'hem';
+      const ang = (Math.atan2(p[0] / rx, (p[2] - cz) / rz) / Math.PI) * 5 + 0.5, k = Math.round(ang);
+      return h < (top - hemY) * (k % 2 ? 0.7 : 0.45) && Math.abs(ang - k) < 0.1 ? 'robeFold' : 'robe';
+    }, G(), (p) => p[1] < hemY || p[1] > top);
+    // kleine Ledertasche am Riemen, an der rechten Hüfte
+    const bx = -Math.max(B.pel[0] * 1.1, rx * at(35 + lift)) - 0.4, gb = G();
+    chain(Lw(-B.pel[0] * 0.95, 41.6, 0.6), Lw(bx, 37.4, 0.4), 0.5, 0.5, 'belt', G());
+    for (let i = 0; i <= 5; i++) for (let j = 0; j <= 3; j++) {
+      const p = Lw(bx, 32.6 + i, -1.5 + j * 1.1);
+      S(add(p, [0.8, 0, 0], 1), 0.9, j === 3 || i === 0 ? 'page' : 'leather', gb);
+      S(add(p, [-0.4, 0, 0], 1), 0.9, i === 3 ? 'hem' : 'leatherLight', gb);
+    }
   } else if (ma) {
     // Mantelschöße: eine vorn offene Glocke bis unters Knie, hinten länger und geschlitzt. Nur nach hinten
     // und zur Seite muss sie die Beine fassen, nach vorn treten sie durch die Öffnung.
@@ -588,7 +636,11 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     const g = G();
     S(A.sh, B.armR * 1.15, 'shirt', g);
     chain(A.sh, A.el, B.armR, B.armR * 0.86, 'shirt', g);
-    if (he) {
+    if (ml) {
+      // schlichter, etwas zu weiter Ärmel mit dunklem Umschlag
+      chain(A.el, A.wr, B.armR * 0.9, B.armR * 0.6 + 1.2, 'robe', g);
+      chain(add(A.wr, A.d2, -1.6), add(A.wr, A.d2, -0.1), B.armR * 0.6 + 1.25, B.armR * 0.6 + 1.35, 'cloth', G());
+    } else if (he) {
       // weiter Ärmel, zum Handgelenk hin offen, mit goldenem Saum
       chain(A.el, A.wr, B.armR * 0.95, B.armR * 1.3, 'robe', g);
       E(A.wr, [B.armR * 1.42, B.armR * 1.42, B.armR * 1.42], 'hem', G(), (p) => {
@@ -602,7 +654,7 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
       chain(c0, c1, cr, cr * 1.14, 'cloth', gu);
       S(add(c0, A.d2, -0.4), cr, 'hem', gu);
     } else chain(A.el, A.wr, B.armR * 0.82, B.armR * 0.7, 'bracer', g);
-    S(he ? add(A.hand, A.d2, 1.5) : A.hand, B.armR * 0.85, 'skin', g);
+    S(he || ml ? add(A.hand, A.d2, 1.5) : A.hand, B.armR * 0.85, 'skin', g);
   }
   if (sw) {
     // Schulterstücke: zwei übereinanderliegende Stahlplatten, die untere ragt über den Oberarm
@@ -719,6 +771,19 @@ export function buildFigure(look: Look, anim: Anim, f: number, part: Part): Figu
     const gs = G();
     S(U(0, 55.6, B.cape[2] * 0.98 + 0.4), 1.7, 'hem', gs);
     S(U(0, 55.6, B.cape[2] * 0.98 + 1.4), 1.05, 'amberHi', gs);
+    chain(U(0, 55.5, -0.6), U(0, 61.5, -0.3), 2.5, 2.4, 'skin', G());
+    return { prims, eyes: [], mats, anchor: lift + br, weaponG, fx };
+  }
+  if (ml) {
+    // kurzer Kragenumhang, vorn und hinten spitz; dazu die Spitzkapuze, die auf den Rücken fällt
+    const base = 54.2 + lift + br;
+    const low = (p: Vec3): number => base - 5.8 + Math.abs(rotY(p, -tw)[0]) * 0.42;
+    E(U(0, 54.2, -0.3), [B.cape[0] * 0.99, B.cape[1] * 1.7, B.cape[2] * 1.04], (p) => (p[1] < low(p) + 1.15 ? 'hem' : 'cloth'), gC, (p) => p[1] < low(p), tw);
+    E(U(0, 57.2, -4.6), [5.8, 3.2, 4], 'cloth', gC, null, tw);
+    const gh = G();
+    poly([U(0, 56.6, -7.4), U(0, 53, -9.6), U(0, 48.6, -10.2), U(0, 45.2, -9.4)], 3.3, 0.7, 'cloth', gh);
+    S(U(0, 44.4, -9.3), 1.15, 'hem', gh);
+    S(U(0, 55.4, B.cape[2] * 0.96 + 0.7), 1.25, 'glow', G());
     chain(U(0, 55.5, -0.6), U(0, 61.5, -0.3), 2.5, 2.4, 'skin', G());
     return { prims, eyes: [], mats, anchor: lift + br, weaponG, fx };
   }

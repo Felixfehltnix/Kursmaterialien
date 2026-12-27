@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Magier: Gewand</title>
-    <meta name="claude:search" content="Vorschau der Klasse Magier für ein Browser-Rollenspiel: Gewand in neun Farben, aus allen Richtungen und in allen Haltungen." />
+    <meta name="claude:search" content="Vorschau der Klasse Magier für ein Browser-Rollenspiel: Gewand in sechs Farben, aus allen Richtungen und in allen Haltungen." />
     <style>
       :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
       @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
@@ -61,22 +61,23 @@
     <div class="band"><div class="wrap">
       <h1>Magier: Gewand</h1>
       <p class="muted">Der Look der neuen Klasse, gerendert mit dem echten Spielcode. Die Waffe kommt wie immer von der Ausrüstung.</p>
-      <h2>Neun Farben zur Auswahl</h2>
+      <h2>Sechs Farben zur Auswahl</h2>
       <div class="row" id="rowColor" style="--n:6"></div>
       <ul>
-        <li>Langer, vorn offener Mantel mit hohem Kragen. Hinten ist er geschlitzt und schwingt beim Laufen mit, vorn sieht man Hose und Stiefel.</li>
-        <li>Halbumhang nur über der linken Schulter, gehalten von einem Kristall. Auf dem Rücken trägt er ein kleines Sternbild.</li>
-        <li>Zauberbuch an der rechten Hüfte und glimmende Schriftzeichen über dem Mantelsaum: Daran erkennt man Magier schon von Weitem.</li>
+        <li>Schlichtes, kurzes Schülergewand: beim Mann bis zum Knie, bei der Frau etwas kürzer und weiter. Dazu einfache Hose und Lederstiefel.</li>
+        <li>Kurzer Kragenumhang mit Spitzkapuze, die auf den Rücken fällt. Daran erkennt man Magier schon von Weitem.</li>
+        <li>Eine kleine Ledertasche am Gürtel und ein kleiner Kristall am Kragen, sonst kein Zierrat.</li>
+        <li>Der reich verzierte Mantel vom ersten Entwurf bleibt für die zweite Klasse aufgehoben.</li>
       </ul>
       <div class="controls">
-        <div class="group" id="colors"><span>Farbe</span><button type="button" data-v="magier" aria-pressed="true">A Nachtviolett</button><button type="button" data-v="magierB" aria-pressed="false">B Smaragd</button><button type="button" data-v="magierC" aria-pressed="false">C Kohle und Glut</button><button type="button" data-v="magierD" aria-pressed="false">D Mitternacht und Gold</button><button type="button" data-v="magierE" aria-pressed="false">E Frost</button><button type="button" data-v="magierF" aria-pressed="false">F Weinrot und Schwarz</button><button type="button" data-v="magierG" aria-pressed="false">G Petrol und Koralle</button><button type="button" data-v="magierH" aria-pressed="false">H Schwarz und Violett</button><button type="button" data-v="magierI" aria-pressed="false">I Sand und Türkis</button></div>
+        <div class="group" id="colors"><span>Farbe</span><button type="button" data-v="magier" aria-pressed="true">A Violett</button><button type="button" data-v="magierB" aria-pressed="false">B Leinen und Violett</button><button type="button" data-v="magierC" aria-pressed="false">C Schwarz und Violett</button><button type="button" data-v="magierD" aria-pressed="false">D Petrol</button><button type="button" data-v="magierE" aria-pressed="false">E Rostrot</button><button type="button" data-v="magierF" aria-pressed="false">F Eisblau</button></div>
         <div class="group" id="sexes"><span>Geschlecht</span><button type="button" data-v="m" aria-pressed="false">Männlich</button><button type="button" data-v="f" aria-pressed="true">Weiblich</button></div>
         <div class="group" id="builds"><span>Körperbau</span><button type="button" data-v="slim" aria-pressed="true">Schlank</button><button type="button" data-v="strong" aria-pressed="false">Kräftig</button></div>
         <div class="group" id="weapons"><span>Waffe</span><button type="button" data-v="staff" aria-pressed="true">Stab</button><button type="button" data-v="dagger" aria-pressed="false">Dolch</button><button type="button" data-v="none" aria-pressed="false">Ohne</button></div>
         <div class="group" id="hairs"><span>Frisur</span></div>
       </div>
       <h2>Neben den anderen Klassen</h2>
-      <div class="row" id="rowCmp" style="--n:4"></div>
+      <div class="row" id="rowCmp" style="--n:5"></div>
       <h2>Stehen, fünf Richtungen</h2>
       <div class="row" id="rowIdle"></div>
       <h2>Laufen</h2>

@@ -27,10 +27,9 @@ function cells(rowId: string, names: string[]): HTMLCanvasElement[] {
     return c;
   });
 }
-const COLORS: [NonNullable<Look['outfit']>, string][] = [['magier', 'A Nachtviolett'], ['magierB', 'B Smaragd'], ['magierC', 'C Kohle und Glut'],
-  ['magierD', 'D Mitternacht und Gold'], ['magierE', 'E Frost'], ['magierF', 'F Weinrot und Schwarz'], ['magierG', 'G Petrol und Koralle'], ['magierH', 'H Schwarz und Violett'], ['magierI', 'I Sand und Türkis']];
+const COLORS: [NonNullable<Look['outfit']>, string][] = [['magier', 'A Violett'], ['magierB', 'B Leinen und Violett'], ['magierC', 'C Schwarz und Violett'], ['magierD', 'D Petrol'], ['magierE', 'E Rostrot'], ['magierF', 'F Eisblau']];
 const color = cells('rowColor', COLORS.flatMap(([, n]) => [n, `${n[0]} hinten`]));
-const cmp = cells('rowCmp', ['Novize', 'Schwertkämpfer', 'Heiler', 'Magier']);
+const cmp = cells('rowCmp', ['Novize', 'Schwertkämpfer', 'Heiler', 'Magier', 'Später: zweite Klasse']);
 const idle = cells('rowIdle', VIEWS), walk = cells('rowWalk', VIEWS), atk = cells('rowAtk', VIEWS), sit = cells('rowSit', VIEWS), hurt = cells('rowHurt', VIEWS);
 const VARIANTS: Partial<Look>[] = [
   { sex: 'm', build: 'slim', hair: 'spiky' }, { sex: 'm', build: 'strong', hair: 'short', hue: 8 }, { sex: 'm', build: 'slim', hair: 'mane', hue: 210 }, { sex: 'm', build: 'strong', hair: 'parted', hue: 45 },
@@ -68,6 +67,7 @@ function frame(now: number): void {
   draw(cmp[1], look('schwert', { weapon: 'sword' }), 'idle', fi, 1);
   draw(cmp[2], look('heiler', { weapon: 'mace', shield: 'round' }), 'idle', fi, 1);
   draw(cmp[3], sw, 'idle', fi, 1);
+  draw(cmp[4], look('erzmagierH'), 'idle', fi, 1);
   color.forEach((c, i) => draw(c, look(COLORS[i >> 1][0], { weapon: 'none' }), 'idle', fi, i % 2 ? 4 : 1));
   idle.forEach((c, v) => draw(c, sw, 'idle', fi, v));
   walk.forEach((c, v) => draw(c, sw, 'walk', fw, v));
