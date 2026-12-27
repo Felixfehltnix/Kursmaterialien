@@ -127,6 +127,8 @@ function button(box: HTMLElement, text: string, on: () => void): void {
   b.addEventListener('click', () => { on(); press(box, b); });
   box.append(b);
 }
+// Nur beim Entwickeln: beliebige Stellen für Bildschirmfotos ansteuern
+if (import.meta.env.DEV) Object.assign(window, { __cam: setCam });
 for (const p of PRESETS) button(camBox, p[0], () => setCam(p));
 setCam(PRESETS[0]);
 press(camBox, camBox.firstElementChild);

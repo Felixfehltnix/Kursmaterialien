@@ -426,6 +426,8 @@ export class World {
         let [r, gg, b] = base;
         // Im Moor ist das Moos blasser und fahler
         if (g === Ground.Moss && this.map.mood === 'moor') [r, gg, b] = [92, 112, 70];
+        // … und unter Wasser liegt dunkler Schlamm statt hellem Grund
+        else if (g === Ground.Water && this.map.mood === 'moor') [r, gg, b] = [58, 54, 40];
         if (g === Ground.Wood) {
           // Dielen: lange Bretter mit dunklen Fugen, versetzte Stöße
           const board = Math.floor(py / 5);

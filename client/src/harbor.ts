@@ -164,6 +164,8 @@ function pier(P: Parts, s: Structure): void {
   const posts: [number, number][] = [];
   if (along) for (let x = X0 + 0.2; x <= X1; x += step) posts.push([x, Z0 + 0.05], [x, Z1 - 0.05]);
   else for (let z = Z0 + 0.2; z <= Z1; z += step) posts.push([X0 + 0.05, z], [X1 - 0.05, z]);
+  // Der schmale Steg schließt auch am hinteren Ende mit einem Pfahlpaar ab
+  if (s.variant === 2) posts.push(...((along ? [[X1 - 0.2, Z0 + 0.05], [X1 - 0.2, Z1 - 0.05]] : [[X0 + 0.05, Z1 - 0.2], [X1 - 0.05, Z1 - 0.2]]) as [number, number][]).filter(([x, z]) => posts.every(([a, b]) => Math.hypot(a - x, b - z) > 0.7)));
   for (const [x, z] of posts) P.cyl('woodDark', x, low, z, 0.1, 0.1, top - low + (s.variant === 1 ? 0.9 : 0.25), 6);
   if (s.variant === 1) {
     for (const zz of along ? [Z0 + 0.05, Z1 - 0.05] : []) P.block('rope', X0, zz - 0.02, X1, zz + 0.02, top + 0.75, top + 0.79);

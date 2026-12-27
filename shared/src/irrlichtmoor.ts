@@ -22,19 +22,49 @@ const TOADS: Ellipse = { x: 42, y: 56, rx: 7.2, ry: 5 };
 const BOSS: Ellipse = { x: 16, y: 60, rx: 8.6, ry: 6 };
 const ISLANDS = [HUT, WILLOW, BANK, TOWER, LURE_N, LURE_S, TOADS, BOSS];
 
-/** Stege: x0, y0, x1, y1 (Zellen, einschließlich); `sink` = morsche Bohlen */
-interface Pier { r: [number, number, number, number]; sink?: boolean }
+const SEED = 1907;
+/** Wie viel Land hier aus dem Wasser ragt (0–1): Inseln, Ufer im Osten und Westen, Saum im Norden und Süden */
+function land(x: number, y: number): number {
+  const wob = (fbm(x * 0.2, y * 0.2, SEED + 1201, 3) - 0.5) * 2;
+  let l = 0;
+  for (const e of ISLANDS) l = Math.max(l, 1 - smooth(0.82, 1.2, Math.sqrt(ell(x, y, e)) + wob * 0.13));
+  l = Math.max(l, smooth(59.5, 62.5, x + wob * 1.8), 1 - smooth(8, 11, x + wob * 1.8));
+  return Math.max(l, 1 - smooth(2.2, 4.6, Math.min(y, H - y) + wob * 1.2));
+}
+/** Ab diesem Wert liegt der Boden über dem Wasser */
+const SHORE = 0.77;
+
+/**
+ * Stege: x0, y0, x1, y1 (Zellen, einschließlich); `sink` = morsche Bohlen. `free` sagt, welche Enden
+ * (Anfang, Ende) auf Land führen: Dort endet der Steg genau eine Zelle hinter der Uferlinie und liegt
+ * auf einer flachen Landzunge auf. Die anderen Enden stoßen an einen Steg.
+ */
+interface Pier { r: [number, number, number, number]; sink?: boolean; free: [boolean, boolean] }
+function pier(x0: number, y0: number, x1: number, y1: number, o: Partial<Pier> = {}): Pier {
+  const r: Pier['r'] = [x0, y0, x1, y1], free = o.free ?? [true, true], along = x1 - x0 >= y1 - y0;
+  const [a, b] = along ? [x0, x1] : [y0, y1], side = along ? y0 + 1 : x0 + 1, mid = Math.floor((a + b) / 2);
+  const dry = (k: number): boolean => [-0.5, 0.5].every((q) => (along ? land(k + 0.5, side + q) : land(side + q, k + 0.5)) >= SHORE);
+  [-1, 1].forEach((dir, n) => {
+    if (!free[n]) return;
+    let k = mid;
+    while (!dry(k)) if (Math.abs((k += dir) - mid) > 40) throw new Error(`Steg ${r} findet kein Ufer`);
+    // Zu weit weg heißt: an der gemeinten Insel vorbeigelaufen
+    if (Math.abs(k - (n ? b : a)) > 6) throw new Error(`Steg ${r} verfehlt seine Insel`);
+    r[(along ? 0 : 1) + n * 2] = k;
+  });
+  return { r, free, sink: o.sink };
+}
 export const MOOR_PIERS: Pier[] = [
   // Hauptweg
-  { r: [54, 36, 62, 37] }, { r: [37, 32, 44, 33] }, { r: [28, 32, 29, 41] }, { r: [25, 40, 27, 41] }, { r: [8, 40, 17, 41] },
+  pier(54, 36, 62, 37), pier(37, 32, 44, 33), pier(28, 32, 29, 41, { free: [true, false] }), pier(25, 40, 27, 41, { free: [true, false] }), pier(8, 40, 17, 41),
   // Nach Norden zum versunkenen Glockenturm
-  { r: [34, 15, 35, 26] },
+  pier(34, 15, 35, 26),
   // Lockstege der grünen Irrlichter
-  { r: [50, 15, 51, 32] }, { r: [52, 15, 54, 16] }, { r: [48, 56, 57, 57] },
+  pier(50, 15, 51, 32, { free: [false, true] }), pier(52, 15, 54, 16, { free: [false, true] }), pier(48, 56, 57, 57),
   // Nach Süden zu den Kröten und zum Schlammloch
-  { r: [47, 39, 48, 53] }, { r: [23, 59, 36, 60] }, { r: [19, 44, 20, 56] },
+  pier(47, 39, 48, 53), pier(23, 57, 36, 58), pier(19, 44, 20, 56),
   // Morsche Abkürzungen: von der Hütte quer durchs Moor und vom Irrlichtversteck zum Turm
-  { r: [25, 43, 46, 44], sink: true }, { r: [42, 12, 53, 13], sink: true },
+  pier(25, 43, 46, 44, { sink: true, free: [true, false] }), pier(42, 12, 53, 13, { sink: true }),
 ];
 
 /** Der sichere Weg von Ost nach West: hier ziehen die blauen Irrlichter entlang */
@@ -61,7 +91,8 @@ export const MOOR_AREAS = {
   west: [2, 24, 9, 52] as [number, number, number, number],
 };
 
-export function generateIrrlichtmoor(seed = 1907): MapData {
+export function generateIrrlichtmoor(): MapData {
+  const seed = SEED;
   const map = emptyField('irrlichtmoor', 'Irrlichtmoor', W, H, { x: 70, y: 36 }, Ground.Bog);
   map.mood = 'moor';
   map.waterLevel = -0.12;
@@ -70,25 +101,32 @@ export function generateIrrlichtmoor(seed = 1907): MapData {
   const rng = new Rng(seed + 1200);
 
   // ---- Höhen: überall Wasser, daraus ragen Inseln, die Ufer im Osten und Westen und ein Saum
-  const land = (x: number, y: number): number => {
-    const wob = (fbm(x * 0.2, y * 0.2, seed + 1201, 3) - 0.5) * 2;
-    let l = 0;
-    for (const e of ISLANDS) l = Math.max(l, 1 - smooth(0.82, 1.2, Math.sqrt(ell(x, y, e)) + wob * 0.13));
-    l = Math.max(l, smooth(59.5, 62.5, x + wob * 1.8), 1 - smooth(8, 11, x + wob * 1.8));
-    l = Math.max(l, 1 - smooth(2.2, 4.6, Math.min(y, H - y) + wob * 1.2));
-    // kleine Bülten, nur zum Ansehen
-    if (fbm(x * 0.33 + 40, y * 0.33, seed + 1202, 2) > 0.7) l = Math.max(l, 0.62);
-    return l;
-  };
   for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {
-    const l = land(x, y), bump = (fbm(x * 0.16, y * 0.16, seed + 1203, 2) - 0.5) * 0.7;
+    // kleine Bülten, nur zum Ansehen
+    const l = Math.max(land(x, y), fbm(x * 0.33 + 40, y * 0.33, seed + 1202, 2) > 0.7 ? 0.62 : 0), bump = (fbm(x * 0.16, y * 0.16, seed + 1203, 2) - 0.5) * 0.7;
     let h = -1.15 + l * (1.35 + Math.max(0, bump) * l);
     if (distTo(x, y, EAST_PATH) < 2 || distTo(x, y, WEST_PATH) < 2) h = Math.max(0.16, Math.min(h, 0.3));
     heights[y * (W + 1) + x] = x === 0 || y === 0 || x === W || y === H ? 0.1 : h;
   }
 
-  // ---- Boden: Torf am Ufer, Moos weiter oben, schwarzes Wasser dazwischen
+  // Unter den Stegen bleibt Wasser, an den Enden läuft das Land als flache Zunge bis knapp unter die Bohlen
   const hw = W + 1;
+  for (const { r: [x0, y0, x1, y1], sink, free } of MOOR_PIERS) {
+    const along = x1 - x0 >= y1 - y0, lo = along ? x0 : y0, hi = (along ? x1 : y1) + 1, mid = (along ? y0 : x0) + 1;
+    const flat = MOOR_DECK - (sink ? 0.15 : 0.07);
+    for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) {
+      const t = along ? x : y, b = Math.abs((along ? y : x) - mid), i = y * hw + x;
+      if (b > 3.5 || t < lo - 5 || t > hi + 5) continue;
+      if (b <= 1 && t >= lo + (free[0] ? 2 : 0) && t <= hi - (free[1] ? 2 : 0)) heights[i] = Math.min(heights[i], -0.5);
+      for (const [n, a] of [lo - t, t - hi].entries()) {
+        if (!free[n]) continue;
+        const w = (1 - smooth(1.4, 3.2, b)) * smooth(-2, -1, a) * (1 - smooth(2.5, 4.5, a));
+        heights[i] += (flat - heights[i]) * w;
+      }
+    }
+  }
+
+  // ---- Boden: Torf am Ufer, Moos weiter oben, schwarzes Wasser dazwischen
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, px = x + 0.5, py = y + 0.5;
     const h = (heights[y * hw + x] + heights[y * hw + x + 1] + heights[(y + 1) * hw + x] + heights[(y + 1) * hw + x + 1]) / 4;

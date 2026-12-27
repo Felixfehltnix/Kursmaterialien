@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MOOR_AREAS, MOOR_LURES, MOOR_PIERS, MOOR_ROUTE, findPath, generateIrrlichtmoor, isWalkable } from '../shared/src/index.js';
+import { Ground, MOOR_AREAS, MOOR_DECK, MOOR_LURES, MOOR_PIERS, MOOR_ROUTE, findPath, heightAt, generateIrrlichtmoor, isWalkable } from '../shared/src/index.js';
 
 describe('Irrlichtmoor', () => {
   const map = generateIrrlichtmoor();
@@ -32,6 +32,19 @@ describe('Irrlichtmoor', () => {
       expect(n, id).toBeGreaterThan(20);
     }
     for (const { r } of MOOR_PIERS) for (let y = r[1]; y <= r[3]; y++) for (let x = r[0]; x <= r[2]; x++) expect(all.has(y * map.width + x), `Steg ${x},${y}`).toBe(true);
+  });
+
+  it('jeder Steg landet auf festem Boden, ohne Stufe und ohne Wasser davor', () => {
+    for (const { r: [x0, y0, x1, y1], free, sink } of MOOR_PIERS) {
+      const along = x1 - x0 >= y1 - y0, deck = MOOR_DECK - (sink ? 0.08 : 0);
+      for (const n of [0, 1]) for (const o of [0, 1]) {
+        if (!free[n]) continue;
+        const k = n ? (along ? x1 : y1) + 1 : (along ? x0 : y0) - 1, x = along ? k : x0 + o, y = along ? y0 + o : k, name = `Steg ${x0},${y0} Ende ${n}`;
+        expect(map.ground[y * map.width + x], name).not.toBe(Ground.Water);
+        expect(isWalkable(map, x, y), name).toBe(true);
+        expect(Math.abs(heightAt(map, x + 0.5, y + 0.5) - deck), name).toBeLessThan(0.16);
+      }
+    }
   });
 
   it('die morsche Abkürzung lohnt sich', () => {
