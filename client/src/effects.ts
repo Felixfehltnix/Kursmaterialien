@@ -173,18 +173,18 @@ function gateMaterial(): THREE.ShaderMaterial {
         vec2 w = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * q / r;
         float flow = cloud(w * 1.7 + vec2(log(r) * 1.9 + time * 0.75, time * 0.12));
         float veil = smoothstep(0.42, 0.78, flow);
-        vec3 deep = mix(vec3(0.20, 0.04, 0.17), vec3(0.62, 0.13, 0.22), flow);
-        vec3 col = mix(deep, vec3(1.0, 0.66, 0.27), veil * 0.85);
+        vec3 deep = mix(vec3(0.03, 0.05, 0.24), vec3(0.10, 0.26, 0.68), flow);
+        vec3 col = mix(deep, vec3(0.36, 0.76, 1.0), veil * 0.85);
         // in der Tiefe wartet helles Licht
         float core = exp(-r * r * 5.5) * (0.85 + 0.15 * sin(time * 2.3));
-        col = mix(col, vec3(1.0, 0.60, 0.26), smoothstep(0.0, 0.6, core));
-        col = mix(col, vec3(1.0, 0.95, 0.78), clamp(core * 1.15 + veil * core, 0.0, 1.0));
+        col = mix(col, vec3(0.42, 0.78, 1.0), smoothstep(0.0, 0.6, core));
+        col = mix(col, vec3(0.93, 0.98, 1.0), clamp(core * 1.15 + veil * core, 0.0, 1.0));
         // glühender Saum nach innen, weicher Schein nach außen
-        col += vec3(1.0, 0.72, 0.30) * exp(-abs(d) * 13.0) * 0.8 + vec3(1.0, 0.93, 0.75) * exp(-abs(d) * 42.0) * 0.7;
+        col += vec3(0.30, 0.66, 1.0) * exp(-abs(d) * 13.0) * 0.8 + vec3(0.80, 0.95, 1.0) * exp(-abs(d) * 42.0) * 0.7;
         float edge = smoothstep(1.6, 0.9, abs(p.x)) * smoothstep(1.8, 1.25, p.y) * smoothstep(-1.28, -0.85, p.y);
         float halo = exp(-max(d, 0.0) * 5.0) * 0.42 * edge * tall;
         float fire = exp(-max(d, 0.0) * 17.0) * (0.55 + lick) * edge * tall;
-        vec3 outer = vec3(1.0, 0.50, 0.20) * halo + vec3(1.0, 0.80, 0.42) * fire;
+        vec3 outer = vec3(0.20, 0.46, 1.0) * halo + vec3(0.50, 0.84, 1.0) * fire;
         gl_FragColor = vec4(mix(outer, min(col, 1.0), inside), inside * 0.96);
       }`,
   });
@@ -1114,8 +1114,8 @@ export class Effects {
       mat.uniforms.wide.value = Math.min(ease((age - 180) / 520), ease((left - 160) / 420));
       mat.uniforms.time.value = (t % 600_000) / 1000;
     });
-    this.bloom(() => ({ x, y }), 700, now, 0xffc870, 3.4, 1.2);
-    this.swarm(() => ({ x, y }), ms, now, { n: Math.round(ms / 110), colors: [0xffd070, 0xff9a50, 0xfff0c0], size: 0.24, tex: glintTexture(), stagger: Math.max(0.2, 1 - 1300 / ms), path: (u, k, p) => {
+    this.bloom(() => ({ x, y }), 700, now, 0x6ab4ff, 3.4, 1.2);
+    this.swarm(() => ({ x, y }), ms, now, { n: Math.round(ms / 110), colors: [0x8fd0ff, 0x5a9cff, 0xeaf8ff], size: 0.24, tex: glintTexture(), stagger: Math.max(0.2, 1 - 1300 / ms), path: (u, k, p) => {
       // in enger werdendem Bogen in die Mitte des Tors
       const a = u[0] * 6.28 + k * k * 3, r = (1.1 + u[1] * 0.6) * (1 - k ** 1.6);
       p.set(Math.cos(a) * r, 1.2 + Math.sin(a) * r * 0.9, 0.15);

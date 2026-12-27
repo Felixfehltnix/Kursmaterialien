@@ -340,9 +340,16 @@ Object.assign(DRAW, {
   },
   // Ovales Tor aus Licht
   lichttor: () => {
-    const p = new Paint('#a8683c', '#1c1028');
-    p.shape((x, y) => (Math.hypot((x - 16) / 8.4, (y - 16) / 12.4) < 1 ? FIRE(0.95 - 0.5 * Math.abs(Math.sin(Math.atan2(y - 16, (x - 16) * 1.4) * 1.5 + Math.hypot(x - 16, (y - 16) * 0.7) * 0.6))) : null), null);
-    hoop(p, 16, 16, 9.4, 13.2, 1.9, GOLD);
+    // wie im Spiel: spitzer blauer Lichtriss mit Sog und heller Mitte
+    const p = new Paint('#5a5f9c', '#12122e');
+    const mix = (k: number): [number, number, number] => { const q = Math.max(0, Math.min(1, k)); return q < 0.5 ? [22 + 116 * q, 44 + 260 * q, 128 + 230 * q] : [80 + 340 * (q - 0.5), 174 + 160 * (q - 0.5), 243 + 24 * (q - 0.5)]; };
+    const rim = (y: number): number => 9.6 * Math.max(0, 1 - ((y - 16) / 14.5) ** 2) ** 0.8;
+    p.shape((x, y) => (Math.abs(x - 16) < rim(y) ? [150, 226, 255] : null));
+    p.shape((x, y) => {
+      if (Math.abs(x - 16) > rim(y) - 1.6 || Math.abs(y - 16) > 12) return null;
+      const r = Math.hypot(x - 16, (y - 16) * 0.65), a = Math.atan2((y - 16) * 0.65, x - 16);
+      return mix(0.22 + 0.3 * Math.sin(a * 2 + r * 0.95) + Math.exp(-r * r * 0.11) * 0.9);
+    }, null);
     return p;
   },
   // Ruhige Luft unter einer Kuppel, ein Pfeil prallt ab
