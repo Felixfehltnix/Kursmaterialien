@@ -20,8 +20,11 @@ describe('Irrlichtmoor', () => {
     const safe = flood(sinks);
     for (const p of MOOR_ROUTE) expect(safe.has(at(p)), `Weg ${p}`).toBe(true);
     for (const l of MOOR_LURES) for (const p of l) expect(safe.has(at(p)), `Locksteg ${p}`).toBe(true);
-    const west = map.exits.find((e) => e.to === 'klapperschlucht')!, east = map.exits.find((e) => e.to === 'kaeferwald')!;
-    for (const e of [west, east]) expect([...safe].some((k) => { const x = k % map.width, y = Math.floor(k / map.width); return x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1; })).toBe(true);
+    const east = map.exits.find((e) => e.to === 'kaeferwald')!;
+    expect([...safe].some((k) => { const x = k % map.width, y = Math.floor(k / map.width); return x >= east.x0 && x <= east.x1 && y >= east.y0 && y <= east.y1; })).toBe(true);
+    // Nach Westen ist noch Schluss: Stämme versperren den Weg, bis es die Klapperschlucht gibt
+    expect(map.exits).toHaveLength(1);
+    expect([...safe].some((k) => k % map.width < 3)).toBe(false);
   });
 
   it('jedes Gebiet hat genug erreichbaren Boden, und kein Steg ist verstellt', () => {

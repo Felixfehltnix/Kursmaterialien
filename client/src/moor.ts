@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MOOR_DECK, MOOR_LURES, MOOR_ROUTE, type Structure, hash2 } from '../../shared/src/index.js';
+import { MOOR_DECK, MOOR_LURES, MOOR_PIERS, MOOR_ROUTE, SINK_MS, type MapData, type Structure, hash2 } from '../../shared/src/index.js';
 import { type Parts, pixelTexture } from './parts.js';
 
 type Tick = (t: number) => void;
@@ -183,6 +183,33 @@ function mist(P: Parts, s: Structure): void {
 
 /** Wie weit die Bohlen in einer Spalte gerade eingesunken sind (0–1); Schlüssel „x|y“ der ersten Zelle */
 export const plankLoad = new Map<string, number>();
+
+/** Seit wann eine Figur auf einer morschen Bohle steht */
+const standing = new WeakMap<object, { x: number; at: number }>();
+/** Bohlen sinken unter Figuren ein, im selben Takt wie auf dem Server; die Laufhöhe geht mit. */
+export function sinkPlanks(map: MapData, figures: Iterable<{ pos: { x: number; y: number }; moving?: boolean; monster: string | null; state: { dead: boolean } }>, now: number): void {
+  const want = new Map<string, number>();
+  for (const f of figures) {
+    const cx = Math.floor(f.pos.x), cy = Math.floor(f.pos.y);
+    const pier = f.state.dead || f.monster ? undefined : MOOR_PIERS.find(({ r, sink }) => sink && cx >= r[0] && cx <= r[2] && cy >= r[1] && cy <= r[3]);
+    if (!pier) { standing.delete(f); continue; }
+    let s = standing.get(f);
+    if (f.moving || !s || s.x !== cx) standing.set(f, (s = { x: cx, at: now }));
+    const load = f.moving ? 0.16 : 0.16 + 0.84 * Math.min(1, (now - s.at) / SINK_MS);
+    for (const [d, k] of [[-1, 0.5], [0, 1], [1, 0.5]]) {
+      const key = `${cx + d}|${pier.r[1]}`;
+      want.set(key, Math.max(want.get(key) ?? 0, load * k));
+    }
+  }
+  if (!want.size && !plankLoad.size) return;
+  for (const key of new Set([...want.keys(), ...plankLoad.keys()])) {
+    const old = plankLoad.get(key) ?? 0, v = old + ((want.get(key) ?? 0) - old) * 0.12, [x, y] = key.split('|').map(Number);
+    if (v < 0.004 && !want.has(key)) plankLoad.delete(key);
+    else plankLoad.set(key, v);
+    const deck = map.decks?.find((d) => d.x0 === x && d.x1 === x + 1 && Math.floor(d.y0) === y);
+    if (deck) deck.h = MOOR_DECK - 0.08 - (plankLoad.get(key) ?? 0) * 0.42;
+  }
+}
 
 /** Morscher Steg: lose Bohlen auf Seilen, die einsinken, wenn jemand stehen bleibt */
 function sinkpier(P: Parts, s: Structure): void {

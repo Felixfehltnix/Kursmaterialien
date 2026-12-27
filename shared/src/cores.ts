@@ -23,6 +23,8 @@ export const CORE_GEMS = [
   'Rat', 'Runner', 'Pest', 'King', 'Bat', 'Scream', 'Blood', 'Night', 'Mud', 'Pipe',
   // Adler, Wüstenwölfe, Ameisen
   'Eagle', 'Wolf', 'Ant', 'Storm', 'Mane', 'Queen', 'Ember',
+  // Irrlichtmoor
+  'Toad', 'Wisp', 'Unke', 'Lantern', 'Gulp',
 ] as const;
 export type CoreGem = (typeof CORE_GEMS)[number];
 
@@ -60,6 +62,14 @@ export interface CoreDef {
   poisonResist?: number;
   /** Treffer vergiften den Gegner mit dieser Chance (Schaden je Sekunde) */
   poisonHit?: { chance: number; ms: number; perSec: number };
+  /** Treffer setzen den Gegner mit dieser Chance in Brand (Schaden je Sekunde) */
+  burnHit?: { chance: number; ms: number; perSec: number };
+  /** SP erholen sich um diesen Anteil schneller */
+  spRegen?: number;
+  /** Klarer Blick: Staub, Sporen und grelles Licht blenden nicht */
+  clearSight?: boolean;
+  /** Zungenschlag: Wer angegriffen wird und noch entfernt steht, wird herangezogen (Bosse nicht) */
+  pull?: { range: number; cooldownMs: number };
   /** Treffer verlangsamen den Gegner mit dieser Chance (Lauftempo × factor langsamer) */
   slowHit?: { chance: number; ms: number; factor: number };
   /** Sturzangriff: Der erste Schlag auf einen unverletzten Gegner trifft immer und macht so viel mehr Schaden */
@@ -136,6 +146,12 @@ export const CORES: Record<string, CoreDef> = Object.fromEntries(
     C({ id: 'glutkern', name: 'Glutkern', gem: 'Ember', fits: 'weapon', suffix: 'der Glut', adj: 'glutheiß', from: 'Feuerameise', sell: 1000, vsRace: { race: 'insekten', pct: 0.1 } }),
     C({ id: 'ameisenkern', name: 'Ameisenkern', gem: 'Ant', fits: 'armor', suffix: 'der Ameise', adj: 'ätzend', from: 'Soldatenameise', sell: 1200, thorns: 0.15 }),
     C({ id: 'koeniginnenherz', name: 'Königinnenherz', gem: 'Queen', fits: 'accessory', suffix: 'der Ameisenkönigin', adj: 'bewacht', from: 'Die Ameisenkönigin', sell: 6000, guard: { chance: 0.05, ms: 15_000, monster: 'soldatenameise' } }),
+    // Irrlichtmoor: Kröten und Irrlichter
+    C({ id: 'kroetenkern', name: 'Krötenkern', gem: 'Toad', fits: 'armor', suffix: 'der Kröte', adj: 'warzig', from: 'Moorkröte', sell: 800, bonus: { vit: 2 }, maxHp: 60 }),
+    C({ id: 'irrlichtkern', name: 'Irrlichtkern', gem: 'Wisp', fits: 'accessory', suffix: 'des Irrlichts', adj: 'flackernd', from: 'Irrlicht', sell: 1000, spRegen: 0.4 }),
+    C({ id: 'unkenkern', name: 'Unkenkern', gem: 'Unke', fits: 'weapon', suffix: 'der Unke', adj: 'sengend', from: 'Feuerunke', sell: 1000, burnHit: { chance: 0.08, ms: 4000, perSec: 24 } }),
+    C({ id: 'laternenkern', name: 'Laternenkern', gem: 'Lantern', fits: 'head', suffix: 'der Laterne', adj: 'erhellt', from: 'Moorlaterne', sell: 1100, bonus: { int: 1 }, clearSight: true }),
+    C({ id: 'schlundherz', name: 'Schlundherz', gem: 'Gulp', fits: 'garment', suffix: 'des Schlunds', adj: 'verschlingend', from: 'Der Alte Schlammschlucker', sell: 5000, pull: { range: 4, cooldownMs: 8000 } }),
   ].map((c) => [c.id, c]),
 );
 
@@ -162,6 +178,9 @@ export function coreEffects(c: CoreDef): string[] {
   if (c.poisonResist) out.push(`Gift und Bluten −${pct(c.poisonResist)}`);
   if (c.poisonHit) out.push(`vergiftet mit ${pct(c.poisonHit.chance)} Chance (${c.poisonHit.ms / 1000}\u00a0s)`);
   if (c.slowHit) out.push(`verlangsamt mit ${pct(c.slowHit.chance)} Chance (${c.slowHit.ms / 1000}\u00a0s)`);
+  if (c.burnHit) out.push(`setzt mit ${pct(c.burnHit.chance)} Chance in Brand (${c.burnHit.ms / 1000}\u00a0s, ${c.burnHit.perSec} HP je Sekunde)`);
+  if (c.spRegen) out.push(`SP-Erholung +${pct(c.spRegen)}`);
+  if (c.clearSight) out.push('Klarer Blick: Staub, Sporen und grelles Licht blenden dich nicht');
   const s = (ms: number): string => `${ms / 1000}\u00a0s`;
   if (c.opener) out.push(`Sturzangriff: der erste Schlag auf einen unverletzten Gegner trifft immer und macht ${pct(c.opener)} mehr Schaden`);
   if (c.frenzy) out.push(`Blutrausch: nach jedem Sieg ${s(c.frenzy.ms)} lang ${pct(c.frenzy.pct)} schneller zuschlagen, weitere Siege verlängern ihn`);
@@ -169,6 +188,7 @@ export function coreEffects(c: CoreDef): string[] {
   if (c.gust) out.push(`Windstoß: wirst du getroffen, fegt mit ${pct(c.gust.chance)} Chance eine Böe alle Gegner ringsum weg, und du läufst ${s(c.gust.ms)} lang ${pct(c.gust.haste)} schneller`);
   if (c.fear) out.push(`Geheul: beim Zuschlagen erstarren mit ${pct(c.fear.chance)} Chance alle Gegner ringsum für ${s(c.fear.ms)}, nur Bosse nicht`);
   if (c.guard) out.push(`Leibwache: wirst du getroffen, kommt dir mit ${pct(c.guard.chance)} Chance eine Soldatenameise für ${s(c.guard.ms)} zu Hilfe`);
+  if (c.pull) out.push(`Zungenschlag: greifst du einen Gegner aus bis zu ${c.pull.range} Feldern an, zieht ihn eine Zunge zu dir heran (alle ${s(c.pull.cooldownMs)}), nur Bosse nicht`);
   return out;
 }
 
@@ -190,6 +210,10 @@ export interface CoreTotals {
   poisonResist: number;
   poisonHit: { chance: number; ms: number; perSec: number } | null;
   slowHit: { chance: number; ms: number; factor: number } | null;
+  burnHit: CoreDef['burnHit'] | null;
+  spRegen: number;
+  clearSight: boolean;
+  pull: CoreDef['pull'] | null;
   opener: number;
   thorns: number;
   frenzy: CoreDef['frenzy'] | null;
@@ -199,7 +223,7 @@ export interface CoreTotals {
 }
 
 export function emptyCoreTotals(): CoreTotals {
-  return { bonus: {}, atk: 0, def: 0, maxHp: 0, maxSp: 0, hit: 0, flee: 0, crit: 0, aspd: 0, lifesteal: 0, vsFamily: {}, vsRace: {}, guardFamily: {}, poisonResist: 0, poisonHit: null, slowHit: null, opener: 0, thorns: 0, frenzy: null, gust: null, fear: null, guard: null };
+  return { bonus: {}, atk: 0, def: 0, maxHp: 0, maxSp: 0, hit: 0, flee: 0, crit: 0, aspd: 0, lifesteal: 0, vsFamily: {}, vsRace: {}, guardFamily: {}, poisonResist: 0, poisonHit: null, slowHit: null, burnHit: null, spRegen: 0, clearSight: false, pull: null, opener: 0, thorns: 0, frenzy: null, gust: null, fear: null, guard: null };
 }
 
 export function addCore(t: CoreTotals, c: CoreDef): void {
@@ -221,6 +245,10 @@ export function addCore(t: CoreTotals, c: CoreDef): void {
   // mehrere gleiche Kerne: die Chance zählt zusammen, Dauer und Stärke bleiben
   if (c.poisonHit) t.poisonHit = { ...c.poisonHit, chance: (t.poisonHit?.chance ?? 0) + c.poisonHit.chance };
   if (c.slowHit) t.slowHit = { ...c.slowHit, chance: (t.slowHit?.chance ?? 0) + c.slowHit.chance };
+  if (c.burnHit) t.burnHit = { ...c.burnHit, chance: (t.burnHit?.chance ?? 0) + c.burnHit.chance };
+  t.spRegen += c.spRegen ?? 0;
+  if (c.clearSight) t.clearSight = true;
+  if (c.pull) t.pull = c.pull;
   t.opener += c.opener ?? 0;
   t.thorns += c.thorns ?? 0;
   // Blutrausch: mehrere Kerne machen schneller, aber höchstens 40 %

@@ -16,6 +16,7 @@ const KINDS: Record<Terrain, { label: string; color: string }> = {
   berg: { label: 'Berge', color: '#bdb3a3' },
   pilz: { label: 'Pilzwelt', color: '#bfa3c4' },
   wueste: { label: 'Wüste', color: '#ecd59a' },
+  moor: { label: 'Moor', color: '#8fa79a' },
 };
 /** Raster mit einem Rand unerforschter Felder rundum */
 const xs = ATLAS.map((p) => p.x), ys = ATLAS.map((p) => p.y);

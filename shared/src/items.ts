@@ -40,6 +40,8 @@ export type ItemShape =
   | 'ratToothChain' | 'runnerShoes' | 'nightCloak' | 'mudBoots'
   // Adler, Wüstenwölfe und Ameisen
   | 'eagleEgg' | 'cactusFig' | 'honeydew' | 'queenJelly' | 'stormFeather'
+  // Irrlichtmoor
+  | 'toadSlime' | 'wispSpark' | 'unkeVial' | 'lanternGlass' | 'lilyPotion'
   | `core${CoreGem}`;
 
 export interface ItemDef {
@@ -76,6 +78,10 @@ export interface ItemDef {
   atkBonus?: number;
   /** Ausweichen, solange angelegt */
   flee?: number;
+  /** Treffen, solange angelegt */
+  hit?: number;
+  /** Nur für diese Klassen (fehlt der Wert: für alle ab `minTier`) */
+  jobs?: readonly string[];
   /** Nichts kann einen verlangsamen, solange angelegt */
   slowImmune?: boolean;
   /** Geschlecht des Namens (für „Zäher Dolch“, „Zähes Beil“); Standard männlich */
@@ -193,6 +199,15 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { ...w('fahlzahn', 'Fahlzahn', 'fahlzahn', 62, 60, 'Geschwungene, mondhelle Klinge; zwei Wolfsfänge bilden die Parierstange, darunter ein Kragen aus Fahlmähnes Fell. Ab der ersten Klasse. AGI +2.'), bonus: { agi: 2 }, minTier: 1, sell: 3200, sockets: 2 },
     { ...w('bernsteinzepter', 'Bernsteinzepter', 'zepter', 45, 70, 'Schaft aus dunklem Chitin mit Goldringen; oben halten zwei Ameisenzangen einen leuchtenden Bernstein. Ab der ersten Klasse. INT +5, Max. SP +80.'), bonus: { int: 5 }, maxSp: 80, minTier: 1, sell: 4000, sockets: 2, genus: 'n' },
     { id: 'sturmfeder', name: 'Sturmfeder', kind: 'accessory', icon: { shape: 'stormFeather' }, bonus: { agi: 2, dex: 2 }, flee: 4, weight: 3, sell: 2600, sockets: 1, genus: 'f', description: 'Eine blaue Schwungfeder des Sturmkönigs in goldener Fassung. Sie zeigt immer in den Wind. AGI +2, DEX +2, FLEE +4.' },
+    // Irrlichtmoor
+    { id: 'seerosentrank', name: 'Seerosentrank', kind: 'usable', icon: { shape: 'lilyPotion' }, heal: 110, healSp: 15, weight: 5, stack: true, sell: 90, description: 'Aus Blüten vom Moorrand angesetzt, süß und kühl. Heilt 110 HP und gibt 15 SP zurück.' },
+    { id: 'irrlichtfunke', name: 'Irrlichtfunke', kind: 'usable', icon: { shape: 'wispSpark' }, healSp: 22, weight: 1, stack: true, sell: 45, description: 'Kribbelt auf der Zunge und leuchtet kurz durch die Backen. Gibt 22 SP zurück.' },
+    { id: 'kroetenschleim', name: 'Krötenschleim', kind: 'etc', icon: { shape: 'toadSlime' }, weight: 2, stack: true, sell: 22, description: 'Zäh, olivgrün und gut gegen Warzen. Wiebke im Irrlichtmoor kocht daraus Tränke.' },
+    { id: 'unkengift', name: 'Unkengift', kind: 'etc', icon: { shape: 'unkeVial' }, weight: 1, stack: true, sell: 42, description: 'Brennt schon beim Hinsehen. In kleinen Mengen macht es Tränke stark, sagt Wiebke.' },
+    { id: 'laternenglas', name: 'Altes Laternenglas', kind: 'etc', icon: { shape: 'lanternGlass' }, weight: 2, stack: true, sell: 55, genus: 'n', description: 'Eine grünliche Scherbe, in der noch ein Rest Licht hängt. Aus vielen davon baut Wiebke eine Kopflaterne.' },
+    { ...w('schilfstab', 'Schilfstab', 'schilfstab', 40, 50, 'Drei Schilfrohre, mit Bast umwickelt; oben halten sie ein Irrlicht fest. Für Magier und Heiler. INT +4, Max. SP +60.'), bonus: { int: 4 }, maxSp: 60, minTier: 1, jobs: ['Magier', 'Heiler'], sell: 3400, sockets: 2 },
+    { id: 'kopflaterne', name: 'Kopflaterne', kind: 'top', icon: { top: 'kopflaterne' }, def: 2, bonus: { dex: 2 }, hit: 5, weight: 25, sell: 900, genus: 'f', description: 'Lederkappe mit einer kleinen Laterne über der Stirn. Man sieht, wohin man schlägt. DEX +2, HIT +5.' },
+    { id: 'mooskrone', name: 'Mooskrone', kind: 'top', icon: { top: 'mooskrone' }, def: 4, bonus: { int: 2, vit: 1 }, maxSp: 50, weight: 30, sell: 2800, genus: 'f', description: 'Ein dichter Moosreif mit Rohrkolben und einer Seerose, die nie welkt. INT +2, VIT +1, Max. SP +50.' },
     // Kerne (siehe cores.ts)
     ...Object.values(CORES).map(coreItem),
   ].map((d) => [d.id, d as ItemDef]),
@@ -228,7 +243,7 @@ export function jobTier(job: string): number {
 
 /** Darf eine Figur mit diesem Job den Gegenstand anlegen? */
 export function canWear(def: ItemDef, job: string): boolean {
-  return jobTier(job) >= (def.minTier ?? 0);
+  return jobTier(job) >= (def.minTier ?? 0) && (!def.jobs || def.jobs.includes(job));
 }
 
 /** Braucht die Waffe beide Hände? */

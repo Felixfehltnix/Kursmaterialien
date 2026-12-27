@@ -6,10 +6,10 @@ export type Race = 'insekten' | 'tiere' | 'pflanzen' | 'formlose';
 export const RACE_LABEL: Record<Race, string> = { insekten: 'Insekten', tiere: 'Tiere', pflanzen: 'Pflanzen und Pilze', formlose: 'Formlose' };
 
 /** Familie: nah verwandte Arten, die einander oft auch helfen */
-export type Family = 'glibber' | 'raupen' | 'kaefer' | 'pilze' | 'holz' | 'ratten' | 'fledermaeuse' | 'adler' | 'woelfe' | 'ameisen';
-export const FAMILY_LABEL: Record<Family, string> = { glibber: 'Glibber', raupen: 'Raupen und Falter', kaefer: 'Käfer', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäuse', adler: 'Adler', woelfe: 'Wüstenwölfe', ameisen: 'Ameisen' };
+export type Family = 'glibber' | 'raupen' | 'kaefer' | 'pilze' | 'holz' | 'ratten' | 'fledermaeuse' | 'adler' | 'woelfe' | 'ameisen' | 'kroeten' | 'irrlichter';
+export const FAMILY_LABEL: Record<Family, string> = { glibber: 'Glibber', raupen: 'Raupen und Falter', kaefer: 'Käfer', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäuse', adler: 'Adler', woelfe: 'Wüstenwölfe', ameisen: 'Ameisen', kroeten: 'Kröten', irrlichter: 'Irrlichter' };
 /** Für „Schaden von …“ */
-export const FAMILY_DATIVE: Record<Family, string> = { glibber: 'Glibbern', raupen: 'Raupen und Faltern', kaefer: 'Käfern', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäusen', adler: 'Adlern', woelfe: 'Wüstenwölfen', ameisen: 'Ameisen' };
+export const FAMILY_DATIVE: Record<Family, string> = { glibber: 'Glibbern', raupen: 'Raupen und Faltern', kaefer: 'Käfern', pilze: 'Pilzwesen', holz: 'Holzwesen', ratten: 'Ratten', fledermaeuse: 'Fledermäusen', adler: 'Adlern', woelfe: 'Wüstenwölfen', ameisen: 'Ameisen', kroeten: 'Kröten', irrlichter: 'Irrlichtern' };
 export const FAMILY_OF: Record<string, Family> = {
   glibber: 'glibber', moosglibber: 'glibber', bachglibber: 'glibber', urglibber: 'glibber',
   stachelraupe: 'raupen', distelraupe: 'raupen', rostraupe: 'raupen', seidenkokon: 'raupen', daemmerfalter: 'raupen',
@@ -24,14 +24,16 @@ export const FAMILY_OF: Record<string, Family> = {
   jungadler: 'adler', felsadler: 'adler', seeadler: 'adler', sturmkoenig: 'adler',
   duenenschakal: 'woelfe', wuestenwolf: 'woelfe', glutwolf: 'woelfe', fahlmaehne: 'woelfe',
   sandameise: 'ameisen', feuerameise: 'ameisen', saeureameise: 'ameisen', brutpflegerin: 'ameisen', soldatenameise: 'ameisen', schwarmameise: 'ameisen', ameisenkoenigin: 'ameisen',
+  moorkroete: 'kroeten', feuerunke: 'kroeten', schlammschlucker: 'kroeten',
+  irrlicht: 'irrlichter', moorlaterne: 'irrlichter',
 };
 
 /** Rasse jeder Familie. Neue Familien verlangt der Typ hier von selbst. */
 export const RACE_OF_FAMILY: Record<Family, Race> = {
   raupen: 'insekten', kaefer: 'insekten', ameisen: 'insekten',
-  ratten: 'tiere', fledermaeuse: 'tiere', adler: 'tiere', woelfe: 'tiere',
+  ratten: 'tiere', fledermaeuse: 'tiere', adler: 'tiere', woelfe: 'tiere', kroeten: 'tiere',
   pilze: 'pflanzen', holz: 'pflanzen',
-  glibber: 'formlose',
+  glibber: 'formlose', irrlichter: 'formlose',
 };
 
 /** Rasse einer Gegnerart */

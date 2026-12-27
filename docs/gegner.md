@@ -368,6 +368,24 @@ Weg: Südausgang der Lichtung → Glutsaum → Dünenmeer → Loch im großen Am
 | Schwarmameise | 27 | 1 620 | Ebene 3 | angriffslustig, Sturzflug, schwer zu treffen |
 | Die Ameisenkönigin | 34 | 32 000 | Ebene 3 (Boss) | halb Frau, halb Ameise: Lockduft senkt Treffsicherheit, Hieb im Umkreis, ruft Soldatenameisen |
 
+## Irrlichtmoor (im Spiel)
+
+Weg: Westrand des Käferwalds. Am Hauptweg sitzen nur friedliche Moorkröten; Lockstege, Turm und
+Krötenteich sind gefährlich. Auf morschen Bohlen sinkt ein, wer stehen bleibt: nach 4 s spült es ihn
+ans Ufer (−12 % Max. HP, nie tödlich). Im Westen versperren Stämme den Weg zur Klapperschlucht (folgt).
+
+- Wiebke an der Hütte verkauft Tränke und stellt aus Beute Seerosentrank, gelben Trank und Kopflaterne her.
+- Beute: Seerosentrank (110 HP, 15 SP), Irrlichtfunke (22 SP), Schilfstab (nur Magier und Heiler, 4 % beim
+  Boss), Kopflaterne (0,4 %), Mooskrone (5 % beim Boss), Dolch mit 2 Sockeln (Feuerunke, 0,4 %).
+
+| Gegner | Lvl | HP | Wo | Verhalten |
+|---|---|---|---|---|
+| Moorkröte | 11 | 420 | am Hauptweg | friedlich; Zunge aus 3 Feldern zieht heran |
+| Irrlicht | 13 | 340 | Lockstege, Turm | weicht lockend zurück; erlischt bei halber HP und leuchtet 3–5 Felder weiter auf |
+| Feuerunke | 15 | 560 | Krötenteich | angriffslustig, flink, verbrennt (9 HP/s, 4 s) |
+| Moorlaterne | 17 | 780 | Turm, Lockstege | angriffslustig, blendet im Umkreis von 3 Feldern, Irrlichter helfen ihr |
+| Der Alte Schlammschlucker | 27 | 17 000 | Schlammloch (Boss, 2 h) | Zunge, Schlammwurf; bläht 1,5 s den Kehlsack auf, dann Bauchklatscher (wer wegläuft, bleibt heil); ruft Moorkröten |
+
 ## Abwasserkanäle (im Spiel)
 
 Eingang: der Kanaleingang im Moderbruch (das Gitter steht offen). Ebene 1 führt über eine Treppe
@@ -441,8 +459,8 @@ Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltens
 - **Wirkungen:** Werte, ATK, DEF, Max-HP/SP, FLEE, Krit; dazu mehr Schaden gegen eine Familie,
   weniger Schaden von einer Familie, Lebensraub und Schutz vor Gift und Bluten.
 - **Rassen:** Jede Familie gehört zu einer Rasse (`shared/src/families.ts`): Insekten (Käfer, Raupen
-  und Falter, Ameisen), Tiere (Ratten, Fledermäuse, Adler, Wölfe), Pflanzen und Pilze (Holzwesen,
-  Pilzwesen), Formlose (Glibber). Kerne wirken gegen eine Familie (`vsFamily`) oder Rasse (`vsRace`).
+  und Falter, Ameisen), Tiere (Ratten, Fledermäuse, Adler, Wölfe, Kröten), Pflanzen und Pilze (Holzwesen,
+  Pilzwesen), Formlose (Glibber, Irrlichter). Kerne wirken gegen eine Familie (`vsFamily`) oder Rasse (`vsRace`).
 - **Zwei Sorten:** Die meisten Kerne geben Werte, manche stattdessen eine Fähigkeit (Adler, Wölfe,
   Ameisen). Der Server wertet sie in `coreStruck`, `coreFear`, `allyTick` und `playerAttack` aus.
 
@@ -484,3 +502,8 @@ Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltens
 | Ameisen | Ameisenkern (Soldatenameise) | Rüstung | 15 % des Nahkampfschadens gehen zurück |
 | | Glutkern (Feuerameise) | Waffe | +10 % gegen alle Insekten |
 | | Königinnenherz (Boss) | Accessoire | getroffen, 5 %: eine Soldatenameise kämpft 15 s mit |
+| Kröten | Krötenkern | Rüstung | VIT +2, Max. HP +60 |
+| | Unkenkern (Feuerunke) | Waffe | beim Treffen, 8 %: Gegner brennt 4 s, 24 HP/s |
+| | Schlundherz (Boss) | Umhang | Angriff aus bis zu 4 Feldern zieht den Gegner heran, alle 8 s (Bosse nicht) |
+| Irrlichter | Irrlichtkern | Accessoire | SP-Erholung +40 % |
+| | Laternenkern (Moorlaterne) | Kopf | INT +1; Staub, Sporen und grelles Licht blenden nicht |

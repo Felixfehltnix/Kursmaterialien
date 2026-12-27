@@ -70,6 +70,10 @@ export interface MonsterForm {
   roll?: boolean;
   /** getarnt wie ein gewöhnlicher Pilz (Hutling) */
   hidden?: boolean;
+  /** bläht den Kehlsack auf: gleich kommt der Bauchklatscher (Schlammschlucker) */
+  puff?: boolean;
+  /** erloschen: unsichtbar und nicht zu treffen (Irrlicht) */
+  out?: boolean;
 }
 
 export interface WalkState {
@@ -170,7 +174,9 @@ export type ServerMessage =
   /** Ballenstoß: der Ballen rollt von einem Gegner bis zu einer Zelle und zurück (ms je Weg) */
   | { t: 'ballshot'; id: number; to: [number, number]; ms: number }
   /** Sichtbare Wirkung am Boden: Seidenfleck oder Flügelstaub */
-  | { t: 'effect'; kind: 'silk' | 'dust' | 'leaves' | 'rootline' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure' | 'splash' | 'scream' | 'gust' | 'howl' | 'scent' | 'burn' | 'segen' | 'beschwingen' | 'bleibeine' | 'gebet' | 'laeutern' | 'strahl' | 'schein' | 'stilleluft' | 'lichttor' | 'sprung'; x: number; y: number; ms: number; /** folgt dieser Figur */ id?: number }
+  /** Zunge schnellt von einer Figur zur anderen (Kröten; `core` = Schlundherz) */
+  | { t: 'tongue'; from: number; to: number; core?: boolean }
+  | { t: 'effect'; kind: 'silk' | 'dust' | 'leaves' | 'rootline' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure' | 'splash' | 'scream' | 'gust' | 'howl' | 'scent' | 'glare' | 'mud' | 'slam' | 'puff' | 'wispout' | 'burn' | 'segen' | 'beschwingen' | 'bleibeine' | 'gebet' | 'laeutern' | 'strahl' | 'schein' | 'stilleluft' | 'lichttor' | 'sprung'; x: number; y: number; ms: number; /** folgt dieser Figur */ id?: number }
   /** Angemeldet: Konto, Schlüssel zum Wiederverbinden und die Figuren */
   | { t: 'auth'; account: string; token: string; characters: CharacterSummary[] }
   | { t: 'authError'; text: string }

@@ -48,7 +48,7 @@ export interface MonsterDef {
    */
   looter?: { digestMs: number; capacity: number };
   /** Fähigkeiten von Zwischengegnern */
-  boss?: { summon: string; summonCount: [number, number]; slam?: { everyMs: number; radius: number; factor: number } };
+  boss?: { summon: string; summonCount: [number, number]; slam?: { everyMs: number; radius: number; factor: number; /** so lange kündigt er ihn an (steht still, der Kehlsack leuchtet) */ windupMs?: number } };
   /** Verwandlung von selbst (Raupe → Kokon): Chance pro Minute, nur in Ruhe */
   metamorph?: { chancePerMin: number; into: string; ms: number };
   /** Schlüpfen (nur bei Kokons, die aus einer Verwandlung entstanden sind) */
@@ -99,7 +99,15 @@ export interface MonsterDef {
   /** Moosknorz: heilt sich selbst, wenn ihn eine Weile niemand trifft (Anteil der HP je Sekunde) */
   regen?: { afterMs: number; sharePerSec: number };
   /** Laubsturm oder Kreischen statt Flügelstaub: dieselbe Wirkung, anderes Bild */
-  dustKind?: 'leaves' | 'scream' | 'gust' | 'howl' | 'scent';
+  dustKind?: 'leaves' | 'scream' | 'gust' | 'howl' | 'scent' | 'glare';
+  /** Schlamm statt Seide spucken: dieselbe Wirkung, anderes Bild */
+  spitKind?: 'mud';
+  /** Kröten: schnappt mit der Zunge nach dem Ziel und zieht es zu sich heran */
+  tongue?: { everyMs: number; range: number; factor: number };
+  /** Irrlicht: erlischt einmal bei diesem HP-Anteil und leuchtet ein paar Felder weiter wieder auf */
+  blink?: { atShare: number; ms: number; cells: [number, number] };
+  /** Irrlicht: zeigt sich Figuren in dieser Entfernung und weicht lockend in Richtung seines Verstecks zurück */
+  lure?: { range: number };
   /** Blutsauger: heilt sich um diesen Anteil des Schadens, den er macht */
   drain?: number;
 }
@@ -731,3 +739,60 @@ export const AGGRO_RANGE = 5;
 export const ALL_SPAWNS: { id: string; count: number }[] = Object.values(MONSTER_DEFS)
   .filter((d) => d.count > 0)
   .map((d) => ({ id: d.id, count: d.count }));
+
+// Das Irrlichtmoor. Kröten ziehen mit der Zunge heran, wer sich fernhält; Irrlichter und Moorlaternen
+// kommen einander zu Hilfe.
+const KROETEN_HELP = { group: 'kroeten', range: 5 };
+const LICHTER_HELP = { group: 'irrlichter', range: 7 };
+
+Object.assign(MONSTER_DEFS, {
+  moorkroete: {
+    id: 'moorkroete', name: 'Moorkröte', level: 11, hp: 420, atk: [28, 37], def: 9, flee: 12, hit: 40,
+    attackDelay: 1800, range: 1, msPerCell: 620, behaviour: 'passive', leash: 9,
+    exp: { base: 145, job: 100 },
+    drops: [{ itemId: 'kroetenschleim', chance: p(55) }, { itemId: 'seerosentrank', chance: p(8) }, { itemId: 'kroetenkern', chance: p(0.1) }],
+    habitat: 'meadow', count: 0, respawnMs: 40_000,
+    tongue: { everyMs: 6000, range: 3, factor: 0.7 },
+  },
+  irrlicht: {
+    id: 'irrlicht', name: 'Irrlicht', level: 13, hp: 340, atk: [33, 42], def: 3, flee: 46, hit: 45,
+    attackDelay: 1500, range: 1, msPerCell: 360, behaviour: 'aggressive', aggroRange: 2, leash: 13,
+    assistGroup: LICHTER_HELP,
+    exp: { base: 200, job: 142 },
+    drops: [{ itemId: 'irrlichtfunke', chance: p(30) }, { itemId: 'blauer_trank', chance: p(3) }, { itemId: 'irrlichtkern', chance: p(0.1) }],
+    habitat: 'meadow', count: 0, respawnMs: 45_000,
+    lure: { range: 8 }, blink: { atShare: 0.5, ms: 1500, cells: [3, 5] },
+  },
+  feuerunke: {
+    id: 'feuerunke', name: 'Feuerunke', level: 15, hp: 560, atk: [40, 52], def: 9, flee: 28, hit: 50,
+    attackDelay: 1500, range: 1, msPerCell: 400, behaviour: 'aggressive', leash: 11,
+    assistGroup: KROETEN_HELP,
+    exp: { base: 260, job: 182 },
+    drops: [{ itemId: 'unkengift', chance: p(45) }, { itemId: 'oranger_trank', chance: p(5) }, { itemId: 'dolch', chance: p(0.4), sockets: 2 }, { itemId: 'unkenkern', chance: p(0.1) }],
+    habitat: 'meadow', count: 0, respawnMs: 50_000,
+    poison: { ms: 4000, perSec: 9, burn: true },
+  },
+  moorlaterne: {
+    id: 'moorlaterne', name: 'Moorlaterne', level: 17, hp: 780, atk: [47, 60], def: 13, flee: 32, hit: 56,
+    attackDelay: 1700, range: 1, msPerCell: 480, behaviour: 'aggressive', leash: 12,
+    assistGroup: LICHTER_HELP,
+    exp: { base: 340, job: 238 },
+    drops: [{ itemId: 'laternenglas', chance: p(45) }, { itemId: 'irrlichtfunke', chance: p(15) }, { itemId: 'kopflaterne', chance: p(0.4) }, { itemId: 'laternenkern', chance: p(0.1) }],
+    habitat: 'meadow', count: 0, respawnMs: 55_000,
+    dust: { everyMs: 10_000, radius: 3, hitPenalty: 20, ms: 4000 }, dustKind: 'glare',
+  },
+  schlammschlucker: {
+    id: 'schlammschlucker', name: 'Der Alte Schlammschlucker', level: 27, hp: 17_000, atk: [92, 120], def: 20, flee: 24, hit: 92,
+    attackDelay: 2100, range: 2, msPerCell: 640, behaviour: 'aggressive', leash: 9,
+    assistGroup: KROETEN_HELP,
+    exp: { base: 4800, job: 3350 },
+    drops: [
+      { itemId: 'kroetenschleim', chance: p(100), min: 5, max: 9 }, { itemId: 'seerosentrank', chance: p(100), min: 3, max: 5 }, { itemId: 'irrlichtfunke', chance: p(60), min: 3, max: 6 },
+      { itemId: 'schilfstab', chance: p(4) }, { itemId: 'mooskrone', chance: p(5) }, { itemId: 'schlundherz', chance: p(0.5) },
+    ],
+    habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'moorkroete', summonCount: [2, 3], slam: { everyMs: 9500, radius: 3, factor: 1.9, windupMs: 1500 } },
+    tongue: { everyMs: 8000, range: 6, factor: 0.8 },
+    spit: { everyMs: 7000, range: 7, slowMs: 3500, slowFactor: 1.8 }, spitKind: 'mud',
+  },
+} satisfies Record<string, MonsterDef>);

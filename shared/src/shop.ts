@@ -44,6 +44,26 @@ export const SHOPS: Record<string, ShopDef> = {
     greetBuy: 'Frisch vom Baum hinterm Bach. Einer hält dich auf den Beinen.',
     sells: [{ itemId: 'apfel', price: 15 }],
   },
+  // Kräuterfrau im Irrlichtmoor: verkauft Tränke und kocht aus dem, was im Moor so anfällt
+  wiebke: {
+    id: 'wiebke',
+    title: 'Wiebkes Moorhütte',
+    npc: 'Wiebke',
+    greetSell: 'Schleim, Gift, Scherben? Immer her damit. Was andere wegwerfen, köchelt bei mir im Kessel.',
+    greetBuy: 'Trink aus, bevor du weitergehst. Und merk dir: dem blauen Licht nach, nie dem grünen. Auf den morschen Bohlen bloß nicht stehen bleiben!',
+    greetCraft: 'Bring mir, was die Kröten und Laternen fallen lassen, dann mach ich dir was Ordentliches daraus.',
+    look: { sex: 'f', build: 'strong', hair: 'bun', hue: 28, weapon: 'none', shield: 'none', top: 'hat', mid: 'none', low: 'scarf', apron: true },
+    sells: [
+      { itemId: 'oranger_trank', price: 200 },
+      { itemId: 'seerosentrank', price: 320 },
+      { itemId: 'blauer_trank', price: 400 },
+    ],
+    crafts: [
+      { itemId: 'seerosentrank', needs: [{ itemId: 'kroetenschleim', count: 4 }] },
+      { itemId: 'gelber_trank', needs: [{ itemId: 'unkengift', count: 3 }, { itemId: 'kroetenschleim', count: 2 }] },
+      { itemId: 'kopflaterne', needs: [{ itemId: 'laternenglas', count: 60 }, { itemId: 'irrlichtfunke', count: 20 }] },
+    ],
+  },
   waffenladen: {
     id: 'waffenladen',
     title: 'Broms Waffenladen',

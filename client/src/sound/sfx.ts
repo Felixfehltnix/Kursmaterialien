@@ -252,6 +252,64 @@ const RECIPES = {
       tone(c, { type: 'triangle', f0: 520 * k, f1: 330 * k, at: 0.42, vol: v, attack: 0.12, decay: 1.1 });
     }
   },
+  // ---- Irrlichtmoor
+  /** Kröten: tiefes, knarrendes Quaken in zwei Stößen */
+  toadCroak: (c: Ctx) => {
+    for (const [at, f] of [[0, 128], [0.2, 112]] as const) for (let i = 0; i < 6; i++) {
+      tone(c, { type: 'sawtooth', f0: f + i * 3, f1: f - 12, at: at + i * 0.021, vol: 0.075, attack: 0.003, decay: 0.017 });
+      hiss(c, { type: 'lowpass', f0: 620, at: at + i * 0.021, vol: 0.13, attack: 0.002, decay: 0.014 });
+    }
+  },
+  toadHop: (c: Ctx) => {
+    hiss(c, { type: 'lowpass', f0: 420, f1: 200, vol: 0.2, attack: 0.012, decay: 0.05 });
+    hiss(c, { f0: 1300, f1: 500, q: 1.6, at: 0.17, vol: 0.2, attack: 0.004, decay: 0.07 });
+  },
+  toadHurt: (c: Ctx) => {
+    for (let i = 0; i < 5; i++) tone(c, { type: 'sawtooth', f0: 230 - i * 14, f1: 170, at: i * 0.02, vol: 0.07, attack: 0.003, decay: 0.018 });
+    hiss(c, { f0: 1500, f1: 500, q: 2, vol: 0.24, attack: 0.004, decay: 0.09 });
+  },
+  toadDie: (c: Ctx) => {
+    for (let i = 0; i < 14; i++) tone(c, { type: 'sawtooth', f0: 170 - i * 7, f1: 110 - i * 4, at: i * (0.022 + i * 0.0016), vol: 0.07, attack: 0.003, decay: 0.02 });
+    hiss(c, { type: 'lowpass', f0: 500, f1: 180, at: 0.45, vol: 0.34, attack: 0.01, decay: 0.14 });
+  },
+  tongueSnap: (c: Ctx) => {
+    hiss(c, { f0: 700, f1: 2600, q: 1.4, vol: 0.22, attack: 0.03, decay: 0.05 });
+    hiss(c, { f0: 1900, f1: 500, q: 1.8, at: 0.12, vol: 0.4, attack: 0.002, decay: 0.05 });
+    tone(c, { type: 'sine', f0: 240, f1: 90, at: 0.12, vol: 0.2, attack: 0.003, decay: 0.07 });
+  },
+  /** Irrlichter: Flackern und Fauchen einer kleinen Flamme, ohne Ton */
+  wispFlicker: (c: Ctx) => {
+    for (let i = 0; i < 4; i++) hiss(c, { f0: 700 + c.r() * 500, q: 1.1, at: i * 0.075 + c.r() * 0.03, vol: 0.1, attack: 0.02, decay: 0.04 });
+  },
+  wispStrike: (c: Ctx) => {
+    hiss(c, { f0: 600, f1: 2200, q: 1, vol: 0.28, attack: 0.05, decay: 0.12 });
+  },
+  wispHurt: (c: Ctx) => {
+    hiss(c, { f0: 2800, f1: 1100, q: 1.6, vol: 0.26, attack: 0.004, decay: 0.12 });
+  },
+  wispOut: (c: Ctx) => {
+    hiss(c, { f0: 3200, f1: 500, q: 1.2, vol: 0.3, attack: 0.01, decay: 0.32 });
+    hiss(c, { type: 'lowpass', f0: 400, vol: 0.22, attack: 0.005, decay: 0.08 });
+  },
+  /** Schlammschlucker holt gurgelnd Luft und klatscht auf */
+  gulpInflate: (c: Ctx) => {
+    hiss(c, { type: 'lowpass', f0: 260, f1: 1100, vol: 0.34, attack: 0.9, decay: 0.35 });
+    for (let i = 0; i < 20; i++) tone(c, { type: 'sawtooth', f0: 62 + i * 3.4, f1: 58 + i * 3.4, at: i * 0.062, vol: 0.04 + i * 0.004, attack: 0.006, decay: 0.035 });
+  },
+  gulpSlam: (c: Ctx) => {
+    tone(c, { type: 'sine', f0: 110, f1: 34, vol: 0.55, attack: 0.004, decay: 0.32 });
+    hiss(c, { type: 'lowpass', f0: 900, f1: 220, vol: 0.6, attack: 0.004, decay: 0.24 });
+    for (let i = 0; i < 6; i++) hiss(c, { f0: 1100 + c.r() * 900, f1: 500, q: 2, at: 0.12 + i * 0.05 + c.r() * 0.02, vol: 0.16, attack: 0.004, decay: 0.05 });
+  },
+  mudSplat: (c: Ctx) => {
+    hiss(c, { type: 'lowpass', f0: 900, f1: 260, vol: 0.42, attack: 0.003, decay: 0.1 });
+    hiss(c, { f0: 1500, f1: 600, q: 2, at: 0.04, vol: 0.2, attack: 0.004, decay: 0.07 });
+  },
+  moorSplash: (c: Ctx) => {
+    tone(c, { type: 'sine', f0: 170, f1: 60, vol: 0.28, attack: 0.004, decay: 0.16 });
+    hiss(c, { f0: 1000, f1: 400, q: 0.9, vol: 0.42, attack: 0.01, decay: 0.3 });
+    for (let i = 0; i < 5; i++) tone(c, { type: 'sine', f0: 300 + c.r() * 260, f1: 620 + c.r() * 200, at: 0.28 + i * 0.08, vol: 0.05, attack: 0.008, decay: 0.035 });
+  },
   /** Ameisen: trockenes Zangenklicken und Zirpen */
   antClick: (c: Ctx) => {
     for (const at of [0, 0.055, 0.13]) hiss(c, { f0: 3400, q: 6, at, vol: 0.2, attack: 0.001, decay: 0.018 });

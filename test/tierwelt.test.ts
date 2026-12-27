@@ -33,7 +33,7 @@ describe('Tierwelt', () => {
     const mb = maps.get('moderbruch')!;
     for (const id of ['kaeferwald', 'pilzwelt']) {
       expect(mb.exits.some((e) => e.to === id)).toBe(true);
-      expect(maps.get(id)!.exits.map((e) => e.to)).toEqual(['moderbruch']);
+      expect(maps.get(id)!.exits.map((e) => e.to).filter((e) => e !== 'irrlichtmoor')).toEqual(['moderbruch']);
     }
   });
 

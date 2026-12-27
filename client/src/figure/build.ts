@@ -74,9 +74,10 @@ const CORE_HUES: Record<CoreGem, readonly [number, number, number]> = {
   Rat: [28, 30, 52], Runner: [62, 26, 62], Pest: [78, 42, 44], King: [44, 80, 56],
   Bat: [268, 22, 46], Scream: [205, 34, 62], Blood: [356, 62, 44], Night: [248, 42, 32], Mud: [20, 44, 30], Pipe: [160, 36, 48],
   Eagle: [36, 46, 48], Wolf: [28, 40, 62], Ant: [356, 38, 34], Storm: [208, 62, 58], Mane: [44, 16, 84], Queen: [34, 88, 54], Ember: [6, 90, 54],
+  Toad: [70, 36, 40], Wisp: [198, 84, 66], Unke: [22, 88, 50], Lantern: [48, 78, 60], Gulp: [26, 34, 28],
 };
 /** Kerne von Bossen sitzen in Gold */
-const BOSS_GEMS = new Set<CoreGem>(['Ur', 'Mother', 'Ancient', 'BallKing', 'Mycel', 'King', 'Night', 'Storm', 'Mane', 'Queen']);
+const BOSS_GEMS = new Set<CoreGem>(['Ur', 'Mother', 'Ancient', 'BallKing', 'Mycel', 'King', 'Night', 'Storm', 'Mane', 'Queen', 'Gulp']);
 type CoreName = CoreGem;
 
 function baseMaterials(look: Look): Record<string, Material> {
@@ -136,6 +137,12 @@ function baseMaterials(look: Look): Record<string, Material> {
     dewGlass: mk([200, 26, 88], { shine: true }), dew: mk([196, 72, 62], { shine: true }), dewHi: mk([186, 80, 84], { shine: true }),
     jelly: mk([336, 66, 72], { shine: true }), jellyHi: mk([346, 80, 92], { shine: true }), jellyDeep: mk([326, 50, 54]), waxCell: mk([34, 66, 48], { edge: true }),
     stormVane: mk([212, 40, 40], { shine: true }), stormVaneHi: mk([200, 60, 72], { shine: true }), stormQuill: mk([44, 30, 88]),
+    // Irrlichtmoor: Schilf, Rohrkolben, Irrlichtflamme, Laterne, Seerose
+    reed: mk([62, 34, 56], { edge: true }), reedDark: mk([70, 32, 36], { edge: true }), reedLeaf: mk([88, 36, 42], { edge: true }), cattail: mk([22, 46, 28], { edge: true }), cattailHi: mk([26, 42, 42]),
+    wisp: mk([202, 88, 62], { shine: true }), wispHi: mk([190, 80, 88], { shine: true }), wispDeep: mk([216, 74, 44]),
+    lampIron: mk([210, 8, 30], { shine: true, edge: true }), lampBrass: mk([38, 48, 46], { shine: true, edge: true }), lampGlow: mk([48, 98, 72], { shine: true }), lampHot: mk([54, 100, 90], { shine: true }), oldGlass: mk([92, 34, 66], { shine: true, edge: true }), oldGlassHi: mk([80, 44, 86], { shine: true }),
+    lily: mk([334, 54, 82], { shine: true, edge: true }), lilyIn: mk([340, 64, 66]), lilyHeart: mk([46, 90, 62], { shine: true }), lilyPad: mk([128, 34, 36], { edge: true }), lilyPadHi: mk([110, 34, 50]),
+    toadGoo: mk([72, 38, 42], { shine: true, edge: true }), toadGooHi: mk([64, 52, 66], { shine: true }), unke: mk([20, 92, 52], { shine: true }), unkeDark: mk([14, 40, 16], { shine: true }),
     // Kanal-Beute
     cheese: mk([46, 78, 70], { shine: true }), cheeseHole: mk([42, 70, 50]), cheeseRind: mk([28, 56, 40], { edge: true }),
     pestFur: mk([84, 18, 36], { edge: true }), pestFurLight: mk([78, 22, 50]), pestBare: mk([350, 24, 54]),
@@ -238,7 +245,7 @@ export const STYLES: Record<string, Style> = {
   bow: { name: 'Schuss', ms: [240, 320, 120, 420] },
 };
 export const STYLE_OF: Record<WeaponKind, string> = {
-  none: 'thrust', dagger: 'thrust', zahndolch: 'thrust', sword: 'slash', fahlzahn: 'slash', zepter: 'side', club: 'side', mace: 'side', axe: 'side', staff: 'side', knorrstab: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
+  none: 'thrust', dagger: 'thrust', zahndolch: 'thrust', sword: 'slash', fahlzahn: 'slash', zepter: 'side', club: 'side', mace: 'side', axe: 'side', staff: 'side', knorrstab: 'side', schilfstab: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
 };
 const CARRY: KeyFrame = { h: [-5, -12, 6], d: n3(0.35, 0.75, 0.55), tw: 0, br: 0, st: 'ready' }; // Zweihänder schräg vor dem Körper
 const HURT_CARRY: KeyFrame = { h: [4, -9, 3], d: n3(0.45, -0.8, 0.4), tw: 0.18, br: -0.8, st: 'ready' }; // getroffen: Zweihänder sackt tief zur Seite weg
@@ -343,7 +350,7 @@ function pose(anim: Anim, f: number, look: Look): Pose {
     P.kf = anim === 'hurt' ? HURT_CARRY : CARRY;
     P.style = { name: '', ms: [], two: true };
   }
-  if ((look.weapon === 'staff' || look.weapon === 'knorrstab' || look.weapon === 'zepter') && anim !== 'attack') P.staffUp = true;
+  if ((look.weapon === 'staff' || look.weapon === 'knorrstab' || look.weapon === 'zepter' || look.weapon === 'schilfstab') && anim !== 'attack') P.staffUp = true;
   return P;
 }
 
@@ -822,7 +829,7 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
     const ez = 0.5 + 7.1 * Math.sqrt(Math.max(0, 1 - (PR.eyeX / 6.9) ** 2 - ((PR.eyeY - 69.5) / 7.5) ** 2)) - 0.9;
     for (const sx of [-1, 1]) eyes.push({ p: Hd(sx * PR.eyeX, PR.eyeY, ez), c: skullC });
   }
-  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' || look.top === 'pilzhut' || look.top === 'giftlingskappe' || look.top === 'myzelkrone' || look.top === 'eichelhut' || look.top === 'knorrkrone' };
+  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' || look.top === 'pilzhut' || look.top === 'giftlingskappe' || look.top === 'myzelkrone' || look.top === 'eichelhut' || look.top === 'knorrkrone' || look.top === 'kopflaterne' };
   const hb = HAIR_BUILD[look.hair] ?? HAIR_BUILD.spiky;
   if (part === 'head' || part === 'headfull') {
     hb.front(k);
@@ -1038,6 +1045,35 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
     for (const sd of [-1, 1]) {
       k.poly([add(add(top, cd, 0.8), p, sd * 1.2), add(add(top, cd, 2.6), p, sd * 4.0), add(add(top, cd, 5.4), p, sd * 4.7), add(add(top, cd, 8.2), p, sd * 3.6), add(add(top, cd, 10.0), p, sd * 1.5)], 0.95, 0.3, (q) => (along(q) > 20.4 ? 'gold' : 'antPlate'), k.g);
     }
+  } },
+  // Schilfstab (Alter Schlammschlucker): drei Schilfrohre, mit Bast umwickelt; oben biegen sie sich
+  // auseinander und halten eine blaue Irrlichtflamme. Seitlich zwei Rohrkolben und ein Schilfblatt.
+  schilfstab: { len: 23, build: (h, cd, k) => {
+    const pz = cross(cd, [0, 0, 1]);
+    const p = Math.hypot(pz[0], pz[1], pz[2]) > 0.3 ? norm(pz) : perp(cd), q = norm(cross(cd, p));
+    const at = (t: number, a: number, b = 0): Vec3 => add(add(add(h, cd, t), p, a), q, b);
+    const along = (v: Vec3): number => { const d = sub(v, h); return d[0] * cd[0] + d[1] * cd[1] + d[2] * cd[2]; };
+    const cane = (tone: string) => (v: Vec3): string => ((along(v) + 20) % 5.2 < 0.6 ? 'reedDark' : tone);
+    k.chain(at(-10, -0.55, 0.3), at(12.4, -0.6, 0.3), 0.72, 0.72, cane('reed'), k.g);
+    k.chain(at(-9.2, 0.6, 0.35), at(12.4, 0.65, 0.3), 0.72, 0.72, cane('reed'), k.g);
+    k.chain(at(-8.6, 0, -0.6), at(12.4, 0, -0.6), 0.72, 0.72, cane('reedDark'), k.g);
+    // Bastwicklungen
+    for (const t of [-6.4, 3.4, 11.4]) k.chain(at(t, 0), at(t + 1.5, 0), 1.5, 1.5, (v) => ((along(v) + 20) % 0.8 < 0.3 ? 'twine' : 'reed'), k.G());
+    // oben: drei gebogene Rohre um die Flamme
+    for (const [a, b] of [[-1, 0.1], [1, 0.1], [0, -1]]) k.poly([at(12.6, a * 0.7, b * 0.6), at(14.2, a * 3.2, b * 2.6), at(16.8, a * 4.3, b * 3.2), at(19.4, a * 4.1, b * 2.6)], 0.8, 0.3, 'reed', k.G());
+    const f = k.G();
+    k.S(at(16.4, 0, 0.5), 3.0, 'wisp', f);
+    k.poly([at(17, 0, 0.5), at(19.6, 0.7, 0.5), at(21.4, 0.1, 0.5), at(23.6, 0.9, 0.5)], 2.4, 0.3, 'wisp', f);
+    k.S(at(15.9, 0, 2.3), 1.9, 'wispHi', f);
+    k.chain(at(16.2, 0, 2.3), at(19.2, 0.3, 1.8), 1.4, 0.35, 'wispHi', f);
+    // Rohrkolben und Blatt
+    for (const [sd, t, l] of [[1, 10.2, 4.6], [-1, 8.6, 3.8]]) {
+      const tip = at(t + l * 0.55, sd * (2 + l * 0.62), 0.3), root = at(t - 1.4, sd * 0.8, 0.3), d = norm(sub(tip, root));
+      k.chain(root, tip, 0.36, 0.34, 'reedLeaf', k.G());
+      k.chain(add(tip, d, -0.2), add(tip, d, 2.6), 0.95, 0.9, sd > 0 ? 'cattail' : 'cattailHi', k.G());
+      k.chain(add(tip, d, 3), add(tip, d, 4.2), 0.3, 0.16, 'reed', k.G());
+    }
+    k.poly([at(4.2, -1, 0.5), at(2.4, -3, 0.6), at(-0.6, -4, 0.6), at(-3.2, -3.8, 0.5)], 0.72, 0.18, 'reedLeaf', k.G());
   } },
   bow: null,
 };
@@ -1497,6 +1533,52 @@ const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
       k.chain(k.Hd(sd * 10.4, 83.4, -1.8), k.Hd(sd * 13.4, 85.6, -2.0), 1.6 * k.HS, 0.35 * k.HS, 'batEar', g);
       k.S(base, 1.2 * k.HS, 'batEar', g);
     }
+  },
+  // Kopflaterne (Moorlaterne): abgewetzte Lederkappe mit Eisenreif, vorn über der Stirn eine kleine
+  // alte Laterne, in der noch Licht brennt
+  kopflaterne: (k) => {
+    const g = k.G();
+    k.E(k.Hd(0, 73.4, -1.3), [9.0 * k.HS, 7.2 * k.HS, 9.3 * k.HS], (p) => {
+      const l = k.local(p);
+      return Math.abs(l[0]) < 0.8 || Math.abs(Math.sin(Math.atan2(l[2] + 1.3, l[0]) * 3)) < 0.1 ? 'leatherDark' : 'leather';
+    }, g, (p) => k.local(p)[1] < 71.8);
+    ring(k, 72.4, 9.0, 9.3, -1.3, 0.95 * k.HS, 'lampIron');
+    // Halter und Laterne
+    k.chain(k.Hd(0, 73, 7.4), k.Hd(0, 74.4, 9.4), 1.0 * k.HS, 0.8 * k.HS, 'lampIron', k.G());
+    k.E(k.Hd(0, 74.6, 9.8), [3.1 * k.HS, 0.8 * k.HS, 2.4 * k.HS], 'lampBrass', k.G());
+    const c = k.Hd(0, 78.0, 9.8);
+    k.E(c, [2.5 * k.HS, 3.0 * k.HS, 2.1 * k.HS], (p) => (Math.hypot(p[0] - c[0], (p[1] - c[1]) * 0.8 + 0.5) < 1.35 * k.HS ? 'lampHot' : 'lampGlow'), k.G());
+    for (const [x, z] of [[-2.6, 10.6], [2.6, 10.6], [-2.4, 8.4], [2.4, 8.4]]) k.chain(k.Hd(x, 74.8, z), k.Hd(x * 0.92, 81, z), 0.42 * k.HS, 0.42 * k.HS, 'lampIron', k.G());
+    k.chain(k.Hd(0, 80.9, 9.8), k.Hd(0, 83.2, 9.8), 2.9 * k.HS, 0.8 * k.HS, 'lampBrass', k.G());
+    k.poly([k.Hd(-1.1, 83.4, 9.8), k.Hd(-0.8, 85.2, 9.8), k.Hd(0.8, 85.2, 9.8), k.Hd(1.1, 83.4, 9.8)], 0.42 * k.HS, 0.42 * k.HS, 'lampIron', k.G());
+  },
+  // Mooskrone (Alter Schlammschlucker): dichter Moosreif, darauf Schilfspitzen und Rohrkolben;
+  // vorn eine rosa Seerose, an den Seiten zwei blaue Irrlichtfunken
+  mooskrone: (k) => {
+    k.E(k.Hd(0, 74.2, -1.1), [9.4 * k.HS, 2.7 * k.HS, 9.7 * k.HS], (p) => {
+      const l = k.local(p), a = Math.atan2(l[2] + 1.1, l[0]);
+      const v = Math.sin(a * 9 + l[1] * 1.6) + Math.sin(a * 17 - l[1] * 2.3) * 0.7;
+      return v > 0.8 ? 'mossLight' : v < -0.9 ? 'mossDark' : 'moss';
+    }, k.G());
+    const tips: [number, number, boolean][] = [[62, 8.6, true], [118, 8.6, true], [32, 6.4, false], [148, 6.4, false], [2, 7.2, true], [178, 7.2, true], [-32, 5.6, false], [-148, 5.6, false], [-66, 7, true], [-114, 7, true]];
+    for (const [deg, h, cat] of tips) {
+      const a = (deg * Math.PI) / 180, x = Math.cos(a) * 8.8, z = Math.sin(a) * 9;
+      const pt = (t: number): Vec3 => k.Hd(x * (1 + t * 0.2), 75.6 + t * h, -1.1 + z * (1 + t * 0.2));
+      if (cat) {
+        k.chain(pt(0), pt(0.6), 0.5 * k.HS, 0.45 * k.HS, 'reedLeaf', k.G());
+        k.chain(pt(0.55), pt(0.95), 1.15 * k.HS, 1.05 * k.HS, 'cattail', k.G());
+        k.chain(pt(1.02), pt(1.18), 0.36 * k.HS, 0.18 * k.HS, 'reed', k.G());
+      } else k.chain(pt(0), pt(1), 1.15 * k.HS, 0.22 * k.HS, 'reedLeaf', k.G());
+    }
+    // Seerose
+    const c = k.Hd(0, 75.8, 9.2);
+    k.E(k.Hd(0, 73.6, 9.2), [3.6 * k.HS, 0.9 * k.HS, 1.6 * k.HS], 'lilyPad', k.G());
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 6) * Math.PI;
+      k.chain(add(c, [0, -0.6, 0], k.HS), add(c, [Math.cos(a) * 3.7, Math.sin(a) * 3.9 - 0.4, 0.4], k.HS), 1.15 * k.HS, 0.4 * k.HS, i % 2 ? 'lilyIn' : 'lily', k.G());
+    }
+    k.S(add(c, [0, -0.1, 1.3], k.HS), 1.15 * k.HS, 'lilyHeart', k.G());
+    for (const sd of [-1, 1]) k.S(k.Hd(sd * 6.2, 74.6, 6.6), 1.15 * k.HS, 'wispHi', k.G());
   },
   // Pilzhut (Sporling): cremig-oranger runder Hut mit hellen Tupfen, breit über den Kopf gestülpt
   pilzhut: (k) => capHat(k, 'sporeCap', 'sporeGill', 'sporeSpot', 13.6, 7.6),
@@ -2018,6 +2100,55 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
       const r = Math.hypot((p[0] - h[0]) / 3, (p[1] - h[1]) / 3.4);
       return r > 0.8 || p[2] < h[2] ? 'figGreen' : Math.sin((p[0] - h[0]) * 3.4) * Math.sin((p[1] - h[1]) * 3.2) > 0.6 ? 'figSpine' : 'figHi';
     }, K.G());
+  },
+  // ---- Irrlichtmoor
+  // Krötenschleim: bauchiges Glas, zäher olivgrüner Schleim läuft über den Rand
+  toadSlime: (c, K) => {
+    K.E(add(c, [0, -1.4, 0], 1), [4.6, 4.6, 4.6], (p) => (Math.sin((p[0] - c[0]) * 1.7 + 1) * Math.sin((p[1] - c[1]) * 1.5) > 0.66 ? 'toadGooHi' : 'toadGoo'), K.G());
+    K.E(add(c, [0, 3.0, 0], 1), [3.6, 0.9, 3.6], 'glass', K.G());
+    const g = K.G();
+    K.E(add(c, [0.2, 3.9, 0], 1), [3.0, 1.4, 3.0], 'toadGooHi', g);
+    K.chain(add(c, [2.4, 3.4, 2.2], 1), add(c, [3.0, -0.8, 3.6], 1), 0.95, 0.8, 'toadGooHi', g);
+    K.S(add(c, [3.0, -1.4, 3.6], 1), 1.15, 'toadGooHi', g);
+    K.S(add(c, [-1.0, 5.4, 1.0], 1), 1.1, 'toadGoo', K.G());
+  },
+  // Irrlichtfunke: kleine blaue Flamme mit hellem Kern, ringsum ein paar Funken
+  wispSpark: (c, K) => {
+    const g = K.G();
+    K.S(add(c, [0, -1.8, 0], 1), 3.7, 'wisp', g);
+    K.poly([add(c, [0, -0.8, 0], 1), add(c, [0.9, 2.4, 0], 1), add(c, [0.2, 4.8, 0], 1), add(c, [1.5, 7.4, 0], 1)], 3.0, 0.3, 'wisp', g);
+    K.poly([add(c, [-2.2, -0.6, 0], 1), add(c, [-3.2, 1.8, 0], 1), add(c, [-2.8, 3.8, 0], 1)], 1.4, 0.25, 'wispDeep', g);
+    K.S(add(c, [-0.2, -2.2, 2.6], 1), 1.9, 'wispHi', g);
+    K.chain(add(c, [-0.1, -1.6, 2.6], 1), add(c, [0.4, 1.8, 2.0], 1), 1.5, 0.35, 'wispHi', g);
+    for (const [x, y, r] of [[-5.0, -3.4, 0.6], [4.8, 2.6, 0.7], [-4.4, 5.6, 0.5], [5.0, -4.0, 0.45]]) K.S(add(c, [x, y, 0], 1), r, 'wispHi', K.G());
+  },
+  // Unkengift: schmale Phiole, orange mit dunklen Schlieren wie der Bauch der Feuerunke
+  unkeVial: (c, K) => {
+    K.E(add(c, [0, -1, 0], 1), [3.1, 5, 3.1], (p) => (p[1] > c[1] + 1.6 ? 'glass' : Math.sin((p[0] - c[0]) * 1.5 + 0.6) * Math.sin((p[1] - c[1]) * 1.3 + 0.8) > 0.42 ? 'unkeDark' : 'unke'), K.G());
+    K.chain(add(c, [0, 3.4, 0], 1), add(c, [0, 5.2, 0], 1), 1.25, 1.25, 'glass', K.G());
+    K.chain(add(c, [0, 5.4, 0], 1), add(c, [0, 7, 0], 1), 1.5, 1.2, 'cork', K.G());
+    K.E(add(c, [0, 4.0, 0], 1), [1.7, 0.6, 1.7], 'twine', K.G());
+  },
+  // Altes Laternenglas: gewölbte grünliche Scherbe in einem Rest Messingfassung
+  lanternGlass: (c, K) => {
+    K.E(c, [4.8, 6.2, 1.5], (p) => (Math.abs((p[0] - c[0]) * 0.8 - (p[1] - c[1]) * 0.5 + 0.6) < 0.7 ? 'oldGlassHi' : 'oldGlass'), K.G(), (p) => {
+      const x = p[0] - c[0], y = p[1] - c[1];
+      return y > 4.6 - x * 0.9 || y > 3.2 + x * 1.1 || (x > 2.6 && y > -1 - (x - 2.6) * 2) || p[2] < c[2] - 0.4;
+    }, 0.2, 0.2);
+    const g = K.G();
+    K.poly([add(c, [-4.6, -2.4, 0.4], 1), add(c, [-2.8, -5.4, 0.9], 1), add(c, [0.6, -6.4, 1.1], 1), add(c, [3.8, -5.0, 0.9], 1)], 1.05, 0.95, 'lampBrass', g);
+    for (const [x, y] of [[-2.8, -5.4], [2.4, -5.8]]) K.S(add(c, [x, y, 1.8], 1), 0.55, 'gold', K.G());
+  },
+  // Seerosentrank: grünes Fläschchen auf einem Seerosenblatt, als Stopfen eine rosa Blüte
+  lilyPotion: (c, K) => {
+    K.E(add(c, [0, -5.6, 0], 1), [6, 0.7, 5], (p) => (Math.abs(Math.sin(Math.atan2(p[2] - c[2], p[0] - c[0]) * 3)) < 0.16 ? 'lilyPadHi' : 'lilyPad'), K.G());
+    K.E(add(c, [0, -1.8, 0], 1), [3.9, 3.9, 3.9], (p) => (p[1] > c[1] + 0.4 ? 'glass' : Math.hypot(p[0] - c[0] + 1.3, p[1] - c[1] + 1.2) < 1.1 ? 'lily' : 'lilyIn'), K.G());
+    K.chain(add(c, [0, 1.6, 0], 1), add(c, [0, 3.2, 0], 1), 1.4, 1.4, 'glass', K.G());
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 6) * Math.PI;
+      K.chain(add(c, [0, 3.4, 0.4], 1), add(c, [Math.cos(a) * 3.6, 4 + Math.sin(a) * 3.3, 0.6], 1), 1.0, 0.35, i % 2 ? 'lilyIn' : 'lily', K.G());
+    }
+    K.S(add(c, [0, 4, 1.6], 1), 1.0, 'lilyHeart', K.G());
   },
   // Honigtau: Fläschchen aus dünnem Glas voll türkis schimmerndem Tau, mit Wachspfropfen
   honeydew: (c, K) => {

@@ -12,7 +12,7 @@ const DEFAULT_VOLUME = 0.7;
 /** Ab dieser Entfernung (Felder) hört man einen Gegner nicht mehr */
 const HEAR_RANGE = 14;
 
-type Family = 'glibber' | 'raupe' | 'kokon' | 'falter' | 'kaefer' | 'pilz' | 'holz' | 'ratte' | 'fledermaus' | 'adler' | 'wolf' | 'ameise';
+type Family = 'glibber' | 'raupe' | 'kokon' | 'falter' | 'kaefer' | 'pilz' | 'holz' | 'ratte' | 'fledermaus' | 'adler' | 'wolf' | 'ameise' | 'kroete' | 'irrlicht';
 const FAMILY: Record<string, Family> = {
   glibber: 'glibber', moosglibber: 'glibber', bachglibber: 'glibber', urglibber: 'glibber', glutglibber: 'glibber', frostglibber: 'glibber', nebelglibber: 'glibber',
   stachelraupe: 'raupe', distelraupe: 'raupe', rostraupe: 'raupe', borstenmutter: 'raupe',
@@ -28,13 +28,14 @@ const FAMILY: Record<string, Family> = {
   jungadler: 'adler', felsadler: 'adler', seeadler: 'adler', sturmkoenig: 'adler',
   duenenschakal: 'wolf', wuestenwolf: 'wolf', glutwolf: 'wolf', fahlmaehne: 'wolf',
   sandameise: 'ameise', feuerameise: 'ameise', saeureameise: 'ameise', brutpflegerin: 'ameise', soldatenameise: 'ameise', schwarmameise: 'ameise', ameisenkoenigin: 'ameise',
+  moorkroete: 'kroete', feuerunke: 'kroete', schlammschlucker: 'kroete', irrlicht: 'irrlicht', moorlaterne: 'irrlicht',
 };
-const HURT: Record<Family, SfxName> = { glibber: 'glibberHurt', raupe: 'raupeHurt', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferHurt', pilz: 'glibberHurt', holz: 'holzHurt', ratte: 'ratSqueak', fledermaus: 'batScreech', adler: 'eagleHurt', wolf: 'wolfHurt', ameise: 'antHurt' };
-const DIE: Record<Family, SfxName> = { glibber: 'glibberDie', raupe: 'raupeDie', kokon: 'raupeDie', falter: 'raupeDie', kaefer: 'kaeferDie', pilz: 'glibberDie', holz: 'kaeferDie', ratte: 'ratDie', fledermaus: 'batDie', adler: 'eagleDie', wolf: 'wolfDie', ameise: 'antDie' };
+const HURT: Record<Family, SfxName> = { glibber: 'glibberHurt', raupe: 'raupeHurt', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferHurt', pilz: 'glibberHurt', holz: 'holzHurt', ratte: 'ratSqueak', fledermaus: 'batScreech', adler: 'eagleHurt', wolf: 'wolfHurt', ameise: 'antHurt', kroete: 'toadHurt', irrlicht: 'wispHurt' };
+const DIE: Record<Family, SfxName> = { glibber: 'glibberDie', raupe: 'raupeDie', kokon: 'raupeDie', falter: 'raupeDie', kaefer: 'kaeferDie', pilz: 'glibberDie', holz: 'kaeferDie', ratte: 'ratDie', fledermaus: 'batDie', adler: 'eagleDie', wolf: 'wolfDie', ameise: 'antDie', kroete: 'toadDie', irrlicht: 'wispOut' };
 /** Geräusch beim Fortbewegen und wie oft (ms) */
-const MOVE: Partial<Record<Family, [SfxName, number]>> = { glibber: ['glibberHop', 620], raupe: ['raupeCrawl', 760], falter: ['falterFlutter', 520], kaefer: ['kaeferWalk', 380], pilz: ['glibberHop', 660], fledermaus: ['batFlutter', 560], adler: ['eagleWing', 720] };
+const MOVE: Partial<Record<Family, [SfxName, number]>> = { glibber: ['glibberHop', 620], raupe: ['raupeCrawl', 760], falter: ['falterFlutter', 520], kaefer: ['kaeferWalk', 380], pilz: ['glibberHop', 660], fledermaus: ['batFlutter', 560], adler: ['eagleWing', 720], kroete: ['toadHop', 740], irrlicht: ['wispFlicker', 900] };
 /** Angriff eines Gegners: kurzes Ausholgeräusch seiner Familie */
-const ATTACK: Record<Family, SfxName> = { glibber: 'glibberHop', raupe: 'raupeCrawl', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferWalk', pilz: 'glibberHop', holz: 'swingClub', ratte: 'ratBite', fledermaus: 'batFlutter', adler: 'eagleCry', wolf: 'wolfBite', ameise: 'antClick' };
+const ATTACK: Record<Family, SfxName> = { glibber: 'glibberHop', raupe: 'raupeCrawl', kokon: 'kokonPulse', falter: 'falterFlutter', kaefer: 'kaeferWalk', pilz: 'glibberHop', holz: 'swingClub', ratte: 'ratBite', fledermaus: 'batFlutter', adler: 'eagleCry', wolf: 'wolfBite', ameise: 'antClick', kroete: 'toadCroak', irrlicht: 'wispStrike' };
 
 const WEAPON: Record<string, [SfxName, SfxName]> = {
   dagger: ['swingDagger', 'hitDagger'],
@@ -47,6 +48,7 @@ const WEAPON: Record<string, [SfxName, SfxName]> = {
   zahndolch: ['swingDagger', 'hitDagger'],
   fahlzahn: ['swingSword', 'hitSword'],
   zepter: ['swingClub', 'hitClub'],
+  schilfstab: ['swingClub', 'hitClub'],
   mace: ['swingMace', 'hitMace'],
   axe: ['swingAxe', 'hitAxe'],
 };
@@ -190,6 +192,11 @@ export class GameSound {
     this.at(name === 'geheul' ? 'wolfHowl' : name, p);
   }
 
+  /** Geräusche des Irrlichtmoors */
+  moor(name: 'tongueSnap' | 'wispOut' | 'gulpInflate' | 'gulpSlam' | 'mudSplat' | 'moorSplash', p: { x: number; y: number }): void {
+    this.at(name, p);
+  }
+
   /** Zauber und Prüfung der Heiler */
   spell(name: 'zauberStart' | 'lichtHeilen' | 'lichtSegen' | 'lichtSchwung' | 'lichtSchwer' | 'lichtStrahl' | 'lichtTor' | 'luftStill' | 'flammeAn' | 'flammeAus', p: { x: number; y: number }): void {
     this.at(name, p);
@@ -233,11 +240,16 @@ export class GameSound {
       const f = FAMILY[e.monster];
       if (!f) continue;
       // Kokons pulsieren im Stehen, alle anderen machen beim Fortbewegen Geräusche
-      const loop: [SfxName, number] | undefined = f === 'kokon' ? ['kokonPulse', 1500] : e.moving ? MOVE[f] : undefined;
+      const loop: [SfxName, number] | undefined = f === 'kokon' ? ['kokonPulse', 1500] : e.moving ? MOVE[f] : f === 'kroete' ? ['toadCroak', 6500] : undefined;
       if (!loop) continue;
       const last = this.loopAt.get(e) ?? 0;
       if (now - last < loop[1]) continue;
-      this.loopAt.set(e, now + Math.random() * 120);
+      // Kröten quaken im Sitzen ab und zu, aber nicht im Chor
+      if (f === 'kroete' && !e.moving && !last) {
+        this.loopAt.set(e, now - Math.random() * loop[1]);
+        continue;
+      }
+      this.loopAt.set(e, now + Math.random() * (f === 'kroete' && !e.moving ? 5000 : 120));
       this.at(loop[0], e.pos, 0.55);
     }
     if (now - this.ambAt > 500) {
@@ -256,8 +268,8 @@ export class GameSound {
       return;
     }
     const city = m.walled === true;
-    const desert = m.mood === 'wueste';
-    this.amb.set('birds', city ? 0.25 : desert ? 0.1 : 1);
+    const desert = m.mood === 'wueste', moor = m.mood === 'moor';
+    this.amb.set('birds', city ? 0.25 : desert ? 0.1 : moor ? 0.12 : 1);
     this.amb.set('wind', city ? 0.35 : desert ? 1 : 0.6);
     // Bach: je näher Wasser, desto lauter (bis 7 Felder)
     let best = 99;
@@ -266,6 +278,6 @@ export class GameSound {
       if (x < 0 || y < 0 || x >= m.width || y >= m.height || m.ground[y * m.width + x] !== Ground.Water) continue;
       best = Math.min(best, Math.hypot(x + 0.5 - this.ear.x, y + 0.5 - this.ear.y));
     }
-    this.amb.set('stream', best > 7 ? 0 : 1 - best / 7);
+    this.amb.set('stream', best > 7 ? 0 : (1 - best / 7) * (moor ? 0.25 : 1));
   }
 }

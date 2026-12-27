@@ -61,6 +61,7 @@ export function showItemInfo(itemId: string, x: number, y: number, price?: numbe
   if (d.maxSp) rows.push(['Max. SP', `+${d.maxSp}`]);
   if (d.atkBonus) rows.push(['ATK', `+${d.atkBonus}`]);
   if (d.flee) rows.push(['FLEE (Ausweichen)', `+${d.flee}`]);
+  if (d.hit) rows.push(['HIT (Treffen)', `+${d.hit}`]);
   if (d.slowImmune) rows.push(['Besonders', 'nicht verlangsambar']);
   if (d.poisonResist) rows.push(['Gift und Bluten', `−${Math.round(d.poisonResist * 100)} %`]);
   // Kerne im Stück: jede Wirkung einzeln
@@ -74,7 +75,7 @@ export function showItemInfo(itemId: string, x: number, y: number, price?: numbe
   }
   if (d.heal) rows.push(['Heilt', `${d.heal} HP`]);
   if (d.healSp) rows.push(['Gibt zurück', `${d.healSp} SP`]);
-  if (slots.length) rows.push(['Tragbar für', (d.minTier ?? 0) >= 1 ? 'ab der ersten Klasse (nicht Novice)' : 'alle Klassen']);
+  if (slots.length) rows.push(['Tragbar für', d.jobs ? d.jobs.join(' und ') : (d.minTier ?? 0) >= 1 ? 'ab der ersten Klasse (nicht Novice)' : 'alle Klassen']);
   if (d.kind === 'etc' && !core) rows.push(['Verwendung', 'Material zum Verkaufen']);
   if (d.stack) rows.push(['Stapelbar', 'ja']);
   rows.push(['Gewicht', String(d.weight)]);

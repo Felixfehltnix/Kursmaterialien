@@ -143,4 +143,18 @@ export const LORE: Record<string, string> = {
   glutkern: 'Er glimmt, als läge er noch im Feuer. Feuerameisen halten damit alles vom Nest fern, was sechs Beine hat und nicht zur Familie gehört.',
   ameisenkern: 'Dunkelrot und ein wenig feucht. Handschuhe sind ratsam: Was ihn berührt, bekommt etwas zurück.',
   koeniginnenherz: 'Es pocht noch, ganz langsam. Irgendwo unter dem Sand hören es die Soldatinnen und kommen, ohne zu fragen, wer da ruft.',
+  // Irrlichtmoor
+  seerosentrank: 'Die Kröten sitzen den ganzen Tag auf den Blättern und lassen niemanden an die Blüten. Wiebke pflückt sie deshalb nachts, vom Kahn aus.',
+  irrlichtfunke: 'Erlischt ein Irrlicht, bleibt manchmal ein Funke zurück. Er ist kalt, wiegt nichts und will immer dorthin, wo es dunkler ist.',
+  kroetenschleim: 'Wer im Moor auf nassen Bohlen nicht ausrutschen will, reibt sich die Sohlen damit ein. Es hilft, aber man riecht es.',
+  unkengift: 'Ein Tropfen im Tee wärmt einen ganzen Winter. Zwei Tropfen hat noch niemand probiert, der davon erzählen konnte.',
+  laternenglas: 'Früher wiesen Laternen den Weg durchs Moor. Als keiner mehr kam, um sie anzuzünden, haben sie sich selbst auf den Weg gemacht.',
+  schilfstab: 'Das Irrlicht zwischen den Halmen hat der Schlammschlucker vor langer Zeit verschluckt. Es ist froh, wieder draußen zu sein, und leuchtet jedem, der es trägt.',
+  kopflaterne: 'Die Torfstecher trugen solche Kappen, bevor das Moor den Glockenturm holte. Manche brennen noch, obwohl niemand Öl nachgießt.',
+  mooskrone: 'Sie ist auf dem Rücken des Alten Schlammschluckers gewachsen, Schicht um Schicht. Gießen muss man sie nicht, nur ab und zu in den Regen stellen.',
+  kroetenkern: 'Warzig, feucht und erstaunlich beruhigend in der Hand. Mit ihm in der Rüstung sitzt man Schläge einfach aus.',
+  irrlichtkern: 'Er flackert im Takt des eigenen Atems. Wer ihn trägt, wird schneller wieder klar im Kopf, verläuft sich aber leichter.',
+  unkenkern: 'Orange wie der Bauch der Feuerunke, und genauso eine Warnung. Klingen mit diesem Kern sind nie ganz kalt.',
+  laternenkern: 'In seiner Mitte steht eine ruhige, kleine Flamme. Kein Staub und kein Blitz kann einen blenden, solange sie brennt.',
+  schlundherz: 'Schwer, dunkel und immer ein wenig hungrig. Der Umhang, in dem es steckt, greift manchmal von selbst nach dem, was man ansieht.',
 };

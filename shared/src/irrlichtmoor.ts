@@ -3,7 +3,8 @@
 // Westen zur Klapperschlucht; blaue Irrlichter ziehen dort entlang. Grüne Irrlichter locken auf
 // Stege, die nur zu ihren Verstecken führen. Morsche Bohlen kürzen ab, sinken aber unter einem weg.
 
-import { type Ellipse, type P, backdropTrees, distTo, edgeExit, ell, emptyField, isWay, plantTree, smooth } from './fieldkit.js';
+import { type Ellipse, type P, backdropTrees, distTo, edgeExit, ell, emptyField, isWay, logLine, plantTree, smooth } from './fieldkit.js';
+import { KAEFERWALD_WEST } from './links.js';
 import { Ground, type MapData, idx } from './map.js';
 import { Rng, fbm, hash2 } from './rng.js';
 
@@ -77,6 +78,16 @@ export const MOOR_LURES: P[][] = [
 
 const EAST_PATH: P[] = [[72, 36], [66, 36], [62, 37]];
 const WEST_PATH: P[] = [[9, 41], [5, 39], [0, 38]];
+
+/** Wo Wiebke steht: vor den Stufen ihrer Hütte */
+export const WIEBKE_SPOT = { x: 49, y: 33 };
+
+/** Liegt hier eine morsche Bohle? */
+export function sinkingPlank(x: number, y: number): boolean {
+  return MOOR_PIERS.some(({ r, sink }) => sink && x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]);
+}
+/** So lange trägt eine morsche Bohle, wenn man auf ihr stehen bleibt (ms) */
+export const SINK_MS = 4000;
 
 export const MOOR_AREAS = {
   hut: [44, 31, 54, 40] as [number, number, number, number],
@@ -164,6 +175,7 @@ export function generateIrrlichtmoor(): MapData {
   const sign = (x: number, y: number, label: string): void => put({ kind: 'signpost', x, y, w: 1, h: 1, face: 0, label });
   sign(64, 34, 'Folge dem Blauen!');
   sign(24, 38, 'Klapperschlucht');
+  sign(6, 36, 'Weg versperrt');
   sign(45, 53, 'Vorsicht, Kröten');
   // Laternen am Hauptweg: alle paar Schritte ein schiefer Pfahl mit blauem Licht
   for (const [x, y] of [[63, 38], [58, 35], [54, 38], [44, 34], [40, 31], [36, 34], [30, 35], [30, 39], [24, 42], [17, 39], [12, 42], [8, 39]]) put({ kind: 'moorlamp', x, y, w: 1, h: 1, variant: (x + y) % 2 }, !onPier(x + 0.5, y + 0.5));
@@ -209,10 +221,26 @@ export function generateIrrlichtmoor(): MapData {
   }
 
   // ---- Übergänge und Kulisse
-  const [ea, eb] = edgeExit(map, 'e', 'kaeferwald', { x: 1, y: 34, dir: 6 });
-  const [wa, wb] = edgeExit(map, 'w', 'klapperschlucht', { x: 70, y: 36, dir: 2 });
+  const [ea, eb] = edgeExit(map, 'e', 'kaeferwald', KAEFERWALD_WEST);
+  // Im Westen geht es einmal in die Klapperschlucht; bis dahin liegen umgestürzte Stämme quer über dem Weg
+  const wa = 36, wb = 39;
+  logLine(map, [3.4, 34.6], [3.9, 42.4], 1.3);
+  logLine(map, [2.2, 35], [2.7, 41.4], 1.1);
+  for (let y = 0; y < H; y++) for (let x = 0; x < 3; x++) walkable[idx(map, x, y)] = 0;
   map.outside.zones.push({ x0: W, y0: ea, x1: W + 80, y1: eb + 1, ground: Ground.Path }, { x0: -80, y0: wa, x1: 0, y1: wb + 1, ground: Ground.Path });
   backdropTrees(map, seed + 1220, 0.2, (x, y) => (hash2(x, y, seed + 1221) > 0.45 ? 12 : 13), (x, y) => (x >= W && y >= ea - 1 && y <= eb + 1) || (x < 0 && y >= wa - 1 && y <= wb + 1));
+  // ---- Wiebke vor ihrer Hütte und die Gegner: am Hauptweg nur friedliche Kröten, alles andere abseits
+  map.npcs.push({ x: WIEBKE_SPOT.x, y: WIEBKE_SPOT.y, dir: 0, shop: 'wiebke' });
+  walkable[idx(map, WIEBKE_SPOT.x, WIEBKE_SPOT.y)] = 0;
+  map.monsters = true;
+  const A = MOOR_AREAS;
+  map.spawns = [
+    { id: 'moorkroete', count: 3, area: A.east }, { id: 'moorkroete', count: 2, area: A.willow }, { id: 'moorkroete', count: 3, area: A.bank }, { id: 'moorkroete', count: 2, area: A.west },
+    { id: 'irrlicht', count: 3, area: A.lureN }, { id: 'irrlicht', count: 3, area: A.lureS }, { id: 'irrlicht', count: 1, area: A.tower },
+    { id: 'moorlaterne', count: 2, area: A.tower }, { id: 'moorlaterne', count: 1, area: A.lureN }, { id: 'moorlaterne', count: 1, area: A.lureS },
+    { id: 'feuerunke', count: 4, area: A.toads }, { id: 'moorkroete', count: 1, area: A.toads },
+    { id: 'schlammschlucker', count: 1, area: A.boss },
+  ];
   map.view = { x0: 0, y0: 0, x1: W, y1: H };
   return map;
 }

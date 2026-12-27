@@ -38,6 +38,10 @@ export const MODERBRUCH_WEST: Arrival = { x: 1, y: 20, dir: 6 };
 export const KAEFERWALD_SOUTH: Arrival = { x: 36, y: 70, dir: 4 };
 export const PILZWELT_EAST: Arrival = { x: 70, y: 34, dir: 2 };
 
+/** Käferwald: am Westrand (vom Irrlichtmoor); Irrlichtmoor: am Ostrand (vom Käferwald) */
+export const KAEFERWALD_WEST: Arrival = { x: 1, y: 34, dir: 6 };
+export const IRRLICHTMOOR_EAST: Arrival = { x: 70, y: 36, dir: 2 };
+
 /** Kanäle, Ebene 1: unten an der Leiter (aus dem Kanaleingang im Moderbruch) */
 export const KANAL1_ARRIVAL: Arrival = { x: 5, y: 4, dir: 0 };
 

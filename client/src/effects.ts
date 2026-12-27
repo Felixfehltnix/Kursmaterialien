@@ -545,6 +545,63 @@ export class Effects {
     this.particles(x, y, Math.min(ms, 3200), now, { n: 46, color: 0xff9ac0, size: 0.17, rise: 1.4, spread: 5, base: 0.3, additive: true });
   }
 
+  /** Grelles Licht der Moorlaterne: ein Blitz in Körperhöhe, Lichtbahnen und Funken, die davonstieben */
+  glare(x: number, y: number, ms: number, now: number): void {
+    const at = (): { x: number; y: number } => ({ x, y });
+    this.bloom(at, ms * 0.6, now, 0xfff0a8, 6, 1.1);
+    this.shafts(at, ms * 0.7, now, 0xffe890, { n: 6, h: 2.6, w: 0.6 });
+    this.particles(x, y, ms, now, { n: 34, color: 0xfff2b0, size: 0.12, rise: 1.4, spread: 3.2, base: 0.6, additive: true });
+  }
+
+  /** Schlammbatzen platzt an einer Figur auf */
+  mud(x: number, y: number, now: number): void {
+    this.billow(x, y, 700, now, 0x4c3f2c, 1.3);
+    this.swarm(() => ({ x, y }), 800, now, { n: 26, colors: [0x4a3b28, 0x6a563a, 0x352a1c], size: 0.24, tex: softTexture(), solid: true, path: (u, k, p) => {
+      const a = u[0] * Math.PI * 2, r = 0.2 + u[1] * 0.9 * k;
+      p.set(Math.cos(a) * r, 0.9 + u[2] * 0.9 * k * 2 - 2.6 * k * k, Math.sin(a) * r);
+    } });
+  }
+
+  /** Der Schlammschlucker holt Luft: goldgrünes Glimmen am Kehlsack, Blasen und Halme fliegen auf ihn zu */
+  puff(x: number, y: number, ms: number, now: number): void {
+    const at = (): { x: number; y: number } => ({ x, y });
+    this.bloom(at, ms * 1.25, now, 0xd8e860, 5.5, 1);
+    this.swarm(at, ms, now, { n: 44, colors: [0xe8f08a, 0xa8c85a, 0xfff6c0], size: 0.24, tex: glintTexture(), stagger: 0.5, path: GATHER(3.4) });
+  }
+
+  /** Bauchklatscher: Schlamm und Wasser spritzen hoch, Schwaden wehen nach außen */
+  slam(x: number, y: number, ms: number, now: number): void {
+    this.billow(x, y, ms * 1.2, now, 0x6b5a3e, 3.6, 1.9);
+    this.swarm(() => ({ x, y }), ms, now, { n: 80, colors: [0x4a3b28, 0x6a563a, 0x7d8a86], size: 0.3, tex: softTexture(), solid: true, path: (u, k, p) => {
+      const a = u[0] * Math.PI * 2, r = 0.8 + u[1] * 3 * k;
+      p.set(Math.cos(a) * r, 0.2 + (1.4 + u[2] * 2.6) * k * 1.8 - (3 + u[2] * 3) * k * k, Math.sin(a) * r);
+    } });
+  }
+
+  /** Irrlicht erlischt oder flammt wieder auf: blaue Funken stieben hoch */
+  wispout(x: number, y: number, ms: number, now: number): void {
+    const at = (): { x: number; y: number } => ({ x, y });
+    this.bloom(at, ms * 0.7, now, 0x7cc4ff, 2.6, 0.8);
+    this.swarm(at, ms, now, { n: 30, colors: [0x9fdcff, 0xe4f8ff, 0x4f9cf0], size: 0.26, tex: glintTexture(), stagger: 0.3, path: RISE(0.7, 1.9) });
+  }
+
+  /** Zunge: schnellt zum Ziel und zieht sich mit ihm wieder zurück */
+  tongue(from: { x: number; y: number }, to: () => { x: number; y: number }, now: number, height: number): void {
+    const mat = new THREE.MeshLambertMaterial({ color: 0xe8788a, emissive: 0x6a2030 }), g = new THREE.Group();
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 1, 7).rotateX(Math.PI / 2), mat), tip = new THREE.Mesh(new THREE.SphereGeometry(0.17, 9, 7), mat);
+    g.add(rope, tip);
+    const a = new THREE.Vector3(from.x, this.world.heightAt(from.x, from.y) + height, from.y), b = new THREE.Vector3(), first = { ...to() };
+    this.add(g, 460, now, (_t, k) => {
+      // erst hinaus zur alten Stelle, dann mit der Figur zurück
+      const c = k < 0.3 ? first : to(), out = k < 0.3 ? k / 0.3 : k > 0.8 ? Math.max(0, (1 - k) / 0.2) : 1;
+      b.set(c.x, this.world.heightAt(c.x, c.y) + 0.75, c.y).lerp(a, 1 - out);
+      rope.position.copy(a).lerp(b, 0.5);
+      rope.scale.set(1, 1, Math.max(0.01, a.distanceTo(b)));
+      rope.lookAt(b);
+      tip.position.copy(b);
+    });
+  }
+
   /** Verbrennung: Glutfunken steigen von der Figur auf */
   burn(x: number, y: number, ms: number, now: number): void {
     this.particles(x, y, ms, now, { n: 16, color: 0xff9030, size: 0.13, rise: 1.5, spread: 0.7, base: 0.3, additive: true });

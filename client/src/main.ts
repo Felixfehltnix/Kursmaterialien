@@ -3,6 +3,7 @@
 import { skillIconHtml } from './figure/skill-icons.js';
 import { itemIcon } from './figure/icons.js';
 import { setServerClock } from './harbor.js';
+import { sinkPlanks } from './moor.js';
 import * as THREE from 'three';
 import { type EntityState, type GroundItem, MISSILE_MS_PER_CELL, MONSTER_DEFS, SAY_MAX, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, cleanSay, directionToward, generateMap, jobGain, sayDurationMs, statPointsForLevel } from '../../shared/src/index.js';
 import { AccountScreens } from './account.js';
@@ -167,6 +168,7 @@ const GREETINGS: Record<string, string> = {
   perseia: 'Willkommen in Perseia.',
   lichtung: 'Willkommen auf der Lichtung am Moosbach.',
   moderbruch: 'Du betrittst den Moderbruch. Im Totholz rascheln Käfer.',
+  irrlichtmoor: 'Du betrittst das Irrlichtmoor. Folge dem blauen Licht, nicht dem grünen.',
   kaeferwald: 'Du betrittst den Käferwald. Überall knistert es unter der Rinde.',
   glutsaum: 'Du betrittst den Glutsaum. Vorsicht: Hier ist alles Level 20 und höher.',
   duenenmeer: 'Du betrittst das Dünenmeer. Irgendwo heult ein Wolf.',
@@ -229,7 +231,23 @@ function handle(msg: ServerMessage): void {
         sound.skill('geheul', msg);
       } else if (msg.kind === 'scent') effects?.scent(msg.x, msg.y, msg.ms, now);
       else if (msg.kind === 'burn') effects?.burn(msg.x, msg.y, msg.ms, now);
-      else if (msg.kind === 'splash') effects?.splash(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'splash') {
+        effects?.splash(msg.x, msg.y, msg.ms, now);
+        if (world?.map.id === 'irrlichtmoor') sound.moor('moorSplash', msg);
+      } else if (msg.kind === 'glare') effects?.glare(msg.x, msg.y, msg.ms, now);
+      else if (msg.kind === 'mud') {
+        effects?.mud(msg.x, msg.y, now);
+        sound.moor('mudSplat', msg);
+      } else if (msg.kind === 'puff') {
+        effects?.puff(msg.x, msg.y, msg.ms, now);
+        sound.moor('gulpInflate', msg);
+      } else if (msg.kind === 'slam') {
+        effects?.slam(msg.x, msg.y, msg.ms, now);
+        sound.moor('gulpSlam', msg);
+      } else if (msg.kind === 'wispout') {
+        effects?.wispout(msg.x, msg.y, msg.ms, now);
+        sound.moor('wispOut', msg);
+      }
       else if (msg.kind === 'flame') {
         effects?.flame(msg.x, msg.y, msg.ms, now);
         sound.skill('flammenstoss', msg);
@@ -241,6 +259,14 @@ function handle(msg: ServerMessage): void {
         sound.skill('standhaft', msg);
       } else healerEffect(msg, now);
       return;
+    case 'tongue': {
+      const a = entities.get(msg.from), b = entities.get(msg.to);
+      if (!a || !b) return;
+      b.dragUntil = now + 500;
+      effects?.tongue(a.pos.clone(), () => b.pos, now, a.monster === 'schlammschlucker' ? 1.1 : msg.core ? 0.9 : 0.4);
+      sound.moor('tongueSnap', a.pos);
+      return;
+    }
     case 'cast': {
       const e = entities.get(msg.id);
       if (!e) return;
@@ -577,7 +603,7 @@ function pick(clientX: number, clientY: number, friends = false): { entity: Enti
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const sprites = [...entities.values()].filter((e) => (friends ? e.state.kind === 'player' && !e.state.dead : e.id !== myId && !e.state.dead && !e.state.ally)).map((e) => e.sprite);
+  const sprites = [...entities.values()].filter((e) => (friends ? e.state.kind === 'player' && !e.state.dead : e.id !== myId && !e.state.dead && !e.state.ally && !e.currentForm.out)).map((e) => e.sprite);
   // Nur sichtbare Pixel zählen: Der Strahl trifft das ganze Bildrechteck, geprüft wird das Pixel darunter
   let entity: EntityView | null = null;
   for (const hit of raycaster.intersectObjects(sprites, false)) {
@@ -598,7 +624,7 @@ function pick(clientX: number, clientY: number, friends = false): { entity: Enti
       return [((v.x + 1) / 2) * r.width, ((1 - v.y) / 2) * r.height, v.z];
     };
     for (const ev of entities.values()) {
-      if (ev.state.dead || (friends ? ev.state.kind !== 'player' : ev.id === myId || ev.state.ally || ev.state.kind === 'player')) continue;
+      if (ev.state.dead || ev.currentForm.out || (friends ? ev.state.kind !== 'player' : ev.id === myId || ev.state.ally || ev.state.kind === 'player')) continue;
       const [fx, fy, fz] = toScreen(ev.footPosition());
       const [hx, hy] = toScreen(ev.headPosition(camUp));
       if (fz > 1) continue;
@@ -1026,6 +1052,7 @@ function frame(now: number): void {
   camera.updateMatrixWorld();
   followPointer(now);
   camUp.setFromMatrixColumn(camera.matrixWorld, 1);
+  if (world?.map.id === 'irrlichtmoor') sinkPlanks(world.map, entities.values(), now);
   world?.update(now);
   exitMarkers.update(now);
   ground?.update(now);
@@ -1068,7 +1095,7 @@ function frame(now: number): void {
       e.bubble.style.opacity = String(Math.min(1, left / 400, age / 120));
     }
     const showHp = barsShown() && ((e.state.kind !== 'player' && e.state.hp < e.state.maxHp) || e.id === myId || e.id === target);
-    e.hpBar.hidden = !showHp || e.state.dead || !foot.visible;
+    e.hpBar.hidden = !showHp || !!e.currentForm.out || e.state.dead || !foot.visible;
     e.hpBar.style.left = `${foot.x}px`;
     e.hpBar.style.top = `${foot.y + 6}px`;
   }

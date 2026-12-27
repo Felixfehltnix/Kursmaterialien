@@ -217,6 +217,9 @@ export class EntityView {
     if (this.pose === 'sit') this.pose = 'idle';
   }
 
+  /** Von einer Zunge gepackt: der nächste Sprung ist ein Gleiten */
+  dragUntil = 0;
+
   stop(x: number, y: number, dir: number): void {
     this.walk = null;
     this.headDir = dir;
@@ -224,7 +227,7 @@ export class EntityView {
     this.state.y = y;
     this.dir = dir;
     // Kleine Abweichungen weich ausgleichen, große springen
-    if (this.pos.distanceTo(new THREE.Vector2(x + 0.5, y + 0.5)) > 1.5) this.pos.set(x + 0.5, y + 0.5);
+    if (performance.now() > this.dragUntil && this.pos.distanceTo(new THREE.Vector2(x + 0.5, y + 0.5)) > 1.5) this.pos.set(x + 0.5, y + 0.5);
   }
 
   /** Schlag: Die Figur bleibt stehen und dreht sich genau zum Ziel. */
@@ -486,6 +489,17 @@ export class EntityView {
     }
     // Leiche verblasst zum Schluss
     const mat = this.sprite.material as THREE.SpriteMaterial;
+    // Irrlicht erloschen: nicht zu sehen
+    if (this.form.out && !this.state.dead) {
+      mat.opacity = 0;
+      (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0;
+      return;
+    }
+    // Schlammschlucker holt Luft: Der Kehlsack bleibt prall und bebt
+    if (this.form.puff && anim === 'idle') {
+      anim = 'attack';
+      t = Math.floor(now / 110) % 2 ? 0 : monsterAnimMs(id, 'attack') * 0.4;
+    }
     // Verwandlung: Bildfolge über die angekündigte Dauer, die letzte Stufe bleibt stehen
     if (this.transforming && !this.state.dead) {
       const tr = this.transforming;

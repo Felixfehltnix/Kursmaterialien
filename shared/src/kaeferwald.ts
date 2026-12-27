@@ -1,10 +1,10 @@
-// Der Käferwald: uralter Wald nördlich vom Moderbruch, einziger Zugang im Süden. Hier lebt die ganze
+// Der Käferwald: uralter Wald nördlich vom Moderbruch, Zugang von dort im Süden. Hier lebt die ganze
 // Käferfamilie. In der Mitte die Käferlichtung, von der drei Wege abgehen: nach Norden zu den
 // Sandgruben des Kugelkönigs, nach Osten zur Rollbahn des Alten Wälzers mit seinen Mistkugeln, nach
-// Westen ins Steinfeld der Steinkugler. Überall Erdbauten, aus denen es krabbelt.
+// Westen durch das Steinfeld der Steinkugler hinüber ins Irrlichtmoor. Überall Erdbauten, aus denen es krabbelt.
 
 import { type P, backdropTrees, distTo, edgeExit, ell, emptyField, logLine, rim, rolling, scatterTrees } from './fieldkit.js';
-import { KAEFERWALD_SOUTH, MODERBRUCH_NORTH } from './links.js';
+import { IRRLICHTMOOR_EAST, KAEFERWALD_SOUTH, MODERBRUCH_NORTH } from './links.js';
 import { Ground, type MapData } from './map.js';
 import { Rng, fbm, hash2 } from './rng.js';
 
@@ -14,7 +14,7 @@ const H = 72;
 const PATH: P[] = [[36, 72], [36.5, 63], [33, 54], [35, 44], [36.5, 36]];
 const NORTH_PATH: P[] = [[36.5, 36], [34, 26], [36, 17]];
 const EAST_PATH: P[] = [[36.5, 36], [46, 34], [54, 30]];
-const WEST_PATH: P[] = [[36.5, 36], [26, 37], [17, 34]];
+const WEST_PATH: P[] = [[36.5, 36], [26, 37], [17, 34], [8, 35], [0, 34]];
 const GLADE = { x: 36.5, y: 35, rx: 7.5, ry: 5.5 };
 const SAND = { x: 36, y: 11.5, rx: 16, ry: 8 };
 const ROLL = { x: 57, y: 27, rx: 10, ry: 8 };
@@ -92,6 +92,7 @@ export function generateKaeferwald(seed = 1907): MapData {
   sign(41, 37, 'Rollbahn');
   sign(31, 39, 'Steinfeld');
   sign(38, 67, 'Moderbruch');
+  sign(5, 32, 'Irrlichtmoor');
 
   // ---- Totholz: dicke, umgestürzte Stämme, unter denen sich Käfer verkriechen
   for (const [a, b] of [[[24, 45], [29, 48]], [[42, 46], [47, 44]], [[8, 53], [13, 56]], [[62, 52], [66, 55]], [[21, 23], [26, 21]], [[52, 41], [56, 39]], [[10, 10], [14, 12]], [[40, 57], [45, 59]]] as [P, P][]) logLine(map, a, b, 1.3);
@@ -130,7 +131,7 @@ export function generateKaeferwald(seed = 1907): MapData {
       return fbm(x * 0.06, y * 0.06, seed + 912, 2) > 0.52 ? (k < 0.75 ? 1 : 4) : k < 0.6 ? 4 : k < 0.85 ? 0 : 1;
     },
   );
-  rim(map, seed + 913, (x, y) => y >= H - 2 && x >= 33 && x <= 39, (x, y) => (hash2(x, y, seed + 914) > 0.5 ? 1 : 4));
+  rim(map, seed + 913, (x, y) => (y >= H - 2 && x >= 33 && x <= 39) || (x < 2 && y >= 31 && y <= 37), (x, y) => (hash2(x, y, seed + 914) > 0.5 ? 1 : 4));
 
   // ---- Unterwuchs: Farn, Laubhaufen, Pilze; im Sand ein paar Steine
   for (let k = 0; k < 300; k++) {
@@ -142,10 +143,12 @@ export function generateKaeferwald(seed = 1907): MapData {
     map.decorations.push({ x: x + 0.5 + rng.range(-0.3, 0.3), y: y + 0.5 + rng.range(-0.3, 0.3), kind, scale: rng.range(0.7, 1.3), rot: rng.range(0, 6.28) });
   }
 
-  // ---- Übergang nach Süden in den Moderbruch
+  // ---- Übergänge: nach Süden in den Moderbruch, nach Westen ins Irrlichtmoor
   const [a, b] = edgeExit(map, 's', 'moderbruch', MODERBRUCH_NORTH);
   map.outside.zones.push({ x0: a, y0: H, x1: b + 1, y1: H + 3, ground: Ground.Path });
-  backdropTrees(map, seed + 920, 0.46, (x, y) => (hash2(x, y, seed + 921) > 0.5 ? 1 : 4), (x, y) => y >= H && x >= a - 1 && x <= b + 1);
+  const [wa, wb] = edgeExit(map, 'w', 'irrlichtmoor', IRRLICHTMOOR_EAST);
+  map.outside.zones.push({ x0: -4, y0: wa, x1: 0, y1: wb + 1, ground: Ground.Path });
+  backdropTrees(map, seed + 920, 0.46, (x, y) => (hash2(x, y, seed + 921) > 0.5 ? 1 : 4), (x, y) => (y >= H && x >= a - 1 && x <= b + 1) || (x < 0 && y >= wa - 1 && y <= wb + 1));
   map.view = { x0: 0, y0: 0, x1: W, y1: H };
 
   map.spawns = [

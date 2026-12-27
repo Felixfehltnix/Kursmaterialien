@@ -112,6 +112,9 @@ import {
   type MonsterForm,
   Ground,
   MONSTER_DEFS,
+  MOOR_PIERS,
+  SINK_MS,
+  sinkingPlank,
   type MonsterDef,
   DROP_TABLES,
   rollDrops,
@@ -198,6 +201,11 @@ interface PlayerData {
   bleedNextAt?: number;
   /** Art des Schadens über Zeit: Bluten oder Gift */
   bleedKind?: 'bluten' | 'gift' | 'brand';
+  /** Morsche Bohle: seit wann die Figur darauf steht, und ob sie schon gewarnt ist */
+  sinkSince?: number;
+  sinkWarned?: boolean;
+  /** Zungenschlag (Kern): erst dann wieder möglich */
+  pullReadyAt?: number;
   /** Wurzeln halten fest: bis dahin kein Laufen */
   rootUntil?: number;
   weaponAtk: number;
@@ -319,10 +327,17 @@ interface MonsterData {
   /** Sturzflug auf dieses Ziel läuft gerade; nächster frühestens zu dieser Zeit */
   swoopOn: number | null;
   swoopAt: number;
+  /** Bauchklatscher angekündigt: dann klatscht er */
+  puffUntil?: number;
+  /** Nächster Zungenschlag */
+  tongueAt?: number;
+  /** Irrlicht: schon einmal erloschen; leuchtet dann wieder auf */
+  blinked?: boolean;
+  outUntil?: number;
   /** Lauftempo, solange gerollt wird */
   speed?: number;
   /** Von einem Kern vergiftet: Schaden je Sekunde, bis wann, von wem */
-  dot?: { until: number; perSec: number; nextAt: number; by: number };
+  dot?: { until: number; perSec: number; nextAt: number; by: number; burn?: boolean };
   /** Von einem Kern verlangsamt: bis wann, um welchen Faktor */
   slowed?: { until: number; factor: number };
   /** Bleierne Beine: schlägt langsamer, weicht schlechter aus */
@@ -360,7 +375,9 @@ export function rootLine(x0: number, y0: number, x1: number, y1: number, range: 
   return out;
 }
 /** Waffen, mit denen Heiler geübt sind (Wehrhaft) */
-const CLUBS: ReadonlySet<string> = new Set(['club', 'bigclub', 'mace', 'staff', 'knorrstab', 'zepter']);
+/** Untergehen im Moor kostet so viel der Max. HP */
+const SINK_SHARE = 0.12;
+const CLUBS: ReadonlySet<string> = new Set(['club', 'bigclub', 'mace', 'staff', 'knorrstab', 'zepter', 'schilfstab']);
 const DUMMY_HP = 400;
 const DUMMY_RESET_MS = 6000;
 const DUMMY_REVIVE_MS = 3000;
@@ -484,7 +501,7 @@ export class Game {
         if ('area' in s && s.area) {
           const [x0, y0, x1, y1] = s.area as [number, number, number, number];
           const cells: [number, number][] = [];
-          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (isWalkable(this.map, x, y)) cells.push([x, y]);
+          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (isWalkable(this.map, x, y) && this.map.ground[y * this.map.width + x] !== Ground.Water && !this.map.decks?.some((d) => x + 0.5 > d.x0 && x + 0.5 < d.x1 && y + 0.5 > d.y0 && y + 0.5 < d.y1)) cells.push([x, y]);
           if (cells.length) {
             for (let i = 0; i < s.count; i++) this.spawnMonster(s.id, undefined, false, false, undefined, cells);
             continue;
@@ -894,6 +911,67 @@ export class Game {
     }
   }
 
+  /** Morsche Bohlen: Wer stehen bleibt, sinkt ein und wird nach ein paar Sekunden ans Ufer gespült. */
+  private plankTick(e: Entity, p: PlayerData, now: number): void {
+    if (e.dead || e.walk || !sinkingPlank(e.x, e.y)) {
+      p.sinkSince = undefined;
+      p.sinkWarned = false;
+      return;
+    }
+    p.sinkSince ??= now;
+    const t = now - p.sinkSince;
+    if (t >= SINK_MS * 0.3 && !p.sinkWarned) {
+      p.sinkWarned = true;
+      p.conn.send({ t: 'info', text: 'Die Bohlen geben nach! Lauf weiter!' });
+    }
+    if (t < SINK_MS) return;
+    p.sinkSince = undefined;
+    p.sinkWarned = false;
+    const to = this.nearestShore(e.x, e.y);
+    if (!to) return;
+    this.broadcast({ t: 'effect', kind: 'splash', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+    if (p.cast) this.stopCast(e, p, 'Du gehst baden.');
+    if (e.sitting) this.setSitting(e, false);
+    p.target = p.pickup = p.talk = p.resume = null;
+    p.pendingSkill = null;
+    [e.x, e.y] = to;
+    this.broadcast({ t: 'stop', id: e.id, x: e.x, y: e.y, dir: e.dir });
+    this.broadcast({ t: 'effect', kind: 'splash', x: e.x + 0.5, y: e.y + 0.5, ms: 700 });
+    // Das kostet Kraft, bringt aber niemanden um
+    const dmg = Math.min(e.hp - 1, Math.round(e.maxHp * SINK_SHARE));
+    if (dmg > 0) {
+      e.hp -= dmg;
+      this.broadcast({ t: 'hit', src: e.id, dst: e.id, damage: dmg, crit: false, miss: false, skill: 'untergang', hp: e.hp, maxHp: e.maxHp });
+    }
+    p.conn.send({ t: 'info', text: 'Platsch! Das Moor spült dich ans nächste Ufer.' });
+    this.sendSelf(e);
+  }
+
+  /** Festes Ufer am näheren Ende des Stegs (nicht etwa quer hinüber zu den Unken) */
+  private nearestShore(x: number, y: number): [number, number] | null {
+    const m = this.map;
+    if (!this.shore) {
+      this.shore = [];
+      const seen = new Set<number>(), todo: [number, number][] = [[m.playerSpawn.x, m.playerSpawn.y]];
+      while (todo.length) {
+        const [cx, cy] = todo.pop()!, k = cy * m.width + cx;
+        if (seen.has(k) || !isWalkable(m, cx, cy)) continue;
+        seen.add(k);
+        if (m.ground[k] !== Ground.Water && !m.exits.some((o) => cx >= o.x0 && cx <= o.x1 && cy >= o.y0 && cy <= o.y1)) this.shore.push([cx, cy]);
+        todo.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+      }
+    }
+    let best: [number, number] | null = null, bd = Infinity;
+    const pier = MOOR_PIERS.find(({ r, sink }) => sink && x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3])?.r ?? [x, y, x, y];
+    const [ex, ey] = x - pier[0] < pier[2] - x ? [pier[0] - 1, pier[1]] : [pier[2] + 1, pier[1]];
+    for (const c of this.shore) {
+      const d = Math.hypot(c[0] - ex, c[1] - ey);
+      if (d < bd) [best, bd] = [c, d];
+    }
+    return best;
+  }
+  private shore: [number, number][] | null = null;
+
   private playerTick(e: Entity, p: PlayerData, now: number): void {
     // Wirkungen von Kernen laufen ab: Schlagtempo zurück, ein laufender Weg geht normal schnell weiter
     if (p.frenzyUntil && p.frenzyUntil <= now) {
@@ -907,6 +985,7 @@ export class Game {
       this.sendSelf(e);
     }
     this.blessingTick(e, p, now);
+    if (this.map.id === 'irrlichtmoor') this.plankTick(e, p, now);
     // Bluten (Klettenballen): jede Sekunde ein wenig Schaden
     if (!e.dead && (p.bleedUntil ?? 0) > now && now >= (p.bleedNextAt ?? 0)) {
       p.bleedNextAt = now + 1000;
@@ -948,6 +1027,7 @@ export class Game {
       this.strike(e, p, t, now);
       return;
     }
+    if (this.corePull(e, p, t, now)) return;
     // Hinlaufen (gelegentlich neu planen, falls sich das Ziel bewegt)
     const end = e.walk ? e.walk.path[e.walk.path.length - 1] : null;
     const stale = !end || cheb(end[0], end[1], t.x, t.y) > range;
@@ -1013,7 +1093,7 @@ export class Game {
     const pv = t.mon?.provoked && t.mon.provoked.until > now ? t.mon.provoked : null;
     const defense = t.dummy ? { def: t.dummy.def, flee: t.dummy.flee } : t.mon ? { def: t.mon.def.def * (1 - (pv?.def ?? 0)), flee: t.mon.def.flee - ((t.mon.leaden?.until ?? 0) > now ? t.mon.leaden!.flee : 0) } : { def: 0, flee: 0 };
     // Flügelstaub in den Augen: schlechter treffen
-    const blind = (p.blindUntil ?? 0) > now;
+    const blind = (p.blindUntil ?? 0) > now && !p.coreFx.clearSight;
     const hit = p.derived.hit - (blind ? (p.hitPenalty ?? 0) : 0) + atLevel(skill?.hitBonus, lv);
     // Sturzangriff (Kern): der erste Schlag auf einen unverletzten Gegner sitzt immer und trifft härter
     const opener = t.mon && t.hp >= t.maxHp ? p.coreFx.opener : 0;
@@ -1028,7 +1108,7 @@ export class Game {
   private temper(p: PlayerData, t: Entity, res: AttackResult): void {
     // Während einer Verwandlung geht jeder Schlag ins Leere; der Riesenkokon nimmt kaum Schaden
     // Unter der Erde trifft nichts; eingerollte Käfer nehmen kaum Schaden
-    if (t.mon?.transform || t.mon?.form.burrow) Object.assign(res, { damage: 0, miss: true, crit: false });
+    if (t.mon?.transform || t.mon?.form.burrow || t.mon?.form.out) Object.assign(res, { damage: 0, miss: true, crit: false });
     else if (!res.miss && t.mon?.form.curl && t.mon.def.curl) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.curl.damageTaken));
     else if (!res.miss && t.mon?.def.damageTaken !== undefined) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.damageTaken));
     // Kerne: mehr Schaden gegen eine Familie oder eine ganze Rasse
@@ -1052,6 +1132,8 @@ export class Game {
     if (!res.miss && t.mon && t.hp > 0) {
       const ph = p.coreFx.poisonHit, sh = p.coreFx.slowHit;
       if (ph && this.rand() < ph.chance) t.mon.dot = { until: now + ph.ms, perSec: ph.perSec, nextAt: now + 1000, by: e.id };
+      const bh = p.coreFx.burnHit;
+      if (bh && this.rand() < bh.chance) t.mon.dot = { until: now + bh.ms, perSec: bh.perSec, nextAt: now + 1000, by: e.id, burn: true };
       if (sh && this.rand() < sh.chance) {
         t.mon.slowed = { until: now + sh.ms, factor: sh.factor };
         this.broadcast({ t: 'effect', kind: 'silk', x: t.x + 0.5, y: t.y + 0.5, ms: 800 });
@@ -1074,6 +1156,7 @@ export class Game {
       this.broadcast({ t: 'effect', kind: 'spores', x: t.x + 0.5, y: t.y + 0.5, ms: 1600 });
       for (const o of this.entities.values()) {
         if (!o.player || o.dead || cheb(o.x, o.y, t.x, t.y) > sp.radius + 1) continue;
+        if (o.player.coreFx.clearSight) continue;
         if ((o.player.blindUntil ?? 0) <= now) o.player.conn.send({ t: 'info', text: 'Sporen in den Augen – du triffst kurz schlechter.' });
         o.player.blindUntil = now + sp.ms;
         o.player.hitPenalty = sp.hitPenalty;
@@ -1667,7 +1750,7 @@ export class Game {
     const zl = p.skills.zaeheerholung ?? 0;
     const extra = zl && !e.walk ? Math.round(((5 * zl + (e.maxHp * zl) / 500) * REGEN_MS) / 10_000) : 0;
     const hp = Math.min(e.maxHp, e.hp + p.derived.hpRegen * factor + extra);
-    const sp = Math.min(p.derived.maxSp, p.sp + p.derived.spRegen * factor);
+    const sp = Math.min(p.derived.maxSp, p.sp + Math.round(p.derived.spRegen * factor * (1 + p.coreFx.spRegen)));
     if (hp !== e.hp || sp !== p.sp) {
       e.hp = hp;
       p.sp = sp;
@@ -1713,7 +1796,7 @@ export class Game {
         }
         if (nearWater(x, y)) water.push([x, y]);
         else if (g === Ground.Forest || g === Ground.Moss || g === Ground.Leaves || g === Ground.Mycel) forest.push([x, y]);
-        else if (g === Ground.Grass || g === Ground.Meadow || g === Ground.Heath || g === Ground.Rock || g === Ground.Sand || g === Ground.Dune || g === Ground.Steppe || g === Ground.Cracked || g === Ground.Nest) {
+        else if (g === Ground.Grass || g === Ground.Meadow || g === Ground.Heath || g === Ground.Rock || g === Ground.Sand || g === Ground.Dune || g === Ground.Steppe || g === Ground.Cracked || g === Ground.Nest || g === Ground.Bog) {
           meadow.push([x, y]);
           const d = cheb(s.x, s.y, x, y);
           if (d >= 12 && d <= 24) clearing.push([x, y]);
@@ -1913,6 +1996,7 @@ export class Game {
       return;
     }
     if (this.transformTick(e, m, now)) return;
+    if (m.outUntil && this.outTick(e, m, now)) return;
     // vor Geheul erstarrt
     if ((m.fearUntil ?? 0) > now) return;
     if (this.beetleTick(e, m, now)) return;
@@ -1943,6 +2027,7 @@ export class Game {
       const strayed = this.roams(m.def) && !m.area ? cheb(e.x, e.y, m.home[0], m.home[1]) > CHASE_MAX : cheb(m.home[0], m.home[1], t?.x ?? 0, t?.y ?? 0) > m.def.leash + 4 || cheb(e.x, e.y, m.home[0], m.home[1]) > m.def.leash;
       if (!t || lost || strayed) {
         m.target = null;
+        this.unpuff(e, m);
         if (m.swoopOn !== null) {
           m.swoopOn = null;
           m.speed = undefined;
@@ -1954,6 +2039,7 @@ export class Game {
         return;
       }
       if (m.def.boss) this.bossTick(e, m, t, now);
+      if (m.puffUntil) return; // holt Luft für den Bauchklatscher
       if (e.dead) return; // an der eigenen Säure (Kern) umgefallen
       if (m.def.swoop && this.swoopTick(e, m, t, now)) return;
       this.abilityTick(e, m, t, now);
@@ -1979,6 +2065,7 @@ export class Game {
       }
       return;
     }
+    if (m.def.lure && this.lureTick(e, m, m.def.lure.range, now)) return;
     if (m.def.looter && this.lootTick(e, m, m.def.looter, now)) return;
     // Hutling: getarnt steht er still; nach einer Weile in Ruhe tarnt er sich wieder
     if (m.def.disguise) {
@@ -2194,6 +2281,34 @@ export class Game {
 
   // ------------------------------------------------------------ Fähigkeiten der Kerne
 
+  /** Zungenschlag (Schlundherz): Das angegriffene Ziel wird herangezogen, statt dass man hinläuft. */
+  private corePull(e: Entity, p: PlayerData, t: Entity, now: number): boolean {
+    const c = p.coreFx.pull, d = cheb(e.x, e.y, t.x, t.y);
+    if (!c || !t.mon || d < 2 || d > c.range || now < (p.pullReadyAt ?? 0)) return false;
+    if (t.mon.def.boss || t.mon.def.behaviour === 'stationary' || t.mon.transform || t.mon.form.burrow || t.mon.form.out) return false;
+    if (!this.pullTo(t, e, true)) return false;
+    p.pullReadyAt = now + c.cooldownMs;
+    if (e.walk) this.stopWalk(e);
+    this.monsterProvoked(t, t.mon, e);
+    return true;
+  }
+
+  /** Zieht eine Figur neben eine andere; false, wenn dort kein erreichbares Feld frei ist. */
+  private pullTo(t: Entity, to: Entity, core = false): boolean {
+    let best: [number, number] | null = null, bd = Infinity;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = to.x + dx, y = to.y + dy, d = Math.hypot(x - t.x, y - t.y);
+      if ((dx || dy) && d < bd && isWalkable(this.map, x, y) && findPath(this.map, to.x, to.y, x, y)) [best, bd] = [[x, y], d];
+    }
+    if (!best) return false;
+    this.broadcast({ t: 'tongue', from: to.id, to: t.id, ...(core ? { core } : {}) });
+    t.walk = null;
+    [t.x, t.y] = best;
+    t.dir = directionTo(t.x, t.y, to.x, to.y);
+    this.broadcast({ t: 'stop', id: t.id, x: t.x, y: t.y, dir: t.dir });
+    return true;
+  }
+
   /** Die Figur wurde getroffen: Säurepanzer, Windstoß, Leibwache. */
   private coreStruck(e: Entity, m: MonsterData, t: Entity, p: PlayerData, damage: number, now: number, skill?: string): void {
     const fx = p.coreFx;
@@ -2285,15 +2400,15 @@ export class Game {
    * Bosse mit Gestaltwechsel fallen daran nicht unter die Schwelle. true: der Gegner ist umgefallen.
    */
   private coreHurt(e: Entity, m: MonsterData, by: number, amount: number, skill: string | undefined, now: number, src = by): boolean {
-    if (e.dead || m.transform || m.form.burrow) return false;
+    if (e.dead || m.transform || m.form.burrow || m.form.out) return false;
     const floor = m.def.phase?.atShare !== undefined ? Math.ceil(e.maxHp * m.def.phase.atShare) : 0;
     const dmg = Math.max(0, Math.min(amount, e.hp - floor));
     if (dmg <= 0) return false;
     e.hp -= dmg;
-    if (skill !== 'gift') m.hurtAt = now;
+    if (skill !== 'gift' && skill !== 'brand') m.hurtAt = now;
     m.damage.set(by, (m.damage.get(by) ?? 0) + dmg);
     this.broadcast({ t: 'hit', src, dst: e.id, damage: dmg, crit: false, miss: false, skill, hp: e.hp, maxHp: e.maxHp });
-    if (skill) this.broadcast({ t: 'effect', kind: 'poison', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+    if (skill) this.broadcast({ t: 'effect', kind: skill === 'brand' ? 'burn' : 'poison', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
     if (e.hp > 0) return false;
     e.dead = true;
     this.broadcast({ t: 'dead', id: e.id });
@@ -2315,9 +2430,20 @@ export class Game {
     if (slam && m.slamAt === 0) m.slamAt = now + slam.everyMs;
     if (slam && now >= m.slamAt && cheb(e.x, e.y, t.x, t.y) <= slam.radius) {
       m.slamAt = now + slam.everyMs;
-      for (const o of [...this.entities.values()]) {
-        if (o.player && !o.dead && cheb(e.x, e.y, o.x, o.y) <= slam.radius) this.monsterStrike(e, m, o, now, slam.factor, 'bauchklatscher');
-      }
+      if (slam.windupMs) {
+        // Ankündigung: steht still und bläht den Kehlsack auf; wer jetzt wegläuft, bleibt heil
+        m.puffUntil = now + slam.windupMs;
+        if (e.walk) this.stopWalk(e);
+        this.setForm(e, m, { ...m.form, puff: true });
+        this.broadcast({ t: 'effect', kind: 'puff', x: e.x + 0.5, y: e.y + 0.5, ms: slam.windupMs });
+      } else this.slam(e, m, slam, now);
+    }
+    if (slam && m.puffUntil && now >= m.puffUntil) {
+      this.unpuff(e, m);
+      this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'bauchklatscher' });
+      this.broadcast({ t: 'effect', kind: 'slam', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+      this.slam(e, m, slam, now);
+      m.nextAttackAt = now + m.def.attackDelay;
     }
     const share = e.hp / e.maxHp;
     if ((m.summoned === 0 && share < 0.7) || (m.summoned === 1 && share < 0.35)) {
@@ -2326,24 +2452,98 @@ export class Game {
     }
   }
 
+  /** Bauchklatscher trifft alle Figuren im Umkreis. */
+  private slam(e: Entity, m: MonsterData, slam: { radius: number; factor: number }, now: number): void {
+    for (const o of [...this.entities.values()]) {
+      if (o.player && !o.dead && cheb(e.x, e.y, o.x, o.y) <= slam.radius) this.monsterStrike(e, m, o, now, slam.factor, 'bauchklatscher');
+    }
+  }
+
+  private unpuff(e: Entity, m: MonsterData): void {
+    if (!m.puffUntil) return;
+    m.puffUntil = undefined;
+    const { puff: _p, ...rest } = m.form;
+    this.setForm(e, m, rest);
+  }
+
+  /** Zunge der Kröten: schnappt nach einem Ziel, das sich fernhält, und zieht es heran. */
+  private tongueTick(e: Entity, m: MonsterData, t: Entity, now: number): void {
+    const c = m.def.tongue!;
+    const d = cheb(e.x, e.y, t.x, t.y);
+    m.tongueAt ??= now + c.everyMs * 0.25;
+    if (now < m.tongueAt || d <= Math.max(1, m.def.range) || d > c.range || !t.player || this.sheltered(t)) return;
+    m.tongueAt = now + c.everyMs;
+    if (e.walk) this.stopWalk(e);
+    // Standhaft: Die Zunge trifft, zieht aber nicht
+    if (this.enduring(t.player, now) || !this.pullTo(t, e)) this.broadcast({ t: 'tongue', from: e.id, to: t.id });
+    this.monsterStrike(e, m, t, now, c.factor, 'zunge');
+  }
+
+  /** Irrlicht ist erloschen: unsichtbar, bis es ein paar Felder weiter wieder aufleuchtet. */
+  private outTick(e: Entity, m: MonsterData, now: number): boolean {
+    if (now < m.outUntil!) return true;
+    m.outUntil = undefined;
+    const [lo, hi] = m.def.blink!.cells;
+    for (let tries = 0; tries < 30; tries++) {
+      const a = this.rand() * Math.PI * 2, d = lo + this.rand() * (hi - lo), x = Math.round(e.x + Math.cos(a) * d), y = Math.round(e.y + Math.sin(a) * d);
+      const path = isWalkable(this.map, x, y) && cheb(x, y, m.home[0], m.home[1]) < m.def.leash ? findPath(this.map, e.x, e.y, x, y) : null;
+      if (!path || path.length > hi * 2) continue;
+      [e.x, e.y] = [x, y];
+      break;
+    }
+    this.broadcast({ t: 'stop', id: e.id, x: e.x, y: e.y, dir: e.dir });
+    const { out: _o, ...rest } = m.form;
+    this.setForm(e, m, rest);
+    this.broadcast({ t: 'effect', kind: 'wispout', x: e.x + 0.5, y: e.y + 0.5, ms: 700 });
+    m.nextAttackAt = now + 700;
+    return false;
+  }
+
+  /** Irrlicht lockt: Es sucht die Nähe einer Figur, hält aber Abstand und weicht zu seinem Versteck hin aus. */
+  private lureTick(e: Entity, m: MonsterData, range: number, now: number): boolean {
+    let who: Entity | null = null, bd = range + 1;
+    for (const o of this.entities.values()) {
+      if (!o.player || o.dead || (o.player.protectedUntil ?? 0) > now) continue;
+      const d = cheb(e.x, e.y, o.x, o.y);
+      if (d < bd) [who, bd] = [o, d];
+    }
+    if (!who) return false;
+    if (e.walk || now < m.nextMoveAt) return true;
+    m.nextMoveAt = now + 900 + this.rand() * 900;
+    let best: [number, number] | null = null, score = Infinity;
+    for (let tries = 0; tries < 12; tries++) {
+      const x = e.x + Math.round((this.rand() - 0.5) * 8), y = e.y + Math.round((this.rand() - 0.5) * 8), d = cheb(x, y, who.x, who.y);
+      if (d < 3 || d > 6 || !isWalkable(this.map, x, y) || cheb(x, y, m.home[0], m.home[1]) > m.def.leash - 3) continue;
+      const v = Math.hypot(x - m.home[0], y - m.home[1]) + this.rand() * 2;
+      if (v < score) [best, score] = [[x, y], v];
+    }
+    if (best) {
+      const path = findPath(this.map, e.x, e.y, best[0], best[1]);
+      if (path?.length && path.length < 10) this.startWalk(e, path, now);
+    }
+    return true;
+  }
+
   /** Seidenspucke, Flügelstaub und die Käferangriffe. */
   private abilityTick(e: Entity, m: MonsterData, t: Entity, now: number): void {
     this.beetleAbility(e, m, t, now);
     this.rootTick(e, m, t, now);
+    if (m.def.tongue) this.tongueTick(e, m, t, now);
     const { spit, dust } = m.def;
     if (spit) {
       if (m.spitAt === 0) m.spitAt = now + spit.everyMs * 0.5;
       const p = t.player;
       if (p && now >= m.spitAt && cheb(e.x, e.y, t.x, t.y) <= spit.range && !this.sheltered(t)) {
         m.spitAt = now + spit.everyMs;
+        const mud = m.def.spitKind === 'mud';
         if (!this.unslowable(p, now)) {
           p.slowUntil = now + spit.slowMs;
           p.slowFactor = spit.slowFactor;
         }
         e.dir = directionTo(e.x, e.y, t.x, t.y);
-        this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'seidenspucke' });
-        this.broadcast({ t: 'effect', kind: 'silk', x: t.x + 0.5, y: t.y + 0.5, ms: spit.slowMs });
-        p.conn.send({ t: 'info', text: 'Klebrige Seide! Du bist kurz langsamer.' });
+        this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: mud ? 'schlammwurf' : 'seidenspucke' });
+        this.broadcast({ t: 'effect', kind: mud ? 'mud' : 'silk', x: t.x + 0.5, y: t.y + 0.5, ms: spit.slowMs });
+        p.conn.send({ t: 'info', text: mud ? 'Ein Batzen Schlamm! Du bist kurz langsamer.' : 'Klebrige Seide! Du bist kurz langsamer.' });
         // ein laufender Weg geht gleich langsamer weiter
         if (t.walk) {
           const end = t.walk.path[t.walk.path.length - 1];
@@ -2355,17 +2555,18 @@ export class Game {
       if (m.dustAt === 0) m.dustAt = now + dust.everyMs * 0.5;
       if (now >= m.dustAt) {
         m.dustAt = now + dust.everyMs;
-        const leaves = m.def.dustKind === 'leaves', scream = m.def.dustKind === 'scream', gust = m.def.dustKind === 'gust', howl = m.def.dustKind === 'howl', scent = m.def.dustKind === 'scent';
+        const leaves = m.def.dustKind === 'leaves', scream = m.def.dustKind === 'scream', gust = m.def.dustKind === 'gust', howl = m.def.dustKind === 'howl', scent = m.def.dustKind === 'scent', glare = m.def.dustKind === 'glare';
         if (leaves) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'laubsturm' });
         if (scream) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'kreischen' });
         if (howl || scent) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: howl ? 'geheul' : 'lockduft' });
+        if (glare) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'blendlicht' });
         if (gust) this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'sturmboe' });
-        this.broadcast({ t: 'effect', kind: leaves ? 'leaves' : scream ? 'scream' : gust ? 'gust' : howl ? 'howl' : scent ? 'scent' : 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: scream || howl ? 1400 : dust.ms });
+        this.broadcast({ t: 'effect', kind: leaves ? 'leaves' : scream ? 'scream' : gust ? 'gust' : howl ? 'howl' : scent ? 'scent' : glare ? 'glare' : 'dust', x: e.x + 0.5, y: e.y + 0.5, ms: scream || howl || glare ? 1400 : dust.ms });
         for (const o of this.entities.values()) {
-          if (!o.player || o.dead || cheb(e.x, e.y, o.x, o.y) > dust.radius) continue;
+          if (!o.player || o.dead || cheb(e.x, e.y, o.x, o.y) > dust.radius || o.player.coreFx.clearSight) continue;
           o.player.blindUntil = now + dust.ms;
           o.player.hitPenalty = dust.hitPenalty;
-          o.player.conn.send({ t: 'info', text: leaves ? 'Laubsturm! Blätter wirbeln dir ins Gesicht – du triffst schlechter.' : scream ? 'Ein schrilles Kreischen! Dir dröhnt der Kopf – du triffst schlechter.' : gust ? 'Eine Sturmbö! Der Wind treibt dir Tränen in die Augen – du triffst schlechter.' : howl ? 'Fahlmähnes Geheul fährt dir in die Glieder – du triffst schlechter.' : scent ? 'Der Lockduft der Königin benebelt dich – du triffst schlechter.' : 'Flügelstaub in den Augen – du triffst schlechter.' });
+          o.player.conn.send({ t: 'info', text: leaves ? 'Laubsturm! Blätter wirbeln dir ins Gesicht – du triffst schlechter.' : scream ? 'Ein schrilles Kreischen! Dir dröhnt der Kopf – du triffst schlechter.' : gust ? 'Eine Sturmbö! Der Wind treibt dir Tränen in die Augen – du triffst schlechter.' : howl ? 'Fahlmähnes Geheul fährt dir in die Glieder – du triffst schlechter.' : scent ? 'Der Lockduft der Königin benebelt dich – du triffst schlechter.' : glare ? 'Grelles Licht! Du siehst nur noch Flecken und triffst schlechter.' : 'Flügelstaub in den Augen – du triffst schlechter.' });
         }
       }
     }
@@ -2377,12 +2578,12 @@ export class Game {
    */
   private monsterDot(e: Entity, m: MonsterData, now: number): boolean {
     const d = m.dot!;
-    if (now > d.until || m.transform || m.form.burrow) {
+    if (now > d.until || m.transform || m.form.burrow || m.form.out) {
       m.dot = undefined;
       return false;
     }
     d.nextAt = now + 1000;
-    return this.coreHurt(e, m, d.by, d.perSec, 'gift', now);
+    return this.coreHurt(e, m, d.by, d.perSec, d.burn ? 'brand' : 'gift', now);
   }
 
   /** Gegner wurde getroffen: Schaden merken, zurückschlagen, Artgenossen helfen. */
@@ -2522,7 +2723,15 @@ export class Game {
   /** Getroffen: Bällchen fallen lassen, einrollen oder sich auf der Flucht eingraben. */
   private beetleHurt(t: Entity, m: MonsterData, by: Entity, now: number): void {
     const d = m.def, f = m.form;
-    if (f.burrow || m.transform) return;
+    if (f.burrow || f.out || m.transform) return;
+    if (d.blink && !m.blinked && t.hp <= t.maxHp * d.blink.atShare) {
+      m.blinked = true;
+      m.outUntil = now + d.blink.ms;
+      if (t.walk) this.stopWalk(t);
+      this.setForm(t, m, { ...f, out: true });
+      this.broadcast({ t: 'effect', kind: 'wispout', x: t.x + 0.5, y: t.y + 0.5, ms: 900 });
+      return;
+    }
     if (d.ballDrop && !f.ball && !f.ballAway) {
       this.setForm(t, m, { ...f, ball: [t.x, t.y] });
       m.fleeUntil = now + d.ballDrop.fleeMs;
@@ -2858,6 +3067,7 @@ export class Game {
       if (d.poisonResist) p.coreFx.poisonResist = 1 - (1 - p.coreFx.poisonResist) * (1 - d.poisonResist);
       p.coreFx.atk += d.atkBonus ?? 0;
       p.coreFx.flee += d.flee ?? 0;
+      p.coreFx.hit += d.hit ?? 0;
       if (d.slowImmune) p.slowImmune = true;
     }
     p.armorDef = Object.values(eq).reduce((sum, i) => sum + (i ? (ITEMS[i.itemId]?.def ?? 0) : 0), 0) + p.coreFx.def;
