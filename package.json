@@ -29,6 +29,7 @@
     "build:vorschau:schwert": "PAGE=vorschau-schwert vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-schwert.html vorschau-schwert-einzeln.html",
     "build:vorschau:kirche": "PAGE=vorschau-kirche vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-kirche.html vorschau-kirche-einzeln.html",
     "build:vorschau:sternfall": "PAGE=vorschau-sternfall vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-sternfall.html vorschau-sternfall-einzeln.html",
+    "build:vorschau:irrlichtmoor": "PAGE=vorschau-irrlichtmoor vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-irrlichtmoor.html vorschau-irrlichtmoor-einzeln.html",
     "build:vorschau:heiler": "PAGE=vorschau-heiler vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-heiler.html vorschau-heiler-einzeln.html",
     "build:vorschau:magier": "PAGE=vorschau-magier vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-magier.html vorschau-magier-einzeln.html",
     "build:vorschau:zauber": "PAGE=vorschau-zauber vite build client --mode vorschau && node scripts/inline-offline.mjs dist/vorschau vorschau-zauber.html vorschau-zauber-einzeln.html",

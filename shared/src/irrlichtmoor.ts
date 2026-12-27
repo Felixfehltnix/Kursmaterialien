@@ -1,0 +1,180 @@
+// Das Irrlichtmoor: westlich vom Käferwald. Schwarzes Wasser, Moosinseln und schmale Stege im Nebel.
+// Der sichere Hauptweg führt von Osten über Wiebkes Hütte, die Alte Weide und die Krötenbank nach
+// Westen zur Klapperschlucht; blaue Irrlichter ziehen dort entlang. Grüne Irrlichter locken auf
+// Stege, die nur zu ihren Verstecken führen. Morsche Bohlen kürzen ab, sinken aber unter einem weg.
+
+import { type Ellipse, type P, backdropTrees, distTo, edgeExit, ell, emptyField, isWay, plantTree, smooth } from './fieldkit.js';
+import { Ground, type MapData, idx } from './map.js';
+import { Rng, fbm, hash2 } from './rng.js';
+
+const W = 72;
+const H = 72;
+/** Höhe der Stege */
+export const MOOR_DECK = 0.3;
+
+const HUT: Ellipse = { x: 49, y: 35.5, rx: 6.4, ry: 5 };
+const WILLOW: Ellipse = { x: 33, y: 29.5, rx: 6.6, ry: 5.2 };
+const BANK: Ellipse = { x: 21, y: 41, rx: 5.4, ry: 4.4 };
+const TOWER: Ellipse = { x: 37, y: 12, rx: 6.2, ry: 4.4 };
+const LURE_N: Ellipse = { x: 57, y: 14.5, rx: 4.4, ry: 3.6 };
+const LURE_S: Ellipse = { x: 60, y: 57, rx: 4.6, ry: 3.6 };
+const TOADS: Ellipse = { x: 42, y: 56, rx: 7.2, ry: 5 };
+const BOSS: Ellipse = { x: 16, y: 60, rx: 8.6, ry: 6 };
+const ISLANDS = [HUT, WILLOW, BANK, TOWER, LURE_N, LURE_S, TOADS, BOSS];
+
+/** Stege: x0, y0, x1, y1 (Zellen, einschließlich); `sink` = morsche Bohlen */
+interface Pier { r: [number, number, number, number]; sink?: boolean }
+export const MOOR_PIERS: Pier[] = [
+  // Hauptweg
+  { r: [54, 36, 62, 37] }, { r: [37, 32, 44, 33] }, { r: [28, 32, 29, 41] }, { r: [25, 40, 27, 41] }, { r: [8, 40, 17, 41] },
+  // Nach Norden zum versunkenen Glockenturm
+  { r: [34, 15, 35, 26] },
+  // Lockstege der grünen Irrlichter
+  { r: [50, 15, 51, 32] }, { r: [52, 15, 54, 16] }, { r: [48, 56, 57, 57] },
+  // Nach Süden zu den Kröten und zum Schlammloch
+  { r: [47, 39, 48, 53] }, { r: [23, 59, 36, 60] }, { r: [19, 44, 20, 56] },
+  // Morsche Abkürzungen: von der Hütte quer durchs Moor und vom Irrlichtversteck zum Turm
+  { r: [25, 43, 46, 44], sink: true }, { r: [42, 12, 53, 13], sink: true },
+];
+
+/** Der sichere Weg von Ost nach West: hier ziehen die blauen Irrlichter entlang */
+export const MOOR_ROUTE: P[] = [[70, 36], [63, 37], [54, 37], [49, 36.5], [44, 33], [37, 33], [31, 32], [29, 34], [29, 41], [21, 41], [9, 41], [3, 38]];
+/** Hierhin locken die grünen */
+export const MOOR_LURES: P[][] = [
+  [[50, 33], [51, 25], [51, 16], [57, 15]],
+  [[44, 57], [50, 57], [60, 57]],
+];
+
+const EAST_PATH: P[] = [[72, 36], [66, 36], [62, 37]];
+const WEST_PATH: P[] = [[9, 41], [5, 39], [0, 38]];
+
+export const MOOR_AREAS = {
+  hut: [44, 31, 54, 40] as [number, number, number, number],
+  willow: [27, 25, 39, 34] as [number, number, number, number],
+  bank: [16, 37, 26, 45] as [number, number, number, number],
+  tower: [31, 8, 43, 16] as [number, number, number, number],
+  lureN: [53, 11, 61, 18] as [number, number, number, number],
+  lureS: [56, 54, 64, 60] as [number, number, number, number],
+  toads: [35, 51, 49, 61] as [number, number, number, number],
+  boss: [8, 54, 24, 66] as [number, number, number, number],
+  east: [60, 24, 70, 48] as [number, number, number, number],
+  west: [2, 24, 9, 52] as [number, number, number, number],
+};
+
+export function generateIrrlichtmoor(seed = 1907): MapData {
+  const map = emptyField('irrlichtmoor', 'Irrlichtmoor', W, H, { x: 70, y: 36 }, Ground.Bog);
+  map.mood = 'moor';
+  map.waterLevel = -0.12;
+  map.decks = [];
+  const { ground, walkable, heights } = map;
+  const rng = new Rng(seed + 1200);
+
+  // ---- Höhen: überall Wasser, daraus ragen Inseln, die Ufer im Osten und Westen und ein Saum
+  const land = (x: number, y: number): number => {
+    const wob = (fbm(x * 0.2, y * 0.2, seed + 1201, 3) - 0.5) * 2;
+    let l = 0;
+    for (const e of ISLANDS) l = Math.max(l, 1 - smooth(0.82, 1.2, Math.sqrt(ell(x, y, e)) + wob * 0.13));
+    l = Math.max(l, smooth(59.5, 62.5, x + wob * 1.8), 1 - smooth(8, 11, x + wob * 1.8));
+    l = Math.max(l, 1 - smooth(2.2, 4.6, Math.min(y, H - y) + wob * 1.2));
+    // kleine Bülten, nur zum Ansehen
+    if (fbm(x * 0.33 + 40, y * 0.33, seed + 1202, 2) > 0.7) l = Math.max(l, 0.62);
+    return l;
+  };
+  for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {
+    const l = land(x, y), bump = (fbm(x * 0.16, y * 0.16, seed + 1203, 2) - 0.5) * 0.7;
+    let h = -1.15 + l * (1.35 + Math.max(0, bump) * l);
+    if (distTo(x, y, EAST_PATH) < 2 || distTo(x, y, WEST_PATH) < 2) h = Math.max(0.16, Math.min(h, 0.3));
+    heights[y * (W + 1) + x] = x === 0 || y === 0 || x === W || y === H ? 0.1 : h;
+  }
+
+  // ---- Boden: Torf am Ufer, Moos weiter oben, schwarzes Wasser dazwischen
+  const hw = W + 1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, px = x + 0.5, py = y + 0.5;
+    const h = (heights[y * hw + x] + heights[y * hw + x + 1] + heights[(y + 1) * hw + x] + heights[(y + 1) * hw + x + 1]) / 4;
+    if (distTo(px, py, EAST_PATH) < 1.15 || distTo(px, py, WEST_PATH) < 1.15) ground[i] = Ground.Path;
+    else if (h < map.waterLevel + 0.03) { ground[i] = Ground.Water; walkable[i] = 0; }
+    else ground[i] = h > 0.16 && fbm(px * 0.22, py * 0.22, seed + 1204, 2) > (ell(px, py, BOSS) < 1.2 ? 0.66 : 0.43) ? Ground.Moss : Ground.Bog;
+  }
+
+  const S = map.structures;
+  // ---- Stege: begehbar über dem Wasser. Morsche Bohlen sind einzelne Decks, damit sie sinken können
+  for (const { r: [x0, y0, x1, y1], sink } of MOOR_PIERS) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) walkable[idx(map, x, y)] = 1;
+    const along = x1 - x0 >= y1 - y0;
+    if (sink) {
+      for (let x = x0; x <= x1; x++) map.decks.push({ x0: x, y0: y0 + 0.1, x1: x + 1, y1: y1 + 0.9, h: MOOR_DECK - 0.08 });
+      S.push({ kind: 'sinkpier', x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, z: MOOR_DECK - 0.08 });
+    } else {
+      map.decks.push({ x0: x0 + (along ? 0 : 0.1), y0: y0 + (along ? 0.1 : 0), x1: x1 + (along ? 1 : 0.9), y1: y1 + (along ? 0.9 : 1), h: MOOR_DECK });
+      S.push({ kind: 'pier', x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, z: MOOR_DECK, z2: -1.3, variant: 2 });
+    }
+  }
+  const onPier = (x: number, y: number, pad = 0): boolean => MOOR_PIERS.some(({ r }) => x >= r[0] - pad && x <= r[2] + 1 + pad && y >= r[1] - pad && y <= r[3] + 1 + pad);
+  const put = (s: MapData['structures'][number], solid = true): void => {
+    S.push(s);
+    if (solid) for (let y = Math.floor(s.y); y < s.y + s.h; y++) for (let x = Math.floor(s.x); x < s.x + s.w; x++) walkable[idx(map, x, y)] = 0;
+  };
+
+  // ---- Wiebkes Hütte auf Stelzen, der schiefe Glockenturm im Wasser, Kähne, das Schlammloch
+  put({ kind: 'moorhut', x: 44, y: 28, w: 5, h: 4 });
+  put({ kind: 'belltower', x: 38, y: 7, w: 3, h: 3 });
+  put({ kind: 'sunkboat', x: 55, y: 39, w: 3, h: 2, variant: 0 }, false);
+  put({ kind: 'sunkboat', x: 13, y: 43, w: 3, h: 2, variant: 1 }, false);
+  S.push({ kind: 'mudpool', x: BOSS.x - 4, y: BOSS.y - 2.4, w: 7, h: 4.4 });
+  for (const [x, y] of [[35, 61.5], [48.5, 60], [39, 50], [52, 59.5]]) S.push({ kind: 'toadspawn', x, y, w: 1, h: 1 });
+  const sign = (x: number, y: number, label: string): void => put({ kind: 'signpost', x, y, w: 1, h: 1, face: 0, label });
+  sign(64, 34, 'Folge dem Blauen!');
+  sign(24, 38, 'Klapperschlucht');
+  sign(45, 53, 'Vorsicht, Kröten');
+  // Laternen am Hauptweg: alle paar Schritte ein schiefer Pfahl mit blauem Licht
+  for (const [x, y] of [[63, 38], [58, 35], [54, 38], [44, 34], [40, 31], [36, 34], [30, 35], [30, 39], [24, 42], [17, 39], [12, 42], [8, 39]]) put({ kind: 'moorlamp', x, y, w: 1, h: 1, variant: (x + y) % 2 }, !onPier(x + 0.5, y + 0.5));
+
+  // ---- Irrlichter (nur zum Ansehen) und Nebelbänke
+  S.push({ kind: 'wisproute', x: 0, y: 0, w: 0, h: 0, variant: 0 });
+  for (let k = 0; k < MOOR_LURES.length; k++) S.push({ kind: 'wisproute', x: 0, y: 0, w: 0, h: 0, variant: k + 1 });
+  for (let k = 0; k < 22; k++) S.push({ kind: 'mist', x: rng.range(4, W - 4), y: rng.range(5, H - 5), w: 0, h: 0, variant: k });
+
+  // ---- Bäume: die Alte Weide in der Mitte, Weiden auf den Inseln, kahle Zypressen im Wasser
+  const nearWay = (x: number, y: number): boolean => onPier(x, y, 1.1) || Math.min(distTo(x, y, EAST_PATH), distTo(x, y, WEST_PATH), distTo(x, y, MOOR_ROUTE)) < 2;
+  const blocked = (x: number, y: number): boolean => S.some((s) => s.w > 0 && s.kind !== 'pier' && s.kind !== 'sinkpier' && x > s.x - 1.4 && x < s.x + s.w + 1.4 && y > s.y - 1.4 && y < s.y + s.h + 2.4);
+  plantTree(map, 34, 27, seed, 12, 2.5);
+  walkable[idx(map, 33, 27)] = walkable[idx(map, 35, 27)] = 0;
+  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+    const px = x + 0.5, py = y + 0.5, i = idx(map, x, y), k = hash2(x, y, seed + 1210);
+    if (nearWay(px, py) || blocked(px, py) || Math.hypot(px - 34.5, py - 27.5) < 4 || isWay(ground[i])) continue;
+    if (ground[i] === Ground.Water) {
+      if (k > 0.977) map.trees.push({ x: px, y: py, scale: 1.35 + hash2(x, y, seed + 1211) * 0.6, variant: 13, rot: k * 90 });
+      continue;
+    }
+    const inner = ISLANDS.some((e) => ell(px, py, e) < 0.7);
+    if (!walkable[i] || !walkable[i - 1] || !walkable[i - W]) continue;
+    if (k > (inner ? 0.965 : 0.86)) plantTree(map, x, y, seed, hash2(x, y, seed + 1212) > 0.45 ? 12 : 13);
+  }
+  // Rand: dichter Saum aus Weiden und Zypressen
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (Math.min(x, y, W - 1 - x, H - 1 - y) > 1 || isWay(ground[idx(map, x, y)])) continue;
+    if (walkable[idx(map, x, y)] && (x + y) % 2 === 0) plantTree(map, x, y, seed + 9, hash2(x, y, seed + 1213) > 0.5 ? 12 : 13);
+    walkable[idx(map, x, y)] = 0;
+  }
+
+  // ---- Schilf an allen Ufern, Seerosen auf dem Wasser, Büsche, Stämme und Pilze auf den Inseln
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = idx(map, x, y), px = x + rng.range(0.15, 0.85), py = y + rng.range(0.15, 0.85), k = rng.next();
+    if (onPier(px, py, 0.25)) continue;
+    const water = ground[i] === Ground.Water;
+    const shore = [i - 1, i + 1, i - W, i + W].some((j) => (ground[j] === Ground.Water) !== water);
+    if (shore && !isWay(ground[i]) && !nearWay(px, py) && k < 0.62) map.decorations.push({ x: px, y: py, kind: 'reed', scale: rng.range(0.8, 1.35), rot: rng.range(0, 6.28) });
+    else if (shore && water && k < 0.35) map.decorations.push({ x: px, y: py, kind: 'reed', scale: rng.range(0.7, 1.05), rot: rng.range(0, 6.28) });
+    else if (water && k > 0.93 && !onPier(px, py, 1.1)) map.decorations.push({ x: px, y: py, kind: 'lilypad', scale: rng.range(0.8, 1.5), rot: rng.range(0, 6.28) });
+    else if (!water && walkable[i] && !nearWay(px, py) && ell(px, py, BOSS) > 0.6 && k > 0.86) map.decorations.push({ x: px, y: py, kind: k > 0.97 ? 'stump' : k > 0.93 ? 'glowshroom' : k > 0.9 ? 'mushroom' : 'fern', scale: rng.range(0.8, 1.4), rot: rng.range(0, 6.28) });
+  }
+
+  // ---- Übergänge und Kulisse
+  const [ea, eb] = edgeExit(map, 'e', 'kaeferwald', { x: 1, y: 34, dir: 6 });
+  const [wa, wb] = edgeExit(map, 'w', 'klapperschlucht', { x: 70, y: 36, dir: 2 });
+  map.outside.zones.push({ x0: W, y0: ea, x1: W + 80, y1: eb + 1, ground: Ground.Path }, { x0: -80, y0: wa, x1: 0, y1: wb + 1, ground: Ground.Path });
+  backdropTrees(map, seed + 1220, 0.2, (x, y) => (hash2(x, y, seed + 1221) > 0.45 ? 12 : 13), (x, y) => (x >= W && y >= ea - 1 && y <= eb + 1) || (x < 0 && y >= wa - 1 && y <= wb + 1));
+  map.view = { x0: 0, y0: 0, x1: W, y1: H };
+  return map;
+}

@@ -114,6 +114,11 @@ export const COLORS: Record<string, number> = {
   copperDark: 0x8e5230,
   violetCloth: 0x5d4596,
   soot: 0x2c2624,
+  // Irrlichtmoor: vergrautes Holz, Schilf
+  driftwood: 0x7d7564,
+  driftDark: 0x57503f,
+  reedStraw: 0x8d8452,
+  moorMoss: 0x5a7040,
 };
 
 /** Sammelt Teile je Material und fügt sie am Ende zu wenigen Meshes zusammen. */

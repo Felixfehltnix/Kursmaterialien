@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Irrlichtmoor: Karte und Gegner</title>
+    <meta name="claude:search" content="Drehbare 3D-Vorschau des Irrlichtmoors für ein Browser-Rollenspiel: Nebel, schwarzes Wasser, Stege, blaue und grüne Irrlichter, sinkende Bohlen, dazu fünf neue Gegner mit Werten und Beute-Entwurf." />
+    <style>
+      :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
+      @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
+      :root[data-theme='dark'] { --bg: #26352b; }
+      * { box-sizing: border-box; min-width: 0; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, 'Segoe UI', sans-serif; overflow-x: clip; }
+      .band { padding: 28px max(16px, 5vw); }
+      .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+      h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; }
+      h2 { margin: 8px 0 0; font-size: 21px; }
+      p { margin: 0; max-width: 74ch; }
+      .muted { color: var(--muted); }
+      .facts { display: flex; flex-wrap: wrap; gap: 8px; }
+      .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; }
+      .fact b { color: var(--accent); }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+      .group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .group > span { color: var(--muted); font-size: 14px; }
+      button { font: 600 14px system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 9px; min-height: 40px; padding: 0 12px; cursor: pointer; }
+      button[aria-pressed='true'] { background: var(--accent); color: #2b1e0c; border-color: var(--accent); }
+      button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      ul { margin: 0; padding-left: 20px; max-width: 76ch; }
+      li { margin: 4px 0; }
+      .stage { position: relative; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); }
+      #scene { display: block; width: 100%; height: clamp(380px, 72vh, 720px); touch-action: pan-y; cursor: grab; }
+      .lbl { position: absolute; transform: translate(-50%, -100%); font-size: 12px; font-weight: 700; color: #fff; background: rgb(20 26 20 / 0.72); border-radius: 6px; padding: 2px 7px; white-space: nowrap; pointer-events: none; }
+      .lbl[hidden] { display: none; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+      .card h3 { margin: 0 0 6px; }
+      h3 { margin: 4px 0 0; font-size: 16px; color: var(--accent); }
+      .blue { color: #8fd2ff; } .green { color: #7fe6a4; }
+      .foes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; }
+      .foe { display: flex; flex-direction: column; gap: 8px; }
+      .foe canvas { width: 100%; image-rendering: pixelated; border-radius: 8px; background: #5d6b55; }
+      .foe.boss { grid-column: 1 / -1; }
+      .foe p { font-size: 14px; }
+      .foe .vals { color: var(--muted); font-variant-numeric: tabular-nums; }
+      .plan { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 18px; align-items: start; }
+      .plan canvas { width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+      .key { list-style: none; padding: 0; } .key i { display: inline-block; width: 18px; height: 6px; border-radius: 3px; margin-right: 8px; vertical-align: middle; }
+      @media (max-width: 760px) { .plan { grid-template-columns: minmax(0, 1fr); } }
+    </style>
+  </head>
+  <body>
+    <div class="band"><div class="wrap">
+      <h1>Das Irrlichtmoor</h1>
+      <p class="muted">Das erste Gebiet auf dem Weg nach Sternfall, westlich vom Käferwald, gerendert mit dem echten Spielcode. Ziehen dreht die Ansicht, das Mausrad zoomt.</p>
+      <div class="controls"><div class="group" id="cams"></div></div>
+      <div class="stage"><canvas id="scene" aria-label="Drehbare 3D-Ansicht des Irrlichtmoors"></canvas><div id="labels"></div></div>
+
+      <h2>So funktioniert das Moor</h2>
+      <div class="grid">
+        <div class="card"><h3 class="blue">Blaue Irrlichter</h3><p>Sie ziehen ruhig von Ost nach West, immer den sicheren Hauptweg entlang. Wer ihnen folgt, kommt an. Am Rand stehen Laternen im selben Blau.</p></div>
+        <div class="card"><h3 class="green">Grüne Irrlichter</h3><p>Sie huschen aufgeregt hin und her und führen auf Stege, die im Nichts enden. Dort warten ihre Freunde, aber auch die bessere Beute.</p></div>
+        <div class="card"><h3>Morsche Bohlen</h3><p>Zwei Abkürzungen quer durchs Wasser. Wer weiterläuft, kommt trocken an. Wer stehen bleibt, sinkt langsam ein und wird nach etwa vier Sekunden zurück ans Ufer gespült, mit etwas HP-Verlust.</p></div>
+      </div>
+
+      <h2>Die Karte</h2>
+      <div class="plan">
+        <canvas id="plan" role="img" aria-label="Übersichtskarte des Irrlichtmoors mit Hauptweg, Sackgassen und Abkürzungen"></canvas>
+        <div>
+          <ul class="key">
+            <li><i style="background:#6cc4ff"></i>sicherer Hauptweg der blauen Irrlichter</li>
+            <li><i style="background:#58e08e"></i>Lockstege der grünen Irrlichter</li>
+            <li><i style="background:#ffb35c"></i>morsche Abkürzungen</li>
+          </ul>
+          <ul>
+            <li><b>1 Wiebkes Hütte:</b> Kräuterfrau Wiebke lebt hier auf Stelzen. Sie könnte Tränke verkaufen und Aufträge geben.</li>
+            <li><b>2 Alte Weide:</b> der größte Baum im Moor, von hier geht es nach Norden.</li>
+            <li><b>3 Krötenbank:</b> Rastplatz vor dem letzten Steg nach Westen.</li>
+            <li><b>4 Versunkener Glockenturm:</b> der Rest eines Dorfs. Die Glocke läutet noch, obwohl niemand am Seil zieht.</li>
+            <li><b>5 Irrlichtnester:</b> hier enden die Lockstege.</li>
+            <li><b>6 Laichgrund:</b> Kröten und Feuerunken.</li>
+            <li><b>7 Schlammloch:</b> das Zuhause des Alten Schlammschluckers.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>Die Gegner</h2>
+      <p>Der Hauptweg bleibt für Novizen ab Job-Level 10 machbar: Dort sitzen nur friedliche Kröten. Alles, was von selbst angreift, lebt abseits.</p>
+      <div class="controls"><div class="group" id="anims"></div></div>
+      <div class="foes" id="foes"></div>
+      <p class="muted">Werte und Beute sind ein Entwurf. Die Beuteteile zeige ich dir einzeln, bevor sie ins Spiel kommen.</p>
+    </div></div>
+    <script type="module" src="/src/vorschau-irrlichtmoor.ts"></script>
+  </body>
+</html>

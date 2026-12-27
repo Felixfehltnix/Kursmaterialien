@@ -24,6 +24,7 @@ export const Ground = {
   Steppe: 16, // trockenes, gelbes Gras am Rand der Wüste
   Cracked: 17, // rissiger Lehm im ausgetrockneten Flussbett
   Nest: 18, // festgetretene Erde in der Ameisenhölle
+  Bog: 19, // nasser, schwarzer Torf (Irrlichtmoor)
 } as const;
 export type Ground = (typeof Ground)[keyof typeof Ground];
 
@@ -32,7 +33,7 @@ export interface TreeObject {
   y: number;
   /** Größe 0.8–1.4 */
   scale: number;
-  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke, 3 = Apfelbaum, 4 = Knorreiche, 5–7 = Riesenpilz (rot, blau leuchtend, braun), 8 = Palme, 9 = Säulenkaktus, 10 = Schirmakazie, 11 = toter Baum */
+  /** 0 = Laubbaum, 1 = Nadelbaum, 2 = Birke, 3 = Apfelbaum, 4 = Knorreiche, 5–7 = Riesenpilz (rot, blau leuchtend, braun), 8 = Palme, 9 = Säulenkaktus, 10 = Schirmakazie, 11 = toter Baum, 12 = Moorweide, 13 = Sumpfzypresse */
   variant: number;
   rot: number;
 }
@@ -76,6 +77,8 @@ export interface Structure {
     | 'starshard' | 'observatory' | 'hathouse' | 'floatrock' | 'starlamp'
     // … und ihre Innenräume (client/src/arcanerooms.ts)
     | 'arcroom' | 'telescope' | 'bookcase' | 'mirror' | 'orrery' | 'cellar' | 'spiral' | 'desk' | 'runner' | 'still' | 'keg' | 'pubtable' | 'phials' | 'staffrack' | 'crystalcase' | 'carvebench' | 'staffwood'
+    // Irrlichtmoor (client/src/moor.ts)
+    | 'sinkpier' | 'moorhut' | 'moorlamp' | 'belltower' | 'sunkboat' | 'wisproute' | 'mist' | 'mudpool' | 'toadspawn'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs'
     // Abwasserkanäle (client/src/sewer.ts)
@@ -158,8 +161,8 @@ export interface MapData {
   outsideHeight?: number;
   /** Meer: eine große Wasserfläche auf dieser Höhe reicht weit über die Karte hinaus (Küste, Hafen) */
   sea?: { level: number };
-  /** Besondere Lichtstimmung draußen (pilz: violettes Dämmerlicht unter Riesenhüten, wueste: gleißende Sonne) */
-  mood?: 'pilz' | 'wueste';
+  /** Besondere Lichtstimmung draußen (pilz: violettes Dämmerlicht unter Riesenhüten, wueste: gleißende Sonne, moor: dichter Nebel über schwarzem Wasser) */
+  mood?: 'pilz' | 'wueste' | 'moor';
   /** Innenraum: dunkler Hintergrund statt Himmel und Umland */
   indoor?: boolean;
   /** Abwasserkanal: gemauerte Tunnel statt Raum; Wände sind alle nicht begehbaren Zellen außer Wasser */

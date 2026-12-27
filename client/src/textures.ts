@@ -183,7 +183,7 @@ export const SURFACE: Record<string, [string, number]> = {
   roofRed: ['tiles', 1.2], roofSlate: ['tiles', 1.2], roofBrown: ['tiles', 1.2], slate: ['tiles', 1.2], slateDark: ['tiles', 1.2], slateDeep: ['tiles', 1.2],
   wood: ['wood', 1.2], woodDark: ['wood', 1.2], plank: ['wood', 1.2], timber: ['wood', 1.6], door: ['wood', 0.9], log: ['bark', 1], gondola: ['wood', 1.2],
   hullTar: ['wood', 1.4], hullBlue: ['wood', 1.4], hullCream: ['wood', 1.4],
-  thatch: ['thatch', 1.2], thatchDark: ['thatch', 1.2],
+  thatch: ['thatch', 1.2], thatchDark: ['thatch', 1.2], reedStraw: ['thatch', 1.2], driftwood: ['wood', 1.2], driftDark: ['wood', 1.4],
   rock: ['rock', 2], rockDark: ['rock', 2], rockLight: ['rock', 2], mossy: ['rock', 1.5],
   bark: ['bark', 1.2], barkDark: ['bark', 1.2],
 };

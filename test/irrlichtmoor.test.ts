@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { MOOR_AREAS, MOOR_LURES, MOOR_PIERS, MOOR_ROUTE, findPath, generateIrrlichtmoor, isWalkable } from '../shared/src/index.js';
+
+describe('Irrlichtmoor', () => {
+  const map = generateIrrlichtmoor();
+  const flood = (skip: (x: number, y: number) => boolean): Set<number> => {
+    const seen = new Set<number>(), todo = [[map.playerSpawn.x, map.playerSpawn.y]];
+    while (todo.length) {
+      const [x, y] = todo.pop()!, k = y * map.width + x;
+      if (seen.has(k) || !isWalkable(map, x, y) || skip(x, y)) continue;
+      seen.add(k);
+      todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+    return seen;
+  };
+  const sinks = (x: number, y: number): boolean => MOOR_PIERS.some(({ r, sink }) => sink && x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]);
+  const at = ([x, y]: [number, number]): number => Math.floor(y) * map.width + Math.floor(x);
+
+  it('der Hauptweg führt ohne morsche Bohlen von Ost nach West', () => {
+    const safe = flood(sinks);
+    for (const p of MOOR_ROUTE) expect(safe.has(at(p)), `Weg ${p}`).toBe(true);
+    for (const l of MOOR_LURES) for (const p of l) expect(safe.has(at(p)), `Locksteg ${p}`).toBe(true);
+    const west = map.exits.find((e) => e.to === 'klapperschlucht')!, east = map.exits.find((e) => e.to === 'kaeferwald')!;
+    for (const e of [west, east]) expect([...safe].some((k) => { const x = k % map.width, y = Math.floor(k / map.width); return x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1; })).toBe(true);
+  });
+
+  it('jedes Gebiet hat genug erreichbaren Boden, und kein Steg ist verstellt', () => {
+    const all = flood(() => false);
+    for (const [id, [x0, y0, x1, y1]] of Object.entries(MOOR_AREAS)) {
+      let n = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (all.has(y * map.width + x)) n++;
+      expect(n, id).toBeGreaterThan(20);
+    }
+    for (const { r } of MOOR_PIERS) for (let y = r[1]; y <= r[3]; y++) for (let x = r[0]; x <= r[2]; x++) expect(all.has(y * map.width + x), `Steg ${x},${y}`).toBe(true);
+  });
+
+  it('die morsche Abkürzung lohnt sich', () => {
+    const [x0, y0, x1] = MOOR_PIERS.find((p) => p.sink)!.r;
+    const direct = x1 - x0, path = findPath(map, x1, y0, x0, y0);
+    expect(path?.length).toBeLessThanOrEqual(direct + 2);
+  });
+});

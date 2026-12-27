@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { desertDecor, desertTree, sunTint } from './desert.js';
+import { MOOR_HAZE, moorDecor, moorTree } from './moor.js';
 import { NEST_DARK, buildNestShell } from './nest.js';
 import { chunkedInstances } from './instancing.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -35,6 +36,7 @@ export const GROUND_COLORS: Record<number, RGB> = {
   [Ground.Sand]: [214, 196, 150],
   [Ground.Heath]: [118, 140, 86],
   [Ground.Mycel]: [104, 88, 104],
+  [Ground.Bog]: [74, 62, 46],
   [Ground.Dune]: [230, 200, 140],
   [Ground.Steppe]: [184, 168, 94],
   [Ground.Cracked]: [190, 146, 100],
@@ -63,14 +65,14 @@ export class World {
   map!: MapData;
 
   /** Himmel und Nebel draußen (für den Wechsel zwischen draußen und Innenräumen) */
-  private readonly sky: { bg: THREE.Color | null; fog: THREE.Fog | null };
+  private readonly sky: { bg: THREE.Color | null; fog: THREE.Fog | null; near: number; far: number };
 
   constructor(
     map: MapData,
     private readonly scene: THREE.Scene,
   ) {
     scene.add(this.group);
-    this.sky = { bg: scene.background instanceof THREE.Color ? scene.background.clone() : null, fog: scene.fog instanceof THREE.Fog ? scene.fog : null };
+    this.sky = { bg: scene.background instanceof THREE.Color ? scene.background.clone() : null, fog: scene.fog instanceof THREE.Fog ? scene.fog : null, near: scene.fog instanceof THREE.Fog ? scene.fog.near : 0, far: scene.fog instanceof THREE.Fog ? scene.fog.far : 0 };
 
     // Licht: weicher Himmel, warme tiefstehende Sonne mit Schatten
     const hemi = new THREE.HemisphereLight(0xdcebff, 0x5a6a44, 1.0);
@@ -112,22 +114,24 @@ export class World {
     }
     this.map = map;
     // Innenräume: dunkler Hintergrund, kein Nebel, kein Umland
-    this.scene.background = map.sewer ? new THREE.Color(map.vault ? 0x100c0c : 0x0a0b09) : map.nest ? new THREE.Color(NEST_DARK) : map.mood === 'wueste' ? new THREE.Color(DESERT_HAZE) : map.indoor ? new THREE.Color(0x1c1712) : this.sky.bg;
+    this.scene.background = map.sewer ? new THREE.Color(map.vault ? 0x100c0c : 0x0a0b09) : map.nest ? new THREE.Color(NEST_DARK) : map.mood === 'wueste' ? new THREE.Color(DESERT_HAZE) : map.mood === 'moor' ? new THREE.Color(MOOR_HAZE) : map.indoor ? new THREE.Color(0x1c1712) : this.sky.bg;
     // Pilzwelt: violettes Dämmerlicht, damit das Leuchten der Pilze zur Geltung kommt
     const dusk = map.mood === 'pilz';
     // Kanäle: kaum Tageslicht, grünlich-dunkle Grundhelligkeit, dafür Fackeln
     // Wüste: gleißend und warm; Ameisenbau: warmes Halbdunkel wie unter Bernstein
-    const desert = map.mood === 'wueste';
-    this.hemi.color.set(map.sewer ? 0x9fb0a0 : map.nest ? 0xd8b088 : desert ? 0xfff0d8 : dusk ? 0xb4b8f0 : 0xdcebff);
-    this.hemi.groundColor.set(map.sewer ? 0x2a2a20 : map.nest ? 0x3a2416 : desert ? 0x9a7448 : dusk ? 0x54406a : 0x5a6a44);
+    const desert = map.mood === 'wueste', moor = map.mood === 'moor';
+    this.hemi.color.set(map.sewer ? 0x9fb0a0 : map.nest ? 0xd8b088 : desert ? 0xfff0d8 : moor ? 0xc4d6cc : dusk ? 0xb4b8f0 : 0xdcebff);
+    this.hemi.groundColor.set(map.sewer ? 0x2a2a20 : map.nest ? 0x3a2416 : desert ? 0x9a7448 : moor ? 0x3c4638 : dusk ? 0x54406a : 0x5a6a44);
     this.hemi.intensity = map.sewer ? 0.95 : 1.0;
-    this.sun.intensity = map.sewer || map.nest ? 0.8 : dusk ? 0.95 : desert ? 1.85 : 1.7;
-    this.sun.color.set(map.sewer ? 0xb8c8d8 : map.nest ? 0xffcf9a : desert ? 0xffe6b8 : dusk ? 0xd8c4f4 : 0xfff0d2);
+    this.sun.intensity = map.sewer || map.nest ? 0.8 : moor ? 0.85 : dusk ? 0.95 : desert ? 1.85 : 1.7;
+    this.sun.color.set(map.sewer ? 0xb8c8d8 : map.nest ? 0xffcf9a : desert ? 0xffe6b8 : moor ? 0xdfe6c4 : dusk ? 0xd8c4f4 : 0xfff0d2);
     (this.motes?.material as THREE.PointsMaterial | undefined)?.color.set(dusk ? 0x7fd8ff : map.nest ? 0xffb850 : desert ? 0xffe0a0 : 0xffffff);
     // Gewölbe unter der Kirche: warm wie Kerzenschein; die Nebelnacht kühl und dunkel
     if (map.vault) this.vaultLight(map.id === 'nebelnacht' ? 0 : 1);
     this.scene.fog = map.indoor ? null : this.sky.fog;
-    this.sky.fog?.color.copy(desert ? new THREE.Color(DESERT_HAZE) : (this.sky.bg ?? new THREE.Color(0xb9cfc4)));
+    this.sky.fog?.color.copy(desert ? new THREE.Color(DESERT_HAZE) : moor ? new THREE.Color(MOOR_HAZE) : (this.sky.bg ?? new THREE.Color(0xb9cfc4)));
+    // Im Moor schließt sich der Nebel viel früher
+    if (this.sky.fog) { this.sky.fog.near = this.sky.near * (moor ? 0.72 : 1); this.sky.fog.far = this.sky.far * (moor ? 0.72 : 1); }
     this.terrain = this.buildTerrain();
     // Kanäle: feuchter, dunklerer Stein
     if (map.sewer) (this.terrain.material as THREE.MeshLambertMaterial).color.set(map.vault ? 0xc8b49a : 0x9a958a);
@@ -420,6 +424,8 @@ export class World {
         if (n > 0.93) f *= 1.12;
         else if (n < 0.07) f *= 0.86;
         let [r, gg, b] = base;
+        // Im Moor ist das Moos blasser und fahler
+        if (g === Ground.Moss && this.map.mood === 'moor') [r, gg, b] = [92, 112, 70];
         if (g === Ground.Wood) {
           // Dielen: lange Bretter mit dunklen Fugen, versetzte Stöße
           const board = Math.floor(py / 5);
@@ -480,6 +486,14 @@ export class World {
           if (v1 < 0.022 || v2 < 0.014) [r, gg, b] = [168, 152, 172];
           else if (n > 0.985) [r, gg, b] = [120, 196, 220];
           else if (n < 0.06) f *= 0.86;
+        } else if (g === Ground.Bog) {
+          // Torf: dunkle, nasse Erde mit Pfützen, Moosflecken und hellen Faserresten
+          const wet = valueNoise(wx * 0.9, wy * 0.9, 111), tuft = valueNoise(wx * 1.7, wy * 1.7, 112);
+          f = 0.84 + broad * 0.12 + wet * 0.2;
+          if (wet < 0.24) [r, gg, b] = [44, 50, 46];
+          else if (tuft > 0.7) [r, gg, b] = [84, 100, 54];
+          if (n > 0.965) [r, gg, b] = [128, 108, 72];
+          else if (n < 0.05) f *= 0.8;
         } else if (g === Ground.Sand) {
           f = 0.94 + broad * 0.1 + (n > 0.93 ? 0.05 : 0);
           if (n < 0.03) [r, gg, b] = [176, 164, 140];
@@ -681,6 +695,10 @@ export class World {
       const list = trees.filter((t) => t.variant === v);
       if (list.length) for (const [geo, mat] of desertTree(v)) parts.push([geo, mat, list, (i) => sunTint(list[i])]);
     }
+    for (const v of [12, 13]) {
+      const list = trees.filter((t) => t.variant === v);
+      if (list.length) for (const [geo, mat] of moorTree(v)) parts.push([geo, mat, list, (i) => sunTint(list[i])]);
+    }
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const [geo, mat, list, color] of parts) {
@@ -821,6 +839,7 @@ export class World {
     };
     if (this.map.decorations.some((d) => d.kind === 'glowshroom')) kinds.glowshroom = glowshroomParts();
     if (this.map.mood === 'wueste') Object.assign(kinds, desertDecor());
+    if (this.map.mood === 'moor') Object.assign(kinds, moorDecor());
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const [kind, parts] of Object.entries(kinds)) {
@@ -858,7 +877,7 @@ export class World {
     const pad = 2;
     const geo = new THREE.PlaneGeometry(maxX - minX + 1 + pad * 2, maxY - minY + 1 + pad * 2);
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({ color: this.map.sewer ? 0x4f6648 : this.map.nest ? 0xe09a28 : this.map.mood === 'wueste' ? 0x3fa8b4 : this.map.mood === 'pilz' ? 0x4f8fd8 : 0x5a9bb8, transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1 });
+    const mat = new THREE.MeshStandardMaterial({ color: this.map.sewer ? 0x4f6648 : this.map.nest ? 0xe09a28 : this.map.mood === 'wueste' ? 0x3fa8b4 : this.map.mood === 'pilz' ? 0x4f8fd8 : this.map.mood === 'moor' ? 0x1e2c2a : 0x5a9bb8, transparent: true, opacity: this.map.mood === 'moor' ? 0.88 : 0.72, roughness: 0.15, metalness: 0.1 });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set((minX + maxX + 1) / 2, this.map.waterLevel, (minY + maxY + 1) / 2);
     mesh.receiveShadow = true;
