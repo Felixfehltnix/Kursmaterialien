@@ -133,6 +133,63 @@ const wispTexture = (): THREE.Texture => paint('wisp', 128, 32, (g) => {
   }
 });
 
+/** Lichttor: steht wie die Figuren zur Kamera; Tiefe, Strömung und lodernder Rand entstehen im Shader */
+function gateMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    premultipliedAlpha: true, // deckt innen ab und leuchtet außen nur auf
+    uniforms: { time: { value: 0 }, tall: { value: 0 }, wide: { value: 0 } },
+    vertexShader: `
+      varying vec2 at;
+      void main() {
+        at = vec2(position.x, position.y - 1.28);
+        vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        mv.xy += position.xy;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform float time, tall, wide;
+      varying vec2 at;
+      float hash(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 v) {
+        vec2 i = floor(v), f = fract(v);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+      }
+      float cloud(vec2 v) { return noise(v) * 0.55 + noise(v * 2.1 + 7.3) * 0.3 + noise(v * 4.3 + 3.1) * 0.15; }
+      void main() {
+        vec2 p = (floor(at * 46.86) + 0.5) / 46.86; // Pixelraster der Figuren
+        // Mandelform: oben und unten spitz, der Rand züngelt nach oben
+        float h = 1.22 * tall + 0.001, v = clamp(p.y / h, -1.0, 1.0);
+        float half_ = (0.05 + 0.6 * wide) * pow(1.0 - v * v, 0.8) * tall;
+        float lick = cloud(vec2(p.x * 2.6 + sign(p.x) * 4.0, p.y * 2.2 - time * 1.5)) - 0.5;
+        float d = abs(p.x) - half_ - lick * 0.24 * (0.3 + 0.7 * wide);
+        d = max(d, abs(p.y) - h);
+        float inside = smoothstep(0.03, -0.05, d);
+        // Sog: Licht strömt in Spiralen zur Mitte, je weiter innen, desto schneller
+        vec2 q = p / vec2(0.62, 1.1);
+        float r = length(q) + 0.02, turn = 2.2 * log(r) + time * 0.9;
+        vec2 w = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * q / r;
+        float flow = cloud(w * 1.7 + vec2(log(r) * 1.9 + time * 0.75, time * 0.12));
+        float veil = smoothstep(0.42, 0.78, flow);
+        vec3 deep = mix(vec3(0.20, 0.04, 0.17), vec3(0.62, 0.13, 0.22), flow);
+        vec3 col = mix(deep, vec3(1.0, 0.66, 0.27), veil * 0.85);
+        // in der Tiefe wartet helles Licht
+        float core = exp(-r * r * 5.5) * (0.85 + 0.15 * sin(time * 2.3));
+        col = mix(col, vec3(1.0, 0.60, 0.26), smoothstep(0.0, 0.6, core));
+        col = mix(col, vec3(1.0, 0.95, 0.78), clamp(core * 1.15 + veil * core, 0.0, 1.0));
+        // glühender Saum nach innen, weicher Schein nach außen
+        col += vec3(1.0, 0.72, 0.30) * exp(-abs(d) * 13.0) * 0.8 + vec3(1.0, 0.93, 0.75) * exp(-abs(d) * 42.0) * 0.7;
+        float edge = smoothstep(1.6, 0.9, abs(p.x)) * smoothstep(1.8, 1.25, p.y) * smoothstep(-1.28, -0.85, p.y);
+        float halo = exp(-max(d, 0.0) * 5.0) * 0.42 * edge * tall;
+        float fire = exp(-max(d, 0.0) * 17.0) * (0.55 + lick) * edge * tall;
+        vec3 outer = vec3(1.0, 0.50, 0.20) * halo + vec3(1.0, 0.80, 0.42) * fire;
+        gl_FragColor = vec4(mix(outer, min(col, 1.0), inside), inside * 0.96);
+      }`,
+  });
+}
+
 /** Punkte rechnen den Blickwinkel der Kamera (32°) nicht ein: so ist `size` eine Größe in Feldern */
 const POINT_SCALE = 1 / Math.tan((16 * Math.PI) / 180);
 
@@ -1046,40 +1103,23 @@ export class Effects {
     } });
   }
 
-  /** Lichttor: ein goldenes Oval mit wirbelndem Licht; man geht einfach hinein */
+  /** Lichttor: ein lodernder Riss aus Licht; er springt als Spalt auf, weitet sich und zieht Funken hinein */
   lichttor(x: number, y: number, ms: number, now: number): void {
-    const g = new THREE.Group(), stand = new THREE.Group(), face = new THREE.Quaternion();
-    const rim = new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true }), fill = this.lightMat(0xe07a30), back = new THREE.MeshBasicMaterial({ color: 0x6a2440, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    const oval = new THREE.CircleGeometry(0.7, 40).scale(1, 1.45, 1).translate(0, 1.12, 0);
-    const glow = new THREE.Mesh(oval, fill);
-    // das Oval dreht sich wie die Figuren zur Kamera (deren Lage liefert das vorige Bild)
-    glow.onBeforeRender = (_r, _s, cam): void => void face.copy(cam.quaternion);
-    glow.position.z = 0.02;
-    stand.add(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.06, 8, 40).scale(1, 1.45, 1).translate(0, 1.12, 0), rim), new THREE.Mesh(oval, back), glow);
-    g.add(stand);
-    this.swarm(() => ({ x, y }), ms, now, { n: Math.round(ms / 220), colors: [0xffd070, 0xff9a50, 0xfff0c0], size: 0.28, tex: glintTexture(), stagger: Math.max(0.2, 1 - 1400 / ms), path: RISE(0.85, 2.4) });
-    const arms: THREE.Mesh[] = [], armMat = this.lightMat(0xffe0a0);
-    for (let i = 0; i < 3; i++) {
-      const pts = Array.from({ length: 16 }, (_, j) => new THREE.Vector3(Math.cos(j * 0.28) * (0.08 + j * 0.036), Math.sin(j * 0.28) * (0.08 + j * 0.036), 0.04));
-      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.022, 5), armMat);
-      arms.push(m);
-      const hold = new THREE.Group();
-      hold.scale.y = 1.45;
-      hold.position.y = 1.12;
-      hold.add(m);
-      stand.add(hold);
-    }
-    g.position.set(x, this.world.heightAt(x, y), y);
-    this.add(g, ms, now, (t, k) => {
-      const f = Math.min(1, (k * ms) / 400, ((1 - k) * ms) / 700);
-      stand.quaternion.copy(face);
-      stand.scale.set(f, 0.3 + 0.7 * f, f);
-      back.opacity = 0.75 * f;
-      rim.opacity = f;
-      fill.opacity = (0.5 + 0.1 * Math.sin(t * 0.004)) * f;
-      armMat.opacity = 0.8 * f;
-      arms.forEach((m, i) => (m.rotation.z = -t * 0.0024 + (i / 3) * Math.PI * 2));
+    const mat = gateMaterial(), m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.6).translate(0, 1.28, 0), mat);
+    m.position.set(x, this.world.heightAt(x, y), y);
+    this.add(m, ms, now, (t, k) => {
+      const age = k * ms, left = (1 - k) * ms, ease = (q: number): number => 1 - (1 - Math.max(0, Math.min(1, q))) ** 3;
+      // erst schießt der Spalt in die Höhe, dann öffnet er sich; am Ende umgekehrt
+      mat.uniforms.tall.value = Math.min(ease(age / 260), ease(left / 260));
+      mat.uniforms.wide.value = Math.min(ease((age - 180) / 520), ease((left - 160) / 420));
+      mat.uniforms.time.value = (t % 600_000) / 1000;
     });
+    this.bloom(() => ({ x, y }), 700, now, 0xffc870, 3.4, 1.2);
+    this.swarm(() => ({ x, y }), ms, now, { n: Math.round(ms / 110), colors: [0xffd070, 0xff9a50, 0xfff0c0], size: 0.24, tex: glintTexture(), stagger: Math.max(0.2, 1 - 1300 / ms), path: (u, k, p) => {
+      // in enger werdendem Bogen in die Mitte des Tors
+      const a = u[0] * 6.28 + k * k * 3, r = (1.1 + u[1] * 0.6) * (1 - k ** 1.6);
+      p.set(Math.cos(a) * r, 1.2 + Math.sin(a) * r * 0.9, 0.15);
+    } });
   }
 
   /** Sprung: die Figur löst sich in aufsteigendes Licht auf */
