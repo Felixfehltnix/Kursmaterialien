@@ -37,6 +37,12 @@ const MAGIER_VARIANTS: Record<string, typeof MAGIER> = {
   magier: MAGIER,
   magierB: { coat: [172, 46, 27], fold: [176, 48, 18], lining: [180, 34, 14], cloth: [40, 56, 52], under: [44, 30, 82], hem: [28, 58, 54], glow: [92, 72, 68], pants: [30, 14, 26], boots: [22, 34, 24], book: [352, 40, 34] },
   magierC: { coat: [252, 9, 26], fold: [252, 10, 17], lining: [8, 62, 32], cloth: [8, 62, 38], under: [38, 24, 82], hem: [40, 58, 54], glow: [30, 96, 64], pants: [250, 8, 22], boots: [20, 24, 18], book: [214, 34, 36] },
+  magierD: { coat: [228, 44, 23], fold: [230, 46, 15], lining: [42, 50, 36], cloth: [43, 62, 54], under: [40, 26, 86], hem: [44, 70, 62], glow: [48, 96, 74], pants: [226, 16, 22], boots: [24, 32, 22], book: [356, 46, 34] },
+  magierE: { coat: [202, 34, 74], fold: [208, 32, 60], lining: [220, 36, 28], cloth: [222, 44, 30], under: [210, 20, 92], hem: [212, 16, 90], glow: [188, 90, 58], pants: [222, 20, 28], boots: [222, 22, 24], book: [222, 44, 36] },
+  magierF: { coat: [350, 54, 28], fold: [348, 56, 19], lining: [20, 20, 14], cloth: [20, 10, 22], under: [38, 28, 84], hem: [42, 62, 56], glow: [44, 96, 72], pants: [20, 10, 22], boots: [18, 18, 17], book: [30, 48, 36] },
+  magierG: { coat: [190, 58, 28], fold: [194, 60, 19], lining: [12, 50, 34], cloth: [12, 68, 60], under: [36, 34, 86], hem: [36, 40, 82], glow: [174, 84, 72], pants: [200, 18, 24], boots: [20, 34, 24], book: [44, 48, 40] },
+  magierH: { coat: [270, 10, 17], fold: [270, 12, 10], lining: [288, 52, 26], cloth: [284, 48, 42], under: [280, 14, 78], hem: [276, 14, 66], glow: [300, 90, 76], pants: [270, 8, 20], boots: [270, 10, 15], book: [284, 40, 30] },
+  magierI: { coat: [36, 38, 60], fold: [32, 36, 47], lining: [182, 44, 22], cloth: [180, 52, 36], under: [40, 26, 90], hem: [18, 52, 42], glow: [176, 86, 66], pants: [24, 24, 28], boots: [20, 38, 26], book: [12, 50, 36] },
 };
 const magierOf = (look: Look): typeof MAGIER | undefined => MAGIER_VARIANTS[look.outfit ?? ''];
 

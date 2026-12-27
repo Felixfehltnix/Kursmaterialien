@@ -27,7 +27,8 @@ function cells(rowId: string, names: string[]): HTMLCanvasElement[] {
     return c;
   });
 }
-const COLORS: [NonNullable<Look['outfit']>, string][] = [['magier', 'A Nachtviolett'], ['magierB', 'B Smaragd'], ['magierC', 'C Kohle und Glut']];
+const COLORS: [NonNullable<Look['outfit']>, string][] = [['magier', 'A Nachtviolett'], ['magierB', 'B Smaragd'], ['magierC', 'C Kohle und Glut'],
+  ['magierD', 'D Mitternacht und Gold'], ['magierE', 'E Frost'], ['magierF', 'F Weinrot und Schwarz'], ['magierG', 'G Petrol und Koralle'], ['magierH', 'H Schwarz und Violett'], ['magierI', 'I Sand und Türkis']];
 const color = cells('rowColor', COLORS.flatMap(([, n]) => [n, `${n[0]} hinten`]));
 const cmp = cells('rowCmp', ['Novize', 'Schwertkämpfer', 'Heiler', 'Magier']);
 const idle = cells('rowIdle', VIEWS), walk = cells('rowWalk', VIEWS), atk = cells('rowAtk', VIEWS), sit = cells('rowSit', VIEWS), hurt = cells('rowHurt', VIEWS);
