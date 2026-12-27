@@ -6,6 +6,7 @@ import { KAEFER_MONSTERS } from './beetles.js';
 import { PILZ_MONSTERS } from './mushrooms.js';
 import { HOLZ_MONSTERS } from './wood.js';
 import { BAT_MONSTERS } from './bats.js';
+import { CANYON_MONSTERS } from './canyon.js';
 import { MOOR_MONSTERS } from './moor.js';
 import { ANT_MONSTERS } from './ants.js';
 import { EAGLE_MONSTERS } from './eagles.js';
@@ -306,4 +307,5 @@ export const MONSTERS: Record<string, MonsterDef> = {
   ...ANT_MONSTERS,
   // Irrlichtmoor: Irrlichter und Kröten
   ...MOOR_MONSTERS,
+  ...CANYON_MONSTERS,
 };

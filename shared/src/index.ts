@@ -34,3 +34,4 @@ export * from './atlas.js';
 export * from './sternfall.js';
 export * from './sternfallhaeuser.js';
 export * from './irrlichtmoor.js';
+export * from './klapperschlucht.js';

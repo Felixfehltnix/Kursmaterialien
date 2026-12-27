@@ -10,6 +10,7 @@ import { HARBOR_BUILDERS } from './harbor.js';
 import { LANDMARKS } from './landmarks.js';
 import { SEWER_BUILDERS } from './sewer.js';
 import { DESERT_BUILDERS } from './desert.js';
+import { CANYON_BUILDERS } from './canyon.js';
 import { MOOR_BUILDERS } from './moor.js';
 import { NEST_BUILDERS } from './nest.js';
 import { ARCANE_BUILDERS } from './arcane.js';
@@ -742,7 +743,7 @@ export function buildStructures(list: Structure[], heightAt: Height): THREE.Grou
       case 'table': table(P, s); break;
       case 'plant': plant(P, s); break;
       case 'herbs': herbs(P, s); break;
-      default: (LANDMARKS[s.kind] ?? HARBOR_BUILDERS[s.kind] ?? SEWER_BUILDERS[s.kind] ?? DESERT_BUILDERS[s.kind] ?? NEST_BUILDERS[s.kind] ?? CHURCH_BUILDERS[s.kind] ?? ARCANE_BUILDERS[s.kind] ?? ARCROOM_BUILDERS[s.kind] ?? MOOR_BUILDERS[s.kind] ?? VAULT_BUILDERS[s.kind])?.(P, s, base, heightAt);
+      default: (LANDMARKS[s.kind] ?? HARBOR_BUILDERS[s.kind] ?? SEWER_BUILDERS[s.kind] ?? DESERT_BUILDERS[s.kind] ?? NEST_BUILDERS[s.kind] ?? CHURCH_BUILDERS[s.kind] ?? ARCANE_BUILDERS[s.kind] ?? ARCROOM_BUILDERS[s.kind] ?? MOOR_BUILDERS[s.kind] ?? CANYON_BUILDERS[s.kind] ?? VAULT_BUILDERS[s.kind])?.(P, s, base, heightAt);
     }
   }
   return P.finish();

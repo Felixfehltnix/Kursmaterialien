@@ -79,6 +79,8 @@ export interface Structure {
     | 'arcroom' | 'telescope' | 'bookcase' | 'mirror' | 'orrery' | 'cellar' | 'spiral' | 'desk' | 'runner' | 'still' | 'keg' | 'pubtable' | 'phials' | 'staffrack' | 'crystalcase' | 'carvebench' | 'staffwood'
     // Irrlichtmoor (client/src/moor.ts)
     | 'sinkpier' | 'moorhut' | 'moorlamp' | 'belltower' | 'sunkboat' | 'wisproute' | 'mist' | 'mudpool' | 'toadspawn'
+    // Klapperschlucht (client/src/canyon.ts)
+    | 'canyonshell' | 'ropebridge' | 'cableway' | 'basketpost' | 'ropecamp' | 'harpynest' | 'rockbridge' | 'bonepile' | 'canyonfall' | 'bonechime'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs'
     // Abwasserkanäle (client/src/sewer.ts)
@@ -161,8 +163,8 @@ export interface MapData {
   outsideHeight?: number;
   /** Meer: eine große Wasserfläche auf dieser Höhe reicht weit über die Karte hinaus (Küste, Hafen) */
   sea?: { level: number };
-  /** Besondere Lichtstimmung draußen (pilz: violettes Dämmerlicht unter Riesenhüten, wueste: gleißende Sonne, moor: dichter Nebel über schwarzem Wasser) */
-  mood?: 'pilz' | 'wueste' | 'moor';
+  /** Besondere Lichtstimmung draußen (pilz: violettes Dämmerlicht unter Riesenhüten, wueste: gleißende Sonne, moor: dichter Nebel über schwarzem Wasser, schlucht: roter Fels im warmen Nachmittagslicht) */
+  mood?: 'pilz' | 'wueste' | 'moor' | 'schlucht';
   /** Innenraum: dunkler Hintergrund statt Himmel und Umland */
   indoor?: boolean;
   /** Abwasserkanal: gemauerte Tunnel statt Raum; Wände sind alle nicht begehbaren Zellen außer Wasser */
@@ -176,7 +178,7 @@ export interface MapData {
   /** Apfelbäume: lassen von Zeit zu Zeit Äpfel fallen (höchstens 5 liegen darunter) */
   appleTrees?: { x: number; y: number }[];
   /** Flächen mit eigener Laufhöhe über dem Gelände (Brückendecks über dem Bach) */
-  decks?: { x0: number; y0: number; x1: number; y1: number; h: number }[];
+  decks?: { x0: number; y0: number; x1: number; y1: number; h: number; /** Hängebrücke: hängt in der Mitte so tief durch */ sag?: number; /** läuft in x-Richtung */ along?: boolean }[];
 }
 
 export function idx(map: { width: number }, x: number, y: number): number {
@@ -194,7 +196,11 @@ export function isWalkable(map: MapData, x: number, y: number): boolean {
 /** Höhe an einer beliebigen Stelle (bilinear zwischen den Eckpunkten). */
 export function heightAt(map: MapData, x: number, y: number): number {
   // Auf einer Brücke läuft man auf den Planken, nicht im Bachbett darunter
-  if (map.decks) for (const d of map.decks) if (x >= d.x0 && x <= d.x1 && y >= d.y0 && y <= d.y1) return d.h;
+  if (map.decks) for (const d of map.decks) if (x >= d.x0 && x <= d.x1 && y >= d.y0 && y <= d.y1) {
+    if (!d.sag) return d.h;
+    const t = d.along ? (x - d.x0) / (d.x1 - d.x0) : (y - d.y0) / (d.y1 - d.y0);
+    return d.h - d.sag * 4 * t * (1 - t);
+  }
   const w = map.width + 1;
   const cx = Math.max(0, Math.min(map.width - 0.001, x));
   const cy = Math.max(0, Math.min(map.height - 0.001, y));

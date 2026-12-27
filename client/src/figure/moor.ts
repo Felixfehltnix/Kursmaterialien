@@ -6,11 +6,11 @@ import type { MonsterAnim, MonsterDef } from './monsters.js';
 import { type Figure, type MatSpec, type Material, type Prim, type Vec3, lerp, ramp, rotZ } from './render.js';
 
 type HSL = [number, number, number];
-const mat = (c: HSL, x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
+export const mat = (c: HSL, x: Partial<Material> = {}): Material => ({ r: ramp(c[0], c[1], c[2]), ...x });
 /** Leuchtendes Material: kaum Schatten, damit es wie Licht wirkt */
 const lightMat = (c: HSL): Material => ({ r: ramp(c[0], c[1], c[2], 0.35), shine: true });
 
-class Kit {
+export class Kit {
   prims: Prim[] = [];
   private gid = 0;
   /** roll: Drehung um die Längsachse (Umfallen) um den Punkt in Höhe cy, danach um dy verschoben */
