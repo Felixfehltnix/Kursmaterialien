@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Magier: Gewand</title>
-    <meta name="claude:search" content="Vorschau der Klasse Magier für ein Browser-Rollenspiel: Gewand in sechs Farben, aus allen Richtungen und in allen Haltungen." />
+    <meta name="claude:search" content="Vorschau der Klasse Magier für ein Browser-Rollenspiel: Gewand aus allen Richtungen und in allen Haltungen." />
     <style>
       :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
       @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
@@ -61,8 +61,6 @@
     <div class="band"><div class="wrap">
       <h1>Magier: Gewand</h1>
       <p class="muted">Der Look der neuen Klasse, gerendert mit dem echten Spielcode. Die Waffe kommt wie immer von der Ausrüstung.</p>
-      <h2>Sechs Farben zur Auswahl</h2>
-      <div class="row" id="rowColor" style="--n:6"></div>
       <ul>
         <li>Schlichtes, kurzes Schülergewand: beim Mann bis zum Knie, bei der Frau etwas kürzer und weiter. Dazu einfache Hose und Lederstiefel.</li>
         <li>Kurzer Kragenumhang mit zurückgeschlagener Kapuze, die am Rücken spitz ausläuft. Daran erkennt man Magier schon von Weitem.</li>
@@ -70,7 +68,6 @@
         <li>Der reich verzierte Mantel vom ersten Entwurf bleibt für die zweite Klasse aufgehoben.</li>
       </ul>
       <div class="controls">
-        <div class="group" id="colors"><span>Farbe</span><button type="button" data-v="magier" aria-pressed="true">A Violett</button><button type="button" data-v="magierB" aria-pressed="false">B Leinen und Violett</button><button type="button" data-v="magierC" aria-pressed="false">C Schwarz und Violett</button><button type="button" data-v="magierD" aria-pressed="false">D Petrol</button><button type="button" data-v="magierE" aria-pressed="false">E Rostrot</button><button type="button" data-v="magierF" aria-pressed="false">F Eisblau</button></div>
         <div class="group" id="sexes"><span>Geschlecht</span><button type="button" data-v="m" aria-pressed="false">Männlich</button><button type="button" data-v="f" aria-pressed="true">Weiblich</button></div>
         <div class="group" id="builds"><span>Körperbau</span><button type="button" data-v="slim" aria-pressed="true">Schlank</button><button type="button" data-v="strong" aria-pressed="false">Kräftig</button></div>
         <div class="group" id="weapons"><span>Waffe</span><button type="button" data-v="staff" aria-pressed="true">Stab</button><button type="button" data-v="dagger" aria-pressed="false">Dolch</button><button type="button" data-v="none" aria-pressed="false">Ohne</button></div>

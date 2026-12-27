@@ -102,6 +102,14 @@ export const COLORS: Record<string, number> = {
   roofBerry: 0xa8446c,
   berryDark: 0x74294a,
   berryCloth: 0x98385f,
+  // Sternfall: heller Mondstein, violette Dächer, Kuppel mit Grünspan
+  moonStone: 0xdcd9e8,
+  moonTrim: 0xf3f0f8,
+  roofViolet: 0x7a5cb4,
+  violetDark: 0x4a3874,
+  verdigris: 0x6fa8a0,
+  verdigrisDark: 0x4f827e,
+  starSilver: 0xb8bfd4,
 };
 
 /** Sammelt Teile je Material und fügt sie am Ende zu wenigen Meshes zusammen. */
@@ -195,6 +203,11 @@ export const pix = (g: CanvasRenderingContext2D, rows: string[], ox: number, oy:
   }));
 
 export const SIGNS: Record<string, (g: CanvasRenderingContext2D) => void> = {
+  // Zauberstab mit Kristall
+  staff: (g) => {
+    board(g, 24, 24);
+    pix(g, ['.......cc...', '......cwcc..', '....g.cccc..', '....g..cc.g.', '.....gggg.g.', '......hhgg..', '.....hh.....', '....hh......', '...hh.......', '..hh........', '.hh.........', 'hh..........'], 6, 6, { c: '#58b4e8', w: '#e8f8ff', g: '#c99a3c', h: '#6b4a30' });
+  },
   // gekreuzte Schwerter
   weapon: (g) => {
     board(g, 24, 24);

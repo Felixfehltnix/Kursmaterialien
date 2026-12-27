@@ -31,3 +31,4 @@ export * from './ameisenhoelle.js';
 export * from './jobs.js';
 export * from './talk.js';
 export * from './atlas.js';
+export * from './sternfall.js';

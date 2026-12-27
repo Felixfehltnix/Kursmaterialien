@@ -31,32 +31,11 @@ const HEILER = { robe: [40, 32, 87], fold: [34, 24, 72], cloth: [340, 44, 38], p
 const isHeiler = (look: Look): boolean => look.outfit === 'heiler';
 
 /** Entwurf für die zweite Klasse des Magiers: offener Mantel mit hohem Kragen, Halbumhang über einer Schulter, Zauberbuch an der Hüfte, glimmende Zeichen im Saum. */
-const ERZMAGIER = { coat: [264, 38, 34], fold: [260, 40, 23], lining: [254, 30, 19], cloth: [222, 46, 46], under: [226, 20, 80], hem: [226, 16, 74], glow: [188, 84, 74], pants: [250, 14, 25], boots: [262, 16, 20], book: [30, 48, 36] };
-/** Farbvarianten zur Auswahl in der Vorschau; ins Spiel kommt nur eine */
-const ERZ_VARIANTS: Record<string, typeof ERZMAGIER> = {
-  erzmagier: ERZMAGIER,
-  erzmagierB: { coat: [172, 46, 27], fold: [176, 48, 18], lining: [180, 34, 14], cloth: [40, 56, 52], under: [44, 30, 82], hem: [28, 58, 54], glow: [92, 72, 68], pants: [30, 14, 26], boots: [22, 34, 24], book: [352, 40, 34] },
-  erzmagierC: { coat: [252, 9, 26], fold: [252, 10, 17], lining: [8, 62, 32], cloth: [8, 62, 38], under: [38, 24, 82], hem: [40, 58, 54], glow: [30, 96, 64], pants: [250, 8, 22], boots: [20, 24, 18], book: [214, 34, 36] },
-  erzmagierD: { coat: [228, 44, 23], fold: [230, 46, 15], lining: [42, 50, 36], cloth: [43, 62, 54], under: [40, 26, 86], hem: [44, 70, 62], glow: [48, 96, 74], pants: [226, 16, 22], boots: [24, 32, 22], book: [356, 46, 34] },
-  erzmagierE: { coat: [202, 34, 74], fold: [208, 32, 60], lining: [220, 36, 28], cloth: [222, 44, 30], under: [210, 20, 92], hem: [212, 16, 90], glow: [188, 90, 58], pants: [222, 20, 28], boots: [222, 22, 24], book: [222, 44, 36] },
-  erzmagierF: { coat: [350, 54, 28], fold: [348, 56, 19], lining: [20, 20, 14], cloth: [20, 10, 22], under: [38, 28, 84], hem: [42, 62, 56], glow: [44, 96, 72], pants: [20, 10, 22], boots: [18, 18, 17], book: [30, 48, 36] },
-  erzmagierG: { coat: [190, 58, 28], fold: [194, 60, 19], lining: [12, 50, 34], cloth: [12, 68, 60], under: [36, 34, 86], hem: [36, 40, 82], glow: [174, 84, 72], pants: [200, 18, 24], boots: [20, 34, 24], book: [44, 48, 40] },
-  erzmagierH: { coat: [270, 10, 17], fold: [270, 12, 10], lining: [288, 52, 26], cloth: [284, 48, 42], under: [280, 14, 78], hem: [276, 14, 66], glow: [300, 90, 76], pants: [270, 8, 20], boots: [270, 10, 15], book: [284, 40, 30] },
-  erzmagierI: { coat: [36, 38, 60], fold: [32, 36, 47], lining: [182, 44, 22], cloth: [180, 52, 36], under: [40, 26, 90], hem: [18, 52, 42], glow: [176, 86, 66], pants: [24, 24, 28], boots: [20, 38, 26], book: [12, 50, 36] },
-};
+const ERZMAGIER = { coat: [270, 10, 17], fold: [270, 12, 10], lining: [288, 52, 26], cloth: [284, 48, 42], under: [280, 14, 78], hem: [276, 14, 66], glow: [300, 90, 76], pants: [270, 8, 20], boots: [270, 10, 15], book: [284, 40, 30] };
 /** Magier: schlichtes, kurzes Schülergewand mit Spitzkapuze, eine Ledertasche am Gürtel, wenig Zierrat. */
 const MAGIER = { robe: [262, 32, 42], fold: [260, 34, 31], cloth: [262, 36, 25], hem: [42, 26, 80], glow: [188, 80, 70], pants: [250, 12, 27], boots: [24, 34, 30] };
-/** Farbvarianten zur Auswahl in der Vorschau; ins Spiel kommt nur eine */
-const MAGIER_VARIANTS: Record<string, typeof MAGIER> = {
-  magier: MAGIER,
-  magierB: { ...MAGIER, robe: [38, 26, 74], fold: [34, 22, 60], cloth: [266, 36, 36], hem: [266, 34, 44] },
-  magierC: { ...MAGIER, robe: [262, 8, 32], fold: [262, 9, 22], cloth: [284, 42, 40], hem: [280, 22, 72], glow: [300, 80, 76], pants: [262, 6, 22] },
-  magierD: { ...MAGIER, robe: [188, 42, 34], fold: [191, 44, 25], cloth: [194, 44, 20], hem: [40, 30, 80], glow: [46, 90, 70], pants: [200, 14, 26] },
-  magierE: { ...MAGIER, robe: [20, 50, 44], fold: [17, 50, 33], cloth: [16, 32, 22], hem: [40, 34, 78], glow: [40, 96, 70], pants: [24, 14, 28] },
-  magierF: { ...MAGIER, robe: [204, 28, 68], fold: [208, 28, 55], cloth: [222, 38, 34], hem: [210, 20, 90], pants: [222, 16, 30] },
-};
-const magierOf = (look: Look): typeof MAGIER | undefined => MAGIER_VARIANTS[look.outfit ?? ''];
-const erzOf = (look: Look): typeof ERZMAGIER | undefined => ERZ_VARIANTS[look.outfit ?? ''];
+const magierOf = (look: Look): typeof MAGIER | undefined => (look.outfit === 'magier' ? MAGIER : undefined);
+const erzOf = (look: Look): typeof ERZMAGIER | undefined => (look.outfit === 'erzmagier' ? ERZMAGIER : undefined);
 
 function materials(look: Look): Record<string, Material> {
   const m = baseMaterials(look);

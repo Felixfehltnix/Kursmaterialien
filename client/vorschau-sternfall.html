@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sternfall: die Magierstadt</title>
+    <meta name="claude:search" content="Drehbare 3D-Vorschau der Magierstadt Sternfall für ein Browser-Rollenspiel: Krater mit schwebendem Sternsplitter, Sternwarte, Hutdachhäuser, dazu Geschichte, Lage auf der Weltkarte und die Prüfung der Magier." />
+    <style>
+      :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
+      @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
+      :root[data-theme='dark'] { --bg: #26352b; }
+      * { box-sizing: border-box; min-width: 0; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, 'Segoe UI', sans-serif; overflow-x: clip; }
+      .band { padding: 28px max(16px, 5vw); }
+      .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+      h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; }
+      h2 { margin: 8px 0 0; font-size: 21px; }
+      p { margin: 0; max-width: 74ch; }
+      .muted { color: var(--muted); }
+      .facts { display: flex; flex-wrap: wrap; gap: 8px; }
+      .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; }
+      .fact b { color: var(--accent); }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+      .group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .group > span { color: var(--muted); font-size: 14px; }
+      button { font: 600 14px system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 9px; min-height: 40px; padding: 0 12px; cursor: pointer; }
+      button[aria-pressed='true'] { background: var(--accent); color: #2b1e0c; border-color: var(--accent); }
+      button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      ul { margin: 0; padding-left: 20px; max-width: 76ch; }
+      li { margin: 4px 0; }
+      .stage { position: relative; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); }
+      #scene { display: block; width: 100%; height: clamp(380px, 72vh, 720px); touch-action: pan-y; cursor: grab; }
+      .lbl { position: absolute; transform: translate(-50%, -100%); font-size: 12px; font-weight: 700; color: #fff; background: rgb(20 26 20 / 0.72); border-radius: 6px; padding: 2px 7px; white-space: nowrap; pointer-events: none; }
+      .lbl[hidden] { display: none; }
+      .atlas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 860px; }
+      .atlas div { border-radius: 9px; border: 1px solid var(--line); background: var(--panel); min-height: 50px; display: grid; place-items: center; text-align: center; font-size: 13px; line-height: 1.2; padding: 4px; overflow-wrap: anywhere; }
+      .atlas div:empty { visibility: hidden; }
+      .atlas .city { border-color: var(--accent); }
+      .atlas .new { background: #7a5cb4; border-color: #cdb8f4; color: #fff; font-weight: 700; }
+      h3 { margin: 4px 0 0; font-size: 16px; color: var(--accent); }
+      .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+      .step { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+      .step p { margin-top: 6px; }
+      @media (max-width: 700px) { .atlas { gap: 3px; } .atlas div { font-size: 9px; min-height: 40px; padding: 2px; hyphens: auto; } }
+    </style>
+  </head>
+  <body>
+    <div class="band"><div class="wrap">
+      <h1>Sternfall, die Stadt der Magier</h1>
+      <p class="muted">Eine Stadt in dem Krater, den ein gefallener Stern geschlagen hat, gerendert mit dem echten Spielcode. Ziehen dreht die Ansicht, das Mausrad zoomt.</p>
+      <div class="controls">
+        <div class="group" id="time"><button type="button" data-v="day">Tag</button><button type="button" data-v="night">Nacht</button></div>
+        <div class="group" id="cams"></div>
+      </div>
+      <div class="stage"><canvas id="scene" aria-label="Drehbare 3D-Ansicht der Magierstadt Sternfall"></canvas><div id="labels"></div></div>
+
+      <h2>Wo sie liegt</h2>
+      <p>Im Nordwesten, gleich westlich vom Käferwald. Das Feld ist auf der Weltkarte noch frei. Von Perseia geht es durchs Westtor in den Moderbruch, dann nach Norden in den Käferwald und von dort nach Westen durch eine Kerbe im Kraterrand.</p>
+      <div class="atlas" role="img" aria-label="Weltkarte: Sternfall liegt links oben, westlich vom Käferwald und nördlich der Pilzwelt"><div class="new">Sternfall</div><div>Käferwald</div><div></div><div></div><div></div><div></div><div></div><div>Pilzwelt</div><div>Moderbruch</div><div class="city">Perseia</div><div>Knorrhain</div><div>Adlerstieg</div><div>Windkamm</div><div>Möwenkap</div><div></div><div></div><div>Lichtung</div><div></div><div></div><div></div><div class="city">Brandungs&shy;wacht</div><div></div><div></div><div>Glutsaum</div><div></div><div></div><div></div><div></div><div></div><div></div><div>Dünenmeer</div><div></div><div></div><div></div><div></div></div>
+
+      <h2>Die Geschichte</h2>
+      <p>Jeden Sommer regnet es Sternschnuppen, und alle verglühen. Alle bis auf eine. Vor dreihundert Jahren schlug sie im Nordwesten ein, und als der Rauch sich verzog, schwebte ihr Splitter über dem Krater, als hätte er es sich anders überlegt.</p>
+      <p>Gefunden hat ihn die Hirtin <b>Runa</b>, weil ihre Schafe nicht mehr auf der Weide standen, sondern zwei Handbreit darüber. Sie blieb, um herauszufinden, warum. Andere kamen dazu, bauten Häuser um den See und das größte Fernrohr des Landes. So wurde aus einem Loch im Boden eine Stadt.</p>
+      <p>Runas Erkenntnis lernen Magier noch heute als Erstes: Zauberei ist <b>geliehenes Sternenlicht</b>. Man bündelt es, lässt es los und muss danach warten, bis neues nachkommt. Deshalb trägt jeder Magier einen winzigen Splitter am Kragen. Der Leitspruch: <b>„Alles Licht ist geliehen. Gib es heller zurück.“</b></p>
+
+      <h2>Wer dort lebt</h2>
+      <ul>
+        <li><b>Meisterin Orsina</b> leitet die Sternwarte und macht dich zum Magier. Sie wartet seit vierzig Jahren auf den nächsten Stern, der nicht verglüht, und schläft deshalb nur tagsüber.</li>
+        <li><b>Magister Quint</b> ist der Prüfer. Sein Haus schwebt seit einem missglückten Versuch vor elf Jahren. Er behauptet, das sei Absicht gewesen.</li>
+        <li><b>Jorin</b> ist Schüler und hat keine Augenbrauen mehr. Er gibt dir Tipps, vor allem dazu, was man besser lässt.</li>
+      </ul>
+      <p>Dazu kommen eine Stabmacherei, eine Trankstube und ein Gasthaus. Aus den übrigen Häusern können später weitere Läden werden.</p>
+
+      <h2>Die Prüfung: Runas Funke</h2>
+      <p>Ab Job-Level 10. Schwertkämpfer brauchen Geschick, Heiler Ruhe und Übersicht. Magier brauchen <b>Köpfchen und Zielsicherheit</b>. Für die Prüfung leiht dir Quint einen Stab mit drei Funken: Feuer, Frost und Blitz.</p>
+      <div class="steps">
+        <div class="step"><h3>1. Die stillen Kammern</h3><p>Im Keller der Sternwarte versperren dir Rätsel den Weg. Feuer schmilzt Eiswände, Frost macht Wasser begehbar, Blitz weckt alte Kristallschlösser. Manche Kammern brauchen zwei Funken in der richtigen Reihenfolge.</p></div>
+        <div class="step"><h3>2. Der Lichtweg</h3><p>Im Kuppelsaal fällt ein Strahl Sternenlicht durchs Fernrohr. Du drehst Spiegel, bis er alle Kristalle trifft. Drei Runden, in der letzten wandert der Stern, und du musst mitgehen.</p></div>
+        <div class="step"><h3>3. Der Sternenregen</h3><p>Auf dem Kraterrand stürzen Splitter vom Himmel, jeder in der Farbe seines Elements. Du triffst sie mit dem Gegenstück, bevor sie aufschlagen. Der letzte ist der größte, und aus ihm bricht der Splitter, den du von da an am Kragen trägst.</p></div>
+      </div>
+      <p class="muted">Tag und Nacht gibt es im Spiel noch nicht, der Schalter zeigt nur, wie die Stadt im Dunkeln wirken würde.</p>
+    </div></div>
+    <script type="module" src="/src/vorschau-sternfall.ts"></script>
+  </body>
+</html>

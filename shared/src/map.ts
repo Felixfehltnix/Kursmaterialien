@@ -72,6 +72,8 @@ export interface Structure {
     | 'church' | 'nave' | 'partition' | 'carpet' | 'altar' | 'pew' | 'votives' | 'hatch' | 'sickbed' | 'nightstand'
     // Almas Weg (client/src/vault.ts)
     | 'draught' | 'pillar' | 'lampstand' | 'crypt' | 'mat' | 'supply' | 'nightlamp' | 'nightfog' | 'vaultdoor'
+    // Sternfall, die Magierstadt (client/src/arcane.ts)
+    | 'starshard' | 'observatory' | 'hathouse' | 'floatrock' | 'starlamp'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs'
     // Abwasserkanäle (client/src/sewer.ts)

@@ -4,7 +4,7 @@
 import { HAIR_STYLES, LABELS, type Look, defaultLook } from '../../shared/src/look.js';
 import { type Anim, OX, OY, SH, SW, figureSprite, frameAt } from './figure/compose.js';
 
-const state = { outfit: 'magier' as NonNullable<Look['outfit']>, sex: 'f' as Look['sex'], build: 'slim' as Look['build'], weapon: 'staff' as Look['weapon'], hair: 'tail' as Look['hair'] };
+const state = { sex: 'f' as Look['sex'], build: 'slim' as Look['build'], weapon: 'staff' as Look['weapon'], hair: 'tail' as Look['hair'] };
 const look = (outfit: Look['outfit'], over: Partial<Look> = {}): Look => {
   const l: Look = { ...defaultLook(state.sex), build: state.build, hair: state.hair, weapon: state.weapon, outfit, ...over };
   return l;
@@ -27,8 +27,6 @@ function cells(rowId: string, names: string[]): HTMLCanvasElement[] {
     return c;
   });
 }
-const COLORS: [NonNullable<Look['outfit']>, string][] = [['magier', 'A Violett'], ['magierB', 'B Leinen und Violett'], ['magierC', 'C Schwarz und Violett'], ['magierD', 'D Petrol'], ['magierE', 'E Rostrot'], ['magierF', 'F Eisblau']];
-const color = cells('rowColor', COLORS.flatMap(([, n]) => [n, `${n[0]} hinten`]));
 const cmp = cells('rowCmp', ['Novize', 'Schwertkämpfer', 'Heiler', 'Magier', 'Später: zweite Klasse']);
 const idle = cells('rowIdle', VIEWS), walk = cells('rowWalk', VIEWS), atk = cells('rowAtk', VIEWS), sit = cells('rowSit', VIEWS), hurt = cells('rowHurt', VIEWS);
 const VARIANTS: Partial<Look>[] = [
@@ -61,14 +59,13 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const t0 = performance.now();
 function frame(now: number): void {
   const t = reduce ? 0 : Math.max(0, now - t0);
-  const sw = look(state.outfit), nov = look('novice');
+  const sw = look('magier'), nov = look('novice');
   const fi = frameAt('idle', t, sw.weapon), fw = frameAt('walk', t, sw.weapon), fa = frameAt('attack', t, sw.weapon);
   draw(cmp[0], nov, 'idle', fi, 1);
   draw(cmp[1], look('schwert', { weapon: 'sword' }), 'idle', fi, 1);
   draw(cmp[2], look('heiler', { weapon: 'mace', shield: 'round' }), 'idle', fi, 1);
   draw(cmp[3], sw, 'idle', fi, 1);
-  draw(cmp[4], look('erzmagierH'), 'idle', fi, 1);
-  color.forEach((c, i) => draw(c, look(COLORS[i >> 1][0], { weapon: 'none' }), 'idle', fi, i % 2 ? 4 : 1));
+  draw(cmp[4], look('erzmagier'), 'idle', fi, 1);
   idle.forEach((c, v) => draw(c, sw, 'idle', fi, v));
   walk.forEach((c, v) => draw(c, sw, 'walk', fw, v));
   atk.forEach((c, v) => draw(c, sw, 'attack', fa, v));
@@ -76,7 +73,7 @@ function frame(now: number): void {
   hurt.forEach((c, v) => draw(c, sw, 'hurt', 0, v));
   all.forEach((c, i) => {
     const v = VARIANTS[i];
-    draw(c, { ...defaultLook(v.sex), ...v, weapon: state.weapon, outfit: state.outfit }, 'idle', fi, 1);
+    draw(c, { ...defaultLook(v.sex), ...v, weapon: state.weapon, outfit: 'magier' }, 'idle', fi, 1);
   });
   if (!reduce) requestAnimationFrame(frame);
 }
@@ -89,7 +86,6 @@ function bind(id: string, set: (v: string) => void): void {
     if (reduce) requestAnimationFrame(frame);
   });
 }
-bind('colors', (v) => (state.outfit = v as typeof state.outfit));
 bind('sexes', (v) => (state.sex = v as Look['sex']));
 bind('builds', (v) => (state.build = v as Look['build']));
 bind('weapons', (v) => (state.weapon = v as Look['weapon']));
