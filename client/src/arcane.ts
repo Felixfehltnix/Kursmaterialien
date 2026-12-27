@@ -9,7 +9,7 @@ type Tick = (t: number) => void;
 
 let halo: THREE.Texture | null = null;
 /** Weicher, blauer Lichtschein */
-function shine(into: THREE.Object3D[], x: number, y: number, z: number, size: number, strength: number, color = 0x8fd4ff): void {
+export function shine(into: THREE.Object3D[], x: number, y: number, z: number, size: number, strength: number, color = 0x8fd4ff): void {
   halo ??= (() => {
     const t = pixelTexture(64, 64, (g) => {
       const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -33,7 +33,7 @@ function shine(into: THREE.Object3D[], x: number, y: number, z: number, size: nu
 function crystalGeo(r: number, h: number, seg = 6): THREE.BufferGeometry {
   return new THREE.LatheGeometry([new THREE.Vector2(0.001, -h / 2), new THREE.Vector2(r * 0.82, -h * 0.14), new THREE.Vector2(r, h * 0.12), new THREE.Vector2(0.001, h / 2)], seg).toNonIndexed();
 }
-function crystal(r: number, h: number, color = 0x8fd8ff, glow = 0x1c5aa8): THREE.Mesh {
+export function crystal(r: number, h: number, color = 0x8fd8ff, glow = 0x1c5aa8): THREE.Mesh {
   const geo = crystalGeo(r, h);
   geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ color, emissive: glow, emissiveIntensity: 0.6, specular: 0xcfefff, shininess: 24, flatShading: true }));
@@ -41,7 +41,7 @@ function crystal(r: number, h: number, color = 0x8fd8ff, glow = 0x1c5aa8): THREE
   return m;
 }
 
-const lit = (into: THREE.Object3D[], geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, ry = 0): void => {
+export const lit = (into: THREE.Object3D[], geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, ry = 0): void => {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color }));
   m.position.set(x, y, z);
   m.rotation.y = ry;
@@ -131,7 +131,7 @@ function starshard(P: Parts, s: Structure, base: number): void {
 // ---------------------------------------------------------------- Sternwarte
 
 /** Fenster mit spitzem Bogen: leuchtende Scheibe im hellen Rahmen, nach vorn (+z) oder um ry gedreht */
-function lancet(P: Parts, x: number, y: number, z: number, w: number, h: number, ry = 0, color = 0xffd890): void {
+export function lancet(P: Parts, x: number, y: number, z: number, w: number, h: number, ry = 0, color = 0xffd890): void {
   const shape = (ww: number, hh: number): THREE.BufferGeometry => {
     const sh = new THREE.Shape();
     sh.moveTo(-ww / 2, 0).lineTo(ww / 2, 0).lineTo(ww / 2, hh - ww * 0.75).lineTo(0, hh).lineTo(-ww / 2, hh - ww * 0.75).closePath();
@@ -232,7 +232,7 @@ function observatory(P: Parts, s: Structure, base: number): void {
 }
 
 /** Sternzeichen der Magier: vier Strahlen, golden */
-function star(P: Parts, x: number, y: number, z: number, r: number): void {
+export function star(P: Parts, x: number, y: number, z: number, r: number): void {
   const sh = new THREE.Shape();
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2 + Math.PI / 2, q = k % 2 ? r * 0.28 : r;

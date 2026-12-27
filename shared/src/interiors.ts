@@ -13,8 +13,8 @@ export const ROOM_H = 9;
 export const ROOM_DOOR = { x: 5, y: ROOM_H - 1 };
 export const ROOM_ARRIVAL = { x: 5, y: ROOM_H - 2, dir: 4 };
 
-interface Furniture { kind: Structure['kind']; x: number; y: number; w?: number; h?: number; variant?: number; face?: number; block?: boolean }
-interface InteriorDef {
+export interface Furniture { kind: Structure['kind']; x: number; y: number; w?: number; h?: number; variant?: number; face?: number; block?: boolean }
+export interface InteriorDef {
   /** Name der Karte (wie das Gebäude) */
   name: string;
   /** Laden der Händlerfigur hinter der Theke (oder eine andere Figur) */
@@ -149,7 +149,11 @@ export const INTERIOR_IDS = Object.keys(INTERIORS);
 void GILDENHALLE_ARRIVAL;
 
 export function generateInterior(id: string): MapData {
-  const def = INTERIORS[id];
+  return buildInterior(id, INTERIORS[id]);
+}
+
+/** Baut einen Raum aus seiner Beschreibung */
+export function buildInterior(id: string, def: InteriorDef): MapData {
   const W = def.size?.w ?? ROOM_W, H = def.size?.h ?? ROOM_H;
   const door = { x: def.doorX ?? Math.floor(W / 2), y: H - 1 };
   const ground = new Uint8Array(W * H).fill(def.floor);

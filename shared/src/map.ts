@@ -74,6 +74,8 @@ export interface Structure {
     | 'draught' | 'pillar' | 'lampstand' | 'crypt' | 'mat' | 'supply' | 'nightlamp' | 'nightfog' | 'vaultdoor'
     // Sternfall, die Magierstadt (client/src/arcane.ts)
     | 'starshard' | 'observatory' | 'hathouse' | 'floatrock' | 'starlamp'
+    // … und ihre Innenräume (client/src/arcanerooms.ts)
+    | 'arcroom' | 'telescope' | 'bookcase' | 'mirror' | 'orrery' | 'cellar' | 'spiral' | 'desk' | 'runner' | 'still' | 'keg' | 'pubtable' | 'phials' | 'staffrack' | 'crystalcase' | 'carvebench' | 'staffwood'
     // Innenräume: Wände und Einrichtung
     | 'room' | 'counter' | 'rack' | 'shelf' | 'forge' | 'anvil' | 'armorStand' | 'barrel' | 'shieldWall' | 'cauldron' | 'table' | 'plant' | 'herbs'
     // Abwasserkanäle (client/src/sewer.ts)

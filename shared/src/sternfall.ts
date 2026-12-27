@@ -24,17 +24,32 @@ export const STERNFALL_SPOTS = {
 };
 
 /** Häuser rund um die Promenade: Winkel (0 = Osten, 90 = Süden), Abstand, Durchmesser, Dachfarbe */
-const HOUSES: { a: number; r: number; w: number; variant: number; sign?: string }[] = [
-  { a: 24, r: 18.5, w: 5, variant: 0, sign: 'staff' },
+const HOUSES: { a: number; r: number; w: number; variant: number; sign?: string; interior?: string }[] = [
+  { a: 24, r: 18.5, w: 5, variant: 0, sign: 'staff', interior: 'stabmacherei' },
   { a: 47, r: 18.8, w: 4.4, variant: 1 },
   { a: 70, r: 18.4, w: 5, variant: 2 },
-  { a: 110, r: 18.4, w: 5, variant: 0, sign: 'potion' },
+  { a: 110, r: 18.4, w: 5, variant: 0, sign: 'potion', interior: 'trankstube' },
   { a: 133, r: 19, w: 4.4, variant: 2 },
   { a: 156, r: 18.4, w: 4.6, variant: 1 },
   { a: 180, r: 19, w: 6, variant: 0 },
   { a: 205, r: 18.6, w: 4.4, variant: 2 },
   { a: 336, r: 18.6, w: 4.6, variant: 1 },
 ];
+
+/** Haustür: Zelle gleich vor der Tür, dazu der Platz davor und die Blickrichtung nach draußen */
+export const STERNFALL_DOORS: Record<string, { x: number; y: number; out: { x: number; y: number; dir: number } }> = {
+  sternwarte: { x: 38, y: 21, out: { x: 38, y: 23, dir: 0 } },
+};
+for (const b of HOUSES) {
+  if (!b.interior) continue;
+  const a = (b.a * Math.PI) / 180, cx = CRATER.x + Math.cos(a) * b.r, cy = CRATER.y + Math.sin(a) * b.r;
+  const face = (Math.round(Math.atan2(cx - CRATER.x, CRATER.y - cy) / (Math.PI / 4)) + 8) % 8, t = Math.PI / 2 + (face * Math.PI) / 4;
+  const at = (d: number): { x: number; y: number } => ({ x: Math.floor(cx + Math.cos(t) * d), y: Math.floor(cy + Math.sin(t) * d) });
+  STERNFALL_DOORS[b.interior] = { ...at(b.w / 2 + 0.3), out: { ...at(b.w / 2 + 2.2), dir: face } };
+}
+/** Ankunft im Haus: gleich hinter der Tür (Größen wie in sternfallhaeuser.ts) */
+const ROOMS: Record<string, [number, number]> = { sternwarte: [23, 17], trankstube: [13, 10], stabmacherei: [13, 10] };
+const entryOf = (id: string): { tx: number; ty: number; dir: number } => ({ tx: Math.floor(ROOMS[id][0] / 2), ty: ROOMS[id][1] - 2, dir: 4 });
 
 const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 
@@ -103,6 +118,13 @@ export function generateSternfall(seed = 1907): MapData {
     S.push({ kind: 'hathouse', x: cx - b.w / 2, y: cy - b.w / 2, w: b.w, h: b.w, face, variant: b.variant, sign: b.sign });
     for (let y = Math.floor(cy - b.w / 2); y <= cy + b.w / 2; y++) for (let x = Math.floor(cx - b.w / 2); x <= cx + b.w / 2; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < b.w / 2 + 0.3) walkable[idx(map, x, y)] = 0;
   }
+
+  // ---- Türen: Sternwarte und Läden sind betretbar
+  const door = (x: number, y: number, to: string): void => {
+    walkable[idx(map, x, y)] = 1;
+    map.exits.push({ x0: x, y0: y, x1: x, y1: y, to, ...entryOf(to) });
+  };
+  for (const [id, d] of Object.entries(STERNFALL_DOORS)) door(d.x, d.y, id);
 
   // ---- Schwebende Felsen: einer trägt ein Häuschen
   S.push({ kind: 'floatrock', x: 26.5, y: 27.5, w: 5, h: 5, z: 3.2, variant: 1 });

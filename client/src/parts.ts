@@ -110,6 +110,10 @@ export const COLORS: Record<string, number> = {
   verdigris: 0x6fa8a0,
   verdigrisDark: 0x4f827e,
   starSilver: 0xb8bfd4,
+  copper: 0xc47a48,
+  copperDark: 0x8e5230,
+  violetCloth: 0x5d4596,
+  soot: 0x2c2624,
 };
 
 /** Sammelt Teile je Material und fügt sie am Ende zu wenigen Meshes zusammen. */

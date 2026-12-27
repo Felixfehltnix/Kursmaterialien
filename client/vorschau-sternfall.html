@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sternfall: die Magierstadt</title>
-    <meta name="claude:search" content="Drehbare 3D-Vorschau der Magierstadt Sternfall für ein Browser-Rollenspiel: Krater mit schwebendem Sternsplitter, Sternwarte, Hutdachhäuser, dazu Geschichte, Lage auf der Weltkarte und die Prüfung der Magier." />
+    <meta name="claude:search" content="Drehbare 3D-Vorschau der Magierstadt Sternfall für ein Browser-Rollenspiel: Krater mit schwebendem Sternsplitter, Sternwarte, Hutdachhäuser, dazu begehbare Häuser von innen, die Reise dorthin, die Geschichte und die Prüfung der Magier." />
     <style>
       :root { color-scheme: dark; --bg: #26352b; --panel: #314237; --ink: #f2eddf; --muted: #b9c6b4; --accent: #e9b76a; --line: #4a6050; --grass: #a9bb8a; }
       @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #26352b; } }
@@ -32,16 +32,18 @@
       #scene { display: block; width: 100%; height: clamp(380px, 72vh, 720px); touch-action: pan-y; cursor: grab; }
       .lbl { position: absolute; transform: translate(-50%, -100%); font-size: 12px; font-weight: 700; color: #fff; background: rgb(20 26 20 / 0.72); border-radius: 6px; padding: 2px 7px; white-space: nowrap; pointer-events: none; }
       .lbl[hidden] { display: none; }
-      .atlas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 860px; }
+      .atlas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 640px; }
       .atlas div { border-radius: 9px; border: 1px solid var(--line); background: var(--panel); min-height: 50px; display: grid; place-items: center; text-align: center; font-size: 13px; line-height: 1.2; padding: 4px; overflow-wrap: anywhere; }
       .atlas div:empty { visibility: hidden; }
+      .atlas .way { border: 1px dashed #cdb8f4; }
       .atlas .city { border-color: var(--accent); }
       .atlas .new { background: #7a5cb4; border-color: #cdb8f4; color: #fff; font-weight: 700; }
       h3 { margin: 4px 0 0; font-size: 16px; color: var(--accent); }
       .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
       .step { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
       .step p { margin-top: 6px; }
-      @media (max-width: 700px) { .atlas { gap: 3px; } .atlas div { font-size: 9px; min-height: 40px; padding: 2px; hyphens: auto; } }
+      .step .muted { font-size: 14px; }
+      @media (max-width: 700px) { .atlas { gap: 3px; } .atlas div { font-size: 11px; min-height: 44px; padding: 2px; hyphens: auto; } }
     </style>
   </head>
   <body>
@@ -49,14 +51,35 @@
       <h1>Sternfall, die Stadt der Magier</h1>
       <p class="muted">Eine Stadt in dem Krater, den ein gefallener Stern geschlagen hat, gerendert mit dem echten Spielcode. Ziehen dreht die Ansicht, das Mausrad zoomt.</p>
       <div class="controls">
+        <div class="group" id="place"><button type="button" data-v="stadt">Stadt</button><button type="button" data-v="sternwarte">Sternwarte</button><button type="button" data-v="trankstube">Trankstube</button><button type="button" data-v="stabmacherei">Stabmacherei</button></div>
         <div class="group" id="time"><button type="button" data-v="day">Tag</button><button type="button" data-v="night">Nacht</button></div>
         <div class="group" id="cams"></div>
       </div>
       <div class="stage"><canvas id="scene" aria-label="Drehbare 3D-Ansicht der Magierstadt Sternfall"></canvas><div id="labels"></div></div>
 
-      <h2>Wo sie liegt</h2>
-      <p>Im Nordwesten, gleich westlich vom Käferwald. Das Feld ist auf der Weltkarte noch frei. Von Perseia geht es durchs Westtor in den Moderbruch, dann nach Norden in den Käferwald und von dort nach Westen durch eine Kerbe im Kraterrand.</p>
-      <div class="atlas" role="img" aria-label="Weltkarte: Sternfall liegt links oben, westlich vom Käferwald und nördlich der Pilzwelt"><div class="new">Sternfall</div><div>Käferwald</div><div></div><div></div><div></div><div></div><div></div><div>Pilzwelt</div><div>Moderbruch</div><div class="city">Perseia</div><div>Knorrhain</div><div>Adlerstieg</div><div>Windkamm</div><div>Möwenkap</div><div></div><div></div><div>Lichtung</div><div></div><div></div><div></div><div class="city">Brandungs&shy;wacht</div><div></div><div></div><div>Glutsaum</div><div></div><div></div><div></div><div></div><div></div><div></div><div>Dünenmeer</div><div></div><div></div><div></div><div></div></div>
+      <h2>Die Reise dorthin</h2>
+      <p>Sternfall rückt weit weg: Hinter dem Käferwald kommen erst drei neue Gebiete, dann die Stadt. Von Perseia aus sind das sechs Übergänge, einer mehr als nach Brandungswacht.</p>
+      <div class="atlas" role="img" aria-label="Ausschnitt der Weltkarte: Von Perseia über Moderbruch, Käferwald, Irrlichtmoor, Klapperschlucht und Schwebende Weiden nach Sternfall ganz im Nordwesten"><div class="new">Sternfall</div><div class="way">Schwebende Weiden</div><div></div><div></div><div></div><div></div><div class="way">Klapper&shy;schlucht</div><div class="way">Irrlicht&shy;moor</div><div>Käferwald</div><div></div><div></div><div></div><div>Pilzwelt</div><div>Moderbruch</div><div class="city">Perseia</div><div></div><div></div><div></div><div></div><div>Lichtung</div></div>
+      <h3>Meine Empfehlung: diese drei</h3>
+      <div class="steps">
+        <div class="step"><h3>1. Irrlichtmoor</h3><p>Nebel, schwarzes Wasser, schmale Stege. Irrlichter tanzen voraus: Die blauen kennen den Weg, die grünen locken dich in Sackgassen zu ihren Freunden. Manche Bohlen sinken langsam, wenn du stehen bleibst.</p><p class="muted">Gegner: Irrlichter, Moorkröten, der Alte Schlammschlucker</p></div>
+        <div class="step"><h3>2. Klapperschlucht</h3><p>Hängebrücken über einem tiefen Canyon. Böen kündigen sich mit Windfäden an, dann hältst du dich besser fest. Kürzer geht es mit dem Korb am Seil, sicherer unten herum durch die Höhlen.</p><p class="muted">Gegner: Geröllechsen, Klapperbeine, eine Schluchtharpyie als Boss</p></div>
+        <div class="step"><h3>3. Schwebende Weiden</h3><p>Hier hüteten Runas Leute ihre Schafe, und die schweben noch heute. Die Wiese ist in Inseln zerbrochen. Lichtbahnen tragen dich im Bogen von einer zur nächsten, und am Horizont glimmt schon der Splitter.</p><p class="muted">Gegner: Wolkenschafe, Sternmotten, der Himmelswidder als Boss</p></div>
+      </div>
+      <h3>Zum Tauschen</h3>
+      <ul>
+        <li><b>Gläserner Wald:</b> Sternenstaub hat die Bäume zu Kristall gemacht. Blitze springen von Stamm zu Stamm, dünne Äste zersplittern und geben Abkürzungen frei.</li>
+        <li><b>Spiegelsee:</b> ein zugefrorener See, auf dem du rutschst. Dünnes Eis knackt erst und bricht dann. Unter der Oberfläche schwimmt etwas Großes mit.</li>
+        <li><b>Versunkene Türme:</b> die erste Magierstadt, halb im Boden. Alte Kristallschlösser öffnen Wege, wenn zwei Leute gleichzeitig draufstehen oder man schnell genug ist.</li>
+      </ul>
+      <p>Damit auch Novizen ab Job-Level 10 durchkommen, bleibt der Hauptweg überall machbar, die harten Gegner stehen abseits. Und wer einmal angekommen ist, kann künftig auf einem <b>Wolkenschaf</b> zwischen Sternfall und Perseia fliegen, gegen ein paar Münzen.</p>
+
+      <h2>Wo man hineingehen kann</h2>
+      <ul>
+        <li><b>Sternwarte:</b> das Prüfungshaus. Vor dem Fernrohr steht Orsina, links geht es bei Quint in den Keller, die Spiegel gehören zum Lichtweg, und über die Wendeltreppe kommt man zum Sternenregen aufs Dach.</li>
+        <li><b>Tildas Trankstube:</b> Tränke an der Theke, dazu Tische zum Sitzen. Neu im Regal wären stärkere SP-Tränke.</li>
+        <li><b>Ferrins Stabmacherei:</b> Zauberstäbe und Kristalle, also der Waffenladen für Magier.</li>
+      </ul>
 
       <h2>Die Geschichte</h2>
       <p>Jeden Sommer regnet es Sternschnuppen, und alle verglühen. Alle bis auf eine. Vor dreihundert Jahren schlug sie im Nordwesten ein, und als der Rauch sich verzog, schwebte ihr Splitter über dem Krater, als hätte er es sich anders überlegt.</p>
@@ -69,14 +92,13 @@
         <li><b>Magister Quint</b> ist der Prüfer. Sein Haus schwebt seit einem missglückten Versuch vor elf Jahren. Er behauptet, das sei Absicht gewesen.</li>
         <li><b>Jorin</b> ist Schüler und hat keine Augenbrauen mehr. Er gibt dir Tipps, vor allem dazu, was man besser lässt.</li>
       </ul>
-      <p>Dazu kommen eine Stabmacherei, eine Trankstube und ein Gasthaus. Aus den übrigen Häusern können später weitere Läden werden.</p>
 
       <h2>Die Prüfung: Runas Funke</h2>
       <p>Ab Job-Level 10. Schwertkämpfer brauchen Geschick, Heiler Ruhe und Übersicht. Magier brauchen <b>Köpfchen und Zielsicherheit</b>. Für die Prüfung leiht dir Quint einen Stab mit drei Funken: Feuer, Frost und Blitz.</p>
       <div class="steps">
         <div class="step"><h3>1. Die stillen Kammern</h3><p>Im Keller der Sternwarte versperren dir Rätsel den Weg. Feuer schmilzt Eiswände, Frost macht Wasser begehbar, Blitz weckt alte Kristallschlösser. Manche Kammern brauchen zwei Funken in der richtigen Reihenfolge.</p></div>
         <div class="step"><h3>2. Der Lichtweg</h3><p>Im Kuppelsaal fällt ein Strahl Sternenlicht durchs Fernrohr. Du drehst Spiegel, bis er alle Kristalle trifft. Drei Runden, in der letzten wandert der Stern, und du musst mitgehen.</p></div>
-        <div class="step"><h3>3. Der Sternenregen</h3><p>Auf dem Kraterrand stürzen Splitter vom Himmel, jeder in der Farbe seines Elements. Du triffst sie mit dem Gegenstück, bevor sie aufschlagen. Der letzte ist der größte, und aus ihm bricht der Splitter, den du von da an am Kragen trägst.</p></div>
+        <div class="step"><h3>3. Der Sternenregen</h3><p>Auf dem Dach der Sternwarte stürzen Splitter vom Himmel, jeder in der Farbe seines Elements. Du triffst sie mit dem Gegenstück, bevor sie aufschlagen. Der letzte ist der größte, und aus ihm bricht der Splitter, den du von da an am Kragen trägst.</p></div>
       </div>
       <p class="muted">Tag und Nacht gibt es im Spiel noch nicht, der Schalter zeigt nur, wie die Stadt im Dunkeln wirken würde.</p>
     </div></div>
