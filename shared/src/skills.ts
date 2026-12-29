@@ -204,8 +204,8 @@ export const SKILLS: Record<string, SkillDef> = {
   lichtstrahl: {
     id: 'lichtstrahl', kind: 'magic', job: 'Heiler', name: 'Lichtstrahl', icon: '🔆',
     description: 'Ein heller Strahl trifft einen Gegner aus der Ferne. Trifft immer, seine Stärke kommt aus INT. Mutter Isolde bringt ihn jedem neuen Heiler bei.',
-    effect: () => '125 % Zauberkraft, 15 SP',
-    sp: 15, multiplier: 1.25, range: 9, cast: 1600, afterDelay: 300, maxLevel: 1, jobLevel: 1,
+    effect: () => '200 % Zauberkraft, 10 SP',
+    sp: 10, multiplier: 2, range: 9, cast: 1200, afterDelay: 300, maxLevel: 1, jobLevel: 1,
   },
   laternenschein: {
     id: 'laternenschein', kind: 'self', job: 'Heiler', name: 'Laternenschein', icon: '🏮',

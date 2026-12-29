@@ -1379,9 +1379,8 @@ export class Game {
       this.skillMenu(e, p, skill, lv);
       return;
     }
-    const heal = id === 'heilen' && t.hp >= t.maxHp;
-    if (heal || (id === 'beschwingen' && e.hp <= 15) || p.sp < cost) {
-      p.conn.send({ t: 'info', text: heal ? (t === e ? 'Du bist unverletzt.' : `${t.name} ist unverletzt.`) : p.sp < cost ? 'Nicht genug SP.' : 'Dafür fehlt dir die Kraft (mehr als 15 HP).' });
+    if ((id === 'beschwingen' && e.hp <= 15) || p.sp < cost) {
+      p.conn.send({ t: 'info', text: p.sp < cost ? 'Nicht genug SP.' : 'Dafür fehlt dir die Kraft (mehr als 15 HP).' });
       this.broadcast({ t: 'castEnd', id: e.id });
       return;
     }
@@ -1399,8 +1398,9 @@ export class Game {
     switch (skill.id) {
       case 'heilen': {
         const int = p.stats.int + (this.gearBonus(p).bonus.int ?? 0);
-        const amount = Math.min(t.maxHp - t.hp, healAmount(p.baseLevel, int, lv, jobPerks(p.job, p.jobLevel).heal));
-        t.hp += amount;
+        // Überheilen: wirkt auch bei vollen HP, angezeigt wird immer die ganze Heilkraft
+        const amount = healAmount(p.baseLevel, int, lv, jobPerks(p.job, p.jobLevel).heal);
+        t.hp = Math.min(t.maxHp, t.hp + amount);
         this.broadcast({ t: 'heal', id: t.id, amount, hp: t.hp, maxHp: t.maxHp, skill: skill.id });
         if (t.id !== e.id) {
           t.player?.conn.send({ t: 'info', text: `${e.name} heilt dich um ${amount} HP.` });

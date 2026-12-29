@@ -53,19 +53,23 @@ describe('Heiler: Fertigkeiten', () => {
     expect(open.map((s) => s.id)).toEqual([]);
   });
 
-  it('Heilen kostet SP, folgt der Formel und geht nicht an Unverletzte', () => {
+  it('Heilen kostet SP, folgt der Formel und zeigt auch bei vollen HP die ganze Heilkraft', () => {
     const t = setup();
-    t.game.handle(t.id, { t: 'skill', skill: 'heilen', target: t.id });
-    t.run(200);
-    expect(t.inbox.some((m) => m.t === 'info' && m.text === 'Du bist unverletzt.')).toBe(true);
-    t.me.hp = 1;
-    const sp = t.me.player.sp;
-    t.game.handle(t.id, { t: 'skill', skill: 'heilen', target: t.id });
-    t.run(100);
-    const heal = t.inbox.find((m) => m.t === 'heal' && m.skill === 'heilen');
+    const heals = (): any[] => t.inbox.filter((m) => m.t === 'heal' && m.skill === 'heilen');
     const want = healAmount(30, 40 + (t.game.gearBonus(t.me.player).bonus.int ?? 0), 10, jobPerks('Heiler', 30).heal);
-    expect(heal?.t === 'heal' && heal.amount).toBe(Math.min(want, t.me.maxHp - 1));
-    expect(t.me.player.sp).toBe(sp - 40);
+    // unverletzt, leicht verletzt, fast umgefallen: immer dieselbe Zahl, nie mehr als die vollen HP
+    for (const hp of [t.me.maxHp, t.me.maxHp - 3, 1]) {
+      t.me.hp = hp;
+      const sp = (t.me.player.sp = 100);
+      t.game.handle(t.id, { t: 'skill', skill: 'heilen', target: t.id });
+      t.run(100);
+      expect(heals().at(-1)).toMatchObject({ amount: want, hp: Math.min(t.me.maxHp, hp + want) });
+      expect(t.me.hp).toBe(Math.min(t.me.maxHp, hp + want));
+      // dazwischen kann ein Takt der SP-Erholung liegen
+      expect([sp - 40, sp - 40 + t.me.player.derived.spRegen]).toContain(t.me.player.sp);
+      t.run(1500);
+    }
+    expect(heals()).toHaveLength(3);
   });
 
   it('hilft anderen, auch aus der Entfernung, und kämpft danach weiter', () => {
@@ -94,8 +98,24 @@ describe('Heiler: Fertigkeiten', () => {
     t.run(2500);
     expect(m.hp).toBe(m.maxHp);
     t.game.handle(t.id, { t: 'skill', skill: 'lichtstrahl', target: m.id });
-    t.run(castMs(1600, 20, 0) + 1500);
+    t.run(castMs(1200, 20, 0) + 1500);
     expect(m.hp).toBeLessThan(m.maxHp);
+  });
+
+  it('Lichtstrahl reicht, um allein gleichstarke Gegner zu besiegen', () => {
+    for (const [lv, int, kind] of [[12, 25, 'moorkroete'], [20, 42, 'sandameise'], [30, 60, 'glutwolf']] as const) {
+      const t = setup('lichtung', progress({ baseLevel: lv, jobLevel: lv, skills: { lichtstrahl: 1 }, stats: { str: 1, agi: 1, vit: 12, int, dex: 15, luk: 1 } }));
+      const [x, y] = free(t.game, t.me.x, t.me.y, 5);
+      const before = new Set(t.game.entities.keys());
+      t.game.spawnMonster(kind, undefined, false, false, undefined, [[x, y]]);
+      const m = [...t.game.entities.values()].find((e: any) => !before.has(e.id)) as any;
+      for (let k = 0; k < 600 && !m.dead && !t.me.dead; k++) {
+        if (!t.me.player.cast && t.me.player.target === null) t.game.handle(t.id, { t: 'skill', skill: 'lichtstrahl', target: m.id });
+        t.run(50);
+      }
+      expect(m.dead, kind).toBe(true);
+      expect(t.me.dead, kind).toBe(false);
+    }
   });
 
   it('Segen, Beschwingen und Gebet wirken und laufen ab', () => {
