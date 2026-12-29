@@ -25,6 +25,8 @@ export const CORE_GEMS = [
   'Eagle', 'Wolf', 'Ant', 'Storm', 'Mane', 'Queen', 'Ember',
   // Irrlichtmoor
   'Toad', 'Wisp', 'Unke', 'Lantern', 'Gulp',
+  // Klapperschlucht
+  'Scree', 'Rattle', 'Marrow', 'Monitor', 'Harpy',
 ] as const;
 export type CoreGem = (typeof CORE_GEMS)[number];
 

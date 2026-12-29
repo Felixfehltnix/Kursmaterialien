@@ -75,9 +75,10 @@ const CORE_HUES: Record<CoreGem, readonly [number, number, number]> = {
   Bat: [268, 22, 46], Scream: [205, 34, 62], Blood: [356, 62, 44], Night: [248, 42, 32], Mud: [20, 44, 30], Pipe: [160, 36, 48],
   Eagle: [36, 46, 48], Wolf: [28, 40, 62], Ant: [356, 38, 34], Storm: [208, 62, 58], Mane: [44, 16, 84], Queen: [34, 88, 54], Ember: [6, 90, 54],
   Toad: [70, 36, 40], Wisp: [198, 84, 66], Unke: [22, 88, 50], Lantern: [48, 78, 60], Gulp: [26, 34, 28],
+  Scree: [208, 10, 54], Rattle: [44, 40, 78], Marrow: [248, 32, 56], Monitor: [16, 82, 46], Harpy: [178, 62, 52],
 };
 /** Kerne von Bossen sitzen in Gold */
-const BOSS_GEMS = new Set<CoreGem>(['Ur', 'Mother', 'Ancient', 'BallKing', 'Mycel', 'King', 'Night', 'Storm', 'Mane', 'Queen', 'Gulp']);
+const BOSS_GEMS = new Set<CoreGem>(['Ur', 'Mother', 'Ancient', 'BallKing', 'Mycel', 'King', 'Night', 'Storm', 'Mane', 'Queen', 'Gulp', 'Harpy']);
 type CoreName = CoreGem;
 
 function baseMaterials(look: Look): Record<string, Material> {
@@ -143,6 +144,15 @@ function baseMaterials(look: Look): Record<string, Material> {
     lampIron: mk([210, 8, 30], { shine: true, edge: true }), lampBrass: mk([38, 48, 46], { shine: true, edge: true }), lampGlow: mk([48, 98, 72], { shine: true }), lampHot: mk([54, 100, 90], { shine: true }), oldGlass: mk([92, 34, 66], { shine: true, edge: true }), oldGlassHi: mk([80, 44, 86], { shine: true }),
     lily: mk([334, 54, 82], { shine: true, edge: true }), lilyIn: mk([340, 64, 66]), lilyHeart: mk([46, 90, 62], { shine: true }), lilyPad: mk([128, 34, 36], { edge: true }), lilyPadHi: mk([110, 34, 50]),
     toadGoo: mk([72, 38, 42], { shine: true, edge: true }), toadGooHi: mk([64, 52, 66], { shine: true }), unke: mk([20, 92, 52], { shine: true }), unkeDark: mk([14, 40, 16], { shine: true }),
+    // Klapperschlucht: Basalt mit Glutadern, Knochen, Harpyienfedern, gebleichtes Holz
+    basalt: mk([10, 14, 27], { shine: true, edge: true }), basaltHi: mk([14, 16, 42], { shine: true }), glut: mk([22, 94, 54], { shine: true }), glutHi: mk([44, 98, 72], { shine: true }), hideRed: mk([12, 44, 36], { edge: true }),
+    boneW: mk([42, 32, 84], { edge: true }), boneD: mk([36, 26, 62]), boneHole: mk([20, 34, 18]),
+    bandRed: mk([4, 64, 44], { edge: true }), bandRedD: mk([2, 60, 30], { edge: true }), bandDot: mk([42, 44, 84]),
+    slouch: mk([26, 32, 33], { edge: true }), slouchHi: mk([28, 34, 42]), slouchBand: mk([176, 40, 34], { edge: true }),
+    harpRust: mk([12, 60, 46], { edge: true }), harpDark: mk([4, 46, 26], { edge: true }), harpCream: mk([36, 54, 84], { edge: true }), harpTeal: mk([178, 56, 44], { shine: true, edge: true }), harpTip: mk([176, 60, 66], { shine: true }),
+    drift: mk([34, 22, 66], { edge: true }), driftD: mk([28, 22, 46], { edge: true }), windGem: mk([176, 66, 62], { shine: true }), windGemHi: mk([170, 80, 88], { shine: true }),
+    steelSky: mk([198, 34, 70], { shine: true }), steelSkyD: mk([204, 36, 48], { shine: true }), steelSkyHi: mk([188, 50, 92], { shine: true }),
+    tack: mk([34, 52, 66], { edge: true }), tackD: mk([28, 50, 46], { edge: true }), scree: mk([206, 8, 46], { edge: true }), screeHi: mk([40, 12, 66]), screeVein: mk([174, 48, 50], { shine: true }),
     // Kanal-Beute
     cheese: mk([46, 78, 70], { shine: true }), cheeseHole: mk([42, 70, 50]), cheeseRind: mk([28, 56, 40], { edge: true }),
     pestFur: mk([84, 18, 36], { edge: true }), pestFurLight: mk([78, 22, 50]), pestBare: mk([350, 24, 54]),
@@ -245,7 +255,7 @@ export const STYLES: Record<string, Style> = {
   bow: { name: 'Schuss', ms: [240, 320, 120, 420] },
 };
 export const STYLE_OF: Record<WeaponKind, string> = {
-  none: 'thrust', dagger: 'thrust', zahndolch: 'thrust', sword: 'slash', fahlzahn: 'slash', zepter: 'side', club: 'side', mace: 'side', axe: 'side', staff: 'side', knorrstab: 'side', schilfstab: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
+  none: 'thrust', dagger: 'thrust', zahndolch: 'thrust', sword: 'slash', fahlzahn: 'slash', zackenklinge: 'slash', sturmklinge: 'great', windstab: 'side', zepter: 'side', club: 'side', mace: 'side', axe: 'side', staff: 'side', knorrstab: 'side', schilfstab: 'side', greatsword: 'great', bigclub: 'smash', bow: 'bow',
 };
 const CARRY: KeyFrame = { h: [-5, -12, 6], d: n3(0.35, 0.75, 0.55), tw: 0, br: 0, st: 'ready' }; // Zweihänder schräg vor dem Körper
 const HURT_CARRY: KeyFrame = { h: [4, -9, 3], d: n3(0.45, -0.8, 0.4), tw: 0.18, br: -0.8, st: 'ready' }; // getroffen: Zweihänder sackt tief zur Seite weg
@@ -350,7 +360,7 @@ function pose(anim: Anim, f: number, look: Look): Pose {
     P.kf = anim === 'hurt' ? HURT_CARRY : CARRY;
     P.style = { name: '', ms: [], two: true };
   }
-  if ((look.weapon === 'staff' || look.weapon === 'knorrstab' || look.weapon === 'zepter' || look.weapon === 'schilfstab') && anim !== 'attack') P.staffUp = true;
+  if ((look.weapon === 'staff' || look.weapon === 'knorrstab' || look.weapon === 'zepter' || look.weapon === 'schilfstab' || look.weapon === 'windstab') && anim !== 'attack') P.staffUp = true;
   return P;
 }
 
@@ -829,7 +839,7 @@ function buildHead(look: Look, part: Part, prims: Prim[], K0: Kit, mats: Record<
     const ez = 0.5 + 7.1 * Math.sqrt(Math.max(0, 1 - (PR.eyeX / 6.9) ** 2 - ((PR.eyeY - 69.5) / 7.5) ** 2)) - 0.9;
     for (const sx of [-1, 1]) eyes.push({ p: Hd(sx * PR.eyeX, PR.eyeY, ez), c: skullC });
   }
-  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' || look.top === 'pilzhut' || look.top === 'giftlingskappe' || look.top === 'myzelkrone' || look.top === 'eichelhut' || look.top === 'knorrkrone' || look.top === 'kopflaterne' };
+  const k: HeadKit = { ...K0, Hd, local, HS, hat: look.top === 'cap' || look.top === 'hat' || look.top === 'kokonkappe' || look.top === 'schalenhelm' || look.top === 'asselhelm' || look.top === 'waelzerhelm' || look.top === 'pilzhut' || look.top === 'giftlingskappe' || look.top === 'myzelkrone' || look.top === 'eichelhut' || look.top === 'knorrkrone' || look.top === 'kopflaterne' || look.top === 'schlapphut' };
   const hb = HAIR_BUILD[look.hair] ?? HAIR_BUILD.spiky;
   if (part === 'head' || part === 'headfull') {
     hb.front(k);
@@ -1075,8 +1085,80 @@ const WEAPONS: Record<WeaponKind, Weapon | null> = {
     }
     k.poly([at(4.2, -1, 0.5), at(2.4, -3, 0.6), at(-0.6, -4, 0.6), at(-3.2, -3.8, 0.5)], 0.72, 0.18, 'reedLeaf', k.G());
   } },
+  // Zackenklinge (Kluftwaran): breite Klinge aus schwarzem Basalt, an der Schneide vier glühende
+  // Rückenzacken des Warans, längs eine Glutader; Griff in roter Echsenhaut, Krallen als Parierstange
+  zackenklinge: { len: 27, build: (h, cd, k) => {
+    const { p, at, along, across } = frame(h, cd);
+    k.S(at(-3.1, 0), 1.05, 'basaltHi', k.g);
+    k.chain(at(-2.4, 0), at(1.3, 0), 0.84, 0.9, (q) => ((along(q) + across(q) * 0.7 + 6) % 1.0 < 0.3 ? 'leatherDark' : 'hideRed'), k.g);
+    k.E(at(2.2, 0), [1.15, 1.15, 1.15], 'gold', k.g);
+    for (const sd of [-1, 1]) k.poly([at(2.1, sd * 0.8), at(1.9, sd * 2.4), at(2.7, sd * 3.7), at(4.4, sd * 4.1)], 0.85, 0.2, 'boneW', k.g);
+    const t0 = 3, t1 = 27, half = (u: number): number => (u < 0.72 ? 1.35 + u * 0.35 : 1.6 * Math.pow(Math.max(0, (1 - u) / 0.28), 0.8));
+    const mat = (q: Vec3): string => {
+      const u = (along(q) - t0) / (t1 - t0), a = across(q);
+      if (u > 0.06 && u < 0.8 && Math.abs(a - 0.1) < 0.26) return 'glut';
+      return a < -half(u) * 0.45 ? 'basaltHi' : 'basalt';
+    };
+    for (let i = 0; i <= 26; i++) for (let j = -2; j <= 2; j++) {
+      const u = i / 26, w = half(u);
+      k.S(at(t0 + u * (t1 - t0), (j / 2) * w * 0.7), 0.24 + w * 0.32, mat, k.g);
+    }
+    for (let i = 0; i < 4; i++) {
+      const t = 5.6 + i * 4.8, l = 3.4 - i * 0.35;
+      k.chain(at(t, 1.1), add(at(t + 2.4, 1.1), p, l), 1.25, 0.25, (q) => (across(q) > 3 ? 'glutHi' : across(q) > 1.9 ? 'glut' : 'basalt'), k.g);
+    }
+  } },
+  // Sturmklinge (Schluchtharpyie): Zweihänder aus himmelblauem Stahl, die Klinge wie eine Schwungfeder
+  // mit Kiel und Kerben; statt der Parierstange zwei kleine Harpyienflügel, dazwischen ein Windstein
+  sturmklinge: { len: 39, build: (h, cd, k) => {
+    const { at, along, across } = frame(h, cd);
+    k.S(at(-6.6, 0), 1.25, 'gold', k.g);
+    k.chain(at(-7.6, 0), at(-8.8, 0), 0.8, 0.2, 'harpTeal', k.g);
+    k.chain(at(-5.8, 0), at(1.6, 0), 0.95, 1.0, (q) => ((along(q) + across(q) * 0.7 + 12) % 1.2 < 0.35 ? 'gold' : 'leatherDark'), k.g);
+    const t0 = 3.4, t1 = 39, half = (u: number): number => (u < 0.6 ? 1.7 + u * 0.9 : 2.24 * Math.pow(Math.max(0, (1 - u) / 0.4), 0.7));
+    const bend = (u: number): number => -2.2 * u * u;
+    const mat = (q: Vec3): string => {
+      const u = (along(q) - t0) / (t1 - t0), a = across(q) - bend(u), w = Math.max(0.3, half(u));
+      if (Math.abs(a) < 0.36 && u < 0.88) return 'steelSkyHi';
+      if (a > w * 0.62) return 'steelSkyHi';
+      // Fahne: schräge Strahlen wie bei einer Feder
+      return (along(q) - Math.abs(a) * 1.2 + 20) % 2.6 < 0.7 ? 'steelSkyD' : a < 0 ? 'steelSkyD' : 'steelSky';
+    };
+    for (let i = 0; i <= 42; i++) for (let j = -3; j <= 3; j++) {
+      const u = i / 42, w = half(u);
+      if ((j >= 2 && (i === 21 || i === 22)) || (j <= -2 && (i === 13 || i === 14 || i === 29))) continue;
+      k.S(at(t0 + u * (t1 - t0), bend(u) + (j / 3) * w * 0.8), 0.26 + w * 0.22, mat, k.g);
+    }
+    for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) k.poly([at(2.4 - i * 0.35, sd * 0.8), at(3.6 - i * 1.2, sd * (3.6 - i * 0.2)), at(5.2 - i * 2.0, sd * (6.6 - i * 0.9))], 0.95, 0.35, (q) => (Math.abs(across(q)) > 5.2 - i * 0.7 ? 'harpTeal' : i % 2 ? 'harpCream' : 'harpRust'), k.g);
+    k.S(at(2.4, 0, 0.5), 1.45, 'windGem', k.g);
+  } },
+  // Windstab (Schluchtharpyie): gebleichter, vom Wind gedrehter Ast; oben greift eine Harpyienkralle
+  // nach einem türkisen Windstein, darunter hängen zwei lange Federn und ein Knochenklangspiel
+  windstab: { len: 24, build: (h, cd, k) => {
+    const { at, along } = frame(h, cd);
+    const pts: Vec3[] = [];
+    for (let i = 0; i <= 13; i++) pts.push(at(-14 + i * 2.05, Math.sin(i * 0.9) * 0.6, Math.cos(i * 0.9) * 0.4));
+    k.poly(pts, 0.8, 1.15, (q) => (Math.sin(along(q) * 1.5) > 0.55 ? 'driftD' : 'drift'), k.g);
+    k.chain(at(11.6, 0.1), at(13.8, 0), 1.6, 1.6, (q) => ((along(q) + 20) % 0.9 < 0.35 ? 'gold' : 'leatherDark'), k.G());
+    const gem = at(18.6, 0, 0.2);
+    k.S(gem, 2.7, (q) => (Math.hypot(q[0] - gem[0] + 0.9, q[1] - gem[1] - 0.9) < 1.1 ? 'windGemHi' : 'windGem'), k.G());
+    for (const [a, b] of [[-1, 0.2], [1, 0.2], [0, -1]]) k.poly([at(13.8, a * 0.8, b * 0.8), at(15.6, a * 3.6, b * 2.9), at(18.6, a * 4.6, b * 3.6), at(21.4, a * 3.6, b * 2.6), at(23.8, a * 1.6, b * 1)], 1.15, 0.28, (q) => (along(q) > 19.6 ? 'boneW' : 'driftD'), k.G());
+    for (const [sd, l, m] of [[-1, 8.4, 'harpRust'], [1, 6.4, 'harpTeal']] as const) {
+      const g = k.G();
+      for (let i = 0; i <= 10; i++) { const u = i / 10; k.S(at(12 - u * l, sd * (1.7 + Math.sin(u * 2.4) * 1.1), 0.6), 0.35 + Math.sin(Math.min(1, u + 0.1) * Math.PI) * 0.62, u > 0.72 ? 'harpDark' : m, g); }
+    }
+    k.chain(at(9.6, 0.4, 1.3), at(6.4, 0.7, 1.5), 0.6, 0.5, 'boneW', k.G());
+  } },
   bow: null,
 };
+
+/** Achsen einer Waffe in der Hand: längs der Klinge, quer dazu und durch sie hindurch */
+function frame(h: Vec3, cd: Vec3): { p: Vec3; at: (t: number, a: number, b?: number) => Vec3; along: (v: Vec3) => number; across: (v: Vec3) => number } {
+  const pz = cross(cd, [0, 0, 1]);
+  const p = Math.hypot(pz[0], pz[1], pz[2]) > 0.3 ? norm(pz) : perp(cd), q = norm(cross(cd, p));
+  const on = (v: Vec3, d: Vec3): number => (v[0] - h[0]) * d[0] + (v[1] - h[1]) * d[1] + (v[2] - h[2]) * d[2];
+  return { p, at: (t, a, b = 0) => add(add(add(h, cd, t), p, a), q, b), along: (v) => on(v, cd), across: (v) => on(v, p) };
+}
 
 // Schilde. Lokale Achsen: x = Dicke (positiv = Vorderseite), y = oben, z = waagerecht über die Fläche.
 // `yaw` dreht den Schild um die Hochachse; bei yaw = -π/2 zeigt die Vorderseite nach vorn (+z).
@@ -1579,6 +1661,54 @@ const HEAD_TOP: Record<string, ((k: HeadKit) => void) | undefined> = {
     }
     k.S(add(c, [0, -0.1, 1.3], k.HS), 1.15 * k.HS, 'lilyHeart', k.G());
     for (const sd of [-1, 1]) k.S(k.Hd(sd * 6.2, 74.6, 6.6), 1.15 * k.HS, 'wispHi', k.G());
+  },
+  // Räuberband (Klapperbein): breites rotes Tuch mit hellen Punkten über der Stirn, seitlich
+  // geknotet; die ausgefransten Enden hängen hinten herab
+  raeuberband: (k) => {
+    k.E(k.Hd(0, 73.4, -1), [9.7 * k.HS, 3.2 * k.HS, 10.0 * k.HS], (p) => {
+      const l = k.local(p), a = Math.atan2(l[2] + 1, l[0]) * 1.592 + 0.5, n = Math.round(a);
+      return Math.hypot((a - n) * 5.9, l[1] - 73.5) < 1.05 ? 'bandDot' : l[1] < 72 ? 'bandRedD' : 'bandRed';
+    }, k.G(), (p) => Math.abs(k.local(p)[1] - 73.5) > 2.2);
+    const g = k.G(), kn = k.Hd(6.4, 73.4, -8.2);
+    k.S(kn, 2.2 * k.HS, 'bandRed', g);
+    k.poly([kn, k.Hd(9.2, 71, -10), k.Hd(9.8, 66, -11), k.Hd(11.4, 61.6, -10.6)], 1.7 * k.HS, 0.8 * k.HS, 'bandRed', g);
+    k.poly([kn, k.Hd(6.2, 70.4, -11.2), k.Hd(5.4, 66, -12.4), k.Hd(6.2, 62.6, -12.2)], 1.5 * k.HS, 0.7 * k.HS, 'bandRedD', k.G());
+  },
+  // Schlapphut (Knochenschütze): breite, vorn hochgeschlagene und seitlich hängende Krempe, türkises
+  // Band mit Messingschnalle, an der Seite eine lange Harpyienfeder nach hinten
+  schlapphut: (k) => {
+    const g = k.G();
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * TAU, c = Math.cos(a), s = Math.sin(a);
+      // seitlich hängend, vorn leicht angehoben
+      for (const r of [7.6, 9.6, 11.4, 13]) k.S(k.Hd(c * r * 1.06, 74.4 - (r - 7) * (Math.abs(c) * 0.42 - 0.1) + (s > 0 ? (r - 7) * 0.18 * s : 0), -1 + s * r), (r > 12 ? 0.85 : 1.15) * k.HS, r > 12 ? 'slouchHi' : 'slouch', g);
+    }
+    const crown = k.G();
+    k.E(k.Hd(0, 77.4, -1.4), [7.7 * k.HS, 6.0 * k.HS, 7.8 * k.HS], (p) => (k.local(p)[1] < 77 ? 'slouchBand' : k.local(p)[1] < 77.5 ? 'gold' : 'slouch'), crown, (p) => k.local(p)[1] < 74.4);
+    // Delle in der Krone: zwei Wülste
+    for (const sd of [-1, 1]) k.chain(k.Hd(sd * 2.7, 82, 2.6), k.Hd(sd * 2.4, 82.6, -4.6), 1.9 * k.HS, 2.2 * k.HS, 'slouchHi', crown);
+    k.E(k.Hd(3.6, 75.8, 6.0), [1.4 * k.HS, 1.3 * k.HS, 0.7 * k.HS], 'gold', k.G());
+    // Feder: rostrot, zur Spitze türkis
+    const f = k.G(), P = (u: number): Vec3 => k.Hd(-6.8 - Math.sin(u * 2.1) * 4.2, 76 + u * 12 - u * u * 3, -0.5 - u * 9.5);
+    for (let i = 0; i <= 14; i++) { const u = i / 14; k.S(P(u), (0.7 + Math.sin(Math.min(1, u * 0.92 + 0.08) * Math.PI) * 1.35) * k.HS, u > 0.8 ? 'harpTip' : u > 0.62 ? 'harpTeal' : i % 4 === 2 ? 'harpDark' : 'harpRust', f); }
+  },
+  // Federkrone (Schluchtharpyie): schmaler Goldreif, an den Schläfen je eine kleine Harpyienschwinge,
+  // die nach hinten oben ausläuft; über der Stirn fassen zwei Krallen einen Windstein
+  federkrone: (k) => {
+    ring(k, 73.6, 8.9, 9.2, -1.1, 0.95 * k.HS, 'gold');
+    for (const sd of [-1, 1]) {
+      // vier Federn je Seite, von unten nach oben länger; türkise Spitzen
+      for (let i = 0; i < 4; i++) {
+        const g = k.G(), l = 7 + i * 2.1, up = 0.12 + i * 0.27;
+        for (let j = 0; j <= 14; j++) {
+          const u = j / 14;
+          k.S(k.Hd(sd * (8.6 + Math.sin(u * 1.5) * (3.4 - i * 0.5)), 73.2 + i * 0.7 + l * up * u + u * u * 1.6, 3.4 - i * 0.9 - l * (1.05 - up * 0.45) * u), (0.95 + Math.sin(Math.min(1, u * 0.84 + 0.14) * Math.PI) * 0.75) * k.HS, u > 0.72 ? 'harpTeal' : i % 2 ? 'harpCream' : 'harpRust', g);
+        }
+      }
+      k.S(k.Hd(sd * 9.2, 73.8, 3.6), 1.7 * k.HS, 'gold', k.G());
+      k.poly([k.Hd(sd * 4.6, 73.8, 7.6), k.Hd(sd * 3.6, 76, 8.6), k.Hd(sd * 1.7, 78, 8.9)], 1.05 * k.HS, 0.35 * k.HS, 'gold', k.G());
+    }
+    k.E(k.Hd(0, 75, 8.7), [1.9 * k.HS, 2.4 * k.HS, 1.3 * k.HS], (p) => (k.local(p)[1] > 75.6 ? 'windGemHi' : 'windGem'), k.G());
   },
   // Pilzhut (Sporling): cremig-oranger runder Hut mit hellen Tupfen, breit über den Kopf gestülpt
   pilzhut: (k) => capHat(k, 'sporeCap', 'sporeGill', 'sporeSpot', 13.6, 7.6),
@@ -2149,6 +2279,49 @@ const SHAPES: Record<ItemShape, (c: Vec3, K: Kit) => void> = {
       K.chain(add(c, [0, 3.4, 0.4], 1), add(c, [Math.cos(a) * 3.6, 4 + Math.sin(a) * 3.3, 0.6], 1), 1.0, 0.35, i % 2 ? 'lilyIn' : 'lily', K.G());
     }
     K.S(add(c, [0, 4, 1.6], 1), 1.0, 'lilyHeart', K.G());
+  },
+  // ---- Klapperschlucht
+  // Räuberzwieback: zwei harte, eckige Scheiben mit Löchern, mit rotem Garn verschnürt
+  hardtack: (c, K) => {
+    // Bildebene des schräg gezeigten Symbols: u nach rechts, v nach oben, w zum Betrachter
+    const s2 = Math.SQRT1_2, at = (u: number, v: number, w: number): Vec3 => [c[0] + (u - w) * s2, c[1] + v, c[2] + (u + w) * s2];
+    for (const [ox, oy, w] of [[1.5, 1.7, -2], [-1.3, -1.4, 0.8]]) {
+      const g = K.G();
+      for (let i = -5; i <= 5; i++) for (let j = -4; j <= 4; j++) {
+        const bite = w > 0 && Math.hypot(i - 5, j - 4) < 2.6, corner = Math.abs(i) === 5 && Math.abs(j) === 4;
+        if (!bite && !corner) K.S(at(ox + i * 0.95, oy + j * 0.95, w), 0.95, Math.abs(i) === 5 || Math.abs(j) === 4 || (i % 2 === 0 && j % 2 === 0 && Math.abs(i) < 4) ? 'tackD' : 'tack', g);
+      }
+    }
+    const g = K.G();
+    K.chain(at(-2.6, 3.2, 2), at(-2.6, -5.8, 2), 0.55, 0.55, 'bandRed', g);
+    for (const sd of [-1, 1]) K.chain(at(-2.6, 0, 2.6), at(-2.6 + sd * 2.2, 1.4, 2.6), 0.6, 0.9, 'bandRed', g);
+  },
+  // Panzerstein: kantige Rückenplatte der Geröllechse, graue Schichten mit einer türkisen Ader
+  scaleStone: (c, K) => {
+    const m = (p: Vec3): string => { const x = p[0] - c[0], y = p[1] - c[1]; return Math.abs(x * 0.7 + y * 0.9 + Math.sin(x * 1.2) * 0.6 - 0.6) < 0.55 ? 'screeVein' : (y * 1.1 + x * 0.25 + 20) % 2.3 < 0.8 ? 'screeHi' : 'scree'; };
+    const g = K.G();
+    K.E(add(c, [0, -1.8, 0], 1), [6.2, 3.4, 3.6], m, g, (p) => p[1] < c[1] - 4.2);
+    K.chain(add(c, [-1.8, -0.6, 0], 1), add(c, [-0.4, 6.0, 0], 1), 3.4, 0.7, m, g);
+    K.chain(add(c, [3.0, -1.4, 0.4], 1), add(c, [4.4, 2.8, 0], 1), 2.3, 0.5, m, g);
+  },
+  // Klapperknochen: zwei gekreuzte Knochen, mit einem Rest rotem Tuch zusammengebunden
+  rattleBone: (c, K) => {
+    for (const sd of [-1, 1]) {
+      const a = add(c, [-5 * sd, -4.6, sd], 1), b = add(c, [5 * sd, 4.8, sd], 1), d = norm(sub(b, a)), s: Vec3 = [d[1], -d[0], 0], g = K.G();
+      K.chain(a, b, 1.05, 1.05, 'boneW', g);
+      for (const [e, w] of [[a, -0.6], [b, 0.6]] as const) for (const q of [-1, 1]) K.S(add(add(e, s, q * 1.15), d, w), 1.55, 'boneW', g);
+    }
+    const g = K.G();
+    K.S(add(c, [0, 0, 1.8], 1), 2.0, 'bandRed', g);
+    K.chain(add(c, [0.6, -0.6, 2.4], 1), add(c, [2.2, -5.4, 2.4], 1), 1.1, 0.6, 'bandRed', g);
+    K.chain(add(c, [-0.6, -0.6, 2.4], 1), add(c, [-1.4, -4.4, 2.4], 1), 1.0, 0.5, 'bandRedD', g);
+  },
+  // Glutzacke: lange, gebogene Rückenzacke des Warans, unten Basalt, zur Spitze hin glühend
+  emberSpike: (c, K) => {
+    const m = (p: Vec3): string => { const y = p[1] - c[1]; return y > 4 ? 'glutHi' : y > 0.4 + Math.sin(p[0] * 2.4) * 0.8 ? 'glut' : Math.abs(p[0] - c[0] + 0.6 + Math.sin(y * 1.4) * 0.6) < 0.38 ? 'glut' : y < -5.4 ? 'hideRed' : 'basalt'; };
+    const g = K.G();
+    K.poly([add(c, [-2.4, -6.4, -2.4], 1), add(c, [-2.2, -2.6, -2.2], 1), add(c, [-0.8, 1.8, -0.8], 1), add(c, [1.8, 5.4, 1.8], 1), add(c, [4.4, 7.4, 4.4], 1)], 3.2, 0.3, m, g);
+    K.chain(add(c, [1.4, -6, 1.4], 1), add(c, [3.2, -1.4, 3.2], 1), 2.0, 0.3, m, g);
   },
   // Honigtau: Fläschchen aus dünnem Glas voll türkis schimmerndem Tau, mit Wachspfropfen
   honeydew: (c, K) => {

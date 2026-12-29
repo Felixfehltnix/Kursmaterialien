@@ -42,6 +42,8 @@ export type ItemShape =
   | 'eagleEgg' | 'cactusFig' | 'honeydew' | 'queenJelly' | 'stormFeather'
   // Irrlichtmoor
   | 'toadSlime' | 'wispSpark' | 'unkeVial' | 'lanternGlass' | 'lilyPotion'
+  // Klapperschlucht
+  | 'hardtack' | 'scaleStone' | 'rattleBone' | 'emberSpike'
   | `core${CoreGem}`;
 
 export interface ItemDef {

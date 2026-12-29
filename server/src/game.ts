@@ -377,7 +377,7 @@ export function rootLine(x0: number, y0: number, x1: number, y1: number, range: 
 /** Waffen, mit denen Heiler geübt sind (Wehrhaft) */
 /** Untergehen im Moor kostet so viel der Max. HP */
 const SINK_SHARE = 0.12;
-const CLUBS: ReadonlySet<string> = new Set(['club', 'bigclub', 'mace', 'staff', 'knorrstab', 'zepter', 'schilfstab']);
+const CLUBS: ReadonlySet<string> = new Set(['club', 'bigclub', 'mace', 'staff', 'knorrstab', 'zepter', 'schilfstab', 'windstab']);
 const DUMMY_HP = 400;
 const DUMMY_RESET_MS = 6000;
 const DUMMY_REVIVE_MS = 3000;
@@ -3041,7 +3041,7 @@ export class Game {
     const g = this.gearBonus(p);
     // Schwert- und Zweihandkunde: fester Angriff mit der passenden Waffe
     const w = e.look?.weapon;
-    const mastery = MASTERY_ATK * (w === 'dagger' || w === 'zahndolch' || w === 'sword' || w === 'fahlzahn' ? (p.skills.schwertkunde ?? 0) : w === 'greatsword' ? (p.skills.zweihandkunde ?? 0) : 0)
+    const mastery = MASTERY_ATK * (w === 'dagger' || w === 'zahndolch' || w === 'sword' || w === 'fahlzahn' || w === 'zackenklinge' ? (p.skills.schwertkunde ?? 0) : w === 'greatsword' || w === 'sturmklinge' ? (p.skills.zweihandkunde ?? 0) : 0)
       + (w && CLUBS.has(w) ? CLUB_MASTERY_ATK * (p.skills.keulenkunde ?? 0) : 0);
     const fx = p.coreFx, grow = JOB_GROWTH[p.job], perks = jobPerks(p.job, p.jobLevel);
     return derive({
