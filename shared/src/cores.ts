@@ -86,6 +86,14 @@ export interface CoreDef {
   fear?: { chance: number; radius: number; ms: number };
   /** Leibwache bei einem Treffer: Ein Helfer kämpft eine Weile mit (höchstens einer zugleich) */
   guard?: { chance: number; ms: number; monster: string };
+  /** Klapperkern: ein tödlicher Treffer lässt einem noch diesen Anteil der HP */
+  reassemble?: { share: number; cooldownMs: number };
+  /** Weniger Schaden durch Würfe und Geschosse (Anteil) */
+  guardRanged?: number;
+  /** Rundumschlag: Treffer treffen mit dieser Chance auch alle Gegner direkt neben einem (Anteil des Schadens) */
+  cleave?: { chance: number; share: number };
+  /** Aufwind: Unter diesem HP-Anteil trägt einen eine Böe vom Gegner weg, danach läuft man schneller */
+  updraft?: { atShare: number; cells: number; haste: number; ms: number; cooldownMs: number };
 }
 
 /** Blutrausch: länger als das lässt er sich nicht aufbauen */
@@ -154,6 +162,12 @@ export const CORES: Record<string, CoreDef> = Object.fromEntries(
     C({ id: 'unkenkern', name: 'Unkenkern', gem: 'Unke', fits: 'weapon', suffix: 'der Unke', adj: 'sengend', from: 'Feuerunke', sell: 1000, burnHit: { chance: 0.08, ms: 4000, perSec: 24 } }),
     C({ id: 'laternenkern', name: 'Laternenkern', gem: 'Lantern', fits: 'head', suffix: 'der Laterne', adj: 'erhellt', from: 'Moorlaterne', sell: 1100, bonus: { int: 1 }, clearSight: true }),
     C({ id: 'schlundherz', name: 'Schlundherz', gem: 'Gulp', fits: 'garment', suffix: 'des Schlunds', adj: 'verschlingend', from: 'Der Alte Schlammschlucker', sell: 5000, pull: { range: 4, cooldownMs: 8000 } }),
+    // Klapperschlucht: Echsen, Gerippe, Harpyie
+    C({ id: 'geroellkern', name: 'Geröllkern', gem: 'Scree', fits: 'armor', suffix: 'der Geröllechse', adj: 'schuppig', from: 'Geröllechse', sell: 1000, def: 2, bonus: { vit: 1 } }),
+    C({ id: 'klapperkern', name: 'Klapperkern', gem: 'Rattle', fits: 'shield', suffix: 'des Klapperbeins', adj: 'klappernd', from: 'Klapperbein', sell: 1300, reassemble: { share: 0.2, cooldownMs: 300_000 } }),
+    C({ id: 'schuetzenkern', name: 'Schützenkern', gem: 'Marrow', fits: 'garment', suffix: 'des Knochenschützen', adj: 'abweisend', from: 'Knochenschütze', sell: 1200, guardRanged: 0.2 }),
+    C({ id: 'warankern', name: 'Warankern', gem: 'Monitor', fits: 'weapon', suffix: 'des Warans', adj: 'fegend', from: 'Kluftwaran', sell: 1300, cleave: { chance: 0.1, share: 0.6 } }),
+    C({ id: 'harpyienherz', name: 'Harpyienherz', gem: 'Harpy', fits: 'shoes', suffix: 'der Harpyie', adj: 'beflügelt', from: 'Die Schluchtharpyie', sell: 5500, updraft: { atShare: 0.3, cells: 4, haste: 0.4, ms: 5000, cooldownMs: 45_000 } }),
   ].map((c) => [c.id, c]),
 );
 
@@ -191,6 +205,10 @@ export function coreEffects(c: CoreDef): string[] {
   if (c.fear) out.push(`Geheul: beim Zuschlagen erstarren mit ${pct(c.fear.chance)} Chance alle Gegner ringsum für ${s(c.fear.ms)}, nur Bosse nicht`);
   if (c.guard) out.push(`Leibwache: wirst du getroffen, kommt dir mit ${pct(c.guard.chance)} Chance eine Soldatenameise für ${s(c.guard.ms)} zu Hilfe`);
   if (c.pull) out.push(`Zungenschlag: greifst du einen Gegner aus bis zu ${c.pull.range} Feldern an, zieht ihn eine Zunge zu dir heran (alle ${s(c.pull.cooldownMs)}), nur Bosse nicht`);
+  if (c.reassemble) out.push(`Zusammengesetzt: ein tödlicher Treffer lässt dir ${pct(c.reassemble.share)} deiner HP (alle ${c.reassemble.cooldownMs / 60_000}\u00a0Minuten)`);
+  if (c.guardRanged) out.push(`−${pct(c.guardRanged)} Schaden durch Würfe und Geschosse`);
+  if (c.cleave) out.push(`Rundumschlag: Treffer fegen mit ${pct(c.cleave.chance)} Chance auch über alle Gegner direkt neben dir (${pct(c.cleave.share)} des Schadens)`);
+  if (c.updraft) out.push(`Aufwind: fallen deine HP unter ${pct(c.updraft.atShare)}, trägt dich eine Böe ${c.updraft.cells} Felder vom Gegner weg, und du läufst ${s(c.updraft.ms)} lang ${pct(c.updraft.haste)} schneller (alle ${s(c.updraft.cooldownMs)})`);
   return out;
 }
 
@@ -222,10 +240,14 @@ export interface CoreTotals {
   gust: CoreDef['gust'] | null;
   fear: CoreDef['fear'] | null;
   guard: CoreDef['guard'] | null;
+  reassemble: CoreDef['reassemble'] | null;
+  guardRanged: number;
+  cleave: CoreDef['cleave'] | null;
+  updraft: CoreDef['updraft'] | null;
 }
 
 export function emptyCoreTotals(): CoreTotals {
-  return { bonus: {}, atk: 0, def: 0, maxHp: 0, maxSp: 0, hit: 0, flee: 0, crit: 0, aspd: 0, lifesteal: 0, vsFamily: {}, vsRace: {}, guardFamily: {}, poisonResist: 0, poisonHit: null, slowHit: null, burnHit: null, spRegen: 0, clearSight: false, pull: null, opener: 0, thorns: 0, frenzy: null, gust: null, fear: null, guard: null };
+  return { bonus: {}, atk: 0, def: 0, maxHp: 0, maxSp: 0, hit: 0, flee: 0, crit: 0, aspd: 0, lifesteal: 0, vsFamily: {}, vsRace: {}, guardFamily: {}, poisonResist: 0, poisonHit: null, slowHit: null, burnHit: null, spRegen: 0, clearSight: false, pull: null, opener: 0, thorns: 0, frenzy: null, gust: null, fear: null, guard: null, reassemble: null, guardRanged: 0, cleave: null, updraft: null };
 }
 
 export function addCore(t: CoreTotals, c: CoreDef): void {
@@ -258,4 +280,8 @@ export function addCore(t: CoreTotals, c: CoreDef): void {
   if (c.gust) t.gust = { ...c.gust, chance: (t.gust?.chance ?? 0) + c.gust.chance };
   if (c.fear) t.fear = { ...c.fear, chance: (t.fear?.chance ?? 0) + c.fear.chance };
   if (c.guard) t.guard = { ...c.guard, chance: (t.guard?.chance ?? 0) + c.guard.chance };
+  if (c.reassemble) t.reassemble = c.reassemble;
+  if (c.guardRanged) t.guardRanged = 1 - (1 - t.guardRanged) * (1 - c.guardRanged);
+  if (c.cleave) t.cleave = { ...c.cleave, chance: (t.cleave?.chance ?? 0) + c.cleave.chance };
+  if (c.updraft) t.updraft = c.updraft;
 }

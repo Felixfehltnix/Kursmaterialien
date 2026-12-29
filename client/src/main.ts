@@ -2,10 +2,11 @@
 
 import { skillIconHtml } from './figure/skill-icons.js';
 import { itemIcon } from './figure/icons.js';
+import { canyonGusts, setCanyonClock } from './canyon.js';
 import { setServerClock } from './harbor.js';
 import { sinkPlanks } from './moor.js';
 import * as THREE from 'three';
-import { type EntityState, type GroundItem, MISSILE_MS_PER_CELL, MONSTER_DEFS, SAY_MAX, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, cleanSay, directionToward, generateMap, jobGain, sayDurationMs, statPointsForLevel } from '../../shared/src/index.js';
+import { type MapData, canyonGust, canyonOf, raceOf, type EntityState, type GroundItem, MISSILE_MS_PER_CELL, MONSTER_DEFS, SAY_MAX, SHOP_RANGE, SKILLS, type SelfState, type ServerMessage, cleanSay, directionToward, generateMap, jobGain, sayDurationMs, statPointsForLevel } from '../../shared/src/index.js';
 import { AccountScreens } from './account.js';
 import { Music } from './music.js';
 import { GameSound } from './sound/game-sound.js';
@@ -130,7 +131,9 @@ const buffBox = document.createElement('div');
 buffBox.id = 'buffs';
 buffBox.setAttribute('aria-label', 'Wirkungen');
 document.body.append(buffBox);
-const CORE_BUFFS: Record<string, string> = { wolfskern: 'Blutrausch: schneller zuschlagen', sturmherz: 'Windstoß: schneller laufen' };
+/** Würfe der Gegner und was dabei fliegt */
+const THROWN: Record<string, 'acorn' | 'acid' | 'bone'> = { eichelwurf: 'acorn', saeurewurf: 'acid', knochenwurf: 'bone' };
+const CORE_BUFFS: Record<string, string> = { wolfskern: 'Blutrausch: schneller zuschlagen', sturmherz: 'Windstoß: schneller laufen', harpyienherz: 'Aufwind: schneller laufen' };
 function renderBuffs(): void {
   const list = (selfState?.buffs ?? []).filter((b) => b.until > net.serverNow());
   const html = list
@@ -169,6 +172,7 @@ const GREETINGS: Record<string, string> = {
   lichtung: 'Willkommen auf der Lichtung am Moosbach.',
   moderbruch: 'Du betrittst den Moderbruch. Im Totholz rascheln Käfer.',
   irrlichtmoor: 'Du betrittst das Irrlichtmoor. Folge dem blauen Licht, nicht dem grünen.',
+  klapperschlucht: 'Du betrittst die Klapperschlucht. Klappern die Knochenspiele, bleib auf der Brücke stehen.',
   kaeferwald: 'Du betrittst den Käferwald. Überall knistert es unter der Rinde.',
   glutsaum: 'Du betrittst den Glutsaum. Vorsicht: Hier ist alles Level 20 und höher.',
   duenenmeer: 'Du betrittst das Dünenmeer. Irgendwo heult ein Wolf.',
@@ -185,6 +189,7 @@ const GREETINGS: Record<string, string> = {
 const OFFLINE = import.meta.env.MODE === 'offline' || new URLSearchParams(location.search).has('offline');
 const net = new (OFFLINE ? LocalNet : Net)(handle, (online) => hud.setOnline(online));
 setServerClock(() => net.serverNow());
+setCanyonClock(() => net.serverNow());
 // Mit Anmeldepflicht: Anmeldung und Figurenauswahl (sonst bleibt das unsichtbar)
 const accounts = new AccountScreens((m) => net.send(m));
 let creating = false;
@@ -248,6 +253,7 @@ function handle(msg: ServerMessage): void {
         effects?.wispout(msg.x, msg.y, msg.ms, now);
         sound.moor('wispOut', msg);
       }
+      else if (msg.kind === 'galewarn' || msg.kind === 'gale' || msg.kind === 'sweep' || msg.kind === 'bones' || msg.kind === 'updraft' || msg.kind === 'fall') canyonEffect(msg.kind, msg, now);
       else if (msg.kind === 'flame') {
         effects?.flame(msg.x, msg.y, msg.ms, now);
         sound.skill('flammenstoss', msg);
@@ -267,6 +273,9 @@ function handle(msg: ServerMessage): void {
       sound.moor('tongueSnap', a.pos);
       return;
     }
+    case 'ride':
+      entities.get(msg.id)?.setRide(msg.basket);
+      return;
     case 'cast': {
       const e = entities.get(msg.id);
       if (!e) return;
@@ -375,7 +384,7 @@ function handle(msg: ServerMessage): void {
       a?.attack(msg.dir, now, entities.get(msg.target)?.pos, msg.ms);
       // Eichling: die Eichel fliegt so lange, wie der Server bis zum Treffer wartet
       const tgt = entities.get(msg.target);
-      if ((msg.skill === 'eichelwurf' || msg.skill === 'saeurewurf') && a && tgt) effects?.missile(a.pos, tgt.pos, Math.max(1, Math.max(Math.abs(Math.round(tgt.pos.x - a.pos.x)), Math.abs(Math.round(tgt.pos.y - a.pos.y)))) * MISSILE_MS_PER_CELL, now, 0.6, msg.skill === 'saeurewurf');
+      if (msg.skill && THROWN[msg.skill] && a && tgt) effects?.missile(a.pos, tgt.pos, Math.max(1, Math.max(Math.abs(Math.round(tgt.pos.x - a.pos.x)), Math.abs(Math.round(tgt.pos.y - a.pos.y)))) * MISSILE_MS_PER_CELL, now, 0.6, THROWN[msg.skill]);
       if (a && msg.skill !== 'ballenstoss') sound.attack(a, msg.skill);
       if (msg.skill && msg.id === myId) hud.info(`${SKILLS[msg.skill].name}!`);
       return;
@@ -384,7 +393,7 @@ function handle(msg: ServerMessage): void {
       const t = entities.get(msg.dst);
       if (!t) return;
       // Treffer erst, wenn der Schlag im Trefferbild ankommt
-      const delay = msg.skill === 'eichelwurf' || msg.skill === 'saeurewurf' ? 0 : (entities.get(msg.src)?.impactDelay() ?? 140);
+      const delay = msg.skill && THROWN[msg.skill] ? 0 : (entities.get(msg.src)?.impactDelay() ?? 140);
       setTimeout(() => {
         t.updateHp(msg.hp, msg.maxHp);
         if (!msg.miss) t.hurt(performance.now());
@@ -505,6 +514,30 @@ function handle(msg: ServerMessage): void {
   }
 }
 
+/** Klapperschlucht: Wind, Schwanzfeger, Knochen. Wer weggeweht wird, gleitet, statt zu springen. */
+function canyonEffect(kind: 'galewarn' | 'gale' | 'sweep' | 'bones' | 'updraft' | 'fall', msg: { x: number; y: number; ms: number }, now: number): void {
+  effects?.[kind](msg.x, msg.y, msg.ms, now);
+  sound.canyon(({ galewarn: 'boneChime', gale: 'galeBlow', sweep: 'sandSweep', bones: 'boneDie', updraft: 'galeBlow', fall: 'galeBlow' } as const)[kind], msg);
+  const near = kind === 'gale' ? 9 : kind === 'sweep' ? 2.5 : kind === 'fall' || kind === 'updraft' ? 1.5 : 0;
+  if (near) for (const e of entities.values()) if (e.state.kind === 'player' && Math.hypot(e.pos.x - msg.x, e.pos.y - msg.y) < near) e.dragUntil = now + 600;
+}
+
+/** Böen der Klapperschlucht nach der Serveruhr; kurz vorher klappert das nächste Knochenspiel */
+const chimed = [false, false];
+function canyonWind(map: MapData, me: EntityView, serverNow: number): void {
+  for (const c of [0, 1] as const) {
+    const g = canyonGust(c, serverNow);
+    Object.assign(canyonGusts[c], g);
+    if (g.warn > 0 && !chimed[c] && canyonOf(me.pos.x) === c) {
+      const d = (s: { x: number; y: number }): number => Math.hypot(s.x - me.pos.x, s.y - me.pos.y);
+      const chime = map.structures.filter((s) => s.kind === 'bonechime').sort((a, b) => d(a) - d(b))[0];
+      if (chime) sound.canyon('boneChime', chime);
+      setTimeout(() => sound.canyon('galeBlow', me.pos, 0.6), 1900);
+    }
+    chimed[c] = g.warn > 0;
+  }
+}
+
 /** Wirkungen der Heiler-Fertigkeiten; `id`: die Figur, mit der das Licht wandert */
 function healerEffect(msg: Extract<ServerMessage, { t: 'effect' }>, now: number): void {
   const { x, y, ms } = msg, who = msg.id === undefined ? undefined : entities.get(msg.id);
@@ -561,6 +594,12 @@ function clickCell(w: World): [number, number] | null {
   for (const d of w.map.decks ?? []) {
     deckPlane.constant = -d.h;
     if (!raycaster.ray.intersectPlane(deckPlane, deckHit)) continue;
+    // Hängebrücke: der Laufhöhe an dieser Stelle folgen
+    for (let k = 0; d.sag && k < 3; k++) {
+      const t = Math.max(0, Math.min(1, d.along ? (deckHit.x - d.x0) / (d.x1 - d.x0) : (deckHit.z - d.y0) / (d.y1 - d.y0)));
+      deckPlane.constant = d.sag * 4 * t * (1 - t) - d.h;
+      raycaster.ray.intersectPlane(deckPlane, deckHit);
+    }
     // etwas Spielraum am Rand, damit ein Klick knapp neben die Kante noch auf dem Steg landet
     if (deckHit.x < d.x0 - 0.35 || deckHit.x > d.x1 + 0.35 || deckHit.z < d.y0 - 0.35 || deckHit.z > d.y1 + 0.35) continue;
     const dist = raycaster.ray.origin.distanceTo(deckHit);
@@ -598,12 +637,14 @@ function pickSpot(): [number, number] | null {
   return trial.pick(raycaster.ray);
 }
 
+/** Ziel für Heilung und Segen: Spielfiguren; Heilen verletzt dazu Untote */
+const blessable = (e: EntityView): boolean => e.state.kind === 'player' || (hud.armed === 'heilen' && !!e.monster && !e.state.ally && raceOf(e.monster) === 'untote');
 /** `friends`: nur Spielfiguren, auch die eigene (für Heilung und Segen) */
 function pick(clientX: number, clientY: number, friends = false): { entity: EntityView | null; cell: [number, number] | null; item: number | null } {
   const r = canvas.getBoundingClientRect();
   pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const sprites = [...entities.values()].filter((e) => (friends ? e.state.kind === 'player' && !e.state.dead : e.id !== myId && !e.state.dead && !e.state.ally && !e.currentForm.out)).map((e) => e.sprite);
+  const sprites = [...entities.values()].filter((e) => (friends ? blessable(e) && !e.state.dead : e.id !== myId && !e.state.dead && !e.state.ally && !e.currentForm.out)).map((e) => e.sprite);
   // Nur sichtbare Pixel zählen: Der Strahl trifft das ganze Bildrechteck, geprüft wird das Pixel darunter
   let entity: EntityView | null = null;
   for (const hit of raycaster.intersectObjects(sprites, false)) {
@@ -624,7 +665,7 @@ function pick(clientX: number, clientY: number, friends = false): { entity: Enti
       return [((v.x + 1) / 2) * r.width, ((1 - v.y) / 2) * r.height, v.z];
     };
     for (const ev of entities.values()) {
-      if (ev.state.dead || ev.currentForm.out || (friends ? ev.state.kind !== 'player' : ev.id === myId || ev.state.ally || ev.state.kind === 'player')) continue;
+      if (ev.state.dead || ev.currentForm.out || (friends ? !blessable(ev) : ev.id === myId || ev.state.ally || ev.state.kind === 'player')) continue;
       const [fx, fy, fz] = toScreen(ev.footPosition());
       const [hx, hy] = toScreen(ev.headPosition(camUp));
       if (fz > 1) continue;
@@ -929,7 +970,7 @@ function useSkill(id: string): void {
     if (hud.armed === id) castOn(myId);
     else {
       hud.setArmedSkill(id);
-      hud.info(`${SKILLS[id].name}: Figur anklicken – oder die Taste noch einmal drücken für dich selbst.`);
+      hud.info(`${SKILLS[id].name}: Figur anklicken${id === 'heilen' ? ' (verletzt Untote)' : ''} – oder die Taste noch einmal drücken für dich selbst.`);
     }
     return;
   }
@@ -1030,7 +1071,7 @@ function frame(now: number): void {
   const me = entities.get(myId);
   if (me && world) {
     // Kamera folgt weich der eigenen Figur (in der Stadt nicht über die Mauer hinaus)
-    cam.target.lerp(clampView(new THREE.Vector3(me.pos.x, world.heightAt(me.pos.x, me.pos.y), me.pos.y)), 0.12);
+    cam.target.lerp(clampView(new THREE.Vector3(me.pos.x, me.groundY(), me.pos.y)), 0.12);
     world.follow(cam.target.x, cam.target.z);
     world.fadeAround(me.pos.x, me.pos.y);
   }
@@ -1053,6 +1094,7 @@ function frame(now: number): void {
   followPointer(now);
   camUp.setFromMatrixColumn(camera.matrixWorld, 1);
   if (world?.map.id === 'irrlichtmoor') sinkPlanks(world.map, entities.values(), now);
+  if (world?.map.id === 'klapperschlucht' && me) canyonWind(world.map, me, serverNow);
   world?.update(now);
   exitMarkers.update(now);
   ground?.update(now);

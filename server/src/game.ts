@@ -24,6 +24,12 @@ import {
   HASTE_WALK,
   LEAD_ATTACK,
   LEAD_WALK,
+  BASKET_STEPS,
+  basketAtStation,
+  canyonHeight,
+  canyonOf,
+  gustPhase,
+  onCanyonBridge,
   STILL_AIR_MS,
   STILL_AIR_RADIUS,
   castMs,
@@ -177,6 +183,16 @@ interface PlayerData {
   /** Kerne: Blutrausch und Windstoß, so lange schneller schlagen oder laufen */
   frenzyUntil?: number;
   hasteUntil?: number;
+  /** Wie viel schneller, und durch welchen Kern (Windstoß oder Aufwind) */
+  hastePct?: number;
+  hasteBy?: string;
+  /** Klapperkern und Aufwind: erst dann wieder möglich (Kern → Zeit); geht beim Kartenwechsel mit */
+  coreReady: Record<string, number>;
+  /** Klapperschlucht: auf der Brücke schon vor der Böe gewarnt */
+  gustWarned?: boolean;
+  /** Wartet an dieser Korbstation (0 = Ost, 1 = West) oder fährt gerade hinüber */
+  boarding?: number;
+  ride?: { basket: number; to: number; until: number };
   /** Windstoß: erst dann wieder möglich */
   gustReadyAt?: number;
   /** Standhaft: bis wann, und wie viele Gegnertreffer noch */
@@ -334,6 +350,13 @@ interface MonsterData {
   /** Irrlicht: schon einmal erloschen; leuchtet dann wieder auf */
   blinked?: boolean;
   outUntil?: number;
+  /** Geröllechse geduckt, Klapperbein zerfallen, Harpyie holt aus: jeweils bis wann */
+  duckUntil?: number;
+  heapUntil?: number;
+  rebuilt?: boolean;
+  beatUntil?: number;
+  beatAt?: number;
+  sweepAt?: number;
   /** Lauftempo, solange gerollt wird */
   speed?: number;
   /** Von einem Kern vergiftet: Schaden je Sekunde, bis wann, von wem */
@@ -377,6 +400,14 @@ export function rootLine(x0: number, y0: number, x1: number, y1: number, range: 
 /** Waffen, mit denen Heiler geübt sind (Wehrhaft) */
 /** Untergehen im Moor kostet so viel der Max. HP */
 const SINK_SHARE = 0.12;
+/** Von der Brücke geweht: so viel der Max. HP kostet der Sturz in die Klamm */
+const FALL_SHARE = 0.15;
+/** Würfe und Geschosse der Gegner: In Stiller Luft verpuffen sie, der Schützenkern dämpft sie */
+const FAR: ReadonlySet<string> = new Set(['eichelwurf', 'saeurewurf', 'knochenwurf', 'ballenstoss']);
+/** Im Seilkorb geht nichts, was festen Boden braucht */
+const GROUNDED: ReadonlySet<string> = new Set(['move', 'attack', 'skill', 'sit', 'pickup', 'drop', 'talk', 'answer', 'sell', 'buy', 'craft']);
+/** Anteil der Heilkraft, den Heilen einem Untoten schadet */
+const HEAL_HURTS = 0.5;
 const CLUBS: ReadonlySet<string> = new Set(['club', 'bigclub', 'mace', 'staff', 'knorrstab', 'zepter', 'schilfstab', 'windstab']);
 const DUMMY_HP = 400;
 const DUMMY_RESET_MS = 6000;
@@ -534,11 +565,11 @@ export class Game {
     for (const s of spawns) if (MONSTER_DEFS[s.id]) for (let i = 0; i < s.count; i++) this.spawnMonster(s.id);
   }
 
-  takeOut(id: number): { conn: Connection; name: string; look: Look | null; progress: CharacterProgress; hp: number; sp: number; blessings: Record<string, Blessing> } | null {
+  takeOut(id: number): { conn: Connection; name: string; look: Look | null; progress: CharacterProgress; hp: number; sp: number; blessings: Record<string, Blessing>; coreReady: Record<string, number> } | null {
     const e = this.entities.get(id);
     const progress = this.progressOf(id);
     if (!e?.player || !progress) return null;
-    const out = { conn: e.player.conn, name: e.name, look: e.look, progress, hp: e.hp, sp: e.player.sp, blessings: e.player.blessings };
+    const out = { conn: e.player.conn, name: e.name, look: e.look, progress, hp: e.hp, sp: e.player.sp, blessings: e.player.blessings, coreReady: e.player.coreReady };
     this.leave(id);
     return out;
   }
@@ -610,13 +641,14 @@ export class Game {
 
   // ------------------------------------------------------------ Verbindungen
 
-  join(conn: Connection, opts: { name?: unknown; look?: unknown; progress?: CharacterProgress; at?: { x: number; y: number; dir: number }; hp?: number; sp?: number; blessings?: Record<string, Blessing> } = {}): number {
+  join(conn: Connection, opts: { name?: unknown; look?: unknown; progress?: CharacterProgress; at?: { x: number; y: number; dir: number }; hp?: number; sp?: number; blessings?: Record<string, Blessing>; coreReady?: Record<string, number> } = {}): number {
     const stats: Stats = { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 };
     const player: PlayerData = {
       conn,
       job: 'Novice',
       cooldowns: {},
       blessings: { ...opts.blessings },
+      coreReady: { ...opts.coreReady },
       cast: null,
       resume: null,
       baseLevel: 1,
@@ -706,6 +738,8 @@ export class Game {
       return;
     }
     if (!e || !p || e.dead) return;
+    if (p.ride && GROUNDED.has(msg.t)) return;
+    if (p.boarding !== undefined && ['move', 'attack', 'skill', 'pickup'].includes(msg.t)) p.boarding = undefined;
     // Beim Zaubern steht man still: Loslaufen bricht ab, alles andere muss warten
     if (p.cast) {
       if (msg.t === 'move') this.stopCast(e, p);
@@ -930,21 +964,102 @@ export class Game {
     const to = this.nearestShore(e.x, e.y);
     if (!to) return;
     this.broadcast({ t: 'effect', kind: 'splash', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
-    if (p.cast) this.stopCast(e, p, 'Du gehst baden.');
+    this.washUp(e, p, to, 'Du gehst baden.');
+    this.broadcast({ t: 'effect', kind: 'splash', x: e.x + 0.5, y: e.y + 0.5, ms: 700 });
+    this.bruise(e, SINK_SHARE, 'untergang');
+    p.conn.send({ t: 'info', text: 'Platsch! Das Moor spült dich ans nächste Ufer.' });
+    this.sendSelf(e);
+  }
+
+  /** Die Figur landet plötzlich woanders: alles, was sie gerade tat, ist vorbei */
+  private washUp(e: Entity, p: PlayerData, to: readonly [number, number], castText: string): void {
+    if (p.cast) this.stopCast(e, p, castText);
     if (e.sitting) this.setSitting(e, false);
     p.target = p.pickup = p.talk = p.resume = null;
     p.pendingSkill = null;
+    e.walk = null;
     [e.x, e.y] = to;
     this.broadcast({ t: 'stop', id: e.id, x: e.x, y: e.y, dir: e.dir });
-    this.broadcast({ t: 'effect', kind: 'splash', x: e.x + 0.5, y: e.y + 0.5, ms: 700 });
-    // Das kostet Kraft, bringt aber niemanden um
-    const dmg = Math.min(e.hp - 1, Math.round(e.maxHp * SINK_SHARE));
-    if (dmg > 0) {
-      e.hp -= dmg;
-      this.broadcast({ t: 'hit', src: e.id, dst: e.id, damage: dmg, crit: false, miss: false, skill: 'untergang', hp: e.hp, maxHp: e.maxHp });
+  }
+
+  /** Ein Missgeschick kostet Kraft, bringt aber niemanden um */
+  private bruise(e: Entity, share: number, skill: string): void {
+    const dmg = Math.min(e.hp - 1, Math.round(e.maxHp * share));
+    if (dmg <= 0) return;
+    e.hp -= dmg;
+    this.broadcast({ t: 'hit', src: e.id, dst: e.id, damage: dmg, crit: false, miss: false, skill, hp: e.hp, maxHp: e.maxHp });
+  }
+
+  // ------------------------------------------------------------ Klapperschlucht: Böen und Seilkorb
+
+  private canyonTick(e: Entity, p: PlayerData, now: number): void {
+    if (p.ride) {
+      if (now >= p.ride.until) this.leaveBasket(e, p, now);
+      return;
     }
-    p.conn.send({ t: 'info', text: 'Platsch! Das Moor spült dich ans nächste Ufer.' });
+    if (p.boarding !== undefined) this.boardTick(e, p, p.boarding, now);
+    if (e.dead || !onCanyonBridge(e.x, e.y)) {
+      p.gustWarned = false;
+      return;
+    }
+    // Wer steht, hält sich am Seil fest; wer in der Böe läuft, den nimmt sie mit
+    const phase = gustPhase(canyonOf(e.x + 0.5), now);
+    if (phase === 'calm') p.gustWarned = false;
+    else if (!p.gustWarned) {
+      p.gustWarned = true;
+      p.conn.send({ t: 'info', text: 'Die Knochenspiele klappern! Bleib stehen und halt dich fest!' });
+    }
+    if (phase === 'blow' && e.walk) this.plunge(e, p, now, 'Die Böe reißt dich von der Brücke! Du landest unten in der Klamm.');
+  }
+
+  /** Sturz in die Schlucht: Man landet unten in der Klamm, angeschlagen, aber für ein paar Sekunden unbemerkt. */
+  private plunge(e: Entity, p: PlayerData, now: number, text: string): void {
+    const cx = Math.max(15, Math.min(55, e.x));
+    let to: [number, number] | null = null, bd = Infinity;
+    for (let y = 58; y <= 61; y++) for (let x = cx - 5; x <= cx + 5; x++) {
+      const d = Math.hypot(x - cx, y - 60);
+      if (d < bd && isWalkable(this.map, x, y)) [to, bd] = [[x, y], d];
+    }
+    if (!to) return;
+    this.broadcast({ t: 'effect', kind: 'fall', x: e.x + 0.5, y: e.y + 0.5, ms: 800 });
+    this.washUp(e, p, to, 'Du verlierst den Halt.');
+    this.broadcast({ t: 'effect', kind: 'fall', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+    this.bruise(e, FALL_SHARE, 'absturz');
+    for (const o of this.entities.values()) if (o.mon?.target === e.id) o.mon.target = null;
+    p.protectedUntil = now + RESPAWN_PROTECT_MS;
+    p.conn.send({ t: 'info', text });
     this.sendSelf(e);
+  }
+
+  /** Wartet an der Station; sobald ein Korb dasteht, steigt die Figur ein. */
+  private boardTick(e: Entity, p: PlayerData, station: number, now: number): void {
+    const [sx, sy] = BASKET_STEPS[station];
+    if (e.dead || e.walk || cheb(e.x, e.y, sx, sy) > SHOP_RANGE + 4) {
+      p.boarding = undefined;
+      return;
+    }
+    const b = basketAtStation(station, now);
+    if (!b) return;
+    p.boarding = undefined;
+    if (p.cast) this.stopCast(e, p);
+    if (e.sitting) this.setSitting(e, false);
+    p.target = p.pickup = p.talk = p.resume = p.dialog = null;
+    p.pendingSkill = null;
+    p.ride = { basket: b.basket, to: 1 - station, until: b.arrives };
+    p.protectedUntil = b.arrives + 3000;
+    for (const o of this.entities.values()) if (o.mon?.target === e.id) o.mon.target = null;
+    this.broadcast({ t: 'ride', id: e.id, basket: b.basket });
+    p.conn.send({ t: 'info', text: 'Gut festhalten! Der Korb schwebt gleich los.' });
+  }
+
+  private leaveBasket(e: Entity, p: PlayerData, now: number): void {
+    const [x, y] = BASKET_STEPS[p.ride!.to];
+    p.ride = undefined;
+    [e.x, e.y] = [x, y];
+    e.dir = e.headDir = 0;
+    p.protectedUntil = now + 3000;
+    this.broadcast({ t: 'ride', id: e.id, basket: null });
+    this.broadcast({ t: 'stop', id: e.id, x, y, dir: 0 });
   }
 
   /** Festes Ufer am näheren Ende des Stegs (nicht etwa quer hinüber zu den Unken) */
@@ -986,6 +1101,8 @@ export class Game {
     }
     this.blessingTick(e, p, now);
     if (this.map.id === 'irrlichtmoor') this.plankTick(e, p, now);
+    if (this.map.id === 'klapperschlucht') this.canyonTick(e, p, now);
+    if (p.ride) return;
     // Bluten (Klettenballen): jede Sekunde ein wenig Schaden
     if (!e.dead && (p.bleedUntil ?? 0) > now && now >= (p.bleedNextAt ?? 0)) {
       p.bleedNextAt = now + 1000;
@@ -995,7 +1112,7 @@ export class Game {
       this.broadcast({ t: 'hit', src: e.id, dst: e.id, damage: dmg, crit: false, miss: false, skill: kind, hp: e.hp, maxHp: e.maxHp });
       this.broadcast({ t: 'effect', kind: kind === 'gift' ? 'poison' : kind === 'brand' ? 'burn' : 'bleed', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
       this.sendSelf(e);
-      if (e.hp <= 0) {
+      if (e.hp <= 0 && !this.reassembled(e, p, now)) {
         this.playerDie(e, p);
         return;
       }
@@ -1017,6 +1134,11 @@ export class Game {
     if (!t || t.dead) {
       p.target = null;
       p.pendingSkill = null;
+      return;
+    }
+    // zerfallenes Klapperbein: abwarten, bis es wieder steht
+    if (t.mon?.form.heap) {
+      if (e.walk) this.stopWalk(e);
       return;
     }
     const range = p.pendingSkill ? SKILLS[p.pendingSkill].range : 1;
@@ -1105,11 +1227,13 @@ export class Game {
   }
 
   /** Was Zustand und Art des Gegners und die eigenen Kerne aus einem Treffer machen (Schlag oder Zauber) */
-  private temper(p: PlayerData, t: Entity, res: AttackResult): void {
+  private temper(p: PlayerData, t: Entity, res: AttackResult, magic = false): void {
     // Während einer Verwandlung geht jeder Schlag ins Leere; der Riesenkokon nimmt kaum Schaden
     // Unter der Erde trifft nichts; eingerollte Käfer nehmen kaum Schaden
-    if (t.mon?.transform || t.mon?.form.burrow || t.mon?.form.out) Object.assign(res, { damage: 0, miss: true, crit: false });
+    if (t.mon?.transform || t.mon?.form.burrow || t.mon?.form.out || t.mon?.form.heap) Object.assign(res, { damage: 0, miss: true, crit: false });
     else if (!res.miss && t.mon?.form.curl && t.mon.def.curl) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.curl.damageTaken));
+    // geduckte Geröllechse: Schläge prallen am Panzer ab, Zauber gehen glatt durch
+    else if (!res.miss && !magic && t.mon?.form.duck && t.mon.def.duck) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.duck.damageTaken));
     else if (!res.miss && t.mon?.def.damageTaken !== undefined) res.damage = Math.max(1, Math.round(res.damage * t.mon.def.damageTaken));
     // Kerne: mehr Schaden gegen eine Familie oder eine ganze Rasse
     const fam = t.mon ? FAMILY_OF[t.mon.def.id] : undefined, race = t.mon ? raceOf(t.mon.def.id) : undefined;
@@ -1147,6 +1271,8 @@ export class Game {
       t.hp = Math.max(1, t.hp);
       this.startTransform(t, t.mon, ph.into, ph.kind, ph.ms, now);
     }
+    // Klapperbein: fällt auseinander und setzt sich vielleicht noch einmal zusammen
+    if (t.mon && t.hp <= 0 && !res.miss) this.fallApart(t, t.mon, now);
     if (t.dummy) t.dummy.lastHitAt = now;
     if (!res.miss && res.damage > 0) this.flinch(t, now);
     if (t.mon && !res.miss) this.monsterHurt(t, t.mon, e, res.damage, now);
@@ -1174,6 +1300,7 @@ export class Game {
       hp: t.hp,
       maxHp: t.maxHp,
     });
+    this.coreCleave(e, p, t, res, skillId, now);
     if (t.hp <= 0) {
       t.dead = true;
       if (t.dummy) t.dummy.reviveAt = now + DUMMY_REVIVE_MS;
@@ -1304,7 +1431,8 @@ export class Game {
   /** Heilung oder Segen für sich oder eine andere Figur: hinlaufen, bis sie in Reichweite ist. */
   private supportSkill(e: Entity, p: PlayerData, skill: SkillDef, target: number): void {
     const t = this.entities.get(target);
-    if (t && t.kind !== 'player') {
+    const undead = !!t?.mon && !t.mon.ally && raceOf(t.mon.def.id) === 'untote';
+    if (t && t.kind !== 'player' && !(undead && skill.id === 'heilen')) {
       p.conn.send({ t: 'info', text: `${skill.name} wirkt nur auf dich oder andere Figuren.` });
       return;
     }
@@ -1346,7 +1474,7 @@ export class Game {
       e.headDir = e.dir;
       this.broadcast({ t: 'face', id: e.id, dir: e.dir, head: e.headDir });
     }
-    const ms = castMs(skill.cast ?? 0, p.stats.dex + (this.gearBonus(p).bonus.dex ?? 0), jobPerks(p.job, p.jobLevel).cast);
+    const ms = castMs(skill.cast ?? 0, p.stats.dex + (this.gearBonus(p).bonus.dex ?? 0), jobPerks(p.job, p.jobLevel).cast + this.castFaster(p));
     p.cast = { skill: skill.id, lv: p.skills[skill.id] ?? 1, target, until: now + ms };
     if (ms > 0) this.broadcast({ t: 'cast', id: e.id, skill: skill.id, ms });
     else this.finishCast(e, p, now);
@@ -1398,6 +1526,17 @@ export class Game {
     switch (skill.id) {
       case 'heilen': {
         const int = p.stats.int + (this.gearBonus(p).bonus.int ?? 0);
+        if (t.mon) {
+          // Untote vertragen kein Laternenlicht: die Heilung brennt
+          const res: AttackResult = { damage: Math.max(1, Math.round(healAmount(p.baseLevel, int, lv, jobPerks(p.job, p.jobLevel).heal) * HEAL_HURTS)), crit: false, miss: false };
+          p.protectedUntil = 0;
+          this.temper(p, t, res, true);
+          const goal = p.target;
+          fx('strahl', t, 700);
+          this.landHit(e, p, t, res, skill.id, now);
+          if (goal !== t.id) p.target = goal;
+          return;
+        }
         // Überheilen: wirkt auch bei vollen HP, angezeigt wird immer die ganze Heilkraft
         const amount = healAmount(p.baseLevel, int, lv, jobPerks(p.job, p.jobLevel).heal);
         t.hp = Math.min(t.maxHp, t.hp + amount);
@@ -1476,7 +1615,7 @@ export class Game {
   private magicHit(e: Entity, p: PlayerData, t: Entity, skill: SkillDef, lv: number, now: number): void {
     const { matkMin, matk } = p.derived;
     const res: AttackResult = { damage: Math.max(1, Math.round((matkMin + this.rand() * (matk - matkMin)) * atLevel(skill.multiplier, lv, 1))), crit: false, miss: false };
-    this.temper(p, t, res);
+    this.temper(p, t, res, true);
     const goal = p.target;
     this.landHit(e, p, t, res, skill.id, now);
     if (goal !== t.id) p.target = goal;
@@ -1591,7 +1730,12 @@ export class Game {
   /** Stößt ein Ziel von (fx, fy) weg, Feld für Feld, solange frei. Bosse und Festsitzende bleiben stehen. */
   private knockback(t: Entity, fx: number, fy: number, cells: number): void {
     if (t.mon?.def.boss || t.mon?.def.behaviour === 'stationary' || t.dummy) return;
-    if (t.player && this.enduring(t.player, this.now())) return;
+    if (t.player && (t.player.ride || this.enduring(t.player, this.now()))) return;
+    this.drift(t, fx, fy, cells);
+  }
+
+  /** Schiebt eine Figur Feld für Feld von (fx, fy) weg, solange frei ist */
+  private drift(t: Entity, fx: number, fy: number, cells: number): void {
     let dx = Math.sign(t.x - fx), dy = Math.sign(t.y - fy);
     if (dx === 0 && dy === 0) [dx, dy] = [0, 1];
     let x = t.x, y = t.y;
@@ -1997,8 +2141,15 @@ export class Game {
     }
     if (this.transformTick(e, m, now)) return;
     if (m.outUntil && this.outTick(e, m, now)) return;
+    if (m.heapUntil && this.heapTick(e, m, now)) return;
     // vor Geheul erstarrt
     if ((m.fearUntil ?? 0) > now) return;
+    if (m.duckUntil) {
+      if (now < m.duckUntil) return;
+      m.duckUntil = undefined;
+      const { duck: _d, ...rest } = m.form;
+      this.setForm(e, m, rest);
+    }
     if (this.beetleTick(e, m, now)) return;
     this.pilzTick(e, m, now);
     // Kokons bewegen sich nicht und wehren sich nicht
@@ -2023,7 +2174,7 @@ export class Game {
       const t = this.entities.get(m.target);
       // Weglaufen klappt: Ist die Figur aus dem Blickfeld (gut 12 Felder), gibt der Gegner auf.
       // Wer umherzieht, bleibt dann einfach dort; Bosse und Festsitzende kehren heim.
-      const lost = !t || t.dead || cheb(e.x, e.y, t.x, t.y) > CHASE_SIGHT;
+      const lost = !t || t.dead || !!t.player?.ride || cheb(e.x, e.y, t.x, t.y) > CHASE_SIGHT;
       const strayed = this.roams(m.def) && !m.area ? cheb(e.x, e.y, m.home[0], m.home[1]) > CHASE_MAX : cheb(m.home[0], m.home[1], t?.x ?? 0, t?.y ?? 0) > m.def.leash + 4 || cheb(e.x, e.y, m.home[0], m.home[1]) > m.def.leash;
       if (!t || lost || strayed) {
         m.target = null;
@@ -2039,6 +2190,7 @@ export class Game {
         return;
       }
       if (m.def.boss) this.bossTick(e, m, t, now);
+      if (m.def.wingbeat && this.wingbeatTick(e, m, t, now)) return;
       if (m.puffUntil) return; // holt Luft für den Bauchklatscher
       if (e.dead) return; // an der eigenen Säure (Kern) umgefallen
       if (m.def.swoop && this.swoopTick(e, m, t, now)) return;
@@ -2114,6 +2266,15 @@ export class Game {
       return true;
     }
     if (m.swoopAt === 0) m.swoopAt = now + sw.everyMs * 0.4;
+    // Die Schluchtharpyie sucht sich den aus, der am weitesten weg steht
+    if (m.def.farthest && now >= m.swoopAt) {
+      for (const o of this.entities.values()) {
+        if (!o.player || o.dead || o.player.ride || (o.player.protectedUntil ?? 0) > now || cheb(o.x, o.y, m.home[0], m.home[1]) > m.def.leash + 3) continue;
+        const d = cheb(e.x, e.y, o.x, o.y);
+        if (d <= sw.range && d > cheb(e.x, e.y, t.x, t.y)) t = o;
+      }
+      m.target = t.id;
+    }
     const dist = cheb(e.x, e.y, t.x, t.y);
     if (now < m.swoopAt || dist < 3 || dist > sw.range) return false;
     const [ox, oy] = this.walkOrigin(e);
@@ -2207,7 +2368,7 @@ export class Game {
   /** Angriff eines Gegners auf eine Figur. */
   private monsterStrike(e: Entity, m: MonsterData, t: Entity, now: number, factor = 1, skill?: string): void {
     const p = t.player;
-    if (!p || e.dead) return;
+    if (!p || e.dead || p.ride) return;
     m.nextAttackAt = now + m.def.attackDelay * ((m.leaden?.until ?? 0) > now ? LEAD_ATTACK : 1);
     e.dir = directionTo(e.x, e.y, t.x, t.y);
     e.headDir = e.dir;
@@ -2227,7 +2388,7 @@ export class Game {
     // Eichling: die Eichel fliegt erst noch, getroffen wird beim Aufprall
     const dist = cheb(e.x, e.y, t.x, t.y);
     if (m.def.missile && !skill && dist > 1) {
-      const wurf = m.def.missile.kind === 'saeure' ? 'saeurewurf' : 'eichelwurf';
+      const wurf = ({ saeure: 'saeurewurf', eichel: 'eichelwurf', knochen: 'knochenwurf' } as const)[m.def.missile.kind];
       this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: wurf, ms: m.def.attackDelay });
       const tid = t.id;
       this.later.push({ at: now + dist * MISSILE_MS_PER_CELL, fn: () => {
@@ -2248,7 +2409,10 @@ export class Game {
   /** Treffer eines Gegners kommt an: Schaden, Zusammenzucken, Gift. */
   private landStrike(e: Entity, m: MonsterData, t: Entity, p: NonNullable<Entity['player']>, res: ReturnType<typeof physicalAttack>, now: number, skill?: string): void {
     // Stille Luft: Geschosse verpuffen
-    if ((skill === 'eichelwurf' || skill === 'saeurewurf' || skill === 'ballenstoss') && this.sheltered(t)) res = { damage: 0, crit: false, miss: true };
+    const far = !!skill && FAR.has(skill);
+    if ((far && this.sheltered(t)) || p.ride) res = { damage: 0, crit: false, miss: true };
+    // Schützenkern: Würfe und Geschosse treffen schwächer
+    if (far && !res.miss && p.coreFx.guardRanged) res = { ...res, damage: Math.max(1, Math.round(res.damage * (1 - p.coreFx.guardRanged))) };
     if (!res.miss) {
       // Blutsauger: heilt sich um einen Teil des Schadens
       if (m.def.drain && !e.dead && e.hp < e.maxHp) {
@@ -2275,7 +2439,7 @@ export class Game {
       p.bleedNextAt = now + 1000;
     }
     this.sendSelf(t);
-    if (t.hp <= 0) this.playerDie(t, p);
+    if (t.hp <= 0 && !this.reassembled(t, p, now)) this.playerDie(t, p);
     else if (!res.miss) this.coreStruck(e, m, t, p, res.damage, now, skill);
   }
 
@@ -2312,13 +2476,15 @@ export class Game {
   /** Die Figur wurde getroffen: Säurepanzer, Windstoß, Leibwache. */
   private coreStruck(e: Entity, m: MonsterData, t: Entity, p: PlayerData, damage: number, now: number, skill?: string): void {
     const fx = p.coreFx;
-    const far = skill === 'eichelwurf' || skill === 'saeurewurf' || skill === 'ballenstoss';
+    const far = !!skill && FAR.has(skill);
     if (fx.guard && this.rand() < fx.guard.chance) this.callGuard(t, fx.guard, now);
     if (fx.thorns && !far && damage > 0) this.coreHurt(e, m, t.id, Math.max(1, Math.round(damage * fx.thorns)), 'saeurepanzer', now);
     const g = fx.gust;
     if (g && now >= (p.gustReadyAt ?? 0) && this.rand() < g.chance) {
       p.gustReadyAt = now + g.cooldownMs;
       p.hasteUntil = now + g.ms;
+      p.hastePct = g.haste;
+      p.hasteBy = 'sturmherz';
       this.broadcast({ t: 'effect', kind: 'gust', x: t.x + 0.5, y: t.y + 0.5, ms: 1200 });
       for (const o of this.entities.values()) {
         if (o.mon && !o.mon.ally && !o.dead && !o.mon.transform && !o.mon.form.burrow && cheb(o.x, o.y, t.x, t.y) <= g.radius) this.knockback(o, t.x, t.y, g.cells);
@@ -2326,6 +2492,150 @@ export class Game {
       this.rewalk(t);
       this.sendSelf(t);
     }
+    // Aufwind (Harpyienherz): Wird es eng, trägt einen eine Böe davon
+    const u = fx.updraft;
+    if (u && t.hp > 0 && t.hp < t.maxHp * u.atShare && now >= (p.coreReady.harpyienherz ?? 0)) {
+      p.coreReady.harpyienherz = now + u.cooldownMs;
+      p.hasteUntil = now + u.ms;
+      p.hastePct = u.haste;
+      p.hasteBy = 'harpyienherz';
+      p.target = null;
+      p.pendingSkill = null;
+      if (t.walk) this.stopWalk(t);
+      this.broadcast({ t: 'effect', kind: 'updraft', x: t.x + 0.5, y: t.y + 0.5, ms: 1000 });
+      this.drift(t, e.x, e.y, u.cells);
+      p.conn.send({ t: 'info', text: 'Aufwind! Eine Böe trägt dich davon. Lauf!' });
+      this.sendSelf(t);
+    }
+  }
+
+  /** Klapperkern: Der tödliche Treffer lässt einem noch ein paar HP. true: gerettet. */
+  private reassembled(e: Entity, p: PlayerData, now: number): boolean {
+    const c = p.coreFx.reassemble;
+    if (!c || now < (p.coreReady.klapperkern ?? 0)) return false;
+    p.coreReady.klapperkern = now + c.cooldownMs;
+    e.hp = Math.max(1, Math.round(e.maxHp * c.share));
+    p.bleedUntil = 0;
+    this.broadcast({ t: 'heal', id: e.id, amount: e.hp, hp: e.hp, maxHp: e.maxHp });
+    this.broadcast({ t: 'effect', kind: 'bones', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+    p.conn.send({ t: 'info', text: 'Der Klapperkern setzt dich wieder zusammen! Noch einmal gut gegangen.' });
+    this.sendSelf(e);
+    return true;
+  }
+
+  /** Rundumschlag (Warankern): Ein Treffer fegt auch über alle, die direkt daneben stehen. */
+  private coreCleave(e: Entity, p: PlayerData, t: Entity, res: AttackResult, skillId: string | undefined, now: number): void {
+    const c = p.coreFx.cleave;
+    if (!c || res.miss || !t.mon || skillId === 'lichtstrahl' || skillId === 'heilen' || skillId === 'flammenstoss' || this.rand() >= c.chance) return;
+    const near = [...this.entities.values()].filter((o) => o.mon && o.id !== t.id && !o.dead && !o.mon.ally && cheb(o.x, o.y, e.x, e.y) <= 1);
+    if (!near.length) return;
+    this.broadcast({ t: 'effect', kind: 'sweep', x: e.x + 0.5, y: e.y + 0.5, ms: 450 });
+    for (const o of near) {
+      this.monsterProvoked(o, o.mon!, e);
+      this.coreHurt(o, o.mon!, e.id, Math.max(1, Math.round(res.damage * c.share)), 'rundumschlag', now);
+    }
+  }
+
+  /** Zauberzeit: Anteil, den die Ausrüstung spart (Windstab) */
+  private castFaster(p: PlayerData): number {
+    return Object.values(p.equipment).reduce((n, i) => n + (i ? (ITEMS[i.itemId]?.castFaster ?? 0) : 0), 0);
+  }
+
+  // ------------------------------------------------------------ Gegner der Klapperschlucht
+
+  /** Klapperbein fällt auseinander. true: Es liegt nur da und setzt sich gleich wieder zusammen. */
+  private fallApart(e: Entity, m: MonsterData, now: number): boolean {
+    const r = m.def.rebuild;
+    if (!r || m.rebuilt || this.rand() >= r.chance) return false;
+    m.rebuilt = true;
+    e.hp = 1;
+    m.heapUntil = now + r.ms;
+    m.dot = undefined;
+    if (e.walk) this.stopWalk(e);
+    this.setForm(e, m, { heap: true });
+    this.broadcast({ t: 'effect', kind: 'bones', x: e.x + 0.5, y: e.y + 0.5, ms: 700 });
+    return true;
+  }
+
+  private heapTick(e: Entity, m: MonsterData, now: number): boolean {
+    if (now < m.heapUntil!) return true;
+    m.heapUntil = undefined;
+    e.hp = Math.round(e.maxHp * m.def.rebuild!.share);
+    this.setForm(e, m, {});
+    this.broadcast({ t: 'heal', id: e.id, amount: 0, hp: e.hp, maxHp: e.maxHp });
+    m.nextAttackAt = now + 600;
+    return false;
+  }
+
+  /** Schwanzfeger (Kluftwaran): trifft alle ringsum und wirft sie zurück. */
+  private sweepTick(e: Entity, m: MonsterData, t: Entity, now: number): void {
+    const c = m.def.sweep!;
+    m.sweepAt ??= now + c.everyMs * 0.4;
+    if (now < m.sweepAt || cheb(e.x, e.y, t.x, t.y) > c.radius) return;
+    m.sweepAt = now + c.everyMs;
+    if (e.walk) this.stopWalk(e);
+    this.broadcast({ t: 'effect', kind: 'sweep', x: e.x + 0.5, y: e.y + 0.5, ms: 450 });
+    for (const o of [...this.entities.values()]) {
+      if (!o.player || o.dead || cheb(e.x, e.y, o.x, o.y) > c.radius) continue;
+      const hp = o.hp;
+      this.monsterStrike(e, m, o, now, c.factor, 'schwanzfeger');
+      if (!o.dead && o.hp < hp) this.knockback(o, e.x, e.y, c.cells);
+    }
+  }
+
+  /**
+   * Flügelschlag (Schluchtharpyie): Erst ziehen Windfäden auf, dann fegt sie alle weg, die noch laufen,
+   * notfalls über die Kante. Wer stehen bleibt, hält sich fest. true: Sie holt gerade aus.
+   */
+  private wingbeatTick(e: Entity, m: MonsterData, t: Entity, now: number): boolean {
+    const w = m.def.wingbeat!;
+    m.beatAt ??= now + w.everyMs * 0.6;
+    if (!m.beatUntil) {
+      if (now < m.beatAt || m.swoopOn !== null || cheb(e.x, e.y, t.x, t.y) > w.radius) return false;
+      m.beatAt = now + w.everyMs;
+      m.beatUntil = now + w.windupMs;
+      if (e.walk) this.stopWalk(e);
+      this.setForm(e, m, { ...m.form, soar: true });
+      this.broadcast({ t: 'effect', kind: 'galewarn', x: e.x + 0.5, y: e.y + 0.5, ms: w.windupMs });
+      for (const o of this.entities.values()) if (o.player && !o.dead && cheb(e.x, e.y, o.x, o.y) <= w.radius) o.player.conn.send({ t: 'info', text: 'Windfäden ziehen auf! Bleib stehen und halt dich fest!' });
+    }
+    if (now < m.beatUntil) return true;
+    this.unsoar(e, m);
+    this.broadcast({ t: 'attack', id: e.id, target: t.id, dir: e.dir, skill: 'fluegelschlag' });
+    this.broadcast({ t: 'effect', kind: 'gale', x: e.x + 0.5, y: e.y + 0.5, ms: 1100 });
+    for (const o of [...this.entities.values()]) {
+      const p = o.player;
+      if (!p || o.dead || !o.walk || this.enduring(p, now) || cheb(e.x, e.y, o.x, o.y) > w.radius) continue;
+      this.monsterStrike(e, m, o, now, w.factor, 'fluegelschlag');
+      if (!o.dead) this.blowAway(o, p, e, w.cells, now);
+    }
+    m.nextAttackAt = now + m.def.attackDelay;
+    return false;
+  }
+
+  private unsoar(e: Entity, m: MonsterData): void {
+    if (!m.beatUntil) return;
+    m.beatUntil = undefined;
+    const { soar: _s, ...rest } = m.form;
+    this.setForm(e, m, rest);
+  }
+
+  /** Vom Wind getrieben: über die Kante geht es hinunter in die Klamm */
+  private blowAway(o: Entity, p: PlayerData, from: Entity, cells: number, now: number): void {
+    const a = Math.atan2(o.y - from.y, o.x - from.x);
+    let [x, y] = [o.x, o.y];
+    for (let i = 1; i <= cells; i++) {
+      const nx = Math.round(o.x + Math.cos(a) * i), ny = Math.round(o.y + Math.sin(a) * i);
+      if (onCanyonBridge(nx, ny) || !isWalkable(this.map, nx, ny)) {
+        if (this.map.id === 'klapperschlucht' && canyonHeight(nx + 0.5, ny + 0.5) < -2.5) {
+          this.plunge(o, p, now, 'Der Flügelschlag fegt dich über die Kante! Du landest unten in der Klamm.');
+          return;
+        }
+        break;
+      }
+      [x, y] = [nx, ny];
+    }
+    this.washUp(o, p, [x, y], 'Der Wind reißt dich aus dem Zauber.');
   }
 
   /** Geheul: Alle Gegner ringsum erstarren kurz; Bosse, Festsitzende und Eingerollte nicht. */
@@ -2400,7 +2710,7 @@ export class Game {
    * Bosse mit Gestaltwechsel fallen daran nicht unter die Schwelle. true: der Gegner ist umgefallen.
    */
   private coreHurt(e: Entity, m: MonsterData, by: number, amount: number, skill: string | undefined, now: number, src = by): boolean {
-    if (e.dead || m.transform || m.form.burrow || m.form.out) return false;
+    if (e.dead || m.transform || m.form.burrow || m.form.out || m.form.heap) return false;
     const floor = m.def.phase?.atShare !== undefined ? Math.ceil(e.maxHp * m.def.phase.atShare) : 0;
     const dmg = Math.max(0, Math.min(amount, e.hp - floor));
     if (dmg <= 0) return false;
@@ -2408,8 +2718,8 @@ export class Game {
     if (skill !== 'gift' && skill !== 'brand') m.hurtAt = now;
     m.damage.set(by, (m.damage.get(by) ?? 0) + dmg);
     this.broadcast({ t: 'hit', src, dst: e.id, damage: dmg, crit: false, miss: false, skill, hp: e.hp, maxHp: e.maxHp });
-    if (skill) this.broadcast({ t: 'effect', kind: skill === 'brand' ? 'burn' : 'poison', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
-    if (e.hp > 0) return false;
+    if (skill && skill !== 'rundumschlag') this.broadcast({ t: 'effect', kind: skill === 'brand' ? 'burn' : 'poison', x: e.x + 0.5, y: e.y + 0.5, ms: 900 });
+    if (e.hp > 0 || this.fallApart(e, m, now)) return false;
     e.dead = true;
     this.broadcast({ t: 'dead', id: e.id });
     for (const o of this.entities.values()) if (o.player?.target === e.id) o.player.target = null;
@@ -2446,7 +2756,8 @@ export class Game {
       m.nextAttackAt = now + m.def.attackDelay;
     }
     const share = e.hp / e.maxHp;
-    if ((m.summoned === 0 && share < 0.7) || (m.summoned === 1 && share < 0.35)) {
+    const calls = b.summonAt ?? [0.7, 0.35];
+    if (m.summoned < calls.length && share < calls[m.summoned]) {
       m.summoned++;
       this.summonAround(e, [b.summon], b.summonCount, t.id);
     }
@@ -2460,6 +2771,7 @@ export class Game {
   }
 
   private unpuff(e: Entity, m: MonsterData): void {
+    this.unsoar(e, m);
     if (!m.puffUntil) return;
     m.puffUntil = undefined;
     const { puff: _p, ...rest } = m.form;
@@ -2529,6 +2841,7 @@ export class Game {
     this.beetleAbility(e, m, t, now);
     this.rootTick(e, m, t, now);
     if (m.def.tongue) this.tongueTick(e, m, t, now);
+    if (m.def.sweep) this.sweepTick(e, m, t, now);
     const { spit, dust } = m.def;
     if (spit) {
       if (m.spitAt === 0) m.spitAt = now + spit.everyMs * 0.5;
@@ -2578,7 +2891,7 @@ export class Game {
    */
   private monsterDot(e: Entity, m: MonsterData, now: number): boolean {
     const d = m.dot!;
-    if (now > d.until || m.transform || m.form.burrow || m.form.out) {
+    if (now > d.until || m.transform || m.form.burrow || m.form.out || m.form.heap) {
       m.dot = undefined;
       return false;
     }
@@ -2723,7 +3036,13 @@ export class Game {
   /** Getroffen: Bällchen fallen lassen, einrollen oder sich auf der Flucht eingraben. */
   private beetleHurt(t: Entity, m: MonsterData, by: Entity, now: number): void {
     const d = m.def, f = m.form;
-    if (f.burrow || f.out || m.transform) return;
+    if (f.burrow || f.out || f.heap || m.transform) return;
+    if (d.duck && !f.duck && this.rand() < d.duck.onHit) {
+      m.duckUntil = now + d.duck.ms;
+      if (t.walk) this.stopWalk(t);
+      this.setForm(t, m, { ...f, duck: true });
+      return;
+    }
     if (d.blink && !m.blinked && t.hp <= t.maxHp * d.blink.atShare) {
       m.blinked = true;
       m.outUntil = now + d.blink.ms;
@@ -2962,6 +3281,11 @@ export class Game {
     p.pickup = null;
     p.pendingSkill = null;
     this.stopCast(e, p);
+    p.boarding = undefined;
+    if (p.ride) {
+      p.ride = undefined;
+      this.broadcast({ t: 'ride', id: e.id, basket: null });
+    }
     p.blessings = {};
     for (const o of this.entities.values()) if (o.mon?.target === e.id) o.mon.target = null;
     // Umfallen kostet 1 % der Erfahrung, die zum nächsten Level fehlt; ein Level geht dabei nie verloren
@@ -3251,6 +3575,9 @@ export class Game {
       },
       changeJob: (job) => this.changeJob(e, p, job),
       warp: (map, x, y, dir) => this.warp(e, map, x, y, dir),
+      board: (station) => {
+        if (this.map.id === 'klapperschlucht') p.boarding = station;
+      },
     });
     if (!step || !talker) return;
     p.dialog = { npc: n.id, options: step.options.map((o) => o.id) };
@@ -3600,7 +3927,7 @@ export class Game {
     const p = e.player;
     if (p) {
       const slow = (p.slowUntil ?? 0) > this.now() ? (p.slowFactor ?? 1) : 1;
-      const haste = (p.hasteUntil ?? 0) > this.now() ? 1 + (p.coreFx.gust?.haste ?? 0) : 1;
+      const haste = (p.hasteUntil ?? 0) > this.now() ? 1 + (p.hastePct ?? 0) : 1;
       return Math.round((WALK_MS_PER_CELL * slow) / haste / (this.blessed(p, 'beschwingen') ? HASTE_WALK : 1));
     }
     if (e.mon) {
@@ -3751,6 +4078,7 @@ export class Game {
       ...(e.mon ? { monster: e.mon.def.id } : {}),
       ...(e.mon?.ally ? { ally: true } : {}),
       ...(e.npc ? { shop: e.npc.shop } : {}),
+      ...(e.player?.ride ? { ride: e.player.ride.basket } : {}),
       ...(e.mon && Object.keys(e.mon.form).length ? { form: { ...e.mon.form } } : {}),
       walk: e.walk
         ? { from: e.walk.from, path: e.walk.path, msPerCell: e.walk.msPerCell, startedAt: e.walk.startedAt }
@@ -3785,7 +4113,7 @@ export class Game {
         ...(this.enduring(p, this.now()) ? [{ id: 'standhaft', until: p.endure!.until, hits: p.endure!.hits }] : []),
         ...((p.frenzyUntil ?? 0) > this.now() && p.coreFx.frenzy ? [{ id: 'wolfskern', until: p.frenzyUntil! }] : []),
         ...Object.entries(p.blessings).filter(([, b]) => b.until > this.now()).map(([id, b]) => ({ id, until: b.until })),
-        ...((p.hasteUntil ?? 0) > this.now() && p.coreFx.gust ? [{ id: 'sturmherz', until: p.hasteUntil! }] : []),
+        ...((p.hasteUntil ?? 0) > this.now() && p.hasteBy ? [{ id: p.hasteBy, until: p.hasteUntil! }] : []),
       ],
       skills: { ...p.skills },
       inventory: p.inventory.map((i) => ({ ...i })),

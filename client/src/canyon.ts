@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CANYON_CABLE, CANYON_RIVER, type MapData, type Structure, canyonHeight, hash2 } from '../../shared/src/index.js';
+import { BASKET_LANE, CABLE_LINE, CANYON_RIVER, type MapData, type Structure, basketPlace, basketSpot, canyonHeight, canyonOf, hash2 } from '../../shared/src/index.js';
 import { Parts, pixelTexture } from './parts.js';
 import { lumpyStone } from './scatter.js';
 
@@ -17,7 +17,12 @@ export const CANYON_HAZE = 0xdcbc9c;
 export const canyonGusts = [{ warn: 0, blow: 0 }, { warn: 0, blow: 0 }];
 /** Wo der Korb am Seil gerade hängt */
 export const basketAt = new THREE.Vector3();
-const gustNear = (x: number): { warn: number; blow: number } => canyonGusts[x > 36 ? 0 : 1];
+/** Uhr für die Körbe: im Spiel die des Servers, damit alle dasselbe sehen; in der Vorschau die Bildzeit */
+let clock: (t: number) => number = (t) => t;
+export function setCanyonClock(f: () => number): void {
+  clock = f;
+}
+const gustNear = (x: number): { warn: number; blow: number } => canyonGusts[canyonOf(x)];
 
 function tint(g: THREE.BufferGeometry, color: number, shade: (y: number) => number = () => 1): THREE.BufferGeometry {
   const n = g.index ? g.toNonIndexed() : g;
@@ -260,9 +265,14 @@ function ropebridge(P: Parts, s: Structure): void {
 
 /** Zwei Tragseile quer über alles, daran pendelt der Korb hin und her. */
 function cableway(P: Parts): void {
-  const [[ax, ay], [bx]] = CANYON_CABLE, X0 = ax + 1.2, X1 = bx - 1.2, Y = 2.75, sag = 0.7, n = 40;
-  const y = (t: number): number => Y - sag * 4 * t * (1 - t);
-  for (const o of [-0.32, 0.32]) for (const g of limb(Array.from({ length: n + 1 }, (_, i): V3 => [X0 + ((X1 - X0) * i) / n, y(i / n) + (o > 0 ? 0 : 0.22), ay + o]), 0.035, 0.035, 5)) P.add(o > 0 ? 'cable' : 'rope', g, 0, 0, 0);
+  const c = CABLE_LINE, n = 40, X0 = c.x0 + 0.8, X1 = c.x1 - 0.8;
+  // je Korb ein Tragseil und darüber das Zugseil, an beiden Enden bis in den Bock der Station
+  const line = (t: number): number => { const u = Math.max(0, Math.min(1, ((X0 + (X1 - X0) * t) - c.x0) / (c.x1 - c.x0))); return c.h - c.sag * 4 * u * (1 - u); };
+  for (const lane of [-BASKET_LANE, BASKET_LANE]) for (const up of [0, 0.22]) for (const g of limb(Array.from({ length: n + 1 }, (_, i): V3 => [X0 + ((X1 - X0) * i) / n, line(i / n) + up, c.y + lane]), 0.035, 0.035, 5)) P.add(up ? 'rope' : 'cable', g, 0, 0, 0);
+  for (const k of [0, 1]) basket(P, k);
+}
+
+function basket(P: Parts, nr: number): void {
   const Q = new Parts();
   // Korb aus Weidengeflecht: Rippen, Bänder, Rand und vier Halteseile
   Q.cyl('reedStraw', 0, -2.08, 0, 0.52, 0.66, 0.1, 14);
@@ -272,13 +282,13 @@ function cableway(P: Parts): void {
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.78; for (const g of limb([[Math.cos(a) * 0.7, -1.3, Math.sin(a) * 0.7], [0, -0.22, 0]], 0.022, 0.022, 4)) Q.add('rope', g, 0, 0, 0); }
   Q.box('iron', 0, -0.12, 0, 0.1, 0.26, 0.12);
   Q.add('iron', new THREE.CylinderGeometry(0.13, 0.13, 0.07, 10).rotateX(Math.PI / 2), 0, 0.03, 0);
-  Q.box('cloth3', 0.5, -1.62, 0.52, 0.34, 0.3, 0.03, Math.PI / 4);
+  Q.box(nr ? 'cloth1' : 'cloth3', 0.5, -1.62, 0.52, 0.34, 0.3, 0.03, Math.PI / 4);
   const g = Q.finish();
   g.userData.tick = ((t) => {
-    const c = (t % 46000) / 46000, q = c < 0.42 ? c / 0.42 : c < 0.5 ? 1 : c < 0.92 ? 1 - (c - 0.5) / 0.42 : 0, e = q * q * (3 - 2 * q), u = 0.02 + e * 0.96;
-    g.position.set(X0 + (X1 - X0) * u, y(u), ay + 0.32);
-    basketAt.copy(g.position);
-    g.rotation.x = Math.sin(t * 0.0013) * 0.05 + Math.sin(t * 0.006) * 0.14 * Math.max(canyonGusts[0].blow * (u < 0.4 ? 1 : 0), canyonGusts[1].blow * (u > 0.6 ? 1 : 0));
+    const at = basketSpot(nr, clock(t)), far = basketPlace(nr, clock(t));
+    g.position.set(at.x, at.h, at.y);
+    if (!nr) basketAt.copy(g.position);
+    g.rotation.x = Math.sin(t * 0.0013 + nr) * 0.05 + Math.sin(t * 0.006) * 0.14 * Math.max(canyonGusts[0].blow * (far < 0.4 ? 1 : 0), canyonGusts[1].blow * (far > 0.6 ? 1 : 0));
     g.rotation.z = Math.sin(t * 0.0009) * 0.03;
   }) as Tick;
   P.extra.push(g);
@@ -300,7 +310,7 @@ function basketpost(P: Parts, s: Structure, base: number): void {
   ])!, painted());
   wheel.position.set(cx, base + 2.55, cz + 0.12);
   wheel.castShadow = true;
-  wheel.userData.tick = ((t) => { wheel.rotation.z = -Math.cos((t / 46000) * Math.PI * 2) * 14; }) as Tick;
+  wheel.userData.tick = ((t) => { wheel.rotation.z = basketPlace(0, clock(t)) * 50; }) as Tick;
   P.extra.push(wheel);
   // Spitzdach aus Schindeln, Vorräte
   for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) P.box(i % 2 ? 'roofBrown' : 'woodDark', cx + sd * (0.28 + i * 0.36), base + 3.42 - i * 0.24, cz, 0.44, 0.07, 2.9, 0, 0, -sd * 0.58);

@@ -64,6 +64,27 @@ export const SHOPS: Record<string, ShopDef> = {
       { itemId: 'kopflaterne', needs: [{ itemId: 'laternenglas', count: 60 }, { itemId: 'irrlichtfunke', count: 20 }] },
     ],
   },
+  // Seilerin in der Klapperschlucht: hält die Brücken in Schuss
+  tilda: {
+    id: 'tilda',
+    title: 'Tildas Seilerei',
+    npc: 'Tilda',
+    greetSell: 'Knochen, Steine, Zacken? Kann ich alles brauchen. Eine Brücke hängt an tausend Kleinigkeiten.',
+    greetBuy: 'Hör auf die Knochenspiele: Wenn sie klappern, bleib auf der Brücke stehen und halt dich fest. Wer weiterläuft, den holt die Böe.',
+    greetCraft: 'Nähen und knoten kann ich beides. Bring mir genug davon, dann bekommst du was Hübsches für den Kopf.',
+    look: { sex: 'f', build: 'strong', hair: 'tail', hue: 16, weapon: 'none', shield: 'none', top: 'band', mid: 'none', low: 'none', apron: true },
+    sells: [
+      { itemId: 'oranger_trank', price: 200 },
+      { itemId: 'raeuberzwieback', price: 380 },
+      { itemId: 'gelber_trank', price: 550 },
+      { itemId: 'blauer_trank', price: 400 },
+    ],
+    crafts: [
+      { itemId: 'raeuberzwieback', needs: [{ itemId: 'klapperknochen', count: 3 }] },
+      { itemId: 'raeuberband', needs: [{ itemId: 'klapperknochen', count: 60 }, { itemId: 'panzerstein', count: 20 }] },
+      { itemId: 'schlapphut', needs: [{ itemId: 'klapperknochen', count: 50 }, { itemId: 'glutzacke', count: 25 }] },
+    ],
+  },
   waffenladen: {
     id: 'waffenladen',
     title: 'Broms Waffenladen',

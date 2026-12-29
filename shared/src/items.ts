@@ -62,6 +62,8 @@ export interface ItemDef {
   maxHp?: number;
   /** Max-SP, solange angelegt */
   maxSp?: number;
+  /** Zauber brauchen um diesen Anteil weniger Zeit, solange angelegt */
+  castFaster?: number;
   /** Ab welcher Klassenstufe man es anlegen kann: 0 = alle (auch Novice), 1 = ab der ersten Klasse */
   minTier?: number;
   /** Verbrauchsgüter: Heilung */
@@ -210,6 +212,17 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
     { ...w('schilfstab', 'Schilfstab', 'schilfstab', 40, 50, 'Drei Schilfrohre, mit Bast umwickelt; oben halten sie ein Irrlicht fest. Für Magier und Heiler. INT +4, Max. SP +60.'), bonus: { int: 4 }, maxSp: 60, minTier: 1, jobs: ['Magier', 'Heiler'], sell: 3400, sockets: 2 },
     { id: 'kopflaterne', name: 'Kopflaterne', kind: 'top', icon: { top: 'kopflaterne' }, def: 2, bonus: { dex: 2 }, hit: 5, weight: 25, sell: 900, genus: 'f', description: 'Lederkappe mit einer kleinen Laterne über der Stirn. Man sieht, wohin man schlägt. DEX +2, HIT +5.' },
     { id: 'mooskrone', name: 'Mooskrone', kind: 'top', icon: { top: 'mooskrone' }, def: 4, bonus: { int: 2, vit: 1 }, maxSp: 50, weight: 30, sell: 2800, genus: 'f', description: 'Ein dichter Moosreif mit Rohrkolben und einer Seerose, die nie welkt. INT +2, VIT +1, Max. SP +50.' },
+    // Klapperschlucht
+    { id: 'raeuberzwieback', name: 'Räuberzwieback', kind: 'usable', icon: { shape: 'hardtack' }, heal: 150, weight: 6, stack: true, sell: 110, description: 'Hart wie die Schlucht und mindestens so alt. Macht trotzdem satt. Heilt 150 HP.' },
+    { id: 'panzerstein', name: 'Panzerstein', kind: 'etc', icon: { shape: 'scaleStone' }, weight: 3, stack: true, sell: 58, description: 'Eine Steinplatte vom Rücken einer Geröllechse, innen glatt wie Leder. Tilda beschwert damit ihre Seile.' },
+    { id: 'klapperknochen', name: 'Klapperknochen', kind: 'etc', icon: { shape: 'rattleBone' }, weight: 2, stack: true, sell: 62, description: 'Er klappert auch dann noch, wenn man ihn ganz ruhig hält. Tilda macht Windspiele daraus.' },
+    { id: 'glutzacke', name: 'Glutzacke', kind: 'etc', icon: { shape: 'emberSpike' }, weight: 2, stack: true, sell: 80, genus: 'f', description: 'Eine Rückenzacke des Kluftwarans. In der Spitze sitzt noch Glut. Tilda brennt damit Seilenden ab.' },
+    { ...w('zackenklinge', 'Zackenklinge', 'zackenklinge', 52, 60, 'Schwarzer Basalt, in dem noch Glut steckt. Die Zacken an der Schneide saßen einmal auf dem Rücken eines Warans. STR +2.'), bonus: { str: 2 }, minTier: 1, sell: 2600, sockets: 2, genus: 'f' },
+    { ...w('sturmklinge', 'Sturmklinge', 'sturmklinge', 96, 110, 'Eine Schwungfeder aus blauem Stahl. Länger als dein Arm, und sie pfeift bei jedem Schwung. STR +2, AGI +2.'), bonus: { str: 2, agi: 2 }, minTier: 1, jobs: ['Schwertkämpfer'], sell: 4200, sockets: 2, genus: 'f' },
+    { ...w('windstab', 'Windstab', 'windstab', 46, 50, 'Ein vom Wind gedrehter Ast. Die Harpyienkralle oben lässt den Stein nicht los, auch nicht für dich. INT +4, DEX +2, Zauberzeit −8 %.'), bonus: { int: 4, dex: 2 }, castFaster: 0.08, minTier: 1, jobs: ['Magier', 'Heiler'], sell: 4200, sockets: 2 },
+    { id: 'raeuberband', name: 'Räuberband', kind: 'top', icon: { top: 'raeuberband' }, def: 1, bonus: { str: 1, agi: 1 }, flee: 4, weight: 10, sell: 950, genus: 'n', description: 'Rotes Tuch mit Punkten, seitlich geknotet. Die Vorbesitzer brauchen es nicht mehr. STR +1, AGI +1, FLEE +4.' },
+    { id: 'schlapphut', name: 'Schlapphut', kind: 'top', icon: { top: 'schlapphut' }, def: 2, bonus: { dex: 2, luk: 2 }, weight: 20, sell: 1100, description: 'Breite Krempe gegen die Sonne, Harpyienfeder für den Stil. DEX +2, LUK +2.' },
+    { id: 'federkrone', name: 'Federkrone', kind: 'top', icon: { top: 'federkrone' }, def: 4, bonus: { agi: 2, dex: 2 }, maxHp: 80, weight: 25, sell: 3400, genus: 'f', description: 'Goldreif mit zwei kleinen Harpyienschwingen. Sie zittern, bevor eine Böe kommt. AGI +2, DEX +2, Max. HP +80.' },
     // Kerne (siehe cores.ts)
     ...Object.values(CORES).map(coreItem),
   ].map((d) => [d.id, d as ItemDef]),

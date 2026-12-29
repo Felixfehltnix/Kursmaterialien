@@ -163,7 +163,7 @@ describe('Beute von Adlern, Wölfen und Ameisen', () => {
     const from: Record<string, string[]> = {
       adlerei: ['jungadler', 'felsadler', 'seeadler', 'sturmkoenig'], kaktusfeige: ['duenenschakal', 'wuestenwolf', 'glutwolf', 'fahlmaehne'],
       honigtau: ['sandameise', 'saeureameise', 'brutpflegerin'], koeniginnengelee: ['brutpflegerin', 'soldatenameise', 'ameisenkoenigin'],
-      fahlzahn: ['fahlmaehne'], bernsteinzepter: ['ameisenkoenigin'], sturmfeder: ['sturmkoenig'],
+      fahlzahn: ['fahlmaehne'], bernsteinzepter: ['ameisenkoenigin'], sturmfeder: ['sturmkoenig', 'schluchtharpyie'],
       adlerkern: ['felsadler'], glutkern: ['feuerameise'], wolfskern: ['wuestenwolf'], ameisenkern: ['soldatenameise'],
       sturmherz: ['sturmkoenig'], maehnenherz: ['fahlmaehne'], koeniginnenherz: ['ameisenkoenigin'],
     };

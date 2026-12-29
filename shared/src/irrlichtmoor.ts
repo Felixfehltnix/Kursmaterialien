@@ -3,8 +3,8 @@
 // Westen zur Klapperschlucht; blaue Irrlichter ziehen dort entlang. Grüne Irrlichter locken auf
 // Stege, die nur zu ihren Verstecken führen. Morsche Bohlen kürzen ab, sinken aber unter einem weg.
 
-import { type Ellipse, type P, backdropTrees, distTo, edgeExit, ell, emptyField, isWay, logLine, plantTree, smooth } from './fieldkit.js';
-import { KAEFERWALD_WEST } from './links.js';
+import { type Ellipse, type P, backdropTrees, distTo, edgeExit, ell, emptyField, isWay, plantTree, smooth } from './fieldkit.js';
+import { KAEFERWALD_WEST, KLAPPERSCHLUCHT_EAST } from './links.js';
 import { Ground, type MapData, idx } from './map.js';
 import { Rng, fbm, hash2 } from './rng.js';
 
@@ -175,7 +175,7 @@ export function generateIrrlichtmoor(): MapData {
   const sign = (x: number, y: number, label: string): void => put({ kind: 'signpost', x, y, w: 1, h: 1, face: 0, label });
   sign(64, 34, 'Folge dem Blauen!');
   sign(24, 38, 'Klapperschlucht');
-  sign(6, 36, 'Weg versperrt');
+  sign(6, 36, 'Klapperschlucht');
   sign(45, 53, 'Vorsicht, Kröten');
   // Laternen am Hauptweg: alle paar Schritte ein schiefer Pfahl mit blauem Licht
   for (const [x, y] of [[63, 38], [58, 35], [54, 38], [44, 34], [40, 31], [36, 34], [30, 35], [30, 39], [24, 42], [17, 39], [12, 42], [8, 39]]) put({ kind: 'moorlamp', x, y, w: 1, h: 1, variant: (x + y) % 2 }, !onPier(x + 0.5, y + 0.5));
@@ -222,11 +222,7 @@ export function generateIrrlichtmoor(): MapData {
 
   // ---- Übergänge und Kulisse
   const [ea, eb] = edgeExit(map, 'e', 'kaeferwald', KAEFERWALD_WEST);
-  // Im Westen geht es einmal in die Klapperschlucht; bis dahin liegen umgestürzte Stämme quer über dem Weg
-  const wa = 36, wb = 39;
-  logLine(map, [3.4, 34.6], [3.9, 42.4], 1.3);
-  logLine(map, [2.2, 35], [2.7, 41.4], 1.1);
-  for (let y = 0; y < H; y++) for (let x = 0; x < 3; x++) walkable[idx(map, x, y)] = 0;
+  const [wa, wb] = edgeExit(map, 'w', 'klapperschlucht', KLAPPERSCHLUCHT_EAST);
   map.outside.zones.push({ x0: W, y0: ea, x1: W + 80, y1: eb + 1, ground: Ground.Path }, { x0: -80, y0: wa, x1: 0, y1: wb + 1, ground: Ground.Path });
   backdropTrees(map, seed + 1220, 0.2, (x, y) => (hash2(x, y, seed + 1221) > 0.45 ? 12 : 13), (x, y) => (x >= W && y >= ea - 1 && y <= eb + 1) || (x < 0 && y >= wa - 1 && y <= wb + 1));
   // ---- Wiebke vor ihrer Hütte und die Gegner: am Hauptweg nur friedliche Kröten, alles andere abseits

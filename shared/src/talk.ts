@@ -32,6 +32,8 @@ export const TALKERS: Record<string, Talker> = {
   isolde: { name: 'Mutter Isolde', role: 'Hüterin der Flamme', look: L({ sex: 'f', hair: 'bun', hue: 42, outfit: 'heiler' }) },
   anselm: { name: 'Bruder Anselm', role: 'Prüfer des Laternenordens', look: L({ sex: 'm', hair: 'parted', hue: 22, mid: 'glasses', outfit: 'heiler' }) },
   fenja: { name: 'Fenja', role: 'Schülerin des Laternenordens', look: L({ sex: 'f', hair: 'twin', hue: 14, outfit: 'heiler' }) },
+  kord: { name: 'Kord', role: 'Korbmann, Station Ost', look: L({ sex: 'm', build: 'strong', hair: 'short', hue: 18, top: 'cap', low: 'pipe' }) },
+  hilke: { name: 'Hilke', role: 'Korbfrau, Station West', look: L({ sex: 'f', hair: 'twin', hue: 32, top: 'band', low: 'scarf' }) },
   // Krankenlager (Almas Weg)
   kranke1: { name: 'Bertha', role: 'alte Bäckerin', look: L({ sex: 'f', hair: 'bun', hue: 0 }) },
   kranke2: { name: 'Kurt', role: 'Fuhrmann', look: L({ sex: 'm', hair: 'short', hue: 25 }) },

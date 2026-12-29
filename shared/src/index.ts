@@ -35,3 +35,4 @@ export * from './sternfall.js';
 export * from './sternfallhaeuser.js';
 export * from './irrlichtmoor.js';
 export * from './klapperschlucht.js';
+export * from './canyonclock.js';

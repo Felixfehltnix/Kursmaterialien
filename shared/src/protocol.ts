@@ -51,6 +51,8 @@ export interface EntityState {
   shop?: string;
   /** Käfer: sichtbarer Zustand (eingegraben, Bällchen liegen gelassen, eingerollt) */
   form?: MonsterForm;
+  /** Fährt gerade im Seilkorb (welcher der beiden, siehe basketSpot) */
+  ride?: number;
   /** Laufender Weg, falls die Figur sich bewegt */
   walk: WalkState | null;
 }
@@ -72,6 +74,12 @@ export interface MonsterForm {
   hidden?: boolean;
   /** bläht den Kehlsack auf: gleich kommt der Bauchklatscher (Schlammschlucker) */
   puff?: boolean;
+  /** drückt sich flach auf den Boden wie ein Steinhaufen (Geröllechse) */
+  duck?: boolean;
+  /** liegt zerfallen am Boden und setzt sich gleich wieder zusammen (Klapperbein) */
+  heap?: boolean;
+  /** steigt auf und holt mit den Schwingen aus: gleich kommt der Flügelschlag (Schluchtharpyie) */
+  soar?: boolean;
   /** erloschen: unsichtbar und nicht zu treffen (Irrlicht) */
   out?: boolean;
 }
@@ -176,7 +184,9 @@ export type ServerMessage =
   /** Sichtbare Wirkung am Boden: Seidenfleck oder Flügelstaub */
   /** Zunge schnellt von einer Figur zur anderen (Kröten; `core` = Schlundherz) */
   | { t: 'tongue'; from: number; to: number; core?: boolean }
-  | { t: 'effect'; kind: 'silk' | 'dust' | 'leaves' | 'rootline' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure' | 'splash' | 'scream' | 'gust' | 'howl' | 'scent' | 'glare' | 'mud' | 'slam' | 'puff' | 'wispout' | 'burn' | 'segen' | 'beschwingen' | 'bleibeine' | 'gebet' | 'laeutern' | 'strahl' | 'schein' | 'stilleluft' | 'lichttor' | 'sprung'; x: number; y: number; ms: number; /** folgt dieser Figur */ id?: number }
+  /** Steigt in den Seilkorb (0 oder 1) oder wieder aus (null; danach kommt `stop`) */
+  | { t: 'ride'; id: number; basket: number | null }
+  | { t: 'effect'; kind: 'gale' | 'galewarn' | 'bones' | 'sweep' | 'updraft' | 'fall' | 'silk' | 'dust' | 'leaves' | 'rootline' | 'bleed' | 'spores' | 'poison' | 'glow' | 'roots' | 'flame' | 'provoke' | 'endure' | 'splash' | 'scream' | 'gust' | 'howl' | 'scent' | 'glare' | 'mud' | 'slam' | 'puff' | 'wispout' | 'burn' | 'segen' | 'beschwingen' | 'bleibeine' | 'gebet' | 'laeutern' | 'strahl' | 'schein' | 'stilleluft' | 'lichttor' | 'sprung'; x: number; y: number; ms: number; /** folgt dieser Figur */ id?: number }
   /** Angemeldet: Konto, Schlüssel zum Wiederverbinden und die Figuren */
   | { t: 'auth'; account: string; token: string; characters: CharacterSummary[] }
   | { t: 'authError'; text: string }

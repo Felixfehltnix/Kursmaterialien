@@ -7,7 +7,7 @@ import type { MapData } from './map.js';
 import { MONSTER_DEFS } from './monsters.js';
 
 /** Gelände eines Felds, bestimmt seine Farbe auf der Weltkarte */
-export type Terrain = 'wald' | 'wiese' | 'stadt' | 'kueste' | 'berg' | 'pilz' | 'wueste' | 'moor';
+export type Terrain = 'wald' | 'wiese' | 'stadt' | 'kueste' | 'berg' | 'pilz' | 'wueste' | 'moor' | 'schlucht';
 
 export interface AtlasPlace {
   id: string;
@@ -21,6 +21,7 @@ export interface AtlasPlace {
 export const ATLAS: readonly AtlasPlace[] = [
   { id: 'kaeferwald', kind: 'wald', x: -1, y: -2, text: 'Uralter Wald voller Käferbauten. In den Sandgruben im Norden haust der Kugelkönig, im Osten rollt der Alte Wälzer seinen Ballen.' },
   { id: 'irrlichtmoor', kind: 'moor', x: -2, y: -2, text: 'Schwarzes Wasser, Stege und Nebel. Blaue Lichter zeigen den sicheren Weg, grüne locken ins Verderben. Morsche Bohlen kürzen ab, aber wer darauf stehen bleibt, geht baden. Im Schlammloch haust der Alte Schlammschlucker.' },
+  { id: 'klapperschlucht', kind: 'schlucht', x: -3, y: -2, text: 'Drei Felstafeln, dazwischen der Abgrund. Klappern auf den Hängebrücken die Knochenspiele, kommt gleich eine Böe: stehen bleiben! Im Norden fährt ein Seilkorb, unten in der Klamm hausen Klapperbeine, und auf dem Horst wartet die Schluchtharpyie.' },
   { id: 'pilzwelt', kind: 'pilz', x: -2, y: -1, text: 'Riesenpilze statt Bäumen, dazwischen leuchtet es blau. Tief im Westen thront der Myzelkönig.' },
   { id: 'moderbruch', kind: 'wald', x: -1, y: -1, text: 'Feuchter Wald mit Totholz und Pilzkreisen. Hier geht es hinunter in die Abwasserkanäle. Am Moderweiher treibt sich der Urglibber herum.' },
   { id: 'perseia', kind: 'stadt', x: 0, y: -1, text: 'Die Hauptstadt mit Waffenladen, Kräuterstube und der Laternenkirche, dem Haus der Heiler. Drei Tore führen hinaus.' },

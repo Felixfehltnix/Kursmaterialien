@@ -4,7 +4,8 @@
 // die Klamm unten herum: windstill, aber dort hausen die Klapperbeine. Zwischen den Schluchten, auf
 // einer Tafel ganz im Norden, liegt der Horst der Schluchtharpyie.
 
-import { type Ellipse, type P, distTo, ell, emptyField, plantTree, smooth } from './fieldkit.js';
+import { type Ellipse, type P, distTo, edgeExit, ell, emptyField, logLine, plantTree, smooth } from './fieldkit.js';
+import { IRRLICHTMOOR_WEST } from './links.js';
 import { Ground, type MapData, idx } from './map.js';
 import { Rng, fbm, hash2 } from './rng.js';
 
@@ -157,7 +158,7 @@ export function generateKlapperschlucht(): MapData {
   sign(60, 40, 'Klamm: unten herum');
   sign(63, 25, 'Seilkorb');
   sign(37, 27, 'Horst! Lebensgefahr');
-  sign(4, 34, 'Schwebende Weiden');
+  sign(5, 33, 'Weg versperrt');
 
   // ---- Windschiefe Kiefern und Felsen auf den Tafeln
   const clear = (x: number, y: number): boolean => wayDist(x, y) > 1.9 && !onBridge(x, y, 1.6) && !S.some((s) => s.w > 0 && s.kind !== 'ropebridge' && s.kind !== 'rockbridge' && x > s.x - 1.5 && x < s.x + s.w + 1.5 && y > s.y - 1.5 && y < s.y + s.h + 2);
@@ -183,6 +184,33 @@ export function generateKlapperschlucht(): MapData {
     if (Math.min(x, y, W - 1 - x, H - 1 - y) > 1 || ground[i] === Ground.Path) continue;
     if (walkable[i] && (x + y) % 2 === 0) map.decorations.push({ x: x + 0.5, y: y + 0.5, kind: 'redrock', scale: 1.1 + hash2(x, y, seed + 1413) * 0.8, rot: hash2(x, y, seed + 1414) * 6.28 });
     walkable[i] = 0;
+  }
+  // ---- Übergänge: im Osten ins Irrlichtmoor. Im Westen geht es einmal auf die Schwebenden Weiden;
+  // bis dahin liegen dort umgestürzte Kiefern quer über dem Weg
+  const [east0, east1] = edgeExit(map, 'e', 'irrlichtmoor', IRRLICHTMOOR_WEST);
+  map.outside.zones.push({ x0: W, y0: east0, x1: W + 80, y1: east1 + 1, ground: Ground.Path }, { x0: -80, y0: 35, x1: 0, y1: 37, ground: Ground.Path });
+  logLine(map, [2.6, 33.4], [3.1, 38.6], 1.2);
+  logLine(map, [1.4, 34], [1.9, 38], 1);
+  for (let y = 0; y < H; y++) for (let x = 0; x < 3; x++) walkable[idx(map, x, y)] = 0;
+
+  // ---- Bewohner: am Hauptweg nur friedliche Echsen, alles andere im Norden, in der Klamm und am Horst
+  map.monsters = true;
+  const A = CANYON_AREAS;
+  map.spawns = [
+    { id: 'geroellechse', count: 5, area: A.east },
+    { id: 'geroellechse', count: 4, area: A.mid },
+    { id: 'geroellechse', count: 4, area: A.west },
+    { id: 'kluftwaran', count: 4, area: A.north },
+    { id: 'kluftwaran', count: 3, area: A.northWest },
+    { id: 'klapperbein', count: 7, area: A.klamm },
+    { id: 'knochenschuetze', count: 4, area: A.klamm },
+    { id: 'klapperbein', count: 2, area: A.horst },
+    { id: 'schluchtharpyie', count: 1, area: A.horst },
+  ];
+  // Seilerin Tilda an ihrem Lager, die Korbleute an den Stationen
+  for (const [x, y, dir, shop] of [[64, 33, 0, 'tilda'], [61, 5, 1, 'kord'], [9, 5, 7, 'hilke']] as const) {
+    map.npcs.push({ x, y, dir, shop });
+    walkable[idx(map, x, y)] = 0;
   }
   map.view = { x0: 0, y0: 0, x1: W, y1: H };
   return map;

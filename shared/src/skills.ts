@@ -156,7 +156,7 @@ export const SKILLS: Record<string, SkillDef> = {
   // ------------------------------------------------------------ Heiler
   heilen: {
     id: 'heilen', kind: 'support', job: 'Heiler', name: 'Heilen', icon: '✨',
-    description: 'Warmes Laternenlicht schließt Wunden, bei dir oder bei anderen. Wächst mit Base-Level und INT.',
+    description: 'Warmes Laternenlicht schließt Wunden, bei dir oder bei anderen. Wächst mit Base-Level und INT. Untote verletzt es.',
     effect: (lv) => `${4 + 8 * lv} HP je 8 Punkte aus Base-Level + INT, ${10 + 3 * lv} SP`,
     sp: (lv) => 10 + 3 * lv, multiplier: 0, range: 9, afterDelay: 1000, maxLevel: 10, jobLevel: 1,
   },

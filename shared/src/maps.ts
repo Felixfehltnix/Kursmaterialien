@@ -12,6 +12,7 @@ import { INTERIORS, generateInterior } from './interiors.js';
 import { generateIrrlichtmoor } from './irrlichtmoor.js';
 import { generateKaeferwald } from './kaeferwald.js';
 import { generateKanal1, generateKanal2 } from './kanal.js';
+import { generateKlapperschlucht } from './klapperschlucht.js';
 import { generateKnorrhain } from './knorrhain.js';
 import { generateModerbruch } from './moderbruch.js';
 import { generateMoewenkap } from './moewenkap.js';
@@ -20,13 +21,14 @@ import { generatePilzwelt } from './pilzwelt.js';
 import { generateWindkamm } from './windkamm.js';
 
 /** Alle Karten: draußen und die Innenräume betretbarer Gebäude */
-export const MAP_IDS: readonly string[] = ['lichtung', 'perseia', 'moderbruch', 'kaeferwald', 'irrlichtmoor', 'pilzwelt', 'knorrhain', 'adlerstieg', 'windkamm', 'moewenkap', 'brandungswacht', 'brandungslauf', 'kanal1', 'kanal2', 'glutsaum', 'duenenmeer', 'hoelle1', 'hoelle2', 'hoelle3', ...WEG_MAPS, ...Object.keys(INTERIORS)];
+export const MAP_IDS: readonly string[] = ['lichtung', 'perseia', 'moderbruch', 'kaeferwald', 'irrlichtmoor', 'klapperschlucht', 'pilzwelt', 'knorrhain', 'adlerstieg', 'windkamm', 'moewenkap', 'brandungswacht', 'brandungslauf', 'kanal1', 'kanal2', 'glutsaum', 'duenenmeer', 'hoelle1', 'hoelle2', 'hoelle3', ...WEG_MAPS, ...Object.keys(INTERIORS)];
 
 export function generateMap(id: string, seed = 1907): MapData {
   if (INTERIORS[id]) return generateInterior(id);
   if (id === 'moderbruch') return generateModerbruch(seed);
   if (id === 'kaeferwald') return generateKaeferwald(seed);
   if (id === 'irrlichtmoor') return generateIrrlichtmoor();
+  if (id === 'klapperschlucht') return generateKlapperschlucht();
   if (id === 'pilzwelt') return generatePilzwelt(seed);
   if (id === 'knorrhain') return generateKnorrhain(seed);
   if (id === 'adlerstieg') return generateAdlerstieg(seed);

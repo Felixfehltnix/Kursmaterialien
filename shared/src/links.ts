@@ -42,6 +42,10 @@ export const PILZWELT_EAST: Arrival = { x: 70, y: 34, dir: 2 };
 export const KAEFERWALD_WEST: Arrival = { x: 1, y: 34, dir: 6 };
 export const IRRLICHTMOOR_EAST: Arrival = { x: 70, y: 36, dir: 2 };
 
+/** Irrlichtmoor: am Westrand (von der Klapperschlucht); Klapperschlucht: am Ostrand (vom Moor) */
+export const IRRLICHTMOOR_WEST: Arrival = { x: 1, y: 38, dir: 6 };
+export const KLAPPERSCHLUCHT_EAST: Arrival = { x: 70, y: 36, dir: 2 };
+
 /** Kanäle, Ebene 1: unten an der Leiter (aus dem Kanaleingang im Moderbruch) */
 export const KANAL1_ARRIVAL: Arrival = { x: 5, y: 4, dir: 0 };
 

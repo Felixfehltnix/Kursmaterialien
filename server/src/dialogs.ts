@@ -22,6 +22,8 @@ export interface DialogCtx {
   changeJob(job: string): boolean;
   /** An einen anderen Ort bringen */
   warp(map: string, x: number, y: number, dir: number): void;
+  /** Auf den nächsten Seilkorb warten (0 = Station Ost, 1 = Station West) */
+  board(station: number): void;
 }
 
 const BYE = { id: 'bye', label: 'Auf Wiedersehen.' };
@@ -29,7 +31,20 @@ const say = (text: string, ...options: { id: string; label: string }[]): DialogS
 
 type Talk = (option: string | null, c: DialogCtx) => DialogStep | null;
 
+/** Kord und Hilke halten den Seilkorb der Klapperschlucht am Laufen, jeder auf seiner Seite */
+const basket = (station: number, hello: string, wind: string): Talk => (o, c) => {
+  if (o === 'einsteigen') {
+    c.board(station);
+    return say('Bleib hier bei mir stehen. Sobald der Korb da ist, hebe ich dich hinein. Drüben steigst du von selbst aus.', { id: 'bye', label: 'Gut, ich warte.' });
+  }
+  if (o === 'wind') return say(wind);
+  if (o) return null;
+  return say(hello, { id: 'einsteigen', label: 'Ich möchte hinüber.' }, { id: 'wind', label: 'Ist das sicher?' }, BYE);
+};
+
 const DIALOGS: Record<string, Talk> = {
+  kord: basket(0, 'Seilkorb nach drüben, kostet nichts außer Nerven. Zwei Körbe, ein Seil: Fährt der eine los, kommt der andere.', 'Sicherer als die Brücken. Da pfeift der Wind durch, und wer dann weiterläuft, liegt unten in der Klamm. Hier oben musst du nur auf die Warane aufpassen, die mögen keinen Besuch.'),
+  hilke: basket(1, 'Na, auch keine Lust auf die lange Brücke? Mein Mann Kord winkt dich drüben raus.', 'In all den Jahren ist uns nur ein Schaf herausgesprungen, und das wollte es so. Guck nicht runter, sonst siehst du die Klapperbeine tanzen.'),
   jorn: (o) => {
     if (o === 'eiche') return say('Die Uralte Knorreiche? Die stand schon da, als mein Urgroßvater hier die erste Axt geschwungen hat. Die fällt keiner. Manchmal knarrt sie nachts, als würde sie reden … Unsinn, sagt meine Frau.');
     if (o === 'weg') return say('Immer nach Osten, dann kommst du zum Adlerstieg. Dort oben fährt ein Lastenaufzug auf den Windkamm, und über den Kamm geht es zum Möwenkap. Von da bringt dich die Seilbahn nach Brandungswacht.');

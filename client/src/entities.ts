@@ -1,7 +1,7 @@
 // Figuren in der Welt: 2D-Sprites, die immer zur Kamera zeigen, auf der 3D-Karte.
 
 import * as THREE from 'three';
-import { EMERGE_MS, type EntityState, type Look, type MonsterForm, type TransformKind, WALK_MS_PER_CELL, type WalkState } from '../../shared/src/index.js';
+import { EMERGE_MS, type EntityState, type Look, type MonsterForm, type TransformKind, MONSTER_DEFS, WALK_MS_PER_CELL, type WalkState, basketSpot } from '../../shared/src/index.js';
 import { type Anim, OX, OY, SH, SW, STYLES, STYLE_OF, dir8ForAngle, figureSprite, frameAt } from './figure/compose.js';
 import { GLIBBER_KINDS, MONSTERS, type MonsterAnim } from './figure/monsters.js';
 import { HOLZ_KINDS, type HolzId } from './figure/wood.js';
@@ -113,6 +113,17 @@ export class EntityView {
   /** Aktuelle Position (Zellkoordinaten, fließend) */
   pos = new THREE.Vector2();
   private walk: WalkState | null = null;
+  /** Höhe des Korbbodens während der Fahrt im Seilkorb */
+  private rideY: number | null = null;
+  private lift = 0;
+  /** Höhe, auf der die Figur steht */
+  groundY(): number {
+    return this.rideY ?? this.world.heightAt(this.pos.x, this.pos.y);
+  }
+  setRide(basket: number | null): void {
+    this.state.ride = basket ?? undefined;
+    if (basket === null) this.rideY = null;
+  }
   private pose: Pose = 'idle';
   private poseStart = 0;
   /** Bückt sich gerade (Aufheben): seit wann */
@@ -284,7 +295,7 @@ export class EntityView {
   }
 
   setForm(form: MonsterForm, now: number): void {
-    if (form.burrow !== this.form.burrow) this.formAt = now;
+    if (form.burrow !== this.form.burrow || form.heap !== this.form.heap) this.formAt = now;
     this.form = form;
     this.figKey = '';
   }
@@ -359,7 +370,11 @@ export class EntityView {
   update(now: number, serverNow: number, cameraYaw: number): void {
     // Laufen: Position aus dem Weg und der Serverzeit berechnen
     let moving = false;
-    if (this.walk) {
+    const basket = this.state.ride !== undefined ? basketSpot(this.state.ride, serverNow) : null;
+    if (basket) {
+      this.walk = null;
+      this.pos.set(basket.x, basket.y);
+    } else if (this.walk) {
       const p = walkPosition(this.walk, serverNow);
       this.pos.set(p.x + 0.5, p.y + 0.5);
       if (p.dir >= 0) this.dir = p.dir;
@@ -382,7 +397,10 @@ export class EntityView {
       this.drawFigure(now, moving, cameraYaw);
     } else this.drawSheet(now, moving, cameraYaw);
 
-    const h = this.world.heightAt(this.pos.x, this.pos.y);
+    // im Seilkorb steht man auf seinem Boden, ausholend schwebt die Harpyie höher
+    this.lift += ((this.form.soar && !this.state.dead ? 1.1 : 0) - this.lift) * 0.12;
+    this.rideY = basket ? basket.h - 1.96 : null;
+    const h = this.groundY();
     // Umgefallene Spieler liegen: das Bild um 90° gedreht und etwas angehoben, damit nichts im Boden steckt
     const lying = !!this.figCanvas && this.state.dead;
     const mat = this.sprite.material as THREE.SpriteMaterial;
@@ -391,9 +409,9 @@ export class EntityView {
       if (lying) this.sprite.center.set(0.5, 0.5);
       else this.sprite.center.set(OX / SW, 1 - OY / SH);
     }
-    this.sprite.position.set(this.pos.x, h + (lying ? 0.32 : 0), this.pos.y);
+    this.sprite.position.set(this.pos.x, h + this.lift + (lying ? 0.32 : 0), this.pos.y);
     this.shadow.position.set(this.pos.x, h + 0.02, this.pos.y);
-    this.shadow.visible = !this.form.burrow;
+    this.shadow.visible = !this.form.burrow && !basket;
     if (this.monster && kaeferKindOf(this.monster)) this.updateProp(now);
   }
 
@@ -499,6 +517,22 @@ export class EntityView {
     if (this.form.puff && anim === 'idle') {
       anim = 'attack';
       t = Math.floor(now / 110) % 2 ? 0 : monsterAnimMs(id, 'attack') * 0.4;
+    }
+    // Harpyie steigt auf und schlägt mit den Schwingen, bevor sie alles wegfegt
+    if (this.form.soar && !this.state.dead) {
+      anim = 'attack';
+      t = Math.floor(now / 170) % 2 ? 40 : monsterAnimMs(id, 'attack') * 0.4;
+    }
+    // Geröllechse drückt sich flach an den Boden und rührt sich nicht
+    if (this.form.duck && !this.state.dead) {
+      anim = 'idle';
+      t = 1360;
+    }
+    // Klapperbein liegt zerfallen da und setzt sich zum Schluss rückwärts wieder zusammen
+    if (this.form.heap && !this.state.dead) {
+      const since = now - this.formAt, left = (MONSTER_DEFS[id]?.rebuild?.ms ?? 2400) - since;
+      anim = 'die';
+      t = left < 450 ? Math.max(0, left) * 0.88 : Math.min(since, 600);
     }
     // Verwandlung: Bildfolge über die angekündigte Dauer, die letzte Stufe bleibt stehen
     if (this.transforming && !this.state.dead) {

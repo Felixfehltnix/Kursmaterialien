@@ -310,6 +310,53 @@ const RECIPES = {
     hiss(c, { f0: 1000, f1: 400, q: 0.9, vol: 0.42, attack: 0.01, decay: 0.3 });
     for (let i = 0; i < 5; i++) tone(c, { type: 'sine', f0: 300 + c.r() * 260, f1: 620 + c.r() * 200, at: 0.28 + i * 0.08, vol: 0.05, attack: 0.008, decay: 0.035 });
   },
+  // ---- Klapperschlucht: trockene Knochen, Echsen, Wind; alles Geräusch, kein Ton
+  /** ein paar Knochen schlagen aneinander */
+  boneRattle: (c: Ctx) => {
+    for (let i = 0; i < 4; i++) hiss(c, { f0: 1500 + c.r() * 900, q: 5, at: i * 0.045 + c.r() * 0.015, vol: 0.3, attack: 0.001, decay: 0.02 });
+  },
+  boneHurt: (c: Ctx) => {
+    hiss(c, { f0: 1100, f1: 700, q: 3, vol: 0.5, attack: 0.002, decay: 0.045 });
+    for (let i = 0; i < 3; i++) hiss(c, { f0: 1900 + c.r() * 700, q: 6, at: 0.05 + i * 0.035, vol: 0.24, attack: 0.001, decay: 0.018 });
+  },
+  /** fällt klappernd in sich zusammen, erst dicht, dann einzeln */
+  boneDie: (c: Ctx) => {
+    for (let i = 0; i < 13; i++) hiss(c, { f0: 2100 - i * 85 + c.r() * 400, q: 4.5, at: i * (0.026 + i * 0.0022), vol: 0.4 - i * 0.018, attack: 0.001, decay: 0.026 });
+    hiss(c, { type: 'lowpass', f0: 500, f1: 240, at: 0.12, vol: 0.3, attack: 0.01, decay: 0.12 });
+  },
+  /** Windspiel aus Knochen: unruhiges Klappern, das immer schneller wird */
+  boneChime: (c: Ctx) => {
+    let at = 0;
+    for (let i = 0; i < 22; i++) {
+      hiss(c, { f0: 1300 + c.r() * 1500, q: 6, at, vol: 0.2 + i * 0.013, attack: 0.001, decay: 0.026 });
+      at += 0.13 - i * 0.0042 + c.r() * 0.03;
+    }
+    hiss(c, { type: 'lowpass', f0: 300, f1: 700, vol: 0.2, attack: 1.1, decay: 0.5 });
+  },
+  /** Böe: schwillt an, rauscht durch die Schlucht, fällt ab */
+  galeBlow: (c: Ctx) => {
+    hiss(c, { type: 'lowpass', f0: 420, f1: 1100, vol: 0.62, attack: 0.28, decay: 0.9 });
+    hiss(c, { f0: 700, f1: 1500, q: 1.3, at: 0.06, vol: 0.3, attack: 0.3, decay: 0.6 });
+  },
+  sandSweep: (c: Ctx) => {
+    hiss(c, { f0: 500, f1: 1700, q: 0.9, vol: 0.42, attack: 0.07, decay: 0.14 });
+    for (let i = 0; i < 5; i++) hiss(c, { f0: 2400 + c.r() * 900, q: 4, at: 0.13 + i * 0.03, vol: 0.13, attack: 0.001, decay: 0.02 });
+  },
+  lizardStep: (c: Ctx) => {
+    for (const at of [0, 0.09]) hiss(c, { f0: 1500 + c.r() * 500, q: 2.5, at, vol: 0.16, attack: 0.002, decay: 0.022 });
+  },
+  lizardHiss: (c: Ctx) => {
+    hiss(c, { f0: 3600, f1: 2500, q: 1, vol: 0.26, attack: 0.05, decay: 0.2 });
+    hiss(c, { type: 'lowpass', f0: 420, f1: 250, vol: 0.2, attack: 0.03, decay: 0.14 });
+  },
+  lizardHurt: (c: Ctx) => {
+    hiss(c, { type: 'lowpass', f0: 800, f1: 350, vol: 0.4, attack: 0.002, decay: 0.06 });
+    hiss(c, { f0: 3200, f1: 1800, q: 1.3, at: 0.02, vol: 0.24, attack: 0.01, decay: 0.12 });
+  },
+  lizardDie: (c: Ctx) => {
+    hiss(c, { f0: 3400, f1: 900, q: 1.1, vol: 0.28, attack: 0.03, decay: 0.42 });
+    for (let i = 0; i < 4; i++) hiss(c, { type: 'lowpass', f0: 620 - i * 60, at: 0.28 + i * 0.07, vol: 0.32, attack: 0.002, decay: 0.05 });
+  },
   /** Ameisen: trockenes Zangenklicken und Zirpen */
   antClick: (c: Ctx) => {
     for (const at of [0, 0.055, 0.13]) hiss(c, { f0: 3400, q: 6, at, vol: 0.2, attack: 0.001, decay: 0.018 });

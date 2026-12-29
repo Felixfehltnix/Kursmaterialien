@@ -124,7 +124,7 @@ const ACTS: Record<string, Act> = {
     // drei Geschosse verpuffen am Rand der Kuppel
     for (const at of [900, 2100, 3300]) later(at, (t) => {
       const edge = { x: friend.pos.x + 1.6, y: friend.pos.y + 0.2 };
-      fx.missile(far.pos, edge as THREE.Vector2, 520, t, 0.6, false);
+      fx.missile(far.pos, edge as THREE.Vector2, 520, t);
       later(520, () => pop(friend, 'verpufft', 'word'));
     });
   } },

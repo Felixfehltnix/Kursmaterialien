@@ -17,9 +17,11 @@ describe('Klapperschlucht', () => {
   const all = flood(() => false), dry = flood(on);
 
   it('über die Brücken und unten durch die Klamm kommt man nach Westen', () => {
-    for (const [x, y] of CANYON_ROUTE) expect(all.has(at(Math.min(x, 71), y)), `Weg ${x},${y}`).toBe(true);
+    for (const [x, y] of CANYON_ROUTE) expect(all.has(at(Math.max(4, Math.min(x, 71)), y)), `Weg ${x},${y}`).toBe(true);
     for (const [x, y] of KLAMM) expect(dry.has(at(x, y)), `Klamm ${x},${y}`).toBe(true);
-    expect(dry.has(at(1, 36))).toBe(true);
+    // Ganz im Westen ist noch Schluss, bis es die Schwebenden Weiden gibt
+    expect(dry.has(at(4, 36))).toBe(true);
+    expect([...all].some((k) => k % map.width < 3)).toBe(false);
   });
 
   it('der Horst ist nur über seine Brücke zu erreichen', () => {

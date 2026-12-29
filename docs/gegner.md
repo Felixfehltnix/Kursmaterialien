@@ -372,7 +372,8 @@ Weg: Südausgang der Lichtung → Glutsaum → Dünenmeer → Loch im großen Am
 
 Weg: Westrand des Käferwalds. Am Hauptweg sitzen nur friedliche Moorkröten; Lockstege, Turm und
 Krötenteich sind gefährlich. Auf morschen Bohlen sinkt ein, wer stehen bleibt: nach 4 s spült es ihn
-ans Ufer (−12 % Max. HP, nie tödlich). Im Westen versperren Stämme den Weg zur Klapperschlucht (folgt).
+ans Ufer (−12 % Max. HP, nie tödlich). Im Westen geht es weiter in die
+Klapperschlucht.
 
 - Wiebke an der Hütte verkauft Tränke und stellt aus Beute Seerosentrank, gelben Trank und Kopflaterne her.
 - Beute: Seerosentrank (110 HP, 15 SP), Irrlichtfunke (22 SP), Schilfstab (nur Magier und Heiler, 4 % beim
@@ -385,6 +386,32 @@ ans Ufer (−12 % Max. HP, nie tödlich). Im Westen versperren Stämme den Weg z
 | Feuerunke | 15 | 560 | Krötenteich | angriffslustig, flink, verbrennt (9 HP/s, 4 s) |
 | Moorlaterne | 17 | 780 | Turm, Lockstege | angriffslustig, blendet im Umkreis von 3 Feldern, Irrlichter helfen ihr |
 | Der Alte Schlammschlucker | 27 | 17 000 | Schlammloch (Boss, 2 h) | Zunge, Schlammwurf; bläht 1,5 s den Kehlsack auf, dann Bauchklatscher (wer wegläuft, bleibt heil); ruft Moorkröten |
+
+## Klapperschlucht (im Spiel)
+
+Weg: Westrand des Irrlichtmoors. Am Hauptweg oben sitzen nur friedliche Geröllechsen; der Norden, die
+Klamm unten und der Horst sind gefährlich. Ganz im Westen versperren Stämme den Weg zu den Schwebenden
+Weiden (folgen).
+
+- **Böen** (`shared/src/canyonclock.ts`): Erst klappern 1,9 s lang die Knochenspiele, dann weht es 2,7 s
+  durch eine der beiden Schluchten. Wer auf der Brücke steht, hält sich fest; wer läuft, landet unten in
+  der Klamm (−15 % Max. HP, nie tödlich, 5 s lang unbemerkt).
+- **Seilkorb:** Kord (Osten) und Hilke (Westen) heben einen hinein, die Fahrt dauert 13 s. Zwei Körbe
+  fahren gegenläufig. Unterwegs kann man nicht handeln und nicht angegriffen werden.
+- Tilda verkauft Tränke und fertigt aus Beute Räuberzwieback, Räuberband und Schlapphut.
+- Beute: Räuberzwieback (150 HP), Räuberband und Schlapphut (0,4 %), Zackenklinge mit 2 Sockeln
+  (Kluftwaran, 0,4 %); beim Boss Federkrone (5 %), Windstab (Magier und Heiler), Sturmklinge
+  (Schwertkämpfer) und Sturmfeder (je 4 %).
+
+| Gegner | Lvl | HP | Wo | Verhalten |
+|---|---|---|---|---|
+| Geröllechse | 17 | 820 | am Hauptweg | friedlich; duckt sich bei Treffern (22 %) 2,6 s lang, Schläge machen dann nur 35 % Schaden, Zauber vollen |
+| Klapperbein | 18 | 740 | Klamm, Horst | angriffslustig; zerfällt (35 %) und setzt sich nach 2,4 s mit 40 % HP einmal wieder zusammen |
+| Knochenschütze | 20 | 690 | Klamm | wirft Knochen aus 6 Feldern, hält Abstand |
+| Kluftwaran | 21 | 1 350 | Norden | angriffslustig; Schwanzfeger im Umkreis von 1 Feld alle 8 s, stößt 2 Felder weg |
+| Die Schluchtharpyie | 30 | 21 000 | Horst (Boss, 2 h) | Sturzflug auf den Entferntesten, Kreischen senkt Treffsicherheit; steigt 1,7 s auf, dann Flügelschlag: weht jeden weg, der gerade läuft; ruft bei halben HP Klapperbeine |
+
+**Untote:** Klapperbein und Knochenschütze sind untot. Heilen verletzt sie (halbe Heilkraft als Schaden).
 
 ## Abwasserkanäle (im Spiel)
 
@@ -459,7 +486,8 @@ Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltens
 - **Wirkungen:** Werte, ATK, DEF, Max-HP/SP, FLEE, Krit; dazu mehr Schaden gegen eine Familie,
   weniger Schaden von einer Familie, Lebensraub und Schutz vor Gift und Bluten.
 - **Rassen:** Jede Familie gehört zu einer Rasse (`shared/src/families.ts`): Insekten (Käfer, Raupen
-  und Falter, Ameisen), Tiere (Ratten, Fledermäuse, Adler, Wölfe, Kröten), Pflanzen und Pilze (Holzwesen,
+  und Falter, Ameisen), Tiere (Ratten, Fledermäuse, Adler, Wölfe, Kröten,
+  Echsen, Harpyien), Untote (Gerippe), Pflanzen und Pilze (Holzwesen,
   Pilzwesen), Formlose (Glibber, Irrlichter). Kerne wirken gegen eine Familie (`vsFamily`) oder Rasse (`vsRace`).
 - **Zwei Sorten:** Die meisten Kerne geben Werte, manche stattdessen eine Fähigkeit (Adler, Wölfe,
   Ameisen). Der Server wertet sie in `coreStruck`, `coreFear`, `allyTick` und `playerAttack` aus.
@@ -507,3 +535,8 @@ Wie die Karten im klassischen Vorbild. Jede Gegnerart hat einen Kern als seltens
 | | Schlundherz (Boss) | Umhang | Angriff aus bis zu 4 Feldern zieht den Gegner heran, alle 8 s (Bosse nicht) |
 | Irrlichter | Irrlichtkern | Accessoire | SP-Erholung +40 % |
 | | Laternenkern (Moorlaterne) | Kopf | INT +1; Staub, Sporen und grelles Licht blenden nicht |
+| Echsen | Geröllkern | Rüstung | DEF +2, VIT +1 |
+| | Warankern (Kluftwaran) | Waffe | beim Treffen, 10 %: 60 % des Schadens an alle Gegner daneben |
+| Gerippe | Klapperkern | Schild | ein tödlicher Treffer lässt einen mit 20 % HP stehen, alle 5 min |
+| | Schützenkern (Knochenschütze) | Umhang | −20 % Schaden durch Würfe und Geschosse |
+| Harpyien | Harpyienherz (Boss) | Schuhe | unter 30 % HP: Aufwind trägt 4 Felder weg, 5 s lang 40 % schneller laufen, 45 s Pause |

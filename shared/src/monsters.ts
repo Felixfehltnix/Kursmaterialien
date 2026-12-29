@@ -48,7 +48,7 @@ export interface MonsterDef {
    */
   looter?: { digestMs: number; capacity: number };
   /** Fähigkeiten von Zwischengegnern */
-  boss?: { summon: string; summonCount: [number, number]; slam?: { everyMs: number; radius: number; factor: number; /** so lange kündigt er ihn an (steht still, der Kehlsack leuchtet) */ windupMs?: number } };
+  boss?: { summon: string; summonCount: [number, number]; /** bei welchen HP-Anteilen er ruft (Standard 70 % und 35 %) */ summonAt?: number[]; slam?: { everyMs: number; radius: number; factor: number; /** so lange kündigt er ihn an (steht still, der Kehlsack leuchtet) */ windupMs?: number } };
   /** Verwandlung von selbst (Raupe → Kokon): Chance pro Minute, nur in Ruhe */
   metamorph?: { chancePerMin: number; into: string; ms: number };
   /** Schlüpfen (nur bei Kokons, die aus einer Verwandlung entstanden sind) */
@@ -95,7 +95,7 @@ export interface MonsterDef {
   /** Bemerkt Figuren erst ab dieser Nähe statt AGGRO_RANGE (Rindenwicht: wer ihm zu nahe kommt) */
   aggroRange?: number;
   /** Fernkämpfer: wirft (die Bezeichnung sagt der Client, was fliegt) und weicht zurück, wer näher als `keepAway` kommt */
-  missile?: { kind: 'eichel' | 'saeure'; keepAway: number };
+  missile?: { kind: 'eichel' | 'saeure' | 'knochen'; keepAway: number };
   /** Moosknorz: heilt sich selbst, wenn ihn eine Weile niemand trifft (Anteil der HP je Sekunde) */
   regen?: { afterMs: number; sharePerSec: number };
   /** Laubsturm oder Kreischen statt Flügelstaub: dieselbe Wirkung, anderes Bild */
@@ -108,6 +108,16 @@ export interface MonsterDef {
   blink?: { atShare: number; ms: number; cells: [number, number] };
   /** Irrlicht: zeigt sich Figuren in dieser Entfernung und weicht lockend in Richtung seines Verstecks zurück */
   lure?: { range: number };
+  /** Geröllechse: duckt sich mit dieser Chance bei einem Treffer; Schläge prallen dann ab, Zauber nicht */
+  duck?: { onHit: number; ms: number; damageTaken: number };
+  /** Klapperbein: setzt sich nach dem Umfallen mit dieser Chance einmal wieder zusammen (Anteil der HP) */
+  rebuild?: { chance: number; ms: number; share: number };
+  /** Schwanzfeger: trifft alle Figuren ringsum und stößt sie weg */
+  sweep?: { everyMs: number; radius: number; factor: number; cells: number };
+  /** Sturzflug gilt dem, der am weitesten weg steht (Schluchtharpyie) */
+  farthest?: boolean;
+  /** Flügelschlag: nach einer Ankündigung fegt er alle weg, die dann noch laufen; wer steht, hält sich fest */
+  wingbeat?: { everyMs: number; radius: number; cells: number; factor: number; windupMs: number };
   /** Blutsauger: heilt sich um diesen Anteil des Schadens, den er macht */
   drain?: number;
 }
@@ -794,5 +804,60 @@ Object.assign(MONSTER_DEFS, {
     boss: { summon: 'moorkroete', summonCount: [2, 3], slam: { everyMs: 9500, radius: 3, factor: 1.9, windupMs: 1500 } },
     tongue: { everyMs: 8000, range: 6, factor: 0.8 },
     spit: { everyMs: 7000, range: 7, slowMs: 3500, slowFactor: 1.8 }, spitKind: 'mud',
+  },
+} satisfies Record<string, MonsterDef>);
+
+// ---------------------------------------------------------------- Klapperschlucht: Echsen, Gerippe, Harpyie
+
+const GERIPPE_HELP = { group: 'gerippe', range: 6 };
+
+Object.assign(MONSTER_DEFS, {
+  geroellechse: {
+    id: 'geroellechse', name: 'Geröllechse', level: 17, hp: 820, atk: [46, 58], def: 22, flee: 18, hit: 56,
+    attackDelay: 1800, range: 1, msPerCell: 560, behaviour: 'passive', leash: 9,
+    exp: { base: 335, job: 235 },
+    drops: [{ itemId: 'panzerstein', chance: p(50) }, { itemId: 'oranger_trank', chance: p(5) }, { itemId: 'geroellkern', chance: p(0.1) }],
+    habitat: 'meadow', count: 0, respawnMs: 45_000,
+    duck: { onHit: 0.22, ms: 2600, damageTaken: 0.35 },
+  },
+  klapperbein: {
+    id: 'klapperbein', name: 'Klapperbein', level: 18, hp: 740, atk: [50, 64], def: 10, flee: 34, hit: 60,
+    attackDelay: 1450, range: 1, msPerCell: 420, behaviour: 'aggressive', leash: 12,
+    assistGroup: GERIPPE_HELP,
+    exp: { base: 385, job: 270 },
+    drops: [{ itemId: 'klapperknochen', chance: p(50) }, { itemId: 'raeuberzwieback', chance: p(8) }, { itemId: 'raeuberband', chance: p(0.4) }, { itemId: 'klapperkern', chance: p(0.1) }],
+    habitat: 'meadow', count: 0, respawnMs: 50_000,
+    rebuild: { chance: 0.35, ms: 2400, share: 0.4 },
+  },
+  knochenschuetze: {
+    id: 'knochenschuetze', name: 'Knochenschütze', level: 20, hp: 690, atk: [52, 66], def: 8, flee: 38, hit: 70,
+    attackDelay: 1800, range: 6, msPerCell: 420, behaviour: 'aggressive', leash: 12,
+    assistGroup: GERIPPE_HELP,
+    exp: { base: 450, job: 315 },
+    drops: [{ itemId: 'klapperknochen', chance: p(55) }, { itemId: 'raeuberzwieback', chance: p(8) }, { itemId: 'schlapphut', chance: p(0.4) }, { itemId: 'schuetzenkern', chance: p(0.1) }],
+    habitat: 'meadow', count: 0, respawnMs: 55_000,
+    missile: { kind: 'knochen', keepAway: 3 },
+  },
+  kluftwaran: {
+    id: 'kluftwaran', name: 'Kluftwaran', level: 21, hp: 1350, atk: [58, 74], def: 20, flee: 26, hit: 66,
+    attackDelay: 1800, range: 1, msPerCell: 400, behaviour: 'aggressive', leash: 12,
+    exp: { base: 620, job: 430 },
+    drops: [{ itemId: 'glutzacke', chance: p(50) }, { itemId: 'gelber_trank', chance: p(3) }, { itemId: 'zackenklinge', chance: p(0.4) }, { itemId: 'warankern', chance: p(0.1) }],
+    habitat: 'meadow', count: 0, respawnMs: 60_000,
+    sweep: { everyMs: 8000, radius: 1, factor: 1.4, cells: 2 },
+  },
+  schluchtharpyie: {
+    id: 'schluchtharpyie', name: 'Die Schluchtharpyie', level: 30, hp: 21_000, atk: [102, 134], def: 18, flee: 44, hit: 104,
+    attackDelay: 1700, range: 2, msPerCell: 300, behaviour: 'aggressive', leash: 9,
+    exp: { base: 6000, job: 4200 },
+    drops: [
+      { itemId: 'gelber_trank', chance: p(100), min: 2, max: 4 }, { itemId: 'blauer_trank', chance: p(60), min: 1, max: 3 }, { itemId: 'klapperknochen', chance: p(100), min: 4, max: 8 },
+      { itemId: 'sturmfeder', chance: p(4) }, { itemId: 'federkrone', chance: p(5) }, { itemId: 'windstab', chance: p(4) }, { itemId: 'sturmklinge', chance: p(4) }, { itemId: 'harpyienherz', chance: p(0.5) },
+    ],
+    habitat: 'clearing', count: 0, respawnMs: 2 * 60 * 60_000,
+    boss: { summon: 'klapperbein', summonCount: [2, 3], summonAt: [0.5] },
+    swoop: { everyMs: 9000, range: 11, factor: 1.7 }, farthest: true,
+    dust: { everyMs: 14_000, radius: 5, hitPenalty: 25, ms: 4000 }, dustKind: 'scream',
+    wingbeat: { everyMs: 12_000, radius: 7, cells: 4, factor: 0.8, windupMs: 1700 },
   },
 } satisfies Record<string, MonsterDef>);

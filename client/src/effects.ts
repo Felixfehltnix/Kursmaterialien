@@ -578,6 +578,49 @@ export class Effects {
     } });
   }
 
+  /** Klapperschlucht: Windfäden ziehen auf, gleich kommt der Flügelschlag; Federn und Staub werden angesaugt */
+  galewarn(x: number, y: number, ms: number, now: number): void {
+    this.threads(x, y, ms, now, 0xfff8ea, 6.5, 12);
+    this.swarm(() => ({ x, y }), ms, now, { n: 40, colors: [0xd8c0a0, 0xf4ead6, 0x8fc8c4], size: 0.2, tex: softTexture(), solid: true, stagger: 0.5, path: GATHER(5.5) });
+  }
+
+  /** Flügelschlag der Harpyie: Windfäden, Sandschwaden und Federn fegen weit hinaus */
+  gale(x: number, y: number, ms: number, now: number): void {
+    this.threads(x, y, ms * 1.1, now, 0xfffaf0, 9, 34);
+    this.billow(x, y, ms * 1.3, now, 0xe2c6a2, 7, 1.9);
+    this.particles(x, y, ms * 1.4, now, { n: 34, color: 0xb8603c, size: 0.16, rise: 1.8, spread: 7.5, base: 0.5, additive: false });
+  }
+
+  /** Schwanzfeger: Sand und Steinchen spritzen ringsum weg */
+  sweep(x: number, y: number, ms: number, now: number): void {
+    this.billow(x, y, ms * 1.7, now, 0xcfa27a, 2.1, 1.2);
+    this.threads(x, y, ms * 1.2, now, 0xfff0d8, 2.4, 9);
+    this.particles(x, y, ms * 1.6, now, { n: 24, color: 0x8a5a3c, size: 0.11, rise: 0.8, spread: 2.2, base: 0.1, additive: false });
+  }
+
+  /** Knochen purzeln durcheinander oder fügen sich wieder zusammen */
+  bones(x: number, y: number, ms: number, now: number): void {
+    this.billow(x, y, ms * 1.3, now, 0xdccbb0, 1.4, 1);
+    this.swarm(() => ({ x, y }), ms, now, { n: 26, colors: [0xf6eed8, 0xe0d2b0, 0xbfae8c], size: 0.19, tex: softTexture(), solid: true, path: (u, k, p) => {
+      const a = u[0] * Math.PI * 2, r = 0.15 + u[1] * 1.1 * k;
+      p.set(Math.cos(a) * r, 0.5 + (1 + u[2] * 1.6) * k * 1.6 - 3.6 * k * k, Math.sin(a) * r);
+    } });
+  }
+
+  /** Aufwind (Harpyienherz): türkise Lichtbahnen und Federn steigen auf, Windfäden schießen davon */
+  updraft(x: number, y: number, ms: number, now: number): void {
+    const at = (): { x: number; y: number } => ({ x, y });
+    this.shafts(at, ms, now, 0xa8ece4, { n: 5, h: 2.6, w: 0.5 });
+    this.threads(x, y, ms, now, 0xeafffb, 4, 14);
+    this.swarm(at, ms * 1.2, now, { n: 26, colors: [0xe8fffa, 0x7fd0c8, 0xc87a50], size: 0.24, tex: glintTexture(), stagger: 0.3, path: RISE(0.8, 2.6) });
+  }
+
+  /** Jemand wird von der Kante geweht oder schlägt unten auf */
+  fall(x: number, y: number, ms: number, now: number): void {
+    this.threads(x, y, ms, now, 0xfff8ea, 3, 10);
+    this.billow(x, y, ms * 1.4, now, 0xdcbc9c, 2.2, 1.4);
+  }
+
   /** Irrlicht erlischt oder flammt wieder auf: blaue Funken stieben hoch */
   wispout(x: number, y: number, ms: number, now: number): void {
     const at = (): { x: number; y: number } => ({ x, y });
@@ -700,15 +743,19 @@ export class Effects {
   }
 
   /** Geworfene Eichel oder ein Schwall Säure: fliegt im Bogen von `from` nach `to` (Weltkoordinaten in Zellen). */
-  missile(from: { x: number; y: number }, to: { x: number; y: number }, ms: number, now: number, height = 0.6, acid = false): void {
-    const geo = new THREE.SphereGeometry(acid ? 0.13 : 0.09, 8, 6).scale(1, 1.25, 1);
-    const mat = acid ? new THREE.MeshLambertMaterial({ color: 0xb8e63a, emissive: 0x5f8a10 }) : new THREE.MeshLambertMaterial({ color: 0x9a5a22 });
+  missile(from: { x: number; y: number }, to: { x: number; y: number }, ms: number, now: number, height = 0.6, kind: 'acorn' | 'acid' | 'bone' = 'acorn'): void {
+    const acid = kind === 'acid';
+    const geo = kind === 'bone' ? new THREE.CapsuleGeometry(0.055, 0.24, 3, 6) : new THREE.SphereGeometry(acid ? 0.13 : 0.09, 8, 6).scale(1, 1.25, 1);
+    const mat = kind === 'bone' ? new THREE.MeshLambertMaterial({ color: 0xf3ead2, emissive: 0x4a4438 }) : acid ? new THREE.MeshLambertMaterial({ color: 0xb8e63a, emissive: 0x5f8a10 }) : new THREE.MeshLambertMaterial({ color: 0x9a5a22 });
     const m = new THREE.Mesh(geo, mat);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x5a4026 }));
     cap.position.y = 0.04;
     if (acid) {
       // ein paar Tropfen hinterher
       for (const [dx, r] of [[-0.2, 0.07], [-0.34, 0.045]]) m.add(new THREE.Mesh(new THREE.SphereGeometry(r, 6, 5).translate(dx, 0.04, 0), mat));
+    } else if (kind === 'bone') {
+      // Gelenkköpfe an beiden Enden
+      for (const [dx, dy] of [[-0.05, 0.16], [0.05, 0.16], [-0.05, -0.16], [0.05, -0.16]]) m.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5).translate(dx, dy, 0), mat));
     } else m.add(cap);
     this.scene.add(m);
     const h0 = this.world.heightAt(from.x, from.y) + height, h1 = this.world.heightAt(to.x, to.y) + 0.7;

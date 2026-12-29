@@ -62,6 +62,7 @@ export function showItemInfo(itemId: string, x: number, y: number, price?: numbe
   if (d.atkBonus) rows.push(['ATK', `+${d.atkBonus}`]);
   if (d.flee) rows.push(['FLEE (Ausweichen)', `+${d.flee}`]);
   if (d.hit) rows.push(['HIT (Treffen)', `+${d.hit}`]);
+  if (d.castFaster) rows.push(['Zauberzeit', `−${Math.round(d.castFaster * 100)} %`]);
   if (d.slowImmune) rows.push(['Besonders', 'nicht verlangsambar']);
   if (d.poisonResist) rows.push(['Gift und Bluten', `−${Math.round(d.poisonResist * 100)} %`]);
   // Kerne im Stück: jede Wirkung einzeln
